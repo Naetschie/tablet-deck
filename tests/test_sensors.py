@@ -333,6 +333,54 @@ class LhmTest(unittest.TestCase):
                     sys.modules[k] = v
         self.assertTrue(pc.closed)
 
+    def test_reopens_when_driver_was_late(self):
+        """Beim Hochfahren vor PawnIO geöffnet: ohne CPU-Temperaturen neu öffnen, bis sie da sind."""
+        from bridge.sensors import lhm_src
+        clock = Clock()
+        opened = [lhm_computer(admin=False), lhm_computer(admin=False), lhm_computer()]   # Treiber erst beim 3.
+        src = LhmSource(lambda: opened.pop(0), admin=True, clock=clock)
+        first = opened[0]
+        src.start()
+        self.assertNotIn("/lpc/nct6687d/0/fan/2", {r.path for r in src.read()})
+        self.assertEqual(src.reopens, 0)                     # erst nach REOPEN_EVERY
+        clock.t += lhm_src.REOPEN_EVERY
+        with self.assertLogs("sensors", "INFO"):
+            src.read()
+        self.assertEqual(src.reopens, 1)
+        self.assertTrue(first.closed)
+        src.read()                                           # zweites noch ohne Treiber, Wartezeit läuft
+        self.assertEqual(src.reopens, 1)
+        clock.t += lhm_src.REOPEN_EVERY
+        src.read()
+        self.assertEqual(src.reopens, 2)
+        paths = {r.path for r in src.read()}
+        self.assertIn("/intelcpu/0/temperature/14", paths)
+        self.assertIn("/lpc/nct6687d/0/fan/2", paths)
+        clock.t += 10 * lhm_src.REOPEN_EVERY
+        src.read()
+        self.assertEqual(src.reopens, 2)                     # mit Temperaturen nie wieder
+
+    def test_reopen_gives_up(self):
+        from bridge.sensors import lhm_src
+        clock = Clock()
+        src = LhmSource(lambda: lhm_computer(admin=False), admin=True, clock=clock)
+        src.start()
+        with self.assertLogs("sensors", "INFO") as cm:
+            for _ in range(lhm_src.REOPEN_MAX + 3):
+                clock.t += lhm_src.REOPEN_EVERY
+                src.read()
+        self.assertEqual(src.reopens, lhm_src.REOPEN_MAX)
+        self.assertTrue(any("gebe auf" in m for m in cm.output))
+
+    def test_no_reopen_without_admin(self):
+        from bridge.sensors import lhm_src
+        clock = Clock()
+        src = LhmSource(lambda: lhm_computer(admin=False), admin=False, clock=clock)
+        src.start()
+        clock.t += 5 * lhm_src.REOPEN_EVERY
+        src.read()
+        self.assertEqual(src.reopens, 0)
+
     def test_broken_hardware_does_not_stop_others(self):
         pc = lhm_computer()
         pc.Hardware[1].broken = True
