@@ -50,7 +50,7 @@ public class BrowserPane extends LinearLayout {
     long netErrAt;
     Runnable netRetry;
     /** Abstände der Versuche in s: Chromium sperrt einen ausgefallenen Proxy für 5 min (meldet sofort
-     *  ERR_PROXY_CONNECTION_FAILED, ohne ihn zu fragen) - die Versuche reichen deshalb über 6 min. */
+     *  ERR_PROXY_CONNECTION_FAILED, ohne ihn zu fragen) - die Versuche reichen deshalb knapp 6 min. */
     static final int[] NET_RETRY_S = {3, 6, 12, 30, 60, 60, 60, 60, 60};
 
     BrowserPane(HomeActivity a) {
