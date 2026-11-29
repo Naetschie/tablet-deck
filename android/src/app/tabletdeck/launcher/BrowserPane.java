@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -44,6 +45,13 @@ public class BrowserPane extends LinearLayout {
             + "Object.defineProperty(window,'devicePixelRatio',{get:function(){return 1},configurable:true});"
             + "window.dispatchEvent(new Event('resize'));}}catch(e){}})()";
     long lastGone;   // letzter Renderer-Absturz (elapsedRealtime)
+    /** Neuladen nach einem Verbindungsfehler (z. B. USB-Weiterleitung zum Proxy kurz weg): Versuche, letzter Fehler. */
+    int netRetries;
+    long netErrAt;
+    Runnable netRetry;
+    /** Abstände der Versuche in s: Chromium sperrt einen ausgefallenen Proxy für 5 min (meldet sofort
+     *  ERR_PROXY_CONNECTION_FAILED, ohne ihn zu fragen) - die Versuche reichen deshalb über 6 min. */
+    static final int[] NET_RETRY_S = {3, 6, 12, 30, 60, 60, 60, 60, 60};
 
     BrowserPane(HomeActivity a) {
         this(a, true);
@@ -171,6 +179,8 @@ public class BrowserPane extends LinearLayout {
             return;
         }
         address.setText(url);
+        cancelNetRetry();
+        netRetries = 0;
         if (web == null) createWeb();
         if (home != null) home.setVisibility(GONE);
         web.setVisibility(VISIBLE);
@@ -292,6 +302,33 @@ public class BrowserPane extends LinearLayout {
             }
 
             @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                if (!req.isForMainFrame()) return;
+                int c = err.getErrorCode();
+                // nur Verbindungsfehler (ERR_PROXY_CONNECTION_FAILED meldet sich als ERROR_CONNECT); keine
+                // Fehler der Seite selbst, keine gesperrten Adressen
+                if (c != ERROR_CONNECT && c != ERROR_HOST_LOOKUP && c != ERROR_TIMEOUT && c != ERROR_IO) return;
+                Uri u = req.getUrl();
+                if (!allowed(u)) return;
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - netErrAt > 120_000) netRetries = 0;   // neuer Ausfall, nicht derselbe
+                netErrAt = now;
+                if (netRetries >= NET_RETRY_S.length) {
+                    Log.w(TAG, "Web: Seite nicht ladbar (" + c + "), keine weiteren Versuche");
+                    return;
+                }
+                int delay = NET_RETRY_S[netRetries++];
+                String target = u.toString();
+                cancelNetRetry();
+                netRetry = () -> {
+                    netRetry = null;
+                    if (view == web) view.loadUrl(target);
+                };
+                a.ui.postDelayed(netRetry, delay * 1000L);
+                Log.i(TAG, "Web: Verbindungsfehler " + c + ", Versuch " + netRetries + " in " + delay + " s");
+            }
+
+            @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 // so früh wie möglich (die Karte liest die Dichte beim Aufbau); später erneut, falls zu früh
                 if (lowDpr) view.evaluateJavascript(LOW_DPR_JS, null);
@@ -333,7 +370,13 @@ public class BrowserPane extends LinearLayout {
         addView(web, new LayoutParams(-1, 0, 1f));
     }
 
+    void cancelNetRetry() {
+        if (netRetry != null) a.ui.removeCallbacks(netRetry);
+        netRetry = null;
+    }
+
     void destroy() {
+        cancelNetRetry();
         if (home != null) {
             removeView(home);
             home.destroy();
