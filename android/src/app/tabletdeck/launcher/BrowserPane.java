@@ -189,6 +189,7 @@ public class BrowserPane extends LinearLayout {
 
     /** Neu laden; nach einem Renderer-Absturz ist die WebView leer - dann fallback laden. */
     void reload(String fallback) {
+        cancelNetRetry();
         if (web != null && web.getUrl() != null && !web.getUrl().equals("about:blank")) web.reload();
         else if (fallback != null && !fallback.isEmpty()) load(fallback);
     }
@@ -221,6 +222,8 @@ public class BrowserPane extends LinearLayout {
     }
 
     void clear() {
+        cancelNetRetry();
+        netRetries = 0;
         if (web != null) {
             web.loadUrl("about:blank");
             web.clearHistory();
@@ -232,6 +235,7 @@ public class BrowserPane extends LinearLayout {
     /** Startseite zeigen (Hub-WebView, getrennt von fremden Seiten; neu bei geändertem Hub-Weg USB/WLAN). */
     void showHome() {
         String u = a.hub() + "/start/";
+        cancelNetRetry();   // verdeckte Seite nicht im Hintergrund weiter neu laden
         if (home == null || !u.equals(home.getTag())) {
             if (home != null) {
                 removeView(home);
@@ -306,8 +310,8 @@ public class BrowserPane extends LinearLayout {
                 if (!req.isForMainFrame()) return;
                 int c = err.getErrorCode();
                 // nur Verbindungsfehler (ERR_PROXY_CONNECTION_FAILED meldet sich als ERROR_CONNECT); keine
-                // Fehler der Seite selbst, keine gesperrten Adressen
-                if (c != ERROR_CONNECT && c != ERROR_HOST_LOOKUP && c != ERROR_TIMEOUT && c != ERROR_IO) return;
+                // Fehler der Seite selbst, keine gesperrten Adressen, keine Tippfehler (HOST_LOOKUP)
+                if (c != ERROR_CONNECT && c != ERROR_TIMEOUT && c != ERROR_IO) return;
                 Uri u = req.getUrl();
                 if (!allowed(u)) return;
                 long now = android.os.SystemClock.elapsedRealtime();
@@ -322,7 +326,8 @@ public class BrowserPane extends LinearLayout {
                 cancelNetRetry();
                 netRetry = () -> {
                     netRetry = null;
-                    if (view == web) view.loadUrl(target);
+                    // nur, wenn noch dieselbe Fehlerseite steht (nicht nach Navigation, ✕ oder Absturz)
+                    if (view == web && target.equals(view.getUrl())) view.loadUrl(target);
                 };
                 a.ui.postDelayed(netRetry, delay * 1000L);
                 Log.i(TAG, "Web: Verbindungsfehler " + c + ", Versuch " + netRetries + " in " + delay + " s");
