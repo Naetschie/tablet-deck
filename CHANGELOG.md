@@ -1,5 +1,19 @@
 # Änderungen
 
+## 5.3.2 – 29.11.2026
+
+### PC-Werte
+- Startet der Sensor-Helfer beim Hochfahren vor dem PawnIO-Treiber, fehlten bisher CPU-Temperaturen, CPU-Leistung und
+  alle Mainboard-Werte bis zum nächsten Neustart. Der Helfer öffnet die Sensoren jetzt selbst neu, sobald der Treiber
+  bereit ist.
+
+### Web- und Karten-Kachel
+- Nach einem kurzen Verbindungsabbruch (z. B. USB-Weiterleitung beim Start) blieb die Seite auf
+  „ERR_PROXY_CONNECTION_FAILED“ stehen. Sie lädt jetzt von selbst neu (mehrere Versuche über gut 6 Minuten).
+
+### Aktualisieren
+- Hub neu starten, Launcher-App installieren und `install.ps1` erneut ausführen (aktualisiert den Sensor-Helfer, UAC-Abfrage).
+
 ## 5.3.1 – 24.11.2026
 
 ### Spielerkennung
