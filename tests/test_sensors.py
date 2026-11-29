@@ -360,6 +360,33 @@ class LhmTest(unittest.TestCase):
         src.read()
         self.assertEqual(src.reopens, 2)                     # mit Temperaturen nie wieder
 
+    def test_amd_cpu_temp_counts(self):
+        from bridge.sensors import lhm_src
+        clock = Clock()
+        cpu = FakeHardware([lhm_sensor("Core (Tctl/Tdie)", "Temperature", "/amdcpu/0/temperature/2", 50.0)])
+        src = LhmSource(lambda: FakeComputer([cpu]), admin=True, clock=clock)
+        src.start()
+        clock.t += lhm_src.REOPEN_EVERY
+        src.read()
+        self.assertEqual(src.reopens, 0)
+
+    def test_failed_reopen_reports_clearly(self):
+        from bridge.sensors import lhm_src
+        clock = Clock()
+        opened = [lhm_computer(admin=False)]
+
+        def open_():
+            if not opened:
+                raise OSError("Treiber")
+            return opened.pop(0)
+        src = LhmSource(open_, admin=True, clock=clock)
+        src.start()
+        clock.t += lhm_src.REOPEN_EVERY
+        with self.assertLogs("sensors", "INFO"), self.assertRaises(OSError):
+            src.read()
+        with self.assertRaisesRegex(RuntimeError, "nicht geöffnet"):
+            src.read()
+
     def test_reopen_gives_up(self):
         from bridge.sensors import lhm_src
         clock = Clock()

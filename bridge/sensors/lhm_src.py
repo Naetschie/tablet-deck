@@ -74,6 +74,8 @@ class LhmSource(Adapter):
             c.Close()
 
     def read(self):
+        if self.computer is None:   # Neu-Öffnen ist gescheitert: klare Meldung, der Collector startet später neu
+            raise RuntimeError("LHM nicht geöffnet")
         out = []
         for hw in self.computer.Hardware:
             self._walk(hw, out)
