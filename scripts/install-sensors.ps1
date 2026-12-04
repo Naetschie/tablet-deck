@@ -225,10 +225,9 @@ $action = New-ScheduledTaskAction -Execute $pythonw -Argument $taskArgs -Working
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $taskUser
 $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable `
-    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-# Standard wäre 7 ("niedriger als normal"): unter Volllast antwortet der Helfer dann zu spät, das Dashboard
-# zeigt nur Grundwerte. 4 = normal; der Helfer hebt sich selbst noch auf "höher als normal".
-$settings.Priority = 4
+    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 4
+# -Priority 4 (normal): Standard wäre 7 ("niedriger als normal"), unter Volllast antwortet der Helfer dann zu
+# spät und das Dashboard zeigt nur Grundwerte. Der Helfer hebt sich selbst noch auf "höher als normal".
 $principal = New-ScheduledTaskPrincipal -UserId $taskUser -LogonType Interactive -RunLevel Highest
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
     -Principal $principal -Description "Tablet Deck: PC-Werte (LibreHardwareMonitor, PresentMon) mit Adminrechten aus $Dest" `
