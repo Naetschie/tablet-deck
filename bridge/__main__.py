@@ -1549,6 +1549,7 @@ async def adb_watch(cfg, port, bridge):
     last_sync, last_seen = {}, {}
     last_home = -1e9
     prio_at = -1e9   # adb-Server regelmäßig anheben (startet bei Bedarf neu, dann wieder normal)
+    prio_warned = False
     proxy_port = int(cfg.get("web_proxy_port", 8766)) if cfg.get("web", True) else 0
     ports = [port] + ([proxy_port] if proxy_port else [])
     def companion(serial):
@@ -1772,7 +1773,9 @@ async def adb_watch(cfg, port, bridge):
                 try:
                     await asyncio.get_running_loop().run_in_executor(None, raise_adb, adb)
                 except Exception as e:  # noqa: BLE001 - nur eine Verbesserung
-                    log.info("adb-Priorität nicht änderbar: %s", e.__class__.__name__)
+                    if not prio_warned:   # einmal reicht (z. B. psutil fehlt)
+                        log.info("adb-Priorität nicht änderbar: %s", e.__class__.__name__)
+                    prio_warned = True
             for serial in ready:
                 if health.due(serial):
                     try:

@@ -46,7 +46,8 @@ def raise_self():
 
 
 def same_exe(a, b):
-    return bool(a and b) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+    """Gleiche Datei? realpath löst Junctions und 8.3-Kurznamen auf (Tools-Ordner kann eine Junction sein)."""
+    return bool(a and b) and os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def raise_adb(adb_path, procs=None):

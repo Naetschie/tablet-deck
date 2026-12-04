@@ -52,6 +52,11 @@ class PriorityTest(unittest.TestCase):
         self.assertEqual(k.opened, [10, 10])
         self.assertEqual(k.closed, [10, 10])
 
+    @unittest.skipUnless(sys.platform == "win32", "nur Windows")
+    def test_raise_self_swallows_errors(self):
+        with mock.patch.object(priority, "_k32", side_effect=OSError("verweigert")),                 self.assertLogs("priority", logging.WARNING):
+            self.assertFalse(priority.raise_self())
+
     def test_no_adb_path(self):
         self.assertEqual(priority.raise_adb(None, []), 0)
 
@@ -73,6 +78,28 @@ class LoopWatchTest(unittest.TestCase):
         self.assertIn("Hub-Loop hängt", text)
         self.assertIn("time.sleep(0.6)", text)
         self.assertIn("Hub-Loop hing", text)
+
+    def test_stack_detail_once_per_period_and_thread_stops(self):
+        import threading
+        import time
+
+        async def scenario():
+            task = asyncio.create_task(loopwatch.watch_loop(threshold=0.2, tick=0.05, detail_every=60))
+            await asyncio.sleep(0.1)
+            time.sleep(0.5)
+            await asyncio.sleep(0.2)
+            time.sleep(0.5)
+            await asyncio.sleep(0.2)
+            task.cancel()
+            await asyncio.sleep(0.15)        # Hilfs-Thread sieht das Ende
+
+        with self.assertLogs("loopwatch", logging.WARNING) as cm:
+            asyncio.run(scenario())
+        starts = [l for l in cm.output if "hängt seit" in l]
+        self.assertEqual(len(starts), 2)
+        self.assertIn("time.sleep", starts[0])           # erster mit Stapel
+        self.assertNotIn("File", starts[1])              # zweiter nur kurz
+        self.assertFalse([t for t in threading.enumerate() if t.name == "loopwatch"])
 
 
 if __name__ == "__main__":
