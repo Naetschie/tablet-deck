@@ -54,8 +54,9 @@ class PriorityTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "nur Windows")
     def test_raise_self_swallows_errors(self):
-        with mock.patch.object(priority, "_k32", side_effect=OSError("verweigert")),                 self.assertLogs("priority", logging.WARNING):
-            self.assertFalse(priority.raise_self())
+        with mock.patch.object(priority, "_k32", side_effect=OSError("verweigert")):
+            with self.assertLogs("priority", logging.WARNING):
+                self.assertFalse(priority.raise_self())
 
     def test_no_adb_path(self):
         self.assertEqual(priority.raise_adb(None, []), 0)
@@ -86,12 +87,11 @@ class LoopWatchTest(unittest.TestCase):
         async def scenario():
             task = asyncio.create_task(loopwatch.watch_loop(threshold=0.2, tick=0.05, detail_every=60))
             await asyncio.sleep(0.1)
-            time.sleep(0.5)
-            await asyncio.sleep(0.2)
-            time.sleep(0.5)
-            await asyncio.sleep(0.2)
+            time.sleep(0.8)                  # weit über Schwelle (0,2 s) und Takt (0,05 s): auch unter Last sicher
+            await asyncio.sleep(0.8)         # lange Pause: der Hilfs-Thread meldet das Ende des ersten Hängers
+            time.sleep(0.8)
+            await asyncio.sleep(0.8)
             task.cancel()
-            await asyncio.sleep(0.15)        # Hilfs-Thread sieht das Ende
 
         with self.assertLogs("loopwatch", logging.WARNING) as cm:
             asyncio.run(scenario())
@@ -99,6 +99,9 @@ class LoopWatchTest(unittest.TestCase):
         self.assertEqual(len(starts), 2)
         self.assertIn("time.sleep", starts[0])           # erster mit Stapel
         self.assertNotIn("File", starts[1])              # zweiter nur kurz
+        deadline = time.monotonic() + 2      # Hilfs-Thread endet nach dem Abbruch (stop-Event)
+        while any(t.name == "loopwatch" for t in threading.enumerate()) and time.monotonic() < deadline:
+            time.sleep(0.02)
         self.assertFalse([t for t in threading.enumerate() if t.name == "loopwatch"])
 
 
