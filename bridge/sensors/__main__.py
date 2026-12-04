@@ -20,7 +20,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import is_admin
+from . import is_admin, raise_priority
 from .collector import Collector
 from .lhm_src import LhmSource
 from .mapping import assigned, load_mapping
@@ -185,8 +185,9 @@ def _main(argv=None):
         if hasattr(signal, sig):
             signal.signal(getattr(signal, sig), stop)
     collector.start()
-    log.info("Sensor-Helfer: http://%s:%d/values (%s%s)", HOST, port, "mit Admin" if is_admin() else "ohne Admin",
-             ", installiert" if args.installed else "")
+    prio = raise_priority()
+    log.info("Sensor-Helfer: http://%s:%d/values (%s%s%s)", HOST, port, "mit Admin" if is_admin() else "ohne Admin",
+             ", installiert" if args.installed else "", ", Priorität angehoben" if prio else "")
     try:
         server.serve_forever()
     finally:

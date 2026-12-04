@@ -58,6 +58,11 @@ class PriorityTest(unittest.TestCase):
             with self.assertLogs("priority", logging.WARNING):
                 self.assertFalse(priority.raise_self())
 
+    def test_sensor_helper_raise_never_fails(self):
+        from bridge import sensors
+        with mock.patch.object(sensors.ctypes, "WinDLL", side_effect=OSError("kein Windows")):
+            self.assertFalse(sensors.raise_priority())
+
     def test_no_adb_path(self):
         self.assertEqual(priority.raise_adb(None, []), 0)
 
