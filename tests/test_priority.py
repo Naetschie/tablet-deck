@@ -1,0 +1,79 @@
+import asyncio
+import logging
+import sys
+import unittest
+from unittest import mock
+
+from bridge import loopwatch, priority
+
+
+class FakeK32:
+    def __init__(self, cls):
+        self.cls, self.set_calls, self.opened, self.closed = cls, [], [], []
+
+    def GetPriorityClass(self, h):
+        return self.cls[h]
+
+    def SetPriorityClass(self, h, c):
+        self.set_calls.append((h, c))
+        self.cls[h] = c
+        return 1
+
+    def OpenProcess(self, access, inherit, pid):
+        self.opened.append(pid)
+        return pid if pid in self.cls else 0
+
+    def CloseHandle(self, h):
+        self.closed.append(h)
+
+
+class Proc:
+    def __init__(self, pid, name, exe):
+        self.info = {"pid": pid, "name": name, "exe": exe}
+
+
+class PriorityTest(unittest.TestCase):
+    def test_raise_only_when_lower(self):
+        k = FakeK32({1: 0x20, 2: 0x80, 3: 0x8000, 4: 0x4000})
+        self.assertTrue(priority.raise_handle(k, 1))     # normal -> höher als normal
+        self.assertFalse(priority.raise_handle(k, 2))    # hoch bleibt hoch
+        self.assertFalse(priority.raise_handle(k, 3))
+        self.assertTrue(priority.raise_handle(k, 4))     # unter normal -> höher als normal
+        self.assertEqual(k.set_calls, [(1, 0x8000), (4, 0x8000)])
+
+    @unittest.skipUnless(sys.platform == "win32", "nur Windows")
+    def test_raise_adb_only_own_exe(self):
+        adb = r"C:\deck\tools\platform-tools\adb.exe"
+        k = FakeK32({10: 0x20, 11: 0x20, 12: 0x20})
+        procs = [Proc(10, "adb.exe", adb), Proc(11, "adb.exe", r"C:\other\adb.exe"), Proc(12, "python.exe", adb)]
+        with mock.patch.object(priority, "_k32", return_value=k):
+            self.assertEqual(priority.raise_adb(adb, procs), 1)
+            self.assertEqual(priority.raise_adb(adb, procs), 0)   # schon angehoben
+        self.assertEqual(k.opened, [10, 10])
+        self.assertEqual(k.closed, [10, 10])
+
+    def test_no_adb_path(self):
+        self.assertEqual(priority.raise_adb(None, []), 0)
+
+
+class LoopWatchTest(unittest.TestCase):
+    def test_reports_blocking_call(self):
+        import time
+
+        async def scenario():
+            task = asyncio.create_task(loopwatch.watch_loop(threshold=0.2, tick=0.05))
+            await asyncio.sleep(0.1)
+            time.sleep(0.6)                      # blockiert den Loop
+            await asyncio.sleep(0.2)
+            task.cancel()
+
+        with self.assertLogs("loopwatch", logging.WARNING) as cm:
+            asyncio.run(scenario())
+        text = "\n".join(cm.output)
+        self.assertIn("Hub-Loop hängt", text)
+        self.assertIn("time.sleep(0.6)", text)
+        self.assertIn("Hub-Loop hing", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

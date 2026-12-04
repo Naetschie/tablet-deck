@@ -45,6 +45,8 @@ from . import themes
 from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
+from .loopwatch import watch_loop
+from .priority import raise_adb, raise_self
 from . import mapgenie
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1546,6 +1548,7 @@ async def adb_watch(cfg, port, bridge):
     usb_switched = set()   # USB-Modus schon umgestellt (nur einmal pro Anstecken)
     last_sync, last_seen = {}, {}
     last_home = -1e9
+    prio_at = -1e9   # adb-Server regelmäßig anheben (startet bei Bedarf neu, dann wieder normal)
     proxy_port = int(cfg.get("web_proxy_port", 8766)) if cfg.get("web", True) else 0
     ports = [port] + ([proxy_port] if proxy_port else [])
     def companion(serial):
@@ -1764,6 +1767,12 @@ async def adb_watch(cfg, port, bridge):
             for serial in list(last_sync):
                 if serial not in ready:
                     del last_sync[serial]
+            if t_chk - prio_at >= 30:
+                prio_at = t_chk
+                try:
+                    await asyncio.get_running_loop().run_in_executor(None, raise_adb, adb)
+                except Exception as e:  # noqa: BLE001 - nur eine Verbesserung
+                    log.info("adb-Priorität nicht änderbar: %s", e.__class__.__name__)
             for serial in ready:
                 if health.due(serial):
                     try:
@@ -1830,6 +1839,7 @@ async def serve_wlan(bridge):
 
 async def main():
     setup_logging("bridge.log")          # sofort, damit auch Fehler beim Lesen der Konfiguration im Log landen
+    raise_self()                         # unter Volllast sonst sekundenlang ohne Prozessor (Tablet trennt)
     cfg_path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "config.json"
     if cfg_path == ROOT / "config.json":   # erster Start: Einstellungen aus dem Beispiel
         ensure_from_example(cfg_path, ROOT / "config.example.json")
@@ -1859,7 +1869,8 @@ async def main():
             log.info("Panel-Editor: über das Taskleisten-Symbol öffnen")
             tasks = [asyncio.create_task(bridge.watch_layout()), asyncio.create_task(bridge.watch_volume()),
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
-                     asyncio.create_task(bridge.stats.run())]
+                     asyncio.create_task(bridge.stats.run()),
+                     asyncio.create_task(watch_loop())]
             if cfg.get("web", True):
                 tasks.append(asyncio.create_task(proxy.serve(int(cfg.get("web_proxy_port", 8766)))))
             if cfg.get("wlan", {}).get("enabled", False):
