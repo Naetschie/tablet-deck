@@ -38,6 +38,7 @@ RETRY_S = 3.0           # Dienst nicht erreichbar: erneut versuchen
 AUTH_RETRY_S = 10.0     # keine neue Passphrase: so oft die Dateien neu lesen
 NODEP_RETRY_S = 300.0   # grpcio/protobuf fehlen: selten neu versuchen
 HANG_S = 10.0           # Strom offen, aber so lange kein Frame: neu verbinden
+REJECT_S = 60.0         # abgelehnte Passphrase frühestens nach so langer Zeit erneut versuchen
 MAX_TRIES = 3           # höchstens so viele unbekannte Passphrasen je Runde (Spiel sperrt nach Fehlversuchen)
 SEND_TIMEOUT_S = 2.0
 DEFAULT_ROOTS = [r"C:\Program Files\Roberts Space Industries\StarCitizen\LIVE",
@@ -231,7 +232,9 @@ def reduce(resp):
             if ins.radar_altitude < 1e30:      # 3.4e38 = kein Messwert
                 s["flight.ralt"] = _r(ins.radar_altitude, 0)
             s["flight.vs"] = _r(ins.vertical_speed_indicator, 1)
-            s["flight.heading"] = _r(ins.heading, 0) % 360
+            h = _r(ins.heading, 0)
+            if h is not None:                  # NaN/inf vom Spiel: weglassen statt abstürzen
+                s["flight.heading"] = h % 360
             s["flight.boost"] = _r(ins.boost.reserves)
             s["flight.boosting"] = ins.boost.engaged
             if ins.HasField("g_meter"):
@@ -322,7 +325,7 @@ class SCTelemetry:
         self._wake = asyncio.Event()
         self._logged = None
         self._good = None               # zuletzt angenommene Passphrase (nur im Speicher)
-        self._rejected = set()          # abgelehnte: nie erneut versuchen (neue Passphrase = neuer Wert)
+        self._rejected = {}             # abgelehnte -> Zeitpunkt; erst nach REJECT_S oder Spielneustart wieder
 
     # ---- Abos und Spiel ----
     def subscribe(self, ws):
@@ -416,8 +419,9 @@ class SCTelemetry:
                 self.on_frame(resp)
 
     def _candidates(self, found):
-        """Reihenfolge: zuletzt angenommene zuerst, dann neue; abgelehnte nie wieder (begrenzt Fehlversuche)."""
-        fresh = [p for p in found if p not in self._rejected and p != self._good]
+        """Reihenfolge: zuletzt angenommene zuerst, dann neue; abgelehnte erst nach REJECT_S (begrenzt Fehlversuche)."""
+        now = self.clock()
+        fresh = [p for p in found if p != self._good and now - self._rejected.get(p, -REJECT_S) >= REJECT_S]
         return ([self._good] if self._good in found else []) + fresh[:MAX_TRIES]
 
     async def session(self):
@@ -453,7 +457,7 @@ class SCTelemetry:
                         self._set_status("wait", "gesperrt nach Fehlversuchen")
                         return self.auth_retry
                     if code == grpc.StatusCode.UNAUTHENTICATED:
-                        self._rejected.add(pw)       # auch die bisher gute: neue Passphrase im Spiel erzeugt
+                        self._rejected[pw] = self.clock()   # auch die bisher gute: neue Passphrase im Spiel
                         if self._good == pw:
                             self._good = None
                         break                        # nächste Quelle
@@ -467,7 +471,8 @@ class SCTelemetry:
         import grpc
         from . import api_pb2 as A
         roots = await asyncio.get_running_loop().run_in_executor(None, self._roots)
-        cands = self._candidates(await asyncio.get_running_loop().run_in_executor(None, passphrases, roots))
+        found = await asyncio.get_running_loop().run_in_executor(None, passphrases, roots)
+        cands = self._candidates(found)
         req = A.TriggerGameActionRequest(action_name=action)
         if hold_ms:
             req.hold_ms = int(hold_ms)
@@ -482,8 +487,10 @@ class SCTelemetry:
                 except grpc.aio.AioRpcError as e:
                     if e.code() != grpc.StatusCode.UNAUTHENTICATED:
                         return e.code().name.lower()
-                    self._rejected.add(pw)
-        return "unauthenticated" if cands else "nopass"
+                    self._rejected[pw] = self.clock()
+                    if self._good == pw:
+                        self._good = None
+        return "unauthenticated" if found else "nopass"
 
     async def list_actions(self):
         """Vom Spiel erlaubte Aktionen: [(name, Kategorie, haltbar)]."""
@@ -492,12 +499,22 @@ class SCTelemetry:
         cands = self._candidates(await asyncio.get_running_loop().run_in_executor(None, passphrases, roots))
         if not cands:
             return []
+        import grpc
         async with self._channel() as ch:
             call = ch.unary_unary(SERVICE + "ListTriggerableActions",
                                   request_serializer=A.ListTriggerableActionsRequest.SerializeToString,
                                   response_deserializer=A.ListTriggerableActionsResponse.FromString)
-            r = await call(A.ListTriggerableActionsRequest(), metadata=self._meta(cands[0]), timeout=3)
-            return [(a.action_name, a.category, a.holdable) for a in r.actions]
+            for pw in cands:
+                try:
+                    r = await call(A.ListTriggerableActionsRequest(), metadata=self._meta(pw), timeout=3)
+                except grpc.aio.AioRpcError as e:
+                    if e.code() != grpc.StatusCode.UNAUTHENTICATED:
+                        raise
+                    self._rejected[pw] = self.clock()
+                    continue
+                self._good = pw
+                return [(a.action_name, a.category, a.holdable) for a in r.actions]
+            return []
 
     # ---- Hintergrundaufgaben ----
     async def run(self):

@@ -92,7 +92,7 @@ Alternativ in `<Star-Citizen-Ordner>\LIVE\user.cfg`: `server.game.telemetry.enab
 `user.cfg` (falls gesetzt), sonst `GameTelemetryPassphrase` aus `LIVE\user\client\*\Profiles\*\attributes.xml`
 (neuestes zuerst; so macht es auch CIGs StarDeck). Den Ordner findet er über die laufende `StarCitizen.exe`. Wird
 eine Passphrase abgelehnt, versucht er die nächste (höchstens 3 unbekannte je Runde) und versucht eine abgelehnte
-erst nach einem Neustart des Spiels wieder - das Spiel sperrt nach mehreren Fehlversuchen kurz. Die zuletzt
+erst nach 60 s oder einem Neustart des Spiels wieder - das Spiel sperrt nach mehreren Fehlversuchen kurz. Die zuletzt
 angenommene kommt immer zuerst. Sie wird nie geloggt und nie ans Tablet geschickt. Nach „Regenerate“ im Spiel liest
 der Hub die neue beim nächsten Versuch (spätestens nach 10 s), sobald das Spiel sie gespeichert hat.
 
@@ -111,6 +111,10 @@ höchstens 5 Nachrichten je Sekunde, nur bei Änderung: `{"t":"sc","status":…,
 | `auth` | alle gefundenen Passphrasen abgelehnt |
 | `nodep` | `grpcio`/`protobuf` fehlen (`pip install -r requirements.txt`), neuer Versuch alle 5 min |
 | `stale` | Verbindung steht, aber seit 3 s kein Frame (nach 10 s baut der Hub sie neu auf) |
+
+Bei `wait`, `stale`, `auth` und `nopass` bleiben die letzten Werte in `v` stehen (nur `off` leert sie); das Panel
+entscheidet über `status`, ob es sie noch zeigt. Kommt nach dem Verbindungsaufbau nie ein Frame, bleibt der Status
+`wait` ohne Neuaufbau (das Spiel schickt sonst auch im Menü Frames; bisher nicht beobachtet).
 | `live` | Daten kommen |
 
 Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
@@ -137,6 +141,17 @@ Nicht in der Telemetrie: die Energieverteilung (Waffen/Schilde/Antrieb-Pfeile) u
 
 Geprüft am Spiel (5.0.205, Arena Commander, Constellation Mk V): 83 Werte, Verbindung mit Passphrase aus dem Profil.
 Auffällig: `me.temp` war dort 0 (Körpertemperatur im Arena Commander offenbar nicht gefüllt).
+
+Aktionen über die Schnittstelle (`trigger()`, getestet im Arena Commander Free Flight, 5.0.205): Das Spiel nimmt
+191 Aktionen an (`python -m bridge.sctelemetry --actions`), darunter feste Zustände statt Umschalten
+(`v_power_set_shields_on/off`, `v_deploy/retract_landing_system`, `v_master_mode_set_nav/scm`, `v_vtol_on/off`,
+`v_set_quantum_mode`, `v_set_mining_mode` …). Nicht dabei: Schildseiten verstärken, Energieverteilung, MFD-Ansichten,
+Täuschkörper abfeuern - die bleiben Tastenkürzel.
+- Licht an/aus, Master-Mode NAV/SCM, Schilde aus/an: Antwort `ok`, Zustand in der Telemetrie nach < 2 s geändert.
+- Fahrwerk: aus- und einfahren dauert etwa 5 s (`deploying`/`retracting`). Ein Befehl während der Bewegung wird
+  ignoriert, obwohl das Spiel `ok` antwortet - `ok` heißt nur „angenommen“, die Wirkung zeigt die Telemetrie.
+- `v_ifcs_toggle_esp`: `ok`, aber ESP blieb an (in der Belegung `smart_toggle`); Ursache ungeklärt.
+- Zwei verschiedene Aktionen im Abstand von 0,3 s: beide `ok` (keine Ratenbegrenzung bemerkt).
 
 Bewusst nicht geändert (Review 12860c3): Ganzzahlig gerundete Werte bleiben Fließkommazahlen (`1234.0`) - für
 JSON und die Anzeige gleich. Ein NaN aus dem Spiel wird in `shield.faces` zu `null` statt die Liste zu kürzen,

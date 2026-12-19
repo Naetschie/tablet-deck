@@ -136,6 +136,8 @@ class ReduceTest(unittest.TestCase):
         self.assertEqual((s["game.mode"], s["dbg.fps"], s["dbg.ping"], s["dbg.shard"], s["flight.heading"]),
                          ("EA_Duel", 60.0, 31.0, "EU 042", 0.0))
         self.assertNotIn("dbg.server_fps", s)
+        r.vehicle.state.flight.instruments.heading = float("nan")
+        self.assertNotIn("flight.heading", C.reduce(r)[0])
 
 
 class FakeGame:
@@ -306,6 +308,11 @@ class ConnectionTest(unittest.IsolatedAsyncioTestCase):
             task.cancel()
 
     async def test_trigger(self):
+        self.game.pw = "x"
+        self.assertEqual(await self.tm.trigger("v_lights"), "unauthenticated")
+        self.assertEqual(await self.tm.trigger("v_lights"), "unauthenticated")   # alle gesperrt, nicht "nopass"
+        self.game.pw = SECRET
+        self.tm.clock = lambda: 1e9                                          # Sperre abgelaufen
         self.assertEqual(await self.tm.trigger("v_lights"), "ok")
         self.assertEqual(await self.tm.trigger("v_gibtsnicht"), "unknown_action")
 
