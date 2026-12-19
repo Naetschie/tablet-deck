@@ -324,7 +324,7 @@
       d >= 2 ? "Überdosis droht" : d >= 1 ? "erhöht" : "keine"));
   }
 
-  // Startbereit: Checkliste aus der Telemetrie; tippbar, wo es eine Aktion gibt
+  // Startbereit: Checkliste aus der Telemetrie (nur Anzeige), darunter Strom, Triebwerke, Flight Ready
   function checkPanel(box, v) {
     // [Name, erfüllt (null = unbekannt), Anzeige, Aktion]
     function yes(x, t) { return x == null ? null : t(x); }

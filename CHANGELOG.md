@@ -1,5 +1,35 @@
 # Änderungen
 
+## 5.4 – 19.12.2026
+
+Neues Star-Citizen-Panel **Cockpit Live** mit dem Live-Zustand aus dem Spiel (offizielle Telemetrie ab Star Citizen 5.0).
+
+### Star Citizen
+- **Cockpit Live:** Seiten Kampf, Start & Landung, Reise und Zu Fuß; die passende Seite wählt sich selbst, die Reiter
+  bleiben in fester Reihenfolge. Oben der verfolgte Auftrag, unten links ein Fehlerspeicher mit Uhrzeit, unten rechts
+  Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantum bereit“ oder kritische Treffer.
+- Kampf: Energieverteilung wie im MFD (Waffen, Antrieb, Schilde: Max/+/Strom/−/Min, Strom gesamt), Schildverteilung
+  mit Füllstand je Seite (Rundumschild bei Schiffen mit nur einer Schildfläche), Systeme mit Zustand (G-Schutz, ESP,
+  Entkoppeln, Gimbal, Vorhalt Lead/Lag), Abwehr mit Restanzahl, NAV/SCM, Ping, Scan, Nachtsicht.
+- Start & Landung: Startbereit-Liste mit Strom, Triebwerken, Flight Ready; Landung, Andocken, Licht, Türen, Notfall.
+  Reise: Quantumsprung-Ablauf mit Fortschritt, Treibstoff, Ankunft vorbereiten. Zu Fuß: Körper- und Umgebungswerte.
+- Tasten kommen wie bisher aus der eigenen Belegung im Spiel. Notausstieg, Schleudersitz und Selbstzerstörung lösen
+  erst nach 1 s Halten aus.
+- Die Telemetrie muss im Spiel eingeschaltet sein (Options › Comms, FOIP, VR & Head Tracking › Game Telemetry);
+  Einrichtung und Grenzen in `docs/star-citizen.md`. Tablet Deck ist unabhängig und weder von Cloud Imperium Games
+  noch von RSI unterstützt.
+- `scripts/sc_bindings.py --apply-game`: Aktionen, die nur auf der Maus liegen, bekommen zusätzlich eine freie Taste.
+
+### Hub unter Volllast
+- Läuft ein Spiel oder ein KI-Modell auf allen Kernen, hing der Hub bisher sekundenlang und das Tablet trennte kurz.
+  Hub und adb-Server laufen jetzt mit höherer Priorität; Hänger über 1 s stehen mit Ursache im Log.
+- Der Sensor-Helfer läuft ebenfalls mit höherer Priorität, PC-Werte fehlen unter Last nicht mehr.
+
+### Aktualisieren
+- `.\install.ps1` erneut ausführen: installiert die neuen Python-Pakete für die Telemetrie (`grpcio`, `protobuf`) und
+  den Sensor-Helfer mit neuer Priorität (UAC-Abfrage). Danach den Hub neu starten. Die Launcher-App ist bis auf die
+  Versionsnummer gleich.
+
 ## 5.3.2 – 29.11.2026
 
 ### PC-Werte
