@@ -170,7 +170,9 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 50px 
 /* Energieverteilung wie im Cockpit-MFD: Reaktorleiste oben, darunter eine Spalte je System */
 .energy .body { grid-template-rows: auto 1fr; gap: 8px; }
 .reactor { display: grid; grid-template-columns: 1fr 160px; gap: 6px; height: 40px; }
-.rx { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--s2); }
+.rx { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--s2); border: 1px solid var(--line);
+  color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
+.rx:active { background: var(--s3); }
 .rx .n { font: 600 var(--fs-sm)/1 var(--fh); letter-spacing: .08em; text-transform: uppercase; }
 .rx .s { margin-left: auto; font: 600 10px/1 var(--fh); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .rx.on .lamp { background: var(--ac); box-shadow: 0 0 6px 0 var(--ac); } .rx.on .s { color: var(--ac); }
@@ -258,11 +260,11 @@ body.demo .link { padding-right: 80px; }
 
 /* Startbereit: Checkliste mit Lampen */
 .check > .body { grid-template-columns: 1fr; grid-template-rows: 1fr 52px 48px; gap: 8px; }
+.check .krow { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px; min-height: 0; }
 .clist { display: grid; grid-auto-rows: 1fr; min-height: 0; }
 .crow { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 10px; padding: 0 4px;
   border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--tx); text-align: left; font: inherit; }
 .crow:first-child { border-top: 0; }
-button.crow:active { background: var(--s2); }
 .crow .cn { font: 600 var(--fs-sm)/1.1 var(--fh); }
 .crow .cv { font: 600 10px/1 var(--fh); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .crow.ok .lamp { background: var(--ok); } .crow.ok .cv { color: var(--ok); }

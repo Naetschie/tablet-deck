@@ -221,10 +221,13 @@
   }
   function energy(box, v) {
     var top = el("div", "reactor");
-    var rx = el("div", "rx " + (v["pwr.plant"] ? "on" : ""));
+    // Strom gesamt (v_power_toggle): Lampe = Reaktor läuft
+    var rx = el("button", "rx " + (v["pwr.plant"] ? "on" : ""));
+    rx.type = "button";
+    rx.addEventListener("click", function () { fire("Strom gesamt", "v_power_toggle"); });
     rx.appendChild(el("i", "lamp"));
-    rx.appendChild(el("span", "n", "Reaktor"));
-    rx.appendChild(el("span", "s", v["pwr.plant"] ? "an" : "aus"));
+    rx.appendChild(el("span", "n", "Strom gesamt"));
+    rx.appendChild(el("span", "s", v["pwr.plant"] == null ? "–" : v["pwr.plant"] ? "an" : "aus"));
     top.appendChild(rx);
     top.appendChild(btn("tiny wide", "Energie gleich verteilen", "v_engineering_assignment_reset", "Gleich verteilen"));
     box.appendChild(top);
@@ -326,18 +329,18 @@
     // [Name, erfüllt (null = unbekannt), Anzeige, Aktion]
     function yes(x, t) { return x == null ? null : t(x); }
     function word(x, on, off) { return x == null ? "–" : x ? on : off; }
+    // Liste = nur Anzeige; geschaltet wird mit der Tastenreihe darunter (Türen: Gruppe Türen)
     var rows = [
-      ["Strom", yes(v["pwr.plant"], Boolean), word(v["pwr.plant"], "an", "aus"), "v_power_toggle"],
-      ["Triebwerke", yes(v["pwr.engines"], Boolean), word(v["pwr.engines"], "an", "aus"), "v_power_toggle_thrusters"],
-      ["Hochgefahren", yes(v["ship.spooled"], Boolean), word(v["ship.spooled"], "bereit", "fährt hoch"), null],
-      ["Türen zu", yes(v["ship.doors_open"], function (x) { return !x; }), word(v["ship.doors_open"], "offen", "zu"), "v_toggle_all_doors"],
-      ["Wasserstoff", yes(v["flight.h2"], function (x) { return x >= .2; }), F.pct(v["flight.h2"]), null],
-      ["Quantum-Treibstoff", yes(v["flight.qf"], function (x) { return x >= .2; }), F.pct(v["flight.qf"]), null]
+      ["Strom", yes(v["pwr.plant"], Boolean), word(v["pwr.plant"], "an", "aus")],
+      ["Triebwerke", yes(v["pwr.engines"], Boolean), word(v["pwr.engines"], "an", "aus")],
+      ["Hochgefahren", yes(v["ship.spooled"], Boolean), word(v["ship.spooled"], "bereit", "fährt hoch")],
+      ["Türen zu", yes(v["ship.doors_open"], function (x) { return !x; }), word(v["ship.doors_open"], "offen", "zu")],
+      ["Wasserstoff", yes(v["flight.h2"], function (x) { return x >= .2; }), F.pct(v["flight.h2"])],
+      ["Quantum-Treibstoff", yes(v["flight.qf"], function (x) { return x >= .2; }), F.pct(v["flight.qf"])]
     ];
     var list = el("div", "clist");
     rows.forEach(function (r) {
-      var it = el(r[3] ? "button" : "div", "crow " + (r[1] == null ? "" : r[1] ? "ok" : "no"));
-      if (r[3]) { it.type = "button"; it.addEventListener("click", function () { fire(r[0], r[3]); }); }
+      var it = el("div", "crow " + (r[1] == null ? "" : r[1] ? "ok" : "no"));
       it.appendChild(el("i", "lamp"));
       it.appendChild(el("span", "cn", r[0]));
       it.appendChild(el("span", "cv", r[2]));
@@ -351,7 +354,11 @@
     var f = el("span", "f"); f.appendChild(el("i", "lamp")); f.appendChild(el("span", "s", ready ? "alles bereit" : "fährt alles hoch"));
     fr.appendChild(f);
     fr.addEventListener("click", function () { fire("Flight Ready", "v_flightready"); });
-    box.appendChild(fr);
+    var krow = el("div", "krow");
+    krow.appendChild(key({ n: "Strom", a: "v_power_toggle", st: onOff("pwr.plant") }, v));
+    krow.appendChild(key({ n: "Triebwerke", a: "v_power_toggle_thrusters", st: onOff("pwr.engines") }, v));
+    krow.appendChild(fr);
+    box.appendChild(krow);
     var rk = key(MODE, v);
     rk.style.gridColumn = "";   // hier eine Spalte, nicht zwei
     box.appendChild(rk);
