@@ -72,3 +72,64 @@ Stand 2026-11-12: angewendet, 20 Belegungen eingetragen (Schilde `RCTRL+NUMPAD1�
 Alle 60 Panel-Tasten sind damit belegt.
 
 Rückgängig: Sicherung zurückkopieren (bei geschlossenem Spiel) oder die Einträge im Spiel löschen.
+
+## Live-Zustand aus dem Spiel (Telemetrie, ab SC 5.0)
+
+Star Citizen 5.0 hat eine offizielle lokale Schnittstelle (gRPC auf `127.0.0.1:2942`, nur dieser PC). Der Hub
+liest darüber den Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot, Auftrag) und schickt ihn ans
+SC-Panel. Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noch von RSI unterstützt.
+Die Daten bleiben auf dem PC und im Heimnetz zwischen PC und Tablet; nichts wird gespeichert oder geloggt.
+Fragen und Fehler: GitHub-Issues des Projekts.
+
+**Einrichten (einmal, im Spiel):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes**. Für
+Spielaktionen über die Schnittstelle (noch nicht im Panel genutzt) zusätzlich *Game Telemetry Actions: Yes*.
+Alternativ in `<Star-Citizen-Ordner>\LIVE\user.cfg`: `server.game.telemetry.enabled = 1`.
+
+**Passphrase:** Jeder Zugriff braucht sie. Der Hub liest sie selbst: zuerst `server.game.telemetry.passphrase` aus
+`user.cfg` (falls gesetzt), sonst `GameTelemetryPassphrase` aus `LIVE\user\client\*\Profiles\*\attributes.xml`
+(neuestes zuerst; so macht es auch CIGs StarDeck). Den Ordner findet er über die laufende `StarCitizen.exe`. Wird
+eine Passphrase abgelehnt, versucht er die nächste. Sie wird nie geloggt und nie ans Tablet geschickt. Nach
+„Regenerate“ im Spiel liest der Hub sie beim nächsten Versuch neu (spätestens nach 10 s).
+
+**Prüfen:** `python -m bridge.sctelemetry` zeigt Status und Werte (Spiel muss laufen),
+`python -m bridge.sctelemetry --actions` die Aktionen, die das Spiel annimmt.
+
+**Ablauf im Hub** (`bridge/sctelemetry/client.py`): Verbindung nur, solange Star Citizen läuft und eine Panel-Seite
+mit `{"t":"sc_sub"}` angemeldet ist. Das Spiel sendet etwa 20 Frames je Sekunde; der Hub verdichtet sie und schickt
+höchstens 5 Nachrichten je Sekunde, nur bei Änderung: `{"t":"sc","status":…,"v":{…},"ev":[…]}`.
+
+| status | Bedeutung |
+|---|---|
+| `off` | kein Star Citizen oder kein Panel angemeldet |
+| `wait` | Dienst nicht erreichbar (Spiel lädt, Telemetrie im Spiel aus) |
+| `nopass` | keine Passphrase gefunden (Telemetrie noch nie eingeschaltet?) |
+| `auth` | alle gefundenen Passphrasen abgelehnt |
+| `stale` | Verbindung steht, aber seit 3 s kein Frame |
+| `live` | Daten kommen |
+
+Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
+
+| Gruppe | Schlüssel |
+|---|---|
+| Spiel | `game.state` (front_end, loading, in_game), `game.menu` |
+| Schiff | `ship.name`, `ship.type`, `ship.health`, `ship.lights`, `ship.doors_open`, `ship.doors_locked`, `ship.mode` (navigation, scm, stealth), `ship.spooled` |
+| Energie | `pwr.plant`, `pwr.engines`, `pwr.weapons`, `pwr.shields`, `pwr.emitters`, `pwr.coolers`, `pwr.life`, `pwr.gravity`, `pwr.sensors` |
+| Schilde | `shield.level`, `shield.faces` (Liste: vorn, hinten, links, rechts; 1, 2 oder 4 Einträge) |
+| Warnlampen | `warn.pwr`, `warn.wpn`, `warn.thr`, `warn.shld`, `warn.cool`, `warn.qdrv`, `warn.radr`, `warn.prox`, `warn.hit`, `warn.misl` (nominal, off, minor_on, minor_flashing, major_on, major_flashing) |
+| Flugsysteme | `ifcs.coupled`, `ifcs.esp`, `ifcs.gsafe`, `ifcs.cruise`, `ifcs.limiter`, `ifcs.prox`, `ifcs.gravcomp`, `ifcs.stability`, `ifcs.core` (nur wenn umschaltbar) |
+| Flug | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
+| Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m) |
+| Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
+| Pilot | `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (Liste: System … Ort), `me.law`, `me.armistice` |
+| Umgebung | `env.temp`, `env.rad`, `env.air` |
+| Auftrag | `contract.title`, `contract.goal`, `contract.done`, `contract.total`, `contract.ends` (UTC ms) |
+
+`ev`: Ereignisse seit der letzten Nachricht (`spawn`, `dead`, `enter_seat`, `leave_seat`, `respawn`, `downed`).
+
+Nicht in der Telemetrie: die Energieverteilung (Waffen/Schilde/Antrieb-Pfeile) und Positionskoordinaten.
+
+**Neue Spielversion:** Die Protos (`bridge/sctelemetry/proto/`) sind Kopien aus dem offiziellen SDK
+(github.com/cig-oss/starcitizen-sdk, Stand SDK 5.0.4). Neue Fassung hineinkopieren und
+`python scripts/gen_sc_proto.py` ausführen (braucht `pip install grpcio-tools`). Lizenz: `proto/LICENSE`
+(Star Citizen Developer Terms): kostenlos, nicht kommerziell, nur für Star Citizen; Aktionen nur auf ausdrücklichen
+Tastendruck, nie automatisch aus der Telemetrie heraus.

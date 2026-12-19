@@ -8,6 +8,7 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | Icon-Formen nach [Lucide](https://lucide.dev) (teils aus Feather) | `web/lib/icons.svg` | ISC bzw. MIT (Feather) | `web/lib/LICENSE-lucide.txt` |
 | Schrift [Inter](https://github.com/rsms/inter) | `web/lib/fonts/inter-latin-var.woff2` | SIL Open Font License 1.1 | `web/lib/fonts/OFL-Inter.txt` |
 | Schrift [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | `web/lib/fonts/space-grotesk-latin-var.woff2` | SIL Open Font License 1.1 | `web/lib/fonts/OFL-SpaceGrotesk.txt` |
+| Star-Citizen-Telemetrie-Protos aus dem [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk) (unverändert) und daraus erzeugter Code (`api_pb2.py`, `types_pb2.py`) | `bridge/sctelemetry/` | Star Citizen Developer Terms and Licence (nur kostenlos, nicht kommerziell, nur für Star Citizen) | `bridge/sctelemetry/proto/LICENSE` |
 
 ## Bei der Installation geladen (nicht im Repo)
 | Bestandteil | Woher | Lizenz |
@@ -21,6 +22,8 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | pystray | pip | LGPL-3.0 |
 | cryptography | pip | Apache-2.0 oder BSD-3-Clause |
 | anthropic | pip | Apache-2.0 |
+| grpcio | pip | Apache-2.0 |
+| protobuf | pip | BSD-3-Clause |
 | HardwareMonitor (bringt LibreHardwareMonitorLib mit) | pip | BSD-3-Clause; LibreHardwareMonitor: MPL-2.0 |
 | PresentMon | GitHub-Release von Intel (`scripts/install-sensors.ps1`) | MIT |
 | Android platform-tools (adb) | Google (`install.ps1`) | Android SDK-Lizenz |

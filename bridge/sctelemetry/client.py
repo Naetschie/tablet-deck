@@ -1,0 +1,499 @@
+"""Star-Citizen-Telemetrie: Live-Zustand des Spiels für das SC-Panel (offizielle Schnittstelle ab SC 5.0).
+
+Das Spiel bietet einen gRPC-Dienst auf 127.0.0.1:2942 (unverschlüsselt, nur lokal), wenn im Spiel
+Options > Comms, FOIP, VR & Head Tracking > Game Telemetry = Yes gesetzt ist. Jeder Aufruf braucht die Metadaten
+"authorization: Bearer <Passphrase>". Die Passphrase liest der Hub selbst: zuerst aus user.cfg
+(server.game.telemetry.passphrase), sonst aus dem Spielprofil (user/client/*/Profiles/*/attributes.xml, Attribut
+GameTelemetryPassphrase - so macht es auch CIGs StarDeck). Sie wird nie geloggt und nie ans Tablet geschickt.
+
+Ablauf: Panel-Seiten melden sich über /ws mit {"t":"sc_sub"} an (und {"t":"sc_unsub"} ab). Nur solange Star Citizen
+läuft und jemand angemeldet ist, hält der Hub den Datenstrom offen. Er verdichtet jeden Frame (~20 pro Sekunde) mit
+reduce() zu einem flachen Zustand und schickt den Abonnenten höchstens alle PUSH_S Sekunden, und nur bei Änderung:
+    {"t": "sc", "status": "live", "v": {Schlüssel: Wert}, "ev": ["dead", ...]}
+status: off (kein SC / kein Abo), wait (Dienst nicht erreichbar: Spiel lädt, Telemetrie aus), nopass (keine
+Passphrase gefunden), auth (Passphrase abgelehnt), stale (Strom steht), live. Schlüssel: docs/star-citizen.md.
+
+Lizenz der Protos: Star Citizen Developer Terms (proto/LICENSE). Daten bleiben auf dem PC; Aktionen nur auf
+ausdrücklichen Tastendruck (trigger()), nie automatisch aus der Telemetrie heraus.
+"""
+import asyncio
+import glob
+import json
+import logging
+import os
+import re
+import time
+import xml.etree.ElementTree as ET
+
+log = logging.getLogger("sctelemetry")
+
+GAME_ID = "star-citizen"
+TARGET = "127.0.0.1:2942"
+SERVICE = "/sc.game.telemetry.v1.GameTelemetryService/"
+PASSPHRASE_ATTR = "GameTelemetryPassphrase"
+CFG_KEY = "server.game.telemetry.passphrase"
+PUSH_S = 0.2            # höchstens 5 Nachrichten je Sekunde ans Tablet
+STALE_S = 3.0           # so lange ohne Frame: "stale"
+RETRY_S = 3.0           # Dienst nicht erreichbar: erneut versuchen
+AUTH_RETRY_S = 10.0     # alle Passphrasen abgelehnt: Dateien neu lesen und erneut versuchen
+SEND_TIMEOUT_S = 2.0
+DEFAULT_ROOTS = [r"C:\Program Files\Roberts Space Industries\StarCitizen\LIVE",
+                 r"C:\Program Files\Roberts Space Industries\StarCitizen\PTU"]
+GRPC_OPTIONS = [("grpc.enable_http_proxy", 0)]   # nie über einen Proxy (http_proxy-Variable)
+_PRINTABLE = re.compile(r"[\x21-\x7e][\x20-\x7e]{0,126}[\x21-\x7e]|[\x21-\x7e]")
+
+
+# ---------------- Passphrase ----------------
+def _valid(p):
+    return isinstance(p, str) and len(p) <= 128 and bool(_PRINTABLE.fullmatch(p))
+
+
+def channel_root(exe):
+    """...\\StarCitizen\\LIVE\\Bin64\\StarCitizen.exe -> ...\\StarCitizen\\LIVE"""
+    return os.path.dirname(os.path.dirname(exe)) if exe else None
+
+
+def passphrase_in_xml(text):
+    """Wert des Attributs GameTelemetryPassphrase aus attributes.xml oder None (kaputtes XML zählt als fehlend)."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return None
+    for el in root.iter("Attr"):
+        if el.get("name") == PASSPHRASE_ATTR:
+            v = (el.get("value") or "").strip()
+            return v if _valid(v) else None
+    return None
+
+
+def passphrase_in_cfg(text):
+    """server.game.telemetry.passphrase aus user.cfg oder None. Letzte Zeile gilt; Kommentare (; --) zählen nicht."""
+    found = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith((";", "--", "#")):
+            continue
+        m = re.fullmatch(re.escape(CFG_KEY) + r"\s*=?\s*(.*)", line, re.IGNORECASE)
+        if m:
+            v = m.group(1).strip().strip('"')
+            found = v if _valid(v) else None
+    return found
+
+
+def _read(path, limit=2_000_000):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read(limit)
+    except OSError:
+        return None
+
+
+def profile_files(root):
+    """attributes.xml aller Profile unter root, neueste zuerst."""
+    files = glob.glob(os.path.join(root, "user", "client", "*", "Profiles", "*", "attributes.xml"))
+    def mtime(p):
+        try:
+            return os.path.getmtime(p)
+        except OSError:
+            return 0
+    return sorted(files, key=mtime, reverse=True)
+
+
+def passphrases(roots):
+    """Mögliche Passphrasen in Reihenfolge, ohne Doppelte: je Kanalordner erst user.cfg, dann die Profile."""
+    out = []
+    for root in roots:
+        if not root or not os.path.isdir(root):
+            continue
+        text = _read(os.path.join(root, "user.cfg"))
+        cands = [passphrase_in_cfg(text) if text else None]
+        for f in profile_files(root):
+            text = _read(f)
+            cands.append(passphrase_in_xml(text) if text else None)
+        for c in cands:
+            if c and c not in out:
+                out.append(c)
+    return out
+
+
+def running_exe():
+    """Voller Pfad der laufenden StarCitizen.exe oder None."""
+    from .. import library
+    for p in library.running_game_paths():
+        if os.path.basename(p).lower() == "starcitizen.exe":
+            return p
+    return None
+
+
+def find_roots():
+    root = channel_root(running_exe())
+    return [root] if root else list(DEFAULT_ROOTS)
+
+
+# ---------------- Frame -> Zustand ----------------
+def _enum(field_enum, value, prefix):
+    """Enum-Wert -> kurzer Text ("VEHICLE_MASTER_MODE_SCM" -> "scm"); UNSPECIFIED/unbekannt -> None."""
+    try:
+        name = field_enum.Name(value)
+    except ValueError:
+        return None
+    name = name[len(prefix):] if name.startswith(prefix) else name
+    return None if name == "UNSPECIFIED" else name.lower()
+
+
+def _r(v, nd=3):
+    v = float(v)
+    return round(v, nd) if v == v and abs(v) != float("inf") else None
+
+
+def _ratio(g):
+    """Gauge -> Anteil 0..1 (None ohne Maximum)."""
+    return _r(min(1.0, max(0.0, g.current / g.max))) if g.max > 0 else None
+
+
+def reduce(resp):
+    """TelemetryStreamResponse -> (Zustand {Schlüssel: Wert}, Ereignisse [Text]). Fehlende Teile fehlen im Zustand
+    (Panel zeigt dann nichts an). Nur JSON-Grundtypen."""
+    from . import types_pb2 as T
+    s = {}
+    if resp.HasField("game"):
+        g = resp.game
+        s["game.state"] = _enum(T.GameState, g.state, "GAME_STATE_")
+        s["game.menu"] = g.menu_open
+    if resp.HasField("vehicle") and resp.vehicle.HasField("state"):
+        v = resp.vehicle.state
+        s["ship.name"] = v.name or v.class_name
+        s["ship.type"] = _enum(T.VehicleType, v.type, "VEHICLE_TYPE_")
+        s["ship.lights"] = v.lights_enabled
+        if v.HasField("health"):
+            s["ship.health"] = _r(v.health)
+        if v.HasField("doors"):
+            s["ship.doors_open"] = v.doors.open_state == T.VehicleDoorState.DOOR_OPEN_STATE_OPENED
+            s["ship.doors_locked"] = v.doors.lock_state == T.VehicleDoorState.DOOR_LOCK_STATE_LOCKED
+        if v.HasField("master_mode"):
+            s["ship.mode"] = _enum(T.VehicleMasterMode, v.master_mode.mode, "VEHICLE_MASTER_MODE_")
+            s["ship.spooled"] = v.master_mode.spooled
+        if v.HasField("power"):
+            p = v.power
+            s.update({"pwr.plant": p.powerplants, "pwr.engines": p.engines, "pwr.weapons": p.weapons,
+                      "pwr.coolers": p.coolers, "pwr.life": p.life_support, "pwr.gravity": p.gravity_generators,
+                      "pwr.sensors": p.sensors, "pwr.shields": p.shield_generators, "pwr.emitters": p.shield_emitters})
+        if v.HasField("shields"):
+            s["shield.level"] = _r(v.shields.level)
+            s["shield.faces"] = [_r(f) for f in v.shields.faces]
+        if v.HasField("annunciators"):
+            a = v.annunciators
+            for k in ("pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"):
+                s["warn." + k] = _enum(T.VehicleAnnunciator.AnnunciatorState, getattr(a, k), "ANNUNCIATOR_STATE_")
+        if v.HasField("flight"):
+            f = v.flight
+            st, se, ins = f.state, f.settings, f.instruments
+            s["flight.landed"] = st.is_landed
+            for k in ("gear", "vtol", "transformation"):
+                if st.HasField(k):
+                    s["flight." + k] = _enum(T.VehicleComponentDeploymentState, getattr(st, k),
+                                             "VEHICLE_COMPONENT_DEPLOYMENT_STATE_")
+            # Schalter: nur wenn der Pilot sie umschalten kann (enabled); Wert = gerade wirksam (active)
+            for key, name in (("coupled", "ifcs_coupled"), ("esp", "ifcs_esp"), ("gsafe", "ifcs_g_safe"),
+                              ("cruise", "ifcs_cruise_mode"), ("limiter", "ifcs_speed_limiter"),
+                              ("prox", "ifcs_proximity_assist"), ("gravcomp", "ifcs_gravity_compensation"),
+                              ("stability", "ifcs_stability"), ("core", "ifcs_core")):
+                av = getattr(se, name)
+                if av.enabled:
+                    s["ifcs." + key] = av.active
+            s["flight.nightvision"] = se.flight_light_amplification
+            s["flight.speed"] = _r(ins.speed, 1)
+            s["flight.h2"] = _r(ins.hydrogen_fuel)
+            if ins.HasField("quantum_fuel"):
+                s["flight.qf"] = _r(ins.quantum_fuel)
+            if ins.HasField("altitude"):
+                s["flight.alt"] = _r(ins.altitude, 0)
+            if ins.radar_altitude < 1e30:      # 3.4e38 = kein Messwert
+                s["flight.ralt"] = _r(ins.radar_altitude, 0)
+            s["flight.vs"] = _r(ins.vertical_speed_indicator, 1)
+            s["flight.heading"] = _r(ins.heading, 0)
+            s["flight.boost"] = _r(ins.boost.reserves)
+            s["flight.boosting"] = ins.boost.engaged
+            if ins.HasField("g_meter"):
+                s["flight.g"] = _r(ins.g_meter.current, 1)
+        if v.HasField("quantum_travel"):
+            q = v.quantum_travel
+            s["qt.state"] = _enum(T.QuantumTravelState, q.state, "QUANTUM_TRAVEL_STATE_")
+            s["qt.spool"] = _r(q.spool_ratio)
+            s["qt.cal"] = _r(q.calibration_ratio)
+            if q.HasField("destination"):
+                s["qt.dest"] = q.destination.display_name or q.destination.id
+            if q.HasField("eta_seconds"):
+                s["qt.eta"] = _r(q.eta_seconds, 0)
+            if q.HasField("remaining_distance_m"):
+                s["qt.dist"] = _r(q.remaining_distance_m, 0)
+    if resp.HasField("weapons"):
+        w = resp.weapons
+        s["wpn.preset"] = w.preset_name
+        s["wpn.gimbals_locked"] = w.settings.gimbals_locked
+        s["wpn.ready"] = sum(1 for x in w.weapons if x.ready_to_fire)
+        s["wpn.count"] = len(w.weapons)
+        for c in w.countermeasures:
+            kind = _enum(T.Countermeasures.CountermeasureType, c.type, "COUNTERMEASURE_TYPE_")
+            if kind:
+                s["cm." + kind] = s.get("cm." + kind, 0) + c.amount
+    if resp.HasField("turret"):
+        s["turret.nightvision"] = resp.turret.light_amplification
+    if resp.HasField("actor"):
+        a = resp.actor
+        st, vi, env = a.state, a.vitals, a.environment
+        s["me.move"] = _enum(T.ActorLocomotionState, st.locomotion, "ACTOR_LOCOMOTION_STATE_")
+        s["me.role"] = _enum(T.ActorCrewRole, st.crew_role, "ACTOR_CREW_ROLE_")
+        if st.HasField("operator_mode"):
+            s["me.op"] = _enum(T.ActorOperatorMode, st.operator_mode, "ACTOR_OPERATOR_MODE_")
+        s["me.seat"] = st.seat_name
+        s["me.uec"] = int(st.uec_balance)
+        s["me.crime"] = int(st.crime_stat)
+        if st.HasField("location"):
+            loc = st.location
+            s["me.where"] = [n.display_name or n.id for n in loc.hierarchy]
+            s["me.armistice"] = loc.armistice_zone
+            if loc.HasField("jurisdiction"):
+                s["me.law"] = loc.jurisdiction.display_name or loc.jurisdiction.id
+        for k in ("health", "oxygen", "hunger", "thirst"):
+            if vi.HasField(k):
+                s["me." + k] = _ratio(getattr(vi, k))
+        if vi.HasField("body_temperature"):
+            s["me.temp"] = _r(vi.body_temperature.current, 1)
+        s["me.pulse"] = _r(vi.heart_rate, 0)
+        s["me.drugs"] = int(vi.intoxication_level)
+        s["env.temp"] = _r(env.external_temperature, 0)
+        s["env.rad"] = _r(env.ambient_radiation_rate, 2)
+        s["env.air"] = env.breathable_atmosphere
+    events = []
+    if resp.HasField("events"):
+        for e in resp.events.events:
+            n = _enum(T.GameEvent.GameEventType, e.type, "GAME_EVENT_TYPE_ACTOR_")
+            if n:
+                events.append(n)
+    return {k: v for k, v in s.items() if v is not None}, events
+
+
+def contract(details):
+    """ContractDetails -> Zustand (kommt nur einmal je Revision und bleibt dann stehen)."""
+    c = {"contract.title": details.title, "contract.done": int(details.objectives_completed),
+         "contract.total": int(details.objectives_total)}
+    if details.HasField("current_objective"):
+        c["contract.goal"] = details.current_objective.text
+    if details.HasField("ends_at_unix_ms"):
+        c["contract.ends"] = int(details.ends_at_unix_ms)
+    return c
+
+
+# ---------------- Verbindung ----------------
+class SCTelemetry:
+    """Hält den Datenstrom, solange Star Citizen läuft und ein Panel abonniert hat."""
+
+    def __init__(self, target=TARGET, roots=None, clock=time.monotonic, push=PUSH_S, retry=RETRY_S,
+                 auth_retry=AUTH_RETRY_S, stale=STALE_S):
+        self.target = target
+        self._roots = roots or find_roots          # () -> Kanalordner (Tests: feste Liste)
+        self.clock, self.push, self.retry, self.auth_retry, self.stale = clock, push, retry, auth_retry, stale
+        self.subs = {}                  # ws -> zuletzt gesendete Fassung (None = noch nichts)
+        self.game = None
+        self.state, self.events, self.ver = {}, [], 0
+        self.contract, self.contract_rev = {}, None
+        self.status, self.last_frame = "off", 0.0
+        self._wake = asyncio.Event()
+        self._logged = None
+
+    # ---- Abos und Spiel ----
+    def subscribe(self, ws):
+        self.subs[ws] = None
+        self._wake.set()
+
+    def unsubscribe(self, ws):
+        self.subs.pop(ws, None)
+        self._wake.set()
+
+    def set_game(self, gid):
+        self.game = gid
+        self._wake.set()
+
+    def wanted(self):
+        return self.game == GAME_ID and bool(self.subs)
+
+    # ---- Zustand ----
+    def _set_status(self, status, why=None):
+        if status != self.status:
+            self.status = status
+            self.ver += 1
+            if status == "off":
+                self.state, self.contract, self.contract_rev = {}, {}, None
+        if (status, why) != self._logged and status not in ("off",):
+            log.info("SC-Telemetrie: %s%s", status, f" ({why})" if why else "")
+        self._logged = (status, why)
+
+    def on_frame(self, resp):
+        state, events = reduce(resp)
+        if resp.HasField("actor") and resp.actor.state.HasField("tracked_contract"):
+            tc = resp.actor.state.tracked_contract
+            if tc.HasField("details"):
+                self.contract, self.contract_rev = contract(tc.details), tc.revision
+        elif resp.HasField("actor"):
+            self.contract, self.contract_rev = {}, None       # kein verfolgter Auftrag mehr
+        state.update(self.contract)
+        self.last_frame = self.clock()
+        if self.status != "live":
+            self._set_status("live")
+        if state != self.state or events:
+            self.state = state
+            self.events += events
+            self.ver += 1
+
+    def message(self):
+        msg = {"t": "sc", "status": self.status, "v": self.state}
+        if self.events:
+            msg["ev"] = list(self.events)
+        return json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
+
+    async def _send(self, ws, data):
+        try:
+            await asyncio.wait_for(ws.send(data), SEND_TIMEOUT_S)
+        except Exception:  # noqa: BLE001 - getrennt oder zu langsam: abmelden
+            self.subs.pop(ws, None)
+
+    async def publish(self):
+        """Neuen Stand an alle Abonnenten, die ihn noch nicht haben."""
+        if self.status == "live" and self.clock() - self.last_frame > self.stale:
+            self._set_status("stale", "keine Frames")
+        todo = [ws for ws, ver in self.subs.items() if ver != self.ver]
+        if not todo:
+            return
+        data = self.message()
+        for ws in todo:
+            self.subs[ws] = self.ver
+        self.events = []
+        await asyncio.gather(*(self._send(ws, data) for ws in todo))
+
+    # ---- gRPC ----
+    def _channel(self):
+        import grpc
+        return grpc.aio.insecure_channel(self.target, options=GRPC_OPTIONS)
+
+    @staticmethod
+    def _meta(passphrase):
+        return (("authorization", "Bearer " + passphrase),)
+
+    async def _stream(self, passphrase):
+        from . import api_pb2 as A
+        async with self._channel() as ch:
+            call = ch.unary_stream(SERVICE + "TelemetryStream",
+                                   request_serializer=A.TelemetryStreamRequest.SerializeToString,
+                                   response_deserializer=A.TelemetryStreamResponse.FromString)
+            async for resp in call(A.TelemetryStreamRequest(), metadata=self._meta(passphrase)):
+                self.on_frame(resp)
+
+    async def session(self):
+        """Ein Versuch mit allen bekannten Passphrasen. Gibt die Wartezeit bis zum nächsten Versuch zurück."""
+        import grpc
+        roots = await asyncio.get_running_loop().run_in_executor(None, self._roots)
+        cands = await asyncio.get_running_loop().run_in_executor(None, passphrases, roots)
+        if not cands:
+            self._set_status("nopass", "keine Passphrase in user.cfg oder Spielprofil")
+            return self.auth_retry
+        for i, pw in enumerate(cands):
+            try:
+                await self._stream(pw)
+                self._set_status("wait", "Strom beendet")
+                return self.retry
+            except grpc.aio.AioRpcError as e:
+                code = e.code()
+                if code == grpc.StatusCode.UNAUTHENTICATED:
+                    continue                 # nächste Quelle versuchen
+                if code == grpc.StatusCode.RESOURCE_EXHAUSTED:
+                    await asyncio.sleep(1.5)     # zu viele Fehlversuche: Spiel sperrt bis zu 1 s
+                    continue
+                self._set_status("wait", code.name)    # UNAVAILABLE: Spiel lädt oder Telemetrie aus
+                return self.retry
+        self._set_status("auth", f"{len(cands)} Passphrase(n) abgelehnt")
+        return self.auth_retry
+
+    async def trigger(self, action, hold_ms=None):
+        """Spielaktion auslösen (nur auf ausdrücklichen Tastendruck). -> Status-Text, z. B. "ok", "map_inactive"."""
+        import grpc
+        from . import api_pb2 as A
+        roots = await asyncio.get_running_loop().run_in_executor(None, self._roots)
+        cands = await asyncio.get_running_loop().run_in_executor(None, passphrases, roots)
+        req = A.TriggerGameActionRequest(action_name=action)
+        if hold_ms:
+            req.hold_ms = int(hold_ms)
+        async with self._channel() as ch:
+            call = ch.unary_unary(SERVICE + "TriggerGameAction", request_serializer=A.TriggerGameActionRequest.SerializeToString,
+                                  response_deserializer=A.TriggerGameActionResponse.FromString)
+            for pw in cands:
+                try:
+                    r = await call(req, metadata=self._meta(pw), timeout=2)
+                    return _enum(A.TriggerGameActionStatus, r.status, "TRIGGER_GAME_ACTION_STATUS_") or "unspecified"
+                except grpc.aio.AioRpcError as e:
+                    if e.code() != grpc.StatusCode.UNAUTHENTICATED:
+                        return e.code().name.lower()
+        return "unauthenticated" if cands else "nopass"
+
+    async def list_actions(self):
+        """Vom Spiel erlaubte Aktionen: [(name, Kategorie, haltbar)]."""
+        from . import api_pb2 as A
+        roots = await asyncio.get_running_loop().run_in_executor(None, self._roots)
+        cands = await asyncio.get_running_loop().run_in_executor(None, passphrases, roots)
+        if not cands:
+            return []
+        async with self._channel() as ch:
+            call = ch.unary_unary(SERVICE + "ListTriggerableActions",
+                                  request_serializer=A.ListTriggerableActionsRequest.SerializeToString,
+                                  response_deserializer=A.ListTriggerableActionsResponse.FromString)
+            r = await call(A.ListTriggerableActionsRequest(), metadata=self._meta(cands[0]), timeout=3)
+            return [(a.action_name, a.category, a.holdable) for a in r.actions]
+
+    # ---- Hintergrundaufgaben ----
+    async def run(self):
+        """Läuft mit dem Hub: Verbindung nur, solange wanted(); daneben die Verteilung an die Abonnenten."""
+        pub = asyncio.ensure_future(self._publisher())
+        try:
+            while True:
+                self._wake.clear()
+                if not self.wanted():
+                    self._set_status("off")
+                    await self.publish()
+                    await self._wake.wait()
+                    continue
+                task = asyncio.ensure_future(self.session())
+                while not task.done():
+                    waker = asyncio.ensure_future(self._wake.wait())
+                    await asyncio.wait({task, waker}, return_when=asyncio.FIRST_COMPLETED)
+                    waker.cancel()
+                    self._wake.clear()
+                    if not self.wanted() and not task.done():
+                        task.cancel()     # Spiel beendet oder letztes Panel weg: Strom schließen
+                try:
+                    wait = await task
+                except asyncio.CancelledError:
+                    if not task.cancelled():
+                        raise             # run() selbst wird beendet
+                    continue
+                except Exception as e:  # noqa: BLE001 - nie den Hub stören; Text kann keine Passphrase enthalten
+                    self._set_status("wait", e.__class__.__name__)
+                    wait = self.retry
+                try:
+                    await asyncio.wait_for(self._until_unwanted(), wait)
+                except asyncio.TimeoutError:
+                    pass
+        finally:
+            pub.cancel()
+
+    async def _until_unwanted(self):
+        while self.wanted():
+            self._wake.clear()
+            await self._wake.wait()
+
+    async def _publisher(self):
+        while True:
+            try:
+                await self.publish()
+            except Exception:  # noqa: BLE001
+                log.exception("SC-Telemetrie: Verteilen fehlgeschlagen")
+            await asyncio.sleep(self.push)

@@ -40,6 +40,7 @@ from .layout import button_for_press, needed_keys
 from .webhome import WebHome
 from .pcinput import PcInput
 from .stats import Stats
+from .sctelemetry.client import SCTelemetry
 from . import dashboard
 from . import themes
 from .tray import Tray
@@ -160,6 +161,7 @@ class Bridge:
         self.audio = Audio()
         self.stats = Stats(ROOT, cfg, self.profiles)   # PC-Werte für /stats/ (Sensor-Helfer bzw. psutil)
         self.stats.raw_filter = self.dashboards.raw_ids   # Rohwerte ans Tablet nur, wenn ein Dashboard sie nutzt
+        self.sc = SCTelemetry()        # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
         self._audio_pending = {}   # Schlüssel -> wartender Befehl (siehe run_audio)
@@ -1142,6 +1144,12 @@ class Bridge:
                 if t == "stats_unsub":
                     self.stats.unsubscribe(ws)
                     continue
+                if t == "sc_sub":
+                    self.sc.subscribe(ws)
+                    continue
+                if t == "sc_unsub":
+                    self.sc.unsubscribe(ws)
+                    continue
                 if self.pc.handle(pcst, msg):
                     continue
                 if t in ("web_open", "web_bookmark", "web_clear"):
@@ -1188,6 +1196,7 @@ class Bridge:
             log.info("Verbindung %s beendet: %s", peer, e.__class__.__name__)
         finally:
             self.stats.unsubscribe(ws)
+            self.sc.unsubscribe(ws)
             self.cancel_macros(owner=ws)
             self.drop_pulses(owner=ws)
             self.pc.drop_client(pcst)
@@ -1872,7 +1881,7 @@ async def main():
             log.info("Panel-Editor: über das Taskleisten-Symbol öffnen")
             tasks = [asyncio.create_task(bridge.watch_layout()), asyncio.create_task(bridge.watch_volume()),
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
-                     asyncio.create_task(bridge.stats.run()),
+                     asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
                      asyncio.create_task(watch_loop())]
             if cfg.get("web", True):
                 tasks.append(asyncio.create_task(proxy.serve(int(cfg.get("web_proxy_port", 8766)))))

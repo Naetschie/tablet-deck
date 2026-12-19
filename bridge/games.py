@@ -166,6 +166,7 @@ async def watch_games(bridge, cfg, interval=3):
                 log.info("Spiel: %s", info["name"] if info else "keins")
                 await bridge.broadcast({"t": "game", "game": info})
                 await bridge.ctl_send(bridge.maps_msg())   # Karten-Kachel: Karte des Spiels
+                bridge.sc.set_game(gid)                    # SC-Telemetrie nur, solange Star Citizen läuft
                 try:
                     bridge.stats.set_game(gid, procs)      # PresentMon-Ziel (läuft im Hintergrund)
                 except Exception as e:  # noqa: BLE001 - darf die Spielerkennung nicht stören

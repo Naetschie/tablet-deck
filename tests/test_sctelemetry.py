@@ -1,0 +1,245 @@
+"""Star-Citizen-Telemetrie: Passphrase finden, Frames verdichten, Verbindung gegen einen nachgebauten Dienst."""
+import asyncio
+import json
+import os
+import tempfile
+import unittest
+
+import grpc
+
+from bridge.sctelemetry import api_pb2 as A
+from bridge.sctelemetry import types_pb2 as T
+from bridge.sctelemetry import client as C
+
+SECRET = "pilot&vanguard"
+ATTR = '<Attributes Version="35">\n <Attr name="Other" value="x"/>\n <Attr name="GameTelemetryPassphrase" value="{}"/>\n</Attributes>\n'
+
+
+def make_root(tmp, cfg=None, profiles=()):
+    root = os.path.join(tmp, "LIVE")
+    os.makedirs(root, exist_ok=True)
+    if cfg is not None:
+        with open(os.path.join(root, "user.cfg"), "w", encoding="utf-8") as f:
+            f.write(cfg)
+    for i, (client, value) in enumerate(profiles):
+        d = os.path.join(root, "user", "client", client, "Profiles", "default")
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, "attributes.xml")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(ATTR.format(value))
+        os.utime(p, (1000 + i, 1000 + i))      # später angelegt = neuer
+    return root
+
+
+class PassphraseTest(unittest.TestCase):
+    def test_xml_unescaped(self):
+        self.assertEqual(C.passphrase_in_xml(ATTR.format("pilot&amp;vanguard")), SECRET)
+
+    def test_xml_missing_or_broken(self):
+        self.assertIsNone(C.passphrase_in_xml('<Attributes><Attr name="Other" value="x"/></Attributes>'))
+        self.assertIsNone(C.passphrase_in_xml("<Attributes><Attr"))
+        self.assertIsNone(C.passphrase_in_xml(ATTR.format("")))
+
+    def test_cfg(self):
+        self.assertEqual(C.passphrase_in_cfg("server.game.telemetry.enabled = 1\nserver.game.telemetry.passphrase = abc 1\n"),
+                         "abc 1")
+        self.assertIsNone(C.passphrase_in_cfg("; server.game.telemetry.passphrase = abc\n"))
+        self.assertIsNone(C.passphrase_in_cfg("server.game.telemetry.passphrase =\n"))
+        self.assertIsNone(C.passphrase_in_cfg("server.game.telemetry.passphrase = " + "x" * 129))
+
+    def test_channel_root(self):
+        self.assertEqual(C.channel_root(os.path.join("D:\\", "SC", "LIVE", "Bin64", "StarCitizen.exe")),
+                         os.path.join("D:\\", "SC", "LIVE"))
+
+    def test_order_cfg_then_newest_profile_without_duplicates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(tmp, cfg="server.game.telemetry.passphrase = fromcfg\n",
+                             profiles=[("0", "old"), ("1", "new"), ("2", "fromcfg")])
+            self.assertEqual(C.passphrases([root, os.path.join(tmp, "fehlt")]), ["fromcfg", "new", "old"])
+
+
+def frame():
+    r = A.TelemetryStreamResponse()
+    r.header.sequence = 7
+    r.game.state = T.GAME_STATE_IN_GAME
+    v = r.vehicle.state
+    v.name, v.type, v.lights_enabled, v.health = "Aurora", T.VEHICLE_TYPE_SPACESHIP, True, 0.87654
+    v.shields.level = 0.5
+    v.shields.faces.extend([1.0, 0.25, 0.5, 0.75])
+    v.power.shield_generators = True
+    v.master_mode.mode, v.master_mode.spooled = T.VEHICLE_MASTER_MODE_SCM, True
+    v.annunciators.misl = T.VehicleAnnunciator.ANNUNCIATOR_STATE_MAJOR_FLASHING
+    f = v.flight
+    f.state.gear = T.VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED
+    f.settings.ifcs_esp.enabled, f.settings.ifcs_esp.active = True, True
+    f.settings.ifcs_g_safe.enabled = True                       # umschaltbar, gerade aus
+    f.settings.ifcs_cruise_mode.active = True                   # nicht umschaltbar: fehlt
+    f.instruments.speed, f.instruments.hydrogen_fuel = 123.456, 0.5
+    f.instruments.radar_altitude = 3.4028235e38
+    v.quantum_travel.state = T.QUANTUM_TRAVEL_STATE_TRAVELING
+    v.quantum_travel.destination.display_name = "Hurston"
+    v.quantum_travel.eta_seconds = 41.7
+    w = r.weapons
+    w.settings.gimbals_locked = True
+    w.countermeasures.add(type=T.Countermeasures.COUNTERMEASURE_TYPE_DECOY, amount=8)
+    w.countermeasures.add(type=T.Countermeasures.COUNTERMEASURE_TYPE_DECOY, amount=4)
+    a = r.actor
+    a.state.locomotion, a.state.crime_stat = T.ACTOR_LOCOMOTION_STATE_SEATED, 2
+    a.state.operator_mode = T.ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION
+    a.state.location.hierarchy.add(display_name="Stanton")
+    a.state.location.hierarchy.add(id="hurston_rec", display_name="")
+    a.vitals.health.current, a.vitals.health.max = 50, 200
+    a.state.tracked_contract.revision = 3
+    a.state.tracked_contract.details.title = "Lieferung"
+    a.state.tracked_contract.details.objectives_total = 2
+    r.events.events.add(type=T.GameEvent.GAME_EVENT_TYPE_ACTOR_ENTER_SEAT)
+    return r
+
+
+class ReduceTest(unittest.TestCase):
+    def test_values(self):
+        s, ev = C.reduce(frame())
+        self.assertEqual(ev, ["enter_seat"])
+        expect = {"game.state": "in_game", "ship.name": "Aurora", "ship.type": "spaceship", "ship.lights": True,
+                  "ship.health": 0.877, "shield.level": 0.5, "shield.faces": [1.0, 0.25, 0.5, 0.75],
+                  "pwr.shields": True, "pwr.engines": False, "ship.mode": "scm", "warn.misl": "major_flashing",
+                  "warn.pwr": None, "flight.gear": "deployed", "ifcs.esp": True, "ifcs.gsafe": False,
+                  "flight.speed": 123.5, "qt.state": "traveling", "qt.dest": "Hurston", "qt.eta": 42.0,
+                  "wpn.gimbals_locked": True, "cm.decoy": 12, "me.move": "seated", "me.op": "quantum_navigation",
+                  "me.crime": 2, "me.where": ["Stanton", "hurston_rec"], "me.health": 0.25}
+        for k, v in expect.items():
+            self.assertEqual(s.get(k), v, k)
+        for k in ("ifcs.cruise", "flight.ralt", "flight.alt", "flight.vtol", "turret.nightvision"):
+            self.assertNotIn(k, s)
+        json.dumps(s)        # nur JSON-Grundtypen
+
+    def test_menu_only(self):
+        r = A.TelemetryStreamResponse()
+        r.game.state = T.GAME_STATE_FRONT_END
+        self.assertEqual(C.reduce(r), ({"game.state": "front_end", "game.menu": False}, []))
+
+
+class FakeGame:
+    """Nachgebauter Dienst: verlangt "Bearer <pw>", sendet die Frames und hält den Strom dann offen."""
+
+    def __init__(self, pw, frames):
+        self.pw, self.frames, self.calls, self.closed = pw, frames, [], asyncio.Event()
+
+    async def stream(self, req, ctx):
+        md = dict(ctx.invocation_metadata())
+        self.calls.append(md.get("authorization"))
+        if md.get("authorization") != "Bearer " + self.pw:
+            await ctx.abort(grpc.StatusCode.UNAUTHENTICATED, "wrong passphrase")
+        for f in self.frames:
+            yield f
+        try:
+            await asyncio.Event().wait()
+        finally:
+            self.closed.set()
+
+    async def trigger(self, req, ctx):
+        if dict(ctx.invocation_metadata()).get("authorization") != "Bearer " + self.pw:
+            await ctx.abort(grpc.StatusCode.UNAUTHENTICATED, "wrong passphrase")
+        ok = req.action_name == "v_lights" and not req.HasField("hold_ms")
+        return A.TriggerGameActionResponse(status=A.TRIGGER_GAME_ACTION_STATUS_OK if ok else
+                                           A.TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION)
+
+    async def start(self):
+        self.server = grpc.aio.server()
+        self.server.add_generic_rpc_handlers([grpc.method_handlers_generic_handler(
+            "sc.game.telemetry.v1.GameTelemetryService", {
+                "TelemetryStream": grpc.unary_stream_rpc_method_handler(
+                    self.stream, request_deserializer=A.TelemetryStreamRequest.FromString,
+                    response_serializer=A.TelemetryStreamResponse.SerializeToString),
+                "TriggerGameAction": grpc.unary_unary_rpc_method_handler(
+                    self.trigger, request_deserializer=A.TriggerGameActionRequest.FromString,
+                    response_serializer=A.TriggerGameActionResponse.SerializeToString)})])
+        port = self.server.add_insecure_port("127.0.0.1:0")
+        await self.server.start()
+        return f"127.0.0.1:{port}"
+
+    async def stop(self):
+        await self.server.stop(0)
+
+
+class Sink:
+    def __init__(self):
+        self.msgs, self.got = [], asyncio.Event()
+
+    async def send(self, data):
+        self.msgs.append(json.loads(data))
+        self.got.set()
+
+    async def wait_for(self, pred, timeout=5):
+        async def loop():
+            while not any(pred(m) for m in self.msgs):
+                self.got.clear()
+                await self.got.wait()
+        await asyncio.wait_for(loop(), timeout)
+        return [m for m in self.msgs if pred(m)][-1]
+
+
+class ConnectionTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = make_root(self.tmp.name, cfg="server.game.telemetry.passphrase = alt\n",
+                              profiles=[("0", SECRET.replace("&", "&amp;"))])
+        self.game = FakeGame(SECRET, [frame()])
+        target = await self.game.start()
+        self.tm = C.SCTelemetry(target=target, roots=lambda: [self.root], push=0.02, retry=0.05, auth_retry=0.05)
+        self.task = asyncio.ensure_future(self.tm.run())
+
+    async def asyncTearDown(self):
+        self.task.cancel()
+        try:
+            await self.task
+        except asyncio.CancelledError:
+            pass
+        await self.game.stop()
+        self.tmp.cleanup()
+
+    async def test_live_after_wrong_first_passphrase_and_off_when_game_ends(self):
+        sink = Sink()
+        self.tm.subscribe(sink)
+        self.tm.set_game("star-citizen")
+        m = await sink.wait_for(lambda m: m["status"] == "live" and m["v"])
+        self.assertEqual(m["v"]["ship.name"], "Aurora")
+        self.assertEqual(m["v"]["contract.title"], "Lieferung")
+        self.assertEqual(self.game.calls[:2], ["Bearer alt", "Bearer " + SECRET])
+        self.assertTrue(any("enter_seat" in x.get("ev", []) for x in sink.msgs))
+        self.assertNotIn(SECRET, json.dumps(sink.msgs))
+        self.tm.set_game(None)
+        await sink.wait_for(lambda m: m["status"] == "off")
+        await asyncio.wait_for(self.game.closed.wait(), 5)      # Strom geschlossen
+        self.assertEqual(sink.msgs[-1]["v"], {})
+
+    async def test_no_connection_without_subscriber(self):
+        self.tm.set_game("star-citizen")
+        await asyncio.sleep(0.2)
+        self.assertEqual(self.game.calls, [])
+
+    async def test_all_rejected_is_auth(self):
+        self.game.pw = "anders"
+        sink = Sink()
+        self.tm.subscribe(sink)
+        self.tm.set_game("star-citizen")
+        await sink.wait_for(lambda m: m["status"] == "auth")
+
+    async def test_unreachable_is_wait(self):
+        tm = C.SCTelemetry(target="127.0.0.1:1", roots=lambda: [self.root], push=0.02, retry=0.05)
+        task = asyncio.ensure_future(tm.run())
+        sink = Sink()
+        tm.subscribe(sink)
+        tm.set_game("star-citizen")
+        try:
+            await sink.wait_for(lambda m: m["status"] == "wait")
+        finally:
+            task.cancel()
+
+    async def test_trigger(self):
+        self.assertEqual(await self.tm.trigger("v_lights"), "ok")
+        self.assertEqual(await self.tm.trigger("v_gibtsnicht"), "unknown_action")
+
+
+if __name__ == "__main__":
+    unittest.main()

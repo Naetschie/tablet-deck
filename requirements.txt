@@ -7,3 +7,5 @@ cryptography>=42
 anthropic>=2.8
 psutil>=5.9
 nvidia-ml-py>=12
+grpcio>=1.70
+protobuf>=7.35.1
