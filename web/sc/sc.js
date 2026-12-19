@@ -53,8 +53,9 @@
           st: function (v) { return v["cm.decoy"] != null && v["cm.decoy"] < 10 ? ["hot", "fast leer"] : ["", "Decoy"]; } },
         { n: "Köder · Salve", a: "v_weapon_countermeasure_decoy_launch" },
         { n: "Störsender", a: "v_weapon_countermeasure_noise_launch", big: function (v) { return F.num(v["cm.noise"]); } } ] },
-      { g: "Flug & Sensoren", at: [5, 2, 3, 1], cols: 2, rows: 2, items: [
-        MODE, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" } ] }
+      { g: "Flug & Sensoren", at: [5, 2, 3, 1], cols: 3, rows: 2, items: [
+        { mode: true, c: 3 }, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" },
+        { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] }
     ],
     flug: [
       { g: "Startbereit", at: [1, 2, 1, 2], kind: "check" },
@@ -228,31 +229,18 @@
 
     var cols = el("div", "pcols");
     POWER.forEach(function (s) {
-      var c = el("div", "pcol" + (s.e || s.up ? "" : " ro"));
+      var c = el("div", "pcol"), on = v[s.p], ea = "v_engineering_assignment_" + s.e;
       c.appendChild(el("span", "pn", s.n));
-      var on = v[s.p];
-      if (s.e) {
-        c.appendChild(btn("tiny", s.n + " Maximum", "v_engineering_assignment_" + s.e + "_max", "Max"));
-        c.appendChild(btn("step", s.n + " mehr", "v_engineering_assignment_" + s.e + "_increase", icon("plus")));
-      } else if (s.up) {
-        c.appendChild(el("span", "gap"));
-        c.appendChild(btn("step", s.n + " mehr", s.up, icon("plus")));
-      } else c.appendChild(el("span", "gap2"));
-      var sw = el(s.t ? "button" : "div", "k sw " + (on ? "on" : on === false ? "" : "dis"));
-      if (s.t) { sw.type = "button"; sw.addEventListener("click", function () { fire(s.n + " Strom", s.t); }); }
+      c.appendChild(btn("tiny", s.n + " Maximum", ea + "_max", "Max"));
+      c.appendChild(btn("step", s.n + " mehr", ea + "_increase", icon("plus")));
+      var sw = el("button", "k sw " + (on ? "on" : on === false ? "" : "dis"));
+      sw.type = "button";
+      sw.addEventListener("click", function () { fire(s.n + " Strom", s.t); });
       sw.appendChild(el("i", "lamp"));
       sw.appendChild(el("span", "s", on == null ? "–" : on ? "an" : "aus"));
       c.appendChild(sw);
-      if (s.e) {
-        c.appendChild(btn("step", s.n + " weniger", "v_engineering_assignment_" + s.e + "_decrease", icon("minus")));
-        c.appendChild(btn("tiny", s.n + " Minimum", "v_engineering_assignment_" + s.e + "_min", "Min"));
-      } else if (s.down) {
-        c.appendChild(btn("step", s.n + " weniger", s.down, icon("minus")));
-        c.appendChild(el("span", "gap"));
-      } else {
-        c.appendChild(el("span", "gap2"));
-        c.appendChild(el("span", "ronote", "nur im MFD"));
-      }
+      c.appendChild(btn("step", s.n + " weniger", ea + "_decrease", icon("minus")));
+      c.appendChild(btn("tiny", s.n + " Minimum", ea + "_min", "Min"));
       cols.appendChild(c);
     });
     box.appendChild(cols);

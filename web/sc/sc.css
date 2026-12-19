@@ -178,9 +178,6 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 50px 
 .pcol { display: grid; grid-template-rows: auto 30px 1fr 1fr 1fr 30px; gap: 5px; min-height: 0; padding: 0 0 2px;
   border-top: 2px solid var(--line); padding-top: 8px; }
 .pcol .pn { font: 600 11px/1.1 var(--fh); letter-spacing: .06em; text-transform: uppercase; text-align: center; color: var(--tx); }
-.pcol.ro .pn { color: var(--dim); }
-.pcol .gap, .pcol .gap2 { display: block; }
-.pcol .ronote { align-self: center; text-align: center; color: var(--dim); font: 500 10px/1.2 var(--fb); }
 .k.tiny { --cut: 6px; align-items: center; justify-content: center; padding: 0 4px; }
 .k.tiny .n { font: 600 11px/1 var(--fh); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .k.tiny.wide .n { color: var(--tx); }
@@ -188,8 +185,6 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 50px 
 .k.sw { --cut: 6px; align-items: center; justify-content: center; gap: 8px; padding: 6px 4px; }
 .k.sw .lamp { width: 26px; height: 8px; }
 .k.sw.dis { opacity: .4; }
-div.k.sw { cursor: default; }
-.pcol.ro .k.sw::before { background: var(--s1); }
 .k.reset { min-height: 40px; justify-content: center; align-items: center; }
 .k.reset .n { font-size: var(--fs-sm); }
 
