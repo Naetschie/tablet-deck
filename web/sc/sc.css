@@ -196,6 +196,10 @@ div.k.sw { cursor: default; }
 /* Schildverteilung: Kreuz um das Diagramm */
 .shields .body { grid-template-columns: 1fr 1.15fr 1fr; grid-template-rows: auto 1fr 1.5fr 1fr;
   grid-template-areas: "t t t" ". f ." "l m r" ". b ."; }
+.shields .body.single { grid-template-columns: 1fr; grid-template-rows: auto 1fr; grid-template-areas: "t" "o"; }
+.shields .one { grid-area: o; display: grid; grid-template-rows: 1fr auto; gap: 8px; min-height: 0; justify-items: center; }
+.shields .one .shieldsvg { min-height: 0; max-width: 220px; }
+.shields .onenote { margin: 0; color: var(--dim); font: 500 var(--fs-xs)/1.3 var(--fb); text-align: center; }
 .shields .k.face { padding: 8px; }
 .shields .k.face .lamp { display: none; }
 .shields .k.face .big { white-space: nowrap; }

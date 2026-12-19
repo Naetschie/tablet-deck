@@ -26,6 +26,8 @@ rechts Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantu
   Tipps und Halten verloren), danach holt sie den neuesten Stand nach. Tasten werden nur neu gebaut, wenn sich ihre
   Darstellung ändert. Ohne Verbindung meldet ein Tipp „keine Verbindung zum PC“; nach jedem Neuverbinden lädt die
   Ansicht die Belegung neu.
+- Schiffe mit nur einer Schildfläche (`shield.faces` hat einen Wert, z. B. Cutlass Black) zeigen statt der
+  Schildverteilung einen Rundumschild ohne Seitentasten.
 - Energiestufen und Reaktorleistung meldet das Spiel nicht: Die Energieverteilung hat Tasten und Strom-Lampen,
   aber keine Balken.
 - Zurück zu den anderen SC-Panels: Schalter „Panels“ oben rechts.

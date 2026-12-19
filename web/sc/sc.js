@@ -261,6 +261,21 @@
   // Schildverteilung: Seiten mit echtem Füllstand aus der Telemetrie, Mitte = Diagramm + Zurücksetzen.
   function shields(box, v) {
     var f = v["shield.faces"] || [], n = f.length, off = !v["pwr.shields"];
+    function total() {
+      var tot = el("div", "tot");
+      tot.appendChild(el("span", "lbl", "Gesamt"));
+      tot.appendChild(el("b", null, off ? "aus" : F.pct(v["shield.level"])));
+      return tot;
+    }
+    if (n === 1) {   // Rundumschild (z. B. Cutlass Black, am Spiel gesehen): nichts zu verteilen
+      box.classList.add("single");
+      box.appendChild(total());
+      var one = el("div", "one");
+      one.appendChild(U.shield(f, { off: off, shipScale: .9 }));
+      one.appendChild(el("p", "onenote", "Rundumschild · dieses Schiff hat keine Schildseiten zum Verteilen"));
+      box.appendChild(one);
+      return;
+    }
     var IDX = n === 4 ? { forward: 0, back: 1, left: 2, right: 3 } : n === 2 ? { forward: 0, back: 1 } : {};
     function side(id, label, area) {
       var x = IDX[id] != null ? f[IDX[id]] : null;
@@ -287,10 +302,7 @@
     box.appendChild(mid);
     box.appendChild(side("right", "Rechts", "r"));
     box.appendChild(side("back", "Hinten", "b"));
-    var tot = el("div", "tot");
-    tot.appendChild(el("span", "lbl", "Gesamt"));
-    tot.appendChild(el("b", null, off ? "aus" : F.pct(v["shield.level"])));
-    box.appendChild(tot);
+    box.appendChild(total());
   }
 
   // Körper & Umgebung (zu Fuß): nur Ablesewerte, alle aus der Telemetrie (docs/star-citizen.md)

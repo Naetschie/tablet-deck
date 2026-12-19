@@ -139,6 +139,7 @@
     v_master_mode_set_nav: function () { state["ship.mode"] = "navigation"; },
     v_master_mode_set_scm: function () { state["ship.mode"] = "scm"; },
     v_weapon_gimbals_state_toggle: function () { state["wpn.gimbals_locked"] = !state["wpn.gimbals_locked"]; },
+    v_weapon_pip_toggle_lead_lag: function () { state["wpn.lag_pips"] = !state["wpn.lag_pips"]; },
     v_ifcs_toggle_gforce_safety: function () { state["ifcs.gsafe"] = !state["ifcs.gsafe"]; },
     v_ifcs_vector_decoupling_toggle: function () { state["ifcs.coupled"] = !state["ifcs.coupled"]; },
     v_light_amplification_toggle: function () { state["flight.nightvision"] = !state["flight.nightvision"]; },
