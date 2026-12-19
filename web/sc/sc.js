@@ -105,10 +105,12 @@
     ]
   };
 
+  // Symbole direkt als Pfad (wie in /lib/icons.svg): ein <use> auf die externe Datei flackert in der
+  // Tablet-WebView bei jedem Neuaufbau
+  var ICONS = { plus: "M5 12h14M12 5v14", minus: "M5 12h14" };
   function icon(id) {
     var s = U.svg("svg", { "class": "ic", viewBox: "0 0 24 24", "aria-hidden": "true" });
-    var u = U.svg("use", { href: "/lib/icons.svg#" + id });
-    s.appendChild(u);
+    s.appendChild(U.svg("path", { d: ICONS[id] }));
     return s;
   }
   // Tasten: Aktion -> Tasten-id im Panel live.json; unbelegte meldet der Hub in "unmapped"
@@ -397,8 +399,16 @@
     buildKeys(box, ctx, v);
     var sig = ctx + "|" + box.innerHTML;
     if (sig === keysSig) return;
+    var fresh = Array.prototype.slice.call(box.childNodes), old = real.childNodes;
+    if (keysSig.split("|")[0] !== ctx || old.length !== fresh.length) {
+      real.replaceChildren.apply(real, fresh);   // andere Seite: alles neu
+    } else {
+      // gleiche Seite: nur Gruppen tauschen, die sich geändert haben (der Rest bleibt stehen, nichts blinkt)
+      for (var i = fresh.length - 1; i >= 0; i--) {
+        if (old[i].outerHTML !== fresh[i].outerHTML) real.replaceChild(fresh[i], old[i]);
+      }
+    }
     keysSig = sig;
-    real.replaceChildren.apply(real, Array.prototype.slice.call(box.childNodes));
   }
   function buildKeys(box, ctx, v) {
     (PAGES[ctx] || []).forEach(function (g) {
