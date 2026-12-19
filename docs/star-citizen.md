@@ -78,18 +78,23 @@ Rückgängig: Sicherung zurückkopieren (bei geschlossenem Spiel) oder die Eintr
 Star Citizen 5.0 hat eine offizielle lokale Schnittstelle (gRPC auf `127.0.0.1:2942`, nur dieser PC). Der Hub
 liest darüber den Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot, Auftrag) und schickt ihn ans
 SC-Panel. Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noch von RSI unterstützt.
-Die Daten bleiben auf dem PC und im Heimnetz zwischen PC und Tablet; nichts wird gespeichert oder geloggt.
-Fragen und Fehler: GitHub-Issues des Projekts.
+**Daten:** Zweck ist allein die Anzeige im Panel. Empfänger ist nur dein Tablet (per USB oder verschlüsselt im
+WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden weg; nichts wird gespeichert,
+nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.
+Fragen, Fehler und Datenschutz: GitHub-Issues des Projekts.
 
 **Einrichten (einmal, im Spiel):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes**. Für
-Spielaktionen über die Schnittstelle (noch nicht im Panel genutzt) zusätzlich *Game Telemetry Actions: Yes*.
+Spielaktionen über die Schnittstelle (noch nicht im Panel genutzt) zusätzlich *Game Telemetry Actions: Yes*;
+*Game Telemetry Debug Info: Yes* liefert die `dbg.*`-Werte (FPS, Ping, Shard).
 Alternativ in `<Star-Citizen-Ordner>\LIVE\user.cfg`: `server.game.telemetry.enabled = 1`.
 
 **Passphrase:** Jeder Zugriff braucht sie. Der Hub liest sie selbst: zuerst `server.game.telemetry.passphrase` aus
 `user.cfg` (falls gesetzt), sonst `GameTelemetryPassphrase` aus `LIVE\user\client\*\Profiles\*\attributes.xml`
 (neuestes zuerst; so macht es auch CIGs StarDeck). Den Ordner findet er über die laufende `StarCitizen.exe`. Wird
-eine Passphrase abgelehnt, versucht er die nächste. Sie wird nie geloggt und nie ans Tablet geschickt. Nach
-„Regenerate“ im Spiel liest der Hub sie beim nächsten Versuch neu (spätestens nach 10 s).
+eine Passphrase abgelehnt, versucht er die nächste (höchstens 3 unbekannte je Runde) und versucht eine abgelehnte
+erst nach einem Neustart des Spiels wieder - das Spiel sperrt nach mehreren Fehlversuchen kurz. Die zuletzt
+angenommene kommt immer zuerst. Sie wird nie geloggt und nie ans Tablet geschickt. Nach „Regenerate“ im Spiel liest
+der Hub die neue beim nächsten Versuch (spätestens nach 10 s), sobald das Spiel sie gespeichert hat.
 
 **Prüfen:** `python -m bridge.sctelemetry` zeigt Status und Werte (Spiel muss laufen),
 `python -m bridge.sctelemetry --actions` die Aktionen, die das Spiel annimmt.
@@ -104,14 +109,16 @@ höchstens 5 Nachrichten je Sekunde, nur bei Änderung: `{"t":"sc","status":…,
 | `wait` | Dienst nicht erreichbar (Spiel lädt, Telemetrie im Spiel aus) |
 | `nopass` | keine Passphrase gefunden (Telemetrie noch nie eingeschaltet?) |
 | `auth` | alle gefundenen Passphrasen abgelehnt |
-| `stale` | Verbindung steht, aber seit 3 s kein Frame |
+| `nodep` | `grpcio`/`protobuf` fehlen (`pip install -r requirements.txt`), neuer Versuch alle 5 min |
+| `stale` | Verbindung steht, aber seit 3 s kein Frame (nach 10 s baut der Hub sie neu auf) |
 | `live` | Daten kommen |
 
 Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 
 | Gruppe | Schlüssel |
 |---|---|
-| Spiel | `game.state` (front_end, loading, in_game), `game.menu` |
+| Spiel | `game.state` (front_end, loading, in_game), `game.menu`, `game.mode` (SC_Default = Universum; Arena Commander z. B. EA_FreeFlight, EA_Duel) |
+| Debug | nur mit *Game Telemetry Debug Info*: `dbg.fps`, `dbg.frame_ms`, `dbg.gpu_ms`, `dbg.vram_mb`, `dbg.vram_budget_mb`, `dbg.ping`, `dbg.loss`, `dbg.server_fps`, `dbg.shard` |
 | Schiff | `ship.name`, `ship.type`, `ship.health`, `ship.lights`, `ship.doors_open`, `ship.doors_locked`, `ship.mode` (navigation, scm, stealth), `ship.spooled` |
 | Energie | `pwr.plant`, `pwr.engines`, `pwr.weapons`, `pwr.shields`, `pwr.emitters`, `pwr.coolers`, `pwr.life`, `pwr.gravity`, `pwr.sensors` |
 | Schilde | `shield.level`, `shield.faces` (Liste: vorn, hinten, links, rechts; 1, 2 oder 4 Einträge) |
@@ -127,6 +134,13 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 `ev`: Ereignisse seit der letzten Nachricht (`spawn`, `dead`, `enter_seat`, `leave_seat`, `respawn`, `downed`).
 
 Nicht in der Telemetrie: die Energieverteilung (Waffen/Schilde/Antrieb-Pfeile) und Positionskoordinaten.
+
+Geprüft am Spiel (5.0.205, Arena Commander, Constellation Mk V): 83 Werte, Verbindung mit Passphrase aus dem Profil.
+Auffällig: `me.temp` war dort 0 (Körpertemperatur im Arena Commander offenbar nicht gefüllt).
+
+Bewusst nicht geändert (Review 12860c3): Ganzzahlig gerundete Werte bleiben Fließkommazahlen (`1234.0`) - für
+JSON und die Anzeige gleich. Ein NaN aus dem Spiel wird in `shield.faces` zu `null` statt die Liste zu kürzen,
+damit die Reihenfolge vorn/hinten/links/rechts stimmt.
 
 **Neue Spielversion:** Die Protos (`bridge/sctelemetry/proto/`) sind Kopien aus dem offiziellen SDK
 (github.com/cig-oss/starcitizen-sdk, Stand SDK 5.0.4). Neue Fassung hineinkopieren und

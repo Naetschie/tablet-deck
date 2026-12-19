@@ -17,14 +17,14 @@ class _Print:
     """Stellt sich als Abonnent an und gibt jede Nachricht gekürzt aus (höchstens eine je Sekunde)."""
 
     def __init__(self):
-        self.last = 0.0
+        self.last, self.status = 0.0, None
 
     async def send(self, data):
         loop = asyncio.get_running_loop()
-        if loop.time() - self.last < 1.0:
-            return
-        self.last = loop.time()
         m = json.loads(data)
+        if loop.time() - self.last < 1.0 and m["status"] == self.status:   # Statuswechsel immer zeigen
+            return
+        self.last, self.status = loop.time(), m["status"]
         print(f"[{m['status']}] {len(m['v'])} Werte", json.dumps(m["v"], ensure_ascii=False)[:600],
               "Ereignisse: " + ",".join(m["ev"]) if m.get("ev") else "")
 

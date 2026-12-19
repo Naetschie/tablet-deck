@@ -5,11 +5,15 @@ import os
 import tempfile
 import unittest
 
-import grpc
-
-from bridge.sctelemetry import api_pb2 as A
-from bridge.sctelemetry import types_pb2 as T
+try:
+    import grpc
+    from bridge.sctelemetry import api_pb2 as A
+    from bridge.sctelemetry import types_pb2 as T
+except ImportError:          # alte Installation ohne grpcio/protobuf: überspringen statt Fehler
+    grpc = None
 from bridge.sctelemetry import client as C
+
+need_grpc = unittest.skipUnless(grpc, "grpcio/protobuf fehlen (pip install -r requirements.txt)")
 
 SECRET = "pilot&vanguard"
 ATTR = '<Attributes Version="35">\n <Attr name="Other" value="x"/>\n <Attr name="GameTelemetryPassphrase" value="{}"/>\n</Attributes>\n'
@@ -31,7 +35,7 @@ def make_root(tmp, cfg=None, profiles=()):
     return root
 
 
-class PassphraseTest(unittest.TestCase):
+class PassphraseTest(unittest.TestCase):    # braucht kein grpc
     def test_xml_unescaped(self):
         self.assertEqual(C.passphrase_in_xml(ATTR.format("pilot&amp;vanguard")), SECRET)
 
@@ -46,6 +50,8 @@ class PassphraseTest(unittest.TestCase):
         self.assertIsNone(C.passphrase_in_cfg("; server.game.telemetry.passphrase = abc\n"))
         self.assertIsNone(C.passphrase_in_cfg("server.game.telemetry.passphrase =\n"))
         self.assertIsNone(C.passphrase_in_cfg("server.game.telemetry.passphrase = " + "x" * 129))
+        self.assertIsNone(C.passphrase_in_cfg("server.game.telemetry.passphrase2 = x\n"))
+        self.assertEqual(C.passphrase_in_cfg("server.game.telemetry.passphrase abc\n"), "abc")
 
     def test_channel_root(self):
         self.assertEqual(C.channel_root(os.path.join("D:\\", "SC", "LIVE", "Bin64", "StarCitizen.exe")),
@@ -96,6 +102,7 @@ def frame():
     return r
 
 
+@need_grpc
 class ReduceTest(unittest.TestCase):
     def test_values(self):
         s, ev = C.reduce(frame())
@@ -117,6 +124,18 @@ class ReduceTest(unittest.TestCase):
         r = A.TelemetryStreamResponse()
         r.game.state = T.GAME_STATE_FRONT_END
         self.assertEqual(C.reduce(r), ({"game.state": "front_end", "game.menu": False}, []))
+
+    def test_mode_and_debug(self):
+        r = A.TelemetryStreamResponse()
+        r.game.game_mode = "EA_Duel"
+        r.game.debug.fps = 59.6
+        r.game.debug.network.ping_ms = 31.2
+        r.game.debug.shard_name = "EU 042"
+        r.vehicle.state.flight.instruments.heading = 359.7
+        s, _ = C.reduce(r)
+        self.assertEqual((s["game.mode"], s["dbg.fps"], s["dbg.ping"], s["dbg.shard"], s["flight.heading"]),
+                         ("EA_Duel", 60.0, 31.0, "EU 042", 0.0))
+        self.assertNotIn("dbg.server_fps", s)
 
 
 class FakeGame:
@@ -179,6 +198,7 @@ class Sink:
         return [m for m in self.msgs if pred(m)][-1]
 
 
+@need_grpc
 class ConnectionTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -224,6 +244,55 @@ class ConnectionTest(unittest.IsolatedAsyncioTestCase):
         self.tm.subscribe(sink)
         self.tm.set_game("star-citizen")
         await sink.wait_for(lambda m: m["status"] == "auth")
+
+    async def test_rejected_passphrases_are_not_retried(self):
+        self.game.pw = "anders"
+        sink = Sink()
+        self.tm.subscribe(sink)
+        self.tm.set_game("star-citizen")
+        await sink.wait_for(lambda m: m["status"] == "auth")
+        await asyncio.sleep(0.3)          # mehrere weitere Runden (auth_retry 0.05 s)
+        self.assertEqual(len(self.game.calls), 2)     # jede Passphrase genau einmal
+        self.game.pw = "neu123"
+        self.game.calls.clear()
+        with open(os.path.join(self.root, "user.cfg"), "w", encoding="utf-8") as f:
+            f.write("server.game.telemetry.passphrase = neu123\n")    # neue Passphrase im Spiel
+        await sink.wait_for(lambda m: m["status"] == "live")
+        self.assertEqual(self.game.calls, ["Bearer neu123"])
+
+    async def test_rejected_are_retried_after_game_restart(self):
+        self.game.pw = "anders"
+        sink = Sink()
+        self.tm.subscribe(sink)
+        self.tm.set_game("star-citizen")
+        await sink.wait_for(lambda m: m["status"] == "auth")
+        self.tm.set_game(None)
+        await sink.wait_for(lambda m: m["status"] == "off")
+        self.game.pw = SECRET
+        self.tm.set_game("star-citizen")
+        await sink.wait_for(lambda m: m["status"] == "live")
+
+    async def test_good_passphrase_first_on_reconnect(self):
+        sink = Sink()
+        self.tm.subscribe(sink)
+        self.tm.set_game("star-citizen")
+        await sink.wait_for(lambda m: m["status"] == "live")
+        self.tm.set_game(None)
+        await asyncio.wait_for(self.game.closed.wait(), 5)
+        self.game.closed.clear()
+        self.game.calls.clear()
+        sink.msgs.clear()
+        self.tm.set_game("star-citizen")
+        await sink.wait_for(lambda m: m["status"] == "live" and m["v"])
+        self.assertEqual(self.game.calls, ["Bearer " + SECRET])   # die abgelehnte "alt" nicht nochmal
+
+    async def test_cancel_closes_stream(self):
+        sink = Sink()
+        self.tm.subscribe(sink)
+        self.tm.set_game("star-citizen")
+        await sink.wait_for(lambda m: m["status"] == "live")
+        self.task.cancel()
+        await asyncio.wait_for(self.game.closed.wait(), 5)
 
     async def test_unreachable_is_wait(self):
         tm = C.SCTelemetry(target="127.0.0.1:1", roots=lambda: [self.root], push=0.02, retry=0.05)

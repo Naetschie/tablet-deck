@@ -71,7 +71,9 @@ Namen der installierten Spiele an mapgenie.io (eine Anfrage je Spiel und Monat).
 Tastenkombination (z. B. `"LALT+F"`), `mode: "hold-confirm"` löst erst nach `holdMs` Halten aus. Tasten
 ohne Belegung sind gestrichelt. Ein altes `layout.json` (frühe Versionen) wird beim ersten Start als
 `profiles/star-citizen/main.json` übernommen; sonst ist für Star Citizen das mitgelieferte Panel **Cockpit**
-der Standard (siehe `docs/star-citizen.md`).
+der Standard (siehe `docs/star-citizen.md`). Ab Star Citizen 5.0 liest der Hub über die offizielle
+Telemetrie-Schnittstelle den Live-Zustand des Spiels (im Spiel einschalten; Datenumgang und Einrichtung ebenda).
+Tablet Deck ist unabhängig und weder von Cloud Imperium Games noch von RSI unterstützt.
 
 `panels/<spiel>/<name>.json`: **mitgelieferte** Panels (im Git und im Zip, schreibgeschützt). Sie erscheinen
 im Editor und am Tablet mit Schloss neben den eigenen (`profiles/`), nichts wird verdeckt; intern heißen sie

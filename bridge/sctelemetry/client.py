@@ -35,7 +35,10 @@ CFG_KEY = "server.game.telemetry.passphrase"
 PUSH_S = 0.2            # höchstens 5 Nachrichten je Sekunde ans Tablet
 STALE_S = 3.0           # so lange ohne Frame: "stale"
 RETRY_S = 3.0           # Dienst nicht erreichbar: erneut versuchen
-AUTH_RETRY_S = 10.0     # alle Passphrasen abgelehnt: Dateien neu lesen und erneut versuchen
+AUTH_RETRY_S = 10.0     # keine neue Passphrase: so oft die Dateien neu lesen
+NODEP_RETRY_S = 300.0   # grpcio/protobuf fehlen: selten neu versuchen
+HANG_S = 10.0           # Strom offen, aber so lange kein Frame: neu verbinden
+MAX_TRIES = 3           # höchstens so viele unbekannte Passphrasen je Runde (Spiel sperrt nach Fehlversuchen)
 SEND_TIMEOUT_S = 2.0
 DEFAULT_ROOTS = [r"C:\Program Files\Roberts Space Industries\StarCitizen\LIVE",
                  r"C:\Program Files\Roberts Space Industries\StarCitizen\PTU"]
@@ -73,7 +76,7 @@ def passphrase_in_cfg(text):
         line = line.strip()
         if line.startswith((";", "--", "#")):
             continue
-        m = re.fullmatch(re.escape(CFG_KEY) + r"\s*=?\s*(.*)", line, re.IGNORECASE)
+        m = re.fullmatch(re.escape(CFG_KEY) + r"(?:\s*=\s*|\s+)(.*)", line, re.IGNORECASE)
         if m:
             v = m.group(1).strip().strip('"')
             found = v if _valid(v) else None
@@ -160,6 +163,23 @@ def reduce(resp):
         g = resp.game
         s["game.state"] = _enum(T.GameState, g.state, "GAME_STATE_")
         s["game.menu"] = g.menu_open
+        if g.game_mode:
+            s["game.mode"] = g.game_mode     # z. B. SC_Default (Universum), EA_Duel (Arena Commander)
+        if g.HasField("debug"):          # nur mit "Game Telemetry Debug Info", etwa einmal je Sekunde neu
+            d = g.debug
+            s["dbg.fps"] = _r(d.fps, 0)
+            s["dbg.frame_ms"] = _r(d.frame_time_ms, 1)
+            if d.HasField("gpu_ms"):
+                s["dbg.gpu_ms"] = _r(d.gpu_ms, 1)
+            if d.HasField("vram"):
+                s["dbg.vram_mb"], s["dbg.vram_budget_mb"] = int(d.vram.used_mb), int(d.vram.budget_mb)
+            if d.HasField("network"):
+                s["dbg.ping"] = _r(d.network.ping_ms, 0)
+                s["dbg.loss"] = _r(d.network.packet_loss_percent, 1)
+            if d.HasField("server"):
+                s["dbg.server_fps"] = _r(d.server.fps, 0)
+            if d.HasField("shard_name") or d.HasField("shard_id"):
+                s["dbg.shard"] = d.shard_name if d.HasField("shard_name") else d.shard_id
     if resp.HasField("vehicle") and resp.vehicle.HasField("state"):
         v = resp.vehicle.state
         s["ship.name"] = v.name or v.class_name
@@ -211,7 +231,7 @@ def reduce(resp):
             if ins.radar_altitude < 1e30:      # 3.4e38 = kein Messwert
                 s["flight.ralt"] = _r(ins.radar_altitude, 0)
             s["flight.vs"] = _r(ins.vertical_speed_indicator, 1)
-            s["flight.heading"] = _r(ins.heading, 0)
+            s["flight.heading"] = _r(ins.heading, 0) % 360
             s["flight.boost"] = _r(ins.boost.reserves)
             s["flight.boosting"] = ins.boost.engaged
             if ins.HasField("g_meter"):
@@ -301,6 +321,8 @@ class SCTelemetry:
         self.status, self.last_frame = "off", 0.0
         self._wake = asyncio.Event()
         self._logged = None
+        self._good = None               # zuletzt angenommene Passphrase (nur im Speicher)
+        self._rejected = set()          # abgelehnte: nie erneut versuchen (neue Passphrase = neuer Wert)
 
     # ---- Abos und Spiel ----
     def subscribe(self, ws):
@@ -312,6 +334,8 @@ class SCTelemetry:
         self._wake.set()
 
     def set_game(self, gid):
+        if gid != GAME_ID:
+            self._rejected.clear()      # Spiel beendet: beim nächsten Start alle Quellen wieder versuchen
         self.game = gid
         self._wake.set()
 
@@ -357,6 +381,7 @@ class SCTelemetry:
             await asyncio.wait_for(ws.send(data), SEND_TIMEOUT_S)
         except Exception:  # noqa: BLE001 - getrennt oder zu langsam: abmelden
             self.subs.pop(ws, None)
+            self._wake.set()            # letztes Abo weg: Strom schließen
 
     async def publish(self):
         """Neuen Stand an alle Abonnenten, die ihn noch nicht haben."""
@@ -387,30 +412,53 @@ class SCTelemetry:
                                    request_serializer=A.TelemetryStreamRequest.SerializeToString,
                                    response_deserializer=A.TelemetryStreamResponse.FromString)
             async for resp in call(A.TelemetryStreamRequest(), metadata=self._meta(passphrase)):
+                self._good = passphrase
                 self.on_frame(resp)
 
+    def _candidates(self, found):
+        """Reihenfolge: zuletzt angenommene zuerst, dann neue; abgelehnte nie wieder (begrenzt Fehlversuche)."""
+        fresh = [p for p in found if p not in self._rejected and p != self._good]
+        return ([self._good] if self._good in found else []) + fresh[:MAX_TRIES]
+
     async def session(self):
-        """Ein Versuch mit allen bekannten Passphrasen. Gibt die Wartezeit bis zum nächsten Versuch zurück."""
-        import grpc
-        roots = await asyncio.get_running_loop().run_in_executor(None, self._roots)
-        cands = await asyncio.get_running_loop().run_in_executor(None, passphrases, roots)
-        if not cands:
+        """Ein Verbindungsversuch. Gibt die Wartezeit bis zum nächsten Versuch zurück."""
+        try:
+            import grpc
+            from . import api_pb2  # noqa: F401 - prüft protobuf
+        except ImportError as e:
+            self._set_status("nodep", f"{e.name} fehlt: pip install -r requirements.txt")
+            return NODEP_RETRY_S
+        loop = asyncio.get_running_loop()
+        roots = await loop.run_in_executor(None, self._roots)
+        found = await loop.run_in_executor(None, passphrases, roots)
+        if not found:
             self._set_status("nopass", "keine Passphrase in user.cfg oder Spielprofil")
             return self.auth_retry
-        for i, pw in enumerate(cands):
-            try:
-                await self._stream(pw)
-                self._set_status("wait", "Strom beendet")
-                return self.retry
-            except grpc.aio.AioRpcError as e:
-                code = e.code()
-                if code == grpc.StatusCode.UNAUTHENTICATED:
-                    continue                 # nächste Quelle versuchen
-                if code == grpc.StatusCode.RESOURCE_EXHAUSTED:
-                    await asyncio.sleep(1.5)     # zu viele Fehlversuche: Spiel sperrt bis zu 1 s
-                    continue
-                self._set_status("wait", code.name)    # UNAVAILABLE: Spiel lädt oder Telemetrie aus
-                return self.retry
+        cands = self._candidates(found)
+        if not cands:
+            self._set_status("auth", f"{len(found)} Passphrase(n) abgelehnt, warte auf neue")
+            return self.auth_retry
+        for pw in cands:
+            for attempt in (1, 2):
+                try:
+                    await self._stream(pw)
+                    self._set_status("wait", "Strom beendet")
+                    return self.retry
+                except grpc.aio.AioRpcError as e:
+                    code = e.code()
+                    if code == grpc.StatusCode.RESOURCE_EXHAUSTED and attempt == 1:
+                        await asyncio.sleep(1.5)     # Spiel sperrt nach Fehlversuchen bis zu 1 s: dieselbe nochmal
+                        continue
+                    if code == grpc.StatusCode.RESOURCE_EXHAUSTED:
+                        self._set_status("wait", "gesperrt nach Fehlversuchen")
+                        return self.auth_retry
+                    if code == grpc.StatusCode.UNAUTHENTICATED:
+                        self._rejected.add(pw)       # auch die bisher gute: neue Passphrase im Spiel erzeugt
+                        if self._good == pw:
+                            self._good = None
+                        break                        # nächste Quelle
+                    self._set_status("wait", code.name)    # UNAVAILABLE: Spiel lädt oder Telemetrie aus
+                    return self.retry
         self._set_status("auth", f"{len(cands)} Passphrase(n) abgelehnt")
         return self.auth_retry
 
@@ -419,7 +467,7 @@ class SCTelemetry:
         import grpc
         from . import api_pb2 as A
         roots = await asyncio.get_running_loop().run_in_executor(None, self._roots)
-        cands = await asyncio.get_running_loop().run_in_executor(None, passphrases, roots)
+        cands = self._candidates(await asyncio.get_running_loop().run_in_executor(None, passphrases, roots))
         req = A.TriggerGameActionRequest(action_name=action)
         if hold_ms:
             req.hold_ms = int(hold_ms)
@@ -429,17 +477,19 @@ class SCTelemetry:
             for pw in cands:
                 try:
                     r = await call(req, metadata=self._meta(pw), timeout=2)
+                    self._good = pw
                     return _enum(A.TriggerGameActionStatus, r.status, "TRIGGER_GAME_ACTION_STATUS_") or "unspecified"
                 except grpc.aio.AioRpcError as e:
                     if e.code() != grpc.StatusCode.UNAUTHENTICATED:
                         return e.code().name.lower()
+                    self._rejected.add(pw)
         return "unauthenticated" if cands else "nopass"
 
     async def list_actions(self):
         """Vom Spiel erlaubte Aktionen: [(name, Kategorie, haltbar)]."""
         from . import api_pb2 as A
         roots = await asyncio.get_running_loop().run_in_executor(None, self._roots)
-        cands = await asyncio.get_running_loop().run_in_executor(None, passphrases, roots)
+        cands = self._candidates(await asyncio.get_running_loop().run_in_executor(None, passphrases, roots))
         if not cands:
             return []
         async with self._channel() as ch:
@@ -453,6 +503,7 @@ class SCTelemetry:
     async def run(self):
         """Läuft mit dem Hub: Verbindung nur, solange wanted(); daneben die Verteilung an die Abonnenten."""
         pub = asyncio.ensure_future(self._publisher())
+        task = waker = None
         try:
             while True:
                 self._wake.clear()
@@ -464,17 +515,22 @@ class SCTelemetry:
                 task = asyncio.ensure_future(self.session())
                 while not task.done():
                     waker = asyncio.ensure_future(self._wake.wait())
-                    await asyncio.wait({task, waker}, return_when=asyncio.FIRST_COMPLETED)
+                    await asyncio.wait({task, waker}, timeout=1.0, return_when=asyncio.FIRST_COMPLETED)
                     waker.cancel()
                     self._wake.clear()
-                    if not self.wanted() and not task.done():
-                        task.cancel()     # Spiel beendet oder letztes Panel weg: Strom schließen
+                    hung = self.status in ("live", "stale") and self.clock() - self.last_frame > HANG_S
+                    if (not self.wanted() or hung) and not task.done():
+                        task.cancel()     # Spiel beendet, letztes Panel weg oder Strom hängt: schließen
+                        if hung:
+                            self._set_status("wait", "Strom hängt, neu verbinden")
                 try:
                     wait = await task
                 except asyncio.CancelledError:
                     if not task.cancelled():
                         raise             # run() selbst wird beendet
-                    continue
+                    if not self.wanted():
+                        continue
+                    wait = self.retry
                 except Exception as e:  # noqa: BLE001 - nie den Hub stören; Text kann keine Passphrase enthalten
                     self._set_status("wait", e.__class__.__name__)
                     wait = self.retry
@@ -483,7 +539,9 @@ class SCTelemetry:
                 except asyncio.TimeoutError:
                     pass
         finally:
-            pub.cancel()
+            for t in (pub, task, waker):
+                if t is not None:
+                    t.cancel()
 
     async def _until_unwanted(self):
         while self.wanted():
