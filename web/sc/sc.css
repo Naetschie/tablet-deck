@@ -169,12 +169,12 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 50px 
 
 /* Energieverteilung wie im Cockpit-MFD: Reaktorleiste oben, darunter eine Spalte je System */
 .energy .body { grid-template-rows: auto 1fr; gap: 8px; }
-.reactor { display: grid; grid-template-columns: 1fr 64px 64px 160px; gap: 6px; height: 40px; }
+.reactor { display: grid; grid-template-columns: 1fr 160px; gap: 6px; height: 40px; }
 .rx { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--s2); }
 .rx .n { font: 600 var(--fs-sm)/1 var(--fh); letter-spacing: .08em; text-transform: uppercase; }
 .rx .s { margin-left: auto; font: 600 10px/1 var(--fh); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .rx.on .lamp { background: var(--ac); box-shadow: 0 0 6px 0 var(--ac); } .rx.on .s { color: var(--ac); }
-.pcols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; min-height: 0; }
+.pcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; min-height: 0; }
 .pcol { display: grid; grid-template-rows: auto 30px 1fr 1fr 1fr 30px; gap: 5px; min-height: 0; padding: 0 0 2px;
   border-top: 2px solid var(--line); padding-top: 8px; }
 .pcol .pn { font: 600 11px/1.1 var(--fh); letter-spacing: .06em; text-transform: uppercase; text-align: center; color: var(--tx); }

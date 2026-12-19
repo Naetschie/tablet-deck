@@ -201,15 +201,13 @@
     return b;
   }
 
-  // Energieverteilung im Aufbau des Cockpit-MFD: eine Spalte je System. Verstellbar per Taste sind nur Waffen, Antrieb,
-  // Schilde (Max/+/−/Min, defaultProfile) und der Kühler-Regler; die übrigen zeigen nur Strom an/aus aus der Telemetrie.
-  // Stufen meldet die Telemetrie nicht, deshalb gibt es keine erfundene Füllanzeige.
+  // Energieverteilung im Aufbau des Cockpit-MFD: eine Spalte je System (Waffen, Antrieb, Schilde: Max/+/Strom/−/Min,
+  // defaultProfile). Stufen meldet die Telemetrie nicht, deshalb gibt es keine erfundene Füllanzeige.
   var POWER = [
     { n: "Waffen", p: "pwr.weapons", t: "v_power_toggle_weapons", e: "weapons" },
     { n: "Antrieb", p: "pwr.engines", t: "v_power_toggle_thrusters", e: "engine" },
     { n: "Schilde", p: "pwr.shields", t: "v_power_toggle_shields", e: "shields" },
-    { n: "Kühler", p: "pwr.coolers", up: "v_cooler_throttle_up", down: "v_cooler_throttle_down" },
-  ];
+  ];   // Kühler und Reaktorleistung bewusst nicht (Wunsch des Nutzers: im Spiel ohne Nutzen)
   function btn(cls, label, action, content) {
     var b = el("button", "k " + cls);
     b.type = "button";
@@ -225,8 +223,6 @@
     rx.appendChild(el("span", "n", "Reaktor"));
     rx.appendChild(el("span", "s", v["pwr.plant"] ? "an" : "aus"));
     top.appendChild(rx);
-    top.appendChild(btn("tiny", "Reaktor weniger", "v_power_throttle_down", icon("minus")));
-    top.appendChild(btn("tiny", "Reaktor mehr", "v_power_throttle_up", icon("plus")));
     top.appendChild(btn("tiny wide", "Energie gleich verteilen", "v_engineering_assignment_reset", "Gleich verteilen"));
     box.appendChild(top);
 

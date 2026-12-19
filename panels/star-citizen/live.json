@@ -108,16 +108,6 @@
      "sc": "v_autoland"
     },
     {
-     "id": "v_cooler_throttle_down",
-     "label": "Kühler weniger",
-     "sc": "v_cooler_throttle_down"
-    },
-    {
-     "id": "v_cooler_throttle_up",
-     "label": "Kühler mehr",
-     "sc": "v_cooler_throttle_up"
-    },
-    {
      "id": "v_dock_toggle_view",
      "label": "Andockansicht",
      "sc": "v_dock_toggle_view"
@@ -245,16 +235,6 @@
      "id": "v_master_mode_set_scm",
      "label": "Master SCM",
      "sc": "v_master_mode_set_scm"
-    },
-    {
-     "id": "v_power_throttle_down",
-     "label": "Reaktor weniger",
-     "sc": "v_power_throttle_down"
-    },
-    {
-     "id": "v_power_throttle_up",
-     "label": "Reaktor mehr",
-     "sc": "v_power_throttle_up"
     },
     {
      "id": "v_power_toggle",
