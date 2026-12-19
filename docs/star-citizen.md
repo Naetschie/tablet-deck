@@ -4,7 +4,26 @@ Für ein Handy hochkant gibt es zusätzlich **Handy (hochkant)** (`panels/star-c
 „Schilde“ mit großem Schildfeld, Energieverteilung und Abwehr, Seite „Komfort“ mit Systemen, Schiff und Pilot.
 Als Start-Panel eines Geräts: `devices.json` → `"panel": "star-citizen/std--handy"` (siehe docs/install.md).
 
-Mitgeliefert ist das Panel **Cockpit** (`panels/star-citizen/cockpit.json`) mit vier Bereichen: Flug & Kampf,
+**Cockpit Live** (`panels/star-citizen/live.json`, Ansicht `web/sc/`) zeigt den Zustand aus dem Spiel
+(Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Start & Landung, Reise, Zu Fuß (Industrie folgt).
+Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
+Oben steht der verfolgte Auftrag, unten links der Fehlerspeicher (Warnungen mit Uhrzeit, nicht zu Fuß), unten
+rechts Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantum bereit“ oder kritische Treffer.
+- Die Panel-Datei hat nur eine Seite mit allen Aktionen (`"view": "sc-live"`); die Anordnung macht die Ansicht.
+  Der Panel-Client (`web/app.js`) springt bei diesem Feld nach `/sc/`. Tasten kommen wie bei allen
+  mitgelieferten Panels aus der Belegung des Spielers (`sc`, siehe unten); unbelegte meldet die Ansicht beim Tipp
+  („keine Taste belegt“). Der Test `test_sc_live_view_actions_in_panel` prüft, dass jede Aktion der Ansicht in
+  der Panel-Datei steht.
+- Entwurfsmaß 1152 × 800 Pixel. Die Tablet-WebView hat Pixeldichte 1,33 (nur 866 × 600 CSS-Pixel), dort wird die
+  ganze Ansicht verkleinert (`zoom`) statt umgebrochen.
+- Ohne Spiel zeigt die Ansicht den Telemetrie-Status und die zuletzt passende Seite; die Tasten gehen trotzdem.
+  `/sc/?demo=kampf` (auch `flug`, `quantum`, `fuss` …) zeigt Beispieldaten, Tipps senden dann nichts.
+- Gefährliche Aktionen (Notausstieg, Schleudersitz, Selbstzerstörung, Respawn) lösen erst nach 1 s Halten aus.
+- Energiestufen und Reaktorleistung meldet das Spiel nicht: Die Energieverteilung hat Tasten und Strom-Lampen,
+  aber keine Balken.
+- Zurück zu den anderen SC-Panels: Schalter „Panels“ oben rechts.
+
+Mitgeliefert ist außerdem das Panel **Cockpit** (`panels/star-citizen/cockpit.json`) mit vier Bereichen: Flug & Kampf,
 Start & Landung, Industrie, Zu Fuß. Es enthält bewusst nur, was nicht ohnehin auf einem HOTAS liegt (Energie,
 Schilde, MFD, Systeme, Abwehr). Die Panel-Tasten verweisen über das Feld `sc` auf die Spielaktion. Die
 Tastenkombination (`key`) wird **aus dem Spiel abgeleitet**:
@@ -137,7 +156,8 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 
 Hersteller-Look: `/lib/theme.css?maker=<Kürzel>` liefert eigene Flächenfarben je Hersteller (`bridge/themes.py`,
 `MAKERS`: RSI, DRAK, AEGS, ANVL, ORIG, CRUS, MISC; unbekannte Kürzel bekommen das normale Farbschema). Grün, Gelb und
-Rot bleiben bei allen Herstellern für Zustände reserviert (Test `test_hersteller`). Das SC-Panel nutzt das vorerst nicht.
+Rot bleiben bei allen Herstellern für Zustände reserviert (Test `test_hersteller`). Weitere Parameter in der Adresse
+stören nicht (`?maker=DRAK&v=3`). Cockpit Live nutzt das vorerst nicht (`data-maker="off"`, für später vorgemerkt).
 
 `ev`: Ereignisse seit der letzten Nachricht (`spawn`, `dead`, `enter_seat`, `leave_seat`, `respawn`, `downed`).
 

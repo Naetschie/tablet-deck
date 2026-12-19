@@ -122,6 +122,14 @@ class ReduceTest(unittest.TestCase):
             self.assertNotIn(k, s)
         json.dumps(s)        # nur JSON-Grundtypen
 
+    def test_maker_missing(self):
+        # Klassenname ohne Herstellerpräfix, kein Hersteller: Schlüssel fehlen (kein leerer Text)
+        f = frame()
+        f.vehicle.state.class_name, f.vehicle.state.manufacturer = "Aurora", ""
+        s, _ = C.reduce(f)
+        self.assertNotIn("ship.maker", s)
+        self.assertNotIn("ship.maker_name", s)
+
     def test_menu_only(self):
         r = A.TelemetryStreamResponse()
         r.game.state = T.GAME_STATE_FRONT_END

@@ -112,6 +112,19 @@ def maker_css(code):
     return None if c is None else ":root { " + " ".join(f"--{k}: {v};" for k, v in c.items()) + " }\n"
 
 
+def maker_from_path(full_path):
+    """Herstellerkürzel aus "/lib/theme.css?maker=DRAK&v=3" (weitere Parameter stören nicht), sonst None."""
+    from urllib.parse import parse_qs, urlsplit
+    code = (parse_qs(urlsplit(full_path).query).get("maker") or [""])[0]
+    return code if re.fullmatch(r"[A-Z]{2,5}", code) else None
+
+
+def css_for(full_path, theme):
+    """theme.css: Hersteller-Look, wenn ?maker= ein bekanntes Kürzel nennt, sonst das Schema des Geräts."""
+    code = maker_from_path(full_path)
+    return (code and maker_css(code)) or css(theme)
+
+
 def css(theme):
     """Überschreibt die Farb-Tokens aus tokens.css (leer beim Standard)."""
     if not valid(theme) or theme == DEFAULT:

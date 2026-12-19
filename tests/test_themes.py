@@ -75,6 +75,16 @@ class ContrastTest(unittest.TestCase):
                     self.assertGreaterEqual(d, 30, f"{code} zu nah an {n}")
                 self.assertTrue(themes.maker_css(code).startswith(":root {"))
 
+    def test_hersteller_route(self):
+        """/lib/theme.css?maker=: bekanntes Kürzel -> Hersteller-Look, sonst Gerätethema (auch bei Unsinn)."""
+        dev = themes.css(themes.DEFAULT)
+        self.assertEqual(themes.css_for("/lib/theme.css?maker=DRAK", themes.DEFAULT), themes.maker_css("DRAK"))
+        self.assertEqual(themes.css_for("/lib/theme.css?v=3&maker=DRAK", themes.DEFAULT), themes.maker_css("DRAK"))
+        for p in ("/lib/theme.css", "/lib/theme.css?maker=", "/lib/theme.css?maker=XYZ",
+                  "/lib/theme.css?maker=drak", "/lib/theme.css?maker=DRAK;}body{", "/lib/theme.css?maker=TOOLONG"):
+            with self.subTest(p):
+                self.assertEqual(themes.css_for(p, themes.DEFAULT), dev)
+
     def test_akzent_nicht_wie_zustand(self):
         for n, (_, ac) in themes.ACCENTS.items():
             for s, col in STATES.items():

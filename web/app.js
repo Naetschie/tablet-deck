@@ -723,6 +723,7 @@
       return r.json();
     }).then(function (l) {
       if (key !== gameId + "/" + panelId) return;   // inzwischen anderes Panel gewählt
+      if (l.view === "sc-live") { location.replace("/sc/"); return; }   // eigene Ansicht mit Telemetrie (web/sc/)
       layout = l;
       unmapped = {};
       (l.unmapped || []).forEach(function (id) { unmapped[id] = 1; });

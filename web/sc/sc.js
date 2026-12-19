@@ -1,0 +1,659 @@
+"use strict";
+/* SC-Live-Ansicht: feste Reiter (die Telemetrie wählt, die Reihenfolge bleibt), Auftrag oben, Schalttafel,
+   Fehlerspeicher unten links, Lebenspunkte unten rechts, Einblendungen. Tasten: Aktionen aus
+   panels/star-citizen/live.json; der Hub setzt die Belegung des Spielers ein (bindings.apply_sc). */
+(function () {
+  var U = SCUI, F = U.fmt, el = U.el;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Feste Reiter. ctx = Kontext aus sc-live.js; Industrie ist vorgemerkt.
+  var TABS = [
+    { id: "kampf", label: "Kampf" },
+    { id: "flug", label: "Start & Landung" },
+    { id: "quantum", label: "Reise" },
+    { id: "industrie", label: "Industrie", later: true },
+    { id: "fuss", label: "Zu Fuß" }
+  ];
+  var TABNAME = {}; TABS.forEach(function (t) { TABNAME[t.id] = t.label; });
+
+  var GEAR = { retracted: "eingefahren", deployed: "ausgefahren", deploying: "fährt aus", retracting: "fährt ein" };
+  function onOff(k, on, off) {
+    return function (v) { return v[k] == null ? null : v[k] ? ["on", on || "an"] : ["", off || "aus"]; };
+  }
+  // Tastenbereich: beschriftete Gruppen wie auf einer Schalttafel (Aufteilung nach panels/star-citizen/cockpit.json).
+  // Gruppe: g = Titel, at = [Spalte, Breite, Zeile, Höhe] im 6x3-Raster, cols/rows = Raster innen, items.
+  // Taste: n, a (Aktion), st(v) -> [Klasse, Zustandstext], big(v) = Wert, c/r = Spalten/Zeilen, hold = Notfall (halten).
+  var MODE = { mode: true, c: 2 };
+  function GEARST(v) {
+    var g = v["flight.gear"]; if (!g) return null;
+    return [g === "deploying" || g === "retracting" ? "busy" : g === "deployed" ? "on" : "", GEAR[g]];
+  }
+  function VTOLST(v) { return v["flight.vtol"] == null ? null : v["flight.vtol"] === "deployed" ? ["on", "an"] : ["", "aus"]; }
+  var DOORS = { g: "Türen", cols: 1, rows: 2, items: [
+    { n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
+    { n: "Verriegelung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", "verriegelt", "offen") } ] };
+  function sos(at) { return { g: "Notfall", at: at, cols: 2, rows: 2, items: [
+    { n: "Notausstieg", a: "v_emergency_exit", hold: true }, { n: "Schleuder­sitz", a: "v_eject", hold: true },
+    { n: "Selbstzerstörung", a: "v_self_destruct", hold: true, c: 2 } ] }; }
+  function at(g, pos) { var o = {}, k; for (k in g) o[k] = g[k]; o.at = pos; return o; }
+
+  var PAGES = {
+    kampf: [
+      { g: "Energieverteilung", at: [1, 4, 1, 2], kind: "energy" },
+      { g: "Schildverteilung", at: [5, 2, 1, 2], kind: "shields" },
+      { g: "Systeme", at: [1, 2, 3, 1], cols: 2, rows: 2, items: [
+        { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
+        { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
+        { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: function (v) { return v["ifcs.coupled"] == null ? null : v["ifcs.coupled"] ? ["", "aus"] : ["on", "an"]; } },
+        { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") } ] },
+      { g: "Abwehr", at: [3, 2, 3, 1], cols: 2, rows: 2, items: [
+        { n: "Köder · Panik", a: "v_weapon_countermeasure_decoy_launch_panic", r: 2, big: function (v) { return F.num(v["cm.decoy"]); },
+          st: function (v) { return v["cm.decoy"] != null && v["cm.decoy"] < 10 ? ["hot", "fast leer"] : ["", "Decoy"]; } },
+        { n: "Köder · Salve", a: "v_weapon_countermeasure_decoy_launch" },
+        { n: "Störsender", a: "v_weapon_countermeasure_noise_launch", big: function (v) { return F.num(v["cm.noise"]); } } ] },
+      { g: "Flug & Sensoren", at: [5, 2, 3, 1], cols: 2, rows: 2, items: [
+        MODE, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" } ] }
+    ],
+    flug: [
+      { g: "Startbereit", at: [1, 2, 1, 2], kind: "check" },
+      { g: "Landung", at: [3, 4, 1, 1], cols: 4, rows: 2, items: [
+        { n: "Fahrwerk", a: "v_toggle_landing_system", c: 2, r: 2, st: GEARST },
+        { n: "Lande­erlaubnis", a: "v_atc_request" }, { n: "Autolandung", a: "v_autoland" },
+        { n: "VTOL", a: "v_vtol_toggle", st: VTOLST }, { n: "Ladebereich anfragen", a: "v_atc_loading_area_request" } ] },
+      { g: "Andocken & Service", at: [3, 4, 2, 1], cols: 4, rows: 1, items: [
+        { n: "Andocken", a: "v_toggle_docking_request" }, { n: "Andock­ansicht", a: "v_dock_toggle_view" },
+        { n: "Andock­klammern", a: "v_toggle_all_portlocks" }, { n: "Betanken", a: "v_toggle_refuel_mode" } ] },
+      { g: "Licht & Sicht", at: [1, 2, 3, 1], cols: 2, rows: 2, items: [
+        { n: "Lichter", a: "v_lights", st: onOff("ship.lights") },
+        { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
+        { n: "Kabine", a: "v_toggle_cabin_lights" }, { n: "Positions­lichter", a: "v_toggle_running_lights" } ] },
+      at(DOORS, [3, 2, 3, 1]),
+      sos([5, 2, 3, 1])
+    ],
+    quantum: [
+      { g: "Quantumsprung", at: [1, 4, 1, 2], kind: "qt" },
+      { g: "Treibstoff", at: [5, 2, 1, 1], kind: "fuel" },
+      { g: "Flug", at: [5, 2, 2, 1], cols: 2, rows: 2, items: [
+        MODE, { n: "Lichter", a: "v_lights", st: onOff("ship.lights") },
+        { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] },
+      { g: "Ankunft vorbereiten", at: [1, 4, 3, 1], cols: 4, rows: 2, items: [
+        { n: "Lande­erlaubnis", a: "v_atc_request" }, { n: "Andocken", a: "v_toggle_docking_request" },
+        { n: "Fahrwerk", a: "v_toggle_landing_system", st: GEARST },
+        { n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
+        { n: "Autolandung", a: "v_autoland" }, { n: "Ladebereich anfragen", a: "v_atc_loading_area_request" },
+        { n: "VTOL", a: "v_vtol_toggle", st: VTOLST },
+        { n: "Verriegelung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", "verriegelt", "offen") } ] },
+      { g: "Planung", at: [5, 2, 3, 1], cols: 1, rows: 2, items: [
+        { n: "Sternkarte · Route", a: "v_starmap" }, { n: "mobiGlas", a: "mobiglas" } ] }
+    ],
+    fuss: [
+      { g: "Körper & Umgebung", at: [1, 4, 1, 2], kind: "body" },
+      { g: "Helm & Visier", at: [5, 2, 1, 1], cols: 2, rows: 2, items: [
+        { n: "Helm", a: "toggleEquipHelmet", st: function (v) { return v["env.air"] === false ? ["hot", "aufsetzen!"] : ["", "nicht nötig"]; } },
+        { n: "Lampe", a: "toggle_flashlight" }, { n: "Visier wischen", a: "visor_wipe" }, { n: "AR-Markie­rungen", a: "toggle_ar_mode" } ] },
+      { g: "Schiff & Wege", at: [5, 2, 2, 1], cols: 2, rows: 2, items: [
+        { n: "Schiff rufen", a: "ship_recall" }, { n: "Sternkarte", a: "v_starmap" },
+        { n: "mobiGlas", a: "mobiglas" }, { n: "Inventar", a: "pc_pit_inventory" } ] },
+      { g: "Gesten", at: [1, 4, 3, 1], cols: 4, rows: 2, items: [
+        { n: "Gruß", a: "emote_greet" }, { n: "Salut", a: "emote_salute" }, { n: "Ja", a: "emote_agree" }, { n: "Nein", a: "emote_disagree" },
+        { n: "Komm her", a: "emote_come" }, { n: "Stopp", a: "emote_cs_stop" }, { n: "Zeigen", a: "emote_point" }, { n: "Jubeln", a: "emote_cheer" } ] },
+      { g: "Notfall", at: [5, 2, 3, 1], cols: 1, rows: 2, items: [
+        { n: "Wiederbelebung anfordern", a: "downedRevivalRequest" }, { n: "Respawn", a: "force_respawn", hold: true } ] }
+    ]
+  };
+
+  function icon(id) {
+    var s = U.svg("svg", { "class": "ic", viewBox: "0 0 24 24", "aria-hidden": "true" });
+    var u = U.svg("use", { href: "/lib/icons.svg#" + id });
+    s.appendChild(u);
+    return s;
+  }
+  // Tasten: Aktion -> Tasten-id im Panel live.json; unbelegte meldet der Hub in "unmapped"
+  var GAME = "star-citizen", PANEL = "std--live", PKEY = GAME + "/" + PANEL;
+  var ACT = {}, HELD = {}, UNMAPPED = {}, layoutOk = false;
+  function loadLayout() {
+    fetch("/profiles/" + PKEY + ".json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (l) {
+      ACT = {}; HELD = {}; UNMAPPED = {};
+      l.pages.forEach(function (p) {
+        p.buttons.forEach(function (b) {
+          if (!b.sc) return;
+          ACT[b.sc] = b.id;
+          if (b.hold && !b.press_ms) HELD[b.id] = 1;   // Spiel wertet Halten: kurz gedrückt lassen
+        });
+      });
+      (l.unmapped || []).forEach(function (id) { UNMAPPED[id] = 1; });
+      layoutOk = true;
+    }).catch(function () { setTimeout(loadLayout, 3000); });
+  }
+  SCLive.panel(GAME, PANEL);
+  loadLayout();
+  function fire(label, action) {
+    if (/[?&]demo=/.test(location.search)) { SCLive.press(action); U.sent(label, "Beispiel, nichts gesendet"); return; }
+    var id = ACT[action];
+    if (!layoutOk) { U.sent(label, "Panel lädt noch"); return; }
+    if (!id || UNMAPPED[id]) { U.sent(label, "keine Taste belegt"); return; }
+    // Ein Tipp = Drücken und Loslassen; Mindestdruck (press_ms) hält der Hub selbst
+    SCLive.send({ t: "down", id: id, panel: PKEY });
+    if (HELD[id]) setTimeout(function () { SCLive.send({ t: "up", id: id, panel: PKEY }); }, 300);
+    else SCLive.send({ t: "up", id: id, panel: PKEY });
+    U.sent(label, "gesendet");
+  }
+  function holdable(b, label, action) {   // Notfall: 1 s halten
+    var t = 0;
+    b.addEventListener("pointerdown", function () { b.classList.add("arming"); t = setTimeout(function () { b.classList.remove("arming"); fire(label, action); }, 1000); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function (e) { b.addEventListener(e, function () { clearTimeout(t); b.classList.remove("arming"); }); });
+  }
+  function key(k, v) {
+    if (k.mode) {
+      var s = el("div", "rocker");
+      s.style.gridColumn = "span " + (k.c || 1);
+      [["NAV", "v_master_mode_set_nav", "navigation"], ["SCM", "v_master_mode_set_scm", "scm"]].forEach(function (p) {
+        var b = el("button", v["ship.mode"] === p[2] ? "on" : "", p[0]);
+        b.type = "button";
+        b.addEventListener("click", function () { fire("Master-Mode " + p[0], p[1]); });
+        s.appendChild(b);
+      });
+      return s;
+    }
+    var st = k.st ? k.st(v) : null;
+    var b = el("button", "k " + (st ? st[0] : "") + (k.hold ? " danger" : ""));
+    b.type = "button";
+    if (k.c) b.style.gridColumn = "span " + k.c;
+    if (k.r) b.style.gridRow = "span " + k.r;
+    b.appendChild(el("span", "n", k.n));
+    var foot = el("span", "f");
+    if (st || k.hold) { foot.appendChild(el("i", "lamp")); foot.appendChild(el("span", "s", k.hold ? "halten" : st[1])); }
+    if (k.big) foot.appendChild(el("b", "big", k.big(v)));
+    b.appendChild(foot);
+    if (k.hold) holdable(b, k.n, k.a); else b.addEventListener("click", function () { fire(k.n, k.a); });
+    return b;
+  }
+
+  // Energieverteilung im Aufbau des Cockpit-MFD: eine Spalte je System. Verstellbar per Taste sind nur Waffen, Antrieb,
+  // Schilde (Max/+/−/Min, defaultProfile) und der Kühler-Regler; die übrigen zeigen nur Strom an/aus aus der Telemetrie.
+  // Stufen meldet die Telemetrie nicht, deshalb gibt es keine erfundene Füllanzeige.
+  var POWER = [
+    { n: "Waffen", p: "pwr.weapons", t: "v_power_toggle_weapons", e: "weapons" },
+    { n: "Antrieb", p: "pwr.engines", t: "v_power_toggle_thrusters", e: "engine" },
+    { n: "Schilde", p: "pwr.shields", t: "v_power_toggle_shields", e: "shields" },
+    { n: "Kühler", p: "pwr.coolers", up: "v_cooler_throttle_up", down: "v_cooler_throttle_down" },
+  ];
+  function btn(cls, label, action, content) {
+    var b = el("button", "k " + cls);
+    b.type = "button";
+    b.setAttribute("aria-label", label);
+    if (typeof content === "string") b.appendChild(el("span", "n", content)); else b.appendChild(content);
+    b.addEventListener("click", function () { fire(label, action); });
+    return b;
+  }
+  function energy(box, v) {
+    var top = el("div", "reactor");
+    var rx = el("div", "rx " + (v["pwr.plant"] ? "on" : ""));
+    rx.appendChild(el("i", "lamp"));
+    rx.appendChild(el("span", "n", "Reaktor"));
+    rx.appendChild(el("span", "s", v["pwr.plant"] ? "an" : "aus"));
+    top.appendChild(rx);
+    top.appendChild(btn("tiny", "Reaktor weniger", "v_power_throttle_down", icon("minus")));
+    top.appendChild(btn("tiny", "Reaktor mehr", "v_power_throttle_up", icon("plus")));
+    top.appendChild(btn("tiny wide", "Energie gleich verteilen", "v_engineering_assignment_reset", "Gleich verteilen"));
+    box.appendChild(top);
+
+    var cols = el("div", "pcols");
+    POWER.forEach(function (s) {
+      var c = el("div", "pcol" + (s.e || s.up ? "" : " ro"));
+      c.appendChild(el("span", "pn", s.n));
+      var on = v[s.p];
+      if (s.e) {
+        c.appendChild(btn("tiny", s.n + " Maximum", "v_engineering_assignment_" + s.e + "_max", "Max"));
+        c.appendChild(btn("step", s.n + " mehr", "v_engineering_assignment_" + s.e + "_increase", icon("plus")));
+      } else if (s.up) {
+        c.appendChild(el("span", "gap"));
+        c.appendChild(btn("step", s.n + " mehr", s.up, icon("plus")));
+      } else c.appendChild(el("span", "gap2"));
+      var sw = el(s.t ? "button" : "div", "k sw " + (on ? "on" : on === false ? "" : "dis"));
+      if (s.t) { sw.type = "button"; sw.addEventListener("click", function () { fire(s.n + " Strom", s.t); }); }
+      sw.appendChild(el("i", "lamp"));
+      sw.appendChild(el("span", "s", on == null ? "–" : on ? "an" : "aus"));
+      c.appendChild(sw);
+      if (s.e) {
+        c.appendChild(btn("step", s.n + " weniger", "v_engineering_assignment_" + s.e + "_decrease", icon("minus")));
+        c.appendChild(btn("tiny", s.n + " Minimum", "v_engineering_assignment_" + s.e + "_min", "Min"));
+      } else if (s.down) {
+        c.appendChild(btn("step", s.n + " weniger", s.down, icon("minus")));
+        c.appendChild(el("span", "gap"));
+      } else {
+        c.appendChild(el("span", "gap2"));
+        c.appendChild(el("span", "ronote", "nur im MFD"));
+      }
+      cols.appendChild(c);
+    });
+    box.appendChild(cols);
+  }
+
+  // Schildverteilung: Seiten mit echtem Füllstand aus der Telemetrie, Mitte = Diagramm + Zurücksetzen.
+  function shields(box, v) {
+    var f = v["shield.faces"] || [], n = f.length, off = !v["pwr.shields"];
+    var IDX = n === 4 ? { forward: 0, back: 1, left: 2, right: 3 } : n === 2 ? { forward: 0, back: 1 } : {};
+    function side(id, label, area) {
+      var x = IDX[id] != null ? f[IDX[id]] : null;
+      var b = el("button", "k face " + (x == null || off ? "dis" : U.level(x)));
+      b.type = "button";
+      b.style.gridArea = area;
+      b.appendChild(el("span", "n", label));
+      var ft = el("span", "f"); ft.appendChild(el("i", "lamp"));
+      ft.appendChild(el("b", "big", x == null ? "–" : off ? "aus" : Math.round(x * 100) + " %"));
+      b.appendChild(ft);
+      if (x == null) b.disabled = true;
+      b.addEventListener("click", function () { fire("Schild " + label + " stärken", "v_shield_raise_level_" + id); });
+      return b;
+    }
+    box.appendChild(side("forward", "Vorn", "f"));
+    box.appendChild(side("left", "Links", "l"));
+    var mid = el("div", "mid");
+    mid.appendChild(U.shield(f, { off: off, shipScale: .9 }));
+    var rs = el("button", "k reset");
+    rs.type = "button";
+    rs.appendChild(el("span", "n", "Zurücksetzen"));
+    rs.addEventListener("click", function () { fire("Schilde zurücksetzen", "v_shield_reset_level"); });
+    mid.appendChild(rs);
+    box.appendChild(mid);
+    box.appendChild(side("right", "Rechts", "r"));
+    box.appendChild(side("back", "Hinten", "b"));
+    var tot = el("div", "tot");
+    tot.appendChild(el("span", "lbl", "Gesamt"));
+    tot.appendChild(el("b", null, off ? "aus" : F.pct(v["shield.level"])));
+    box.appendChild(tot);
+  }
+
+  // Körper & Umgebung (zu Fuß): nur Ablesewerte, alle aus der Telemetrie (docs/star-citizen.md)
+  function bodyPanel(box, v) {
+    function cell(label, value, unit, cls, note) {
+      var c = el("div", "bcell " + (cls || ""));
+      c.appendChild(el("span", "lbl", label));
+      var b = el("b", null, value);
+      if (unit) b.appendChild(el("small", null, unit));
+      c.appendChild(b);
+      if (note) c.appendChild(el("span", "bn", note));
+      return c;
+    }
+    var p = v["me.pulse"], t = v["me.temp"], et = v["env.temp"], rad = v["env.rad"], d = v["me.drugs"];
+    box.appendChild(cell("Puls", p == null ? "–" : F.num(p), "bpm", p > 150 ? "bad" : p > 120 ? "warn" : "",
+      p > 120 ? "Ausdauer knapp" : "Ruhe"));
+    box.appendChild(cell("Körper", t == null || !t ? "–" : F.num(t, 1), "°C", t && (t < 35 || t > 38.5) ? "warn" : "",
+      t && t < 35 ? "unterkühlt" : t > 38.5 ? "überhitzt" : "normal"));
+    box.appendChild(cell("Außen", et == null ? "–" : F.num(et), "°C", et != null && (et < -20 || et > 45) ? "warn" : "",
+      et != null && (et < -20 || et > 45) ? "Anzug nötig" : "verträglich"));
+    box.appendChild(cell("Luft", v["env.air"] == null ? "–" : v["env.air"] ? "atembar" : "keine", null,
+      v["env.air"] === false ? "warn" : "", v["env.air"] === false ? "Helm aufsetzen" : "Helm optional"));
+    box.appendChild(cell("Strahlung", rad == null ? "–" : F.num(rad, 2), null, rad > 1 ? "bad" : rad > .2 ? "warn" : "",
+      rad > .2 ? "Bereich verlassen" : "unbedenklich"));
+    box.appendChild(cell("Drogen im Blut", d == null ? "–" : String(d), null, d >= 2 ? "bad" : d >= 1 ? "warn" : "",
+      d >= 2 ? "Überdosis droht" : d >= 1 ? "erhöht" : "keine"));
+  }
+
+  // Startbereit: Checkliste aus der Telemetrie; tippbar, wo es eine Aktion gibt
+  function checkPanel(box, v) {
+    // [Name, erfüllt (null = unbekannt), Anzeige, Aktion]
+    function yes(x, t) { return x == null ? null : t(x); }
+    function word(x, on, off) { return x == null ? "–" : x ? on : off; }
+    var rows = [
+      ["Strom", yes(v["pwr.plant"], Boolean), word(v["pwr.plant"], "an", "aus"), "v_power_toggle"],
+      ["Triebwerke", yes(v["pwr.engines"], Boolean), word(v["pwr.engines"], "an", "aus"), "v_power_toggle_thrusters"],
+      ["Hochgefahren", yes(v["ship.spooled"], Boolean), word(v["ship.spooled"], "bereit", "fährt hoch"), null],
+      ["Türen zu", yes(v["ship.doors_open"], function (x) { return !x; }), word(v["ship.doors_open"], "offen", "zu"), "v_toggle_all_doors"],
+      ["Wasserstoff", yes(v["flight.h2"], function (x) { return x >= .2; }), F.pct(v["flight.h2"]), null],
+      ["Quantum-Treibstoff", yes(v["flight.qf"], function (x) { return x >= .2; }), F.pct(v["flight.qf"]), null]
+    ];
+    var list = el("div", "clist");
+    rows.forEach(function (r) {
+      var it = el(r[3] ? "button" : "div", "crow " + (r[1] == null ? "" : r[1] ? "ok" : "no"));
+      if (r[3]) { it.type = "button"; it.addEventListener("click", function () { fire(r[0], r[3]); }); }
+      it.appendChild(el("i", "lamp"));
+      it.appendChild(el("span", "cn", r[0]));
+      it.appendChild(el("span", "cv", r[2]));
+      list.appendChild(it);
+    });
+    box.appendChild(list);
+    var ready = rows.every(function (r) { return r[1]; });
+    var fr = el("button", "k fready " + (ready ? "on" : ""));   // unbekannt zählt nicht als bereit
+    fr.type = "button";
+    fr.appendChild(el("span", "n", "Flight Ready"));
+    var f = el("span", "f"); f.appendChild(el("i", "lamp")); f.appendChild(el("span", "s", ready ? "alles bereit" : "fährt alles hoch"));
+    fr.appendChild(f);
+    fr.addEventListener("click", function () { fire("Flight Ready", "v_flightready"); });
+    box.appendChild(fr);
+    var rk = key(MODE, v);
+    rk.style.gridColumn = "";   // hier eine Spalte, nicht zwei
+    box.appendChild(rk);
+  }
+
+  // Quantumsprung: Abfolge mit echtem Fortschritt aus der Telemetrie
+  function qtPanel(box, v) {
+    var q = v["qt.state"], trav = q === "traveling";
+    var steps = [
+      ["Ziel gewählt", v["qt.dest"] ? 1 : 0, v["qt.dest"] || "in der Sternkarte wählen"],
+      ["Hochfahren", trav ? 1 : v["qt.spool"] || 0, trav ? "fertig" : F.pct(v["qt.spool"] || 0)],
+      ["Kalibrierung", trav ? 1 : v["qt.cal"] || 0, trav ? "fertig" : q === "aligning" ? "richte das Schiff aus" : F.pct(v["qt.cal"] || 0)],
+      ["Sprung", trav ? 1 : 0, trav ? "unterwegs · " + F.eta(v["qt.eta"]) : q === "cooldown" ? "kühlt ab" : "bereit, wenn alles grün"]
+    ];
+    var seq = el("ol", "qseq");
+    steps.forEach(function (st, i) {
+      var li = el("li", st[1] >= 1 ? "done" : st[1] > 0 ? "run" : "");
+      li.appendChild(el("span", "qi", String(i + 1)));
+      var t = el("div", "qt");
+      var h = el("div", "qh"); h.appendChild(el("span", "qn", st[0])); h.appendChild(el("span", "qv", st[2]));
+      t.appendChild(h);
+      var bar = el("div", "bar"), b = el("i");
+      b.style.width = Math.round(Math.min(1, st[1]) * 100) + "%";
+      bar.appendChild(b); t.appendChild(bar);
+      li.appendChild(t);
+      seq.appendChild(li);
+    });
+    box.appendChild(seq);
+    var side = el("div", "qside");
+    side.appendChild(key({ n: "Sprung", a: "v_toggle_qdrive_engagement", st: function () {
+      return trav ? ["on", "abbrechen"] : q === "aligning" ? ["busy", "richtet aus"] : q === "cooldown" ? ["", "kühlt ab"] : ["", "springen"]; } }, v));
+    side.appendChild(key({ n: "Quantum-Modus", a: "v_toggle_quantum_mode", st: function () {
+      return v["me.op"] === "quantum_navigation" ? ["on", "an"] : ["", "aus"]; } }, v));
+    box.appendChild(side);
+  }
+
+  function fuelPanel(box, v) {
+    box.appendChild(meter("Wasserstoff", v["flight.h2"], .3, .15));
+    box.appendChild(meter("Quantum", v["flight.qf"], .3, .15));
+  }
+
+  function renderKeys(ctx, v) {
+    var box = $("keys");
+    box.innerHTML = "";
+    (PAGES[ctx] || []).forEach(function (g) {
+      var sec = el("section", "grp cham" + (g.kind ? " " + g.kind : ""));
+      sec.style.gridColumn = g.at[0] + " / span " + g.at[1];
+      sec.style.gridRow = g.at[2] + " / span " + g.at[3];
+      var h = el("h3", "lbl", g.g);
+      if (g.kind === "energy") h.appendChild(el("span", "hint", "Stufen meldet das Spiel nicht"));
+      sec.appendChild(h);
+      var body = el("div", "body");
+      if (g.kind === "energy") energy(body, v);
+      else if (g.kind === "shields") shields(body, v);
+      else if (g.kind === "body") bodyPanel(body, v);
+      else if (g.kind === "check") checkPanel(body, v);
+      else if (g.kind === "qt") qtPanel(body, v);
+      else if (g.kind === "fuel") fuelPanel(body, v);
+      else {
+        body.style.gridTemplateColumns = "repeat(" + g.cols + ", 1fr)";
+        body.style.gridTemplateRows = "repeat(" + g.rows + ", 1fr)";
+        g.items.forEach(function (k) { body.appendChild(key(k, v)); });
+      }
+      sec.appendChild(body);
+      box.appendChild(sec);
+    });
+  }
+
+  // ---------- Messleiste je Seite ----------
+  function ro(label, value, unit, cls) {
+    var r = el("div", "ro " + (cls || ""));
+    r.appendChild(el("span", "lbl", label));
+    var b = el("b", null, value);
+    if (unit) b.appendChild(el("small", null, unit));
+    r.appendChild(b);
+    return r;
+  }
+  function pctCls(x, warn, bad) { return x == null ? "" : x < (bad || .25) ? "bad" : x < (warn || .5) ? "warn" : ""; }
+  function renderStrip(ctx, v, info) {
+    var s = $("strip");
+    s.innerHTML = "";
+    s.className = "strip cham";
+    if (ctx === "kampf") {
+      s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
+      s.appendChild(ro("Boost", F.pct(v["flight.boost"]).replace(" %", ""), "%", pctCls(v["flight.boost"], .3, .1)));
+      s.appendChild(ro("Waffen bereit", (v["wpn.ready"] == null ? "–" : v["wpn.ready"]) + " / " + (v["wpn.count"] || "–")));
+      s.appendChild(ro("Wasserstoff", F.pct(v["flight.h2"]).replace(" %", ""), "%", pctCls(v["flight.h2"], .3, .15)));
+    } else if (ctx === "flug") {
+      var low = v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] !== "deployed";
+      s.appendChild(ro("Fahrwerk", GEAR[v["flight.gear"]] || "–", null, /ing$/.test(v["flight.gear"] || "") ? "warn" : ""));
+      s.appendChild(ro("Über Grund", v["flight.ralt"] == null ? "–" : F.num(v["flight.ralt"]), "m", low ? "warn" : ""));
+      s.appendChild(ro("Steigrate", v["flight.vs"] == null ? "–" : F.num(v["flight.vs"], 1), "m/s", v["flight.vs"] < -10 ? "warn" : ""));
+      s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
+    } else if (ctx === "quantum") {
+      var t = v["qt.state"] === "traveling";
+      s.appendChild(ro("Ziel", v["qt.dest"] || "kein Ziel", null, "w2"));
+      s.appendChild(ro(t ? "Ankunft in" : "Status", t ? F.eta(v["qt.eta"]) : v["qt.state"] === "aligning" ? "richtet aus" : "bereit"));
+      s.appendChild(ro("Entfernung", t ? F.dist(v["qt.dist"]) : "–"));
+    } else if (ctx === "fuss") {
+      var w = v["me.where"] || [];
+      s.appendChild(ro(w.slice(0, -1).join(" › ") || "Ort", w.slice(-1)[0] || "–", null, "w2"));
+      s.appendChild(ro("Zone", v["me.armistice"] ? "Waffenruhe" : "frei"));
+      s.appendChild(ro("CrimeStat", String(v["me.crime"] || 0), null, v["me.crime"] ? "warn" : ""));
+    } else {
+      s.className = "standby";
+      s.appendChild(el("b", null, info.status === "live" ? "Im Menü" : "Warte auf Star Citizen"));
+      s.appendChild(el("p", null, info.status === "live" || info.status === "demo"
+        ? "Sobald du im Verse bist, wählt das Panel die passende Seite."
+        : "Im Spiel: Options › Comms, FOIP, VR & Head Tracking › Game Telemetry auf Yes."));
+    }
+  }
+
+  // ---------- Auftrag (Leiste oben) und Lebenspunkte (unten rechts) ----------
+  function meter(label, x, warn, bad) {
+    var m = el("div", "meter"), h = el("div", "h"), c = pctCls(x, warn, bad);
+    h.appendChild(el("span", "lbl", label));
+    h.appendChild(el("b", c, F.pct(x)));
+    var bar = el("div", "bar"), i = el("i", c);
+    i.style.width = Math.round((x || 0) * 100) + "%";
+    bar.appendChild(i); m.appendChild(h); m.appendChild(bar);
+    return m;
+  }
+  function left(ms) {   // Restzeit bis zur Frist, aus contract.ends (UTC ms)
+    var s = Math.round((ms - Date.now()) / 1000);
+    if (s <= 0) return "abgelaufen";
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? h + " h " + m + " min" : m + " min";
+  }
+  function renderQuest(v) {
+    var q = $("quest");
+    q.innerHTML = "";
+    q.appendChild(el("span", "lbl", "Auftrag"));
+    var txt = el("div", "qtext");
+    if (!v["contract.title"]) {
+      txt.appendChild(el("span", "empty", "Kein Auftrag verfolgt. Im mobiGlas einen Auftrag auf „Verfolgen“ setzen."));
+    } else {
+      txt.appendChild(el("b", "title", v["contract.title"]));
+      if (v["contract.goal"]) txt.appendChild(el("span", "goal", v["contract.goal"]));
+    }
+    q.appendChild(txt);
+    if (v["contract.title"]) {
+      var pr = el("div", "qprog");
+      var segs = el("div", "segs"), n = v["contract.total"] || 0;
+      for (var i = 0; i < n; i++) segs.appendChild(el("i", i < (v["contract.done"] || 0) ? "done" : ""));
+      pr.appendChild(segs);
+      pr.appendChild(el("span", null, (v["contract.done"] || 0) + " / " + n + " Ziele"));
+      q.appendChild(pr);
+      if (v["contract.ends"]) q.appendChild(el("span", "due", "Frist " + left(v["contract.ends"])));
+    }
+    var all = el("button", "mini", "Alle Aufträge");
+    all.type = "button";
+    all.addEventListener("click", function () { fire("Alle Aufträge (mobiGlas)", "mobiglas"); });
+    q.appendChild(all);
+  }
+  function renderVitals(v, ctx) {
+    var b = $("vitals");
+    b.innerHTML = "";
+    var seated = v["ship.name"] && ctx !== "fuss" && ctx !== "standby";
+    b.className = "vitals cham " + (seated ? "ship" : "me");
+    if (seated) {
+      var d = el("div", "dia");
+      d.appendChild(U.shield(v["shield.faces"], { off: !v["pwr.shields"], shipScale: .8 }));
+      b.appendChild(d);
+      b.appendChild(meter("Schild", v["pwr.shields"] ? v["shield.level"] : 0));
+      b.appendChild(meter("Rumpf", v["ship.health"], .6, .3));
+      b.appendChild(meter("Ich", v["me.health"], .6, .3));
+    } else {
+      b.appendChild(meter("Gesundheit", v["me.health"], .6, .3));
+      b.appendChild(meter("Sauerstoff", v["me.oxygen"], .5, .2));
+      b.appendChild(meter("Hunger", v["me.hunger"], .3, .15));
+      b.appendChild(meter("Durst", v["me.thirst"], .3, .15));
+    }
+  }
+
+  // ---------- Fehlerspeicher: jede Warnung mit Uhrzeit; bleibt stehen, bis man ihn leert ----------
+  var WARN = { pwr: ["PWR", "Energie"], wpn: ["WPN", "Waffen"], thr: ["THR", "Triebwerke"], shld: ["SHLD", "Schilde"],
+    cool: ["COOL", "Kühlung"], qdrv: ["QDRV", "Quantum-Antrieb"], radr: ["RADR", "Radar"], prox: ["PROX", "Annäherung"],
+    hit: ["HIT", "Treffer"], misl: ["MISL", "Rakete erfasst"] };
+  var faults = [], prev = null;
+  function sev(s) { return /major/.test(s || "") ? "major" : /minor/.test(s || "") ? "minor" : null; }
+  function clock() { var d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function trackFaults(v) {
+    Object.keys(WARN).forEach(function (k) {
+      var now = sev(v["warn." + k]), was = prev ? sev(prev["warn." + k]) : null;
+      var open = faults.filter(function (f) { return f.k === k && f.active; })[0];
+      if (now && now !== was) {
+        if (open) open.active = false;
+        faults.unshift({ k: k, sev: now, t: clock(), active: true });
+        if (now === "major") notify(WARN[k][1] + " kritisch", WARN[k][0], "bad");
+      } else if (!now && open) open.active = false;
+    });
+    if (prev && v["ship.health"] < .5 && !(prev["ship.health"] < .5)) {
+      faults.unshift({ k: "hull", sev: "major", t: clock(), active: true });
+      notify("Rumpf unter 50 %", "HULL", "bad");
+    }
+    faults = faults.slice(0, 30);
+  }
+  function renderLog() {
+    var b = $("log");
+    b.innerHTML = "";
+    b.className = "log cham";
+    var h = el("div", "lh");
+    h.appendChild(el("span", "lbl", "Fehler"));
+    if (faults.length) {
+      var c = el("button", "clear", "Leeren"); c.type = "button";
+      c.addEventListener("click", function () { faults = faults.filter(function (f) { return f.active; }); renderLog(); });
+      h.appendChild(c);
+    }
+    b.appendChild(h);
+    if (!faults.length) { b.appendChild(el("p", "empty", "Keine Störungen.")); return; }
+    var ol = el("ol");
+    faults.forEach(function (f) {
+      var li = el("li", f.sev + (f.active ? " active" : " gone"));
+      li.appendChild(el("time", null, f.t));
+      li.appendChild(el("code", null, f.k === "hull" ? "HULL" : WARN[f.k][0]));
+      li.appendChild(el("span", null, (f.k === "hull" ? "Rumpf unter 50 %" : WARN[f.k][1]) + (f.active ? "" : " · behoben")));
+      ol.appendChild(li);
+    });
+    b.appendChild(ol);
+  }
+
+  // ---------- Einblendungen ----------
+  var noteT = 0;
+  function notify(title, sub, cls) {
+    var n = $("note");
+    n.innerHTML = "";
+    n.className = "note cham " + (cls || "");
+    n.appendChild(el("b", null, title));
+    if (sub) n.appendChild(el("span", null, sub));
+    void n.offsetWidth;
+    n.classList.add("on");
+    clearTimeout(noteT);
+    noteT = setTimeout(function () { n.classList.remove("on"); }, cls === "bad" ? 5000 : 3500);
+  }
+  function events(v) {
+    if (!prev) return;
+    var p = prev;
+    var ready = function (x) { return x["qt.spool"] >= 1 && x["qt.state"] !== "traveling"; };
+    if (ready(v) && !ready(p)) notify("Quantum bereit", v["qt.dest"] || "");
+    if (p["qt.state"] === "traveling" && v["qt.state"] !== "traveling") notify("Angekommen", v["qt.dest"] || "");
+    if (v["flight.gear"] !== p["flight.gear"] && /ed$/.test(v["flight.gear"] || "")) notify("Fahrwerk " + GEAR[v["flight.gear"]]);
+    if (v["me.armistice"] !== p["me.armistice"] && p["me.armistice"] != null)
+      notify(v["me.armistice"] ? "Waffenruhezone betreten" : "Waffenruhezone verlassen");
+    if (v["contract.title"] && v["contract.title"] !== p["contract.title"]) notify("Neuer Auftrag", v["contract.title"]);
+    else if ((v["contract.done"] || 0) > (p["contract.done"] || 0)) notify("Ziel erledigt", v["contract.goal"] || "");
+  }
+
+  // ---------- Kopf ----------
+  var STATUS = { live: "Telemetrie live", off: "Telemetrie aus", wait: "warte auf das Spiel", nopass: "Telemetrie: keine Passphrase",
+    auth: "Telemetrie: Passphrase abgelehnt", nodep: "Telemetrie: Python-Pakete fehlen", stale: "Telemetrie: keine Daten" };
+
+  // Zurück zu den anderen SC-Panels: Wahl wie im Panel-Client merken (pick:<spiel>), dann dorthin
+  function panelMenu() {
+    var old = document.getElementById("pmenu");
+    if (old) { old.remove(); return; }
+    fetch("/api/games", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      var g = d.games.filter(function (x) { return x.id === GAME; })[0];
+      var m = el("div", "pmenu cham"); m.id = "pmenu";
+      (g ? g.panels : []).forEach(function (p) {
+        var b = el("button", "mini" + (p.id === PANEL ? " on" : ""), p.title);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          if (p.id === PANEL) { m.remove(); return; }
+          try { localStorage.setItem("pick:" + GAME, p.id); localStorage.setItem("game", GAME); } catch (e) {}
+          location.href = "/";
+        });
+        m.appendChild(b);
+      });
+      document.body.appendChild(m);
+    });
+  }
+  function renderTop(v, info, page) {
+    var nav = $("tabs");
+    nav.innerHTML = "";
+    TABS.forEach(function (t) {
+      var b = el("button", "tab" + (t.id === page ? " on" : ""), t.label);
+      b.type = "button";
+      if (t.later) { b.disabled = true; b.appendChild(el("small", null, "kommt")); }
+      else if (t.id === info.auto) b.appendChild(el("small", null, "erkannt"));
+      b.addEventListener("click", function () { SCLive.pin(t.id); });
+      nav.appendChild(b);
+    });
+    var l = $("link");
+    l.innerHTML = "";
+    if (info.pinned) {
+      var h = el("button", "hand", "Von Hand · zurück zu " + (TABNAME[info.auto] || "Automatik"));
+      h.type = "button";
+      h.addEventListener("click", function () { SCLive.pin(info.auto); });
+      l.appendChild(h);
+    }
+    var s = el("div", "ship");
+    s.appendChild(el("b", null, v["ship.name"] && info.ctx !== "fuss" ? v["ship.name"] : "Star Citizen"));
+    s.appendChild(el("span", "tm " + (info.live || info.demo ? "live" : ""), info.demo ? "Beispieldaten" :
+      !info.connected ? "keine Verbindung zum PC" : STATUS[info.status] || info.status));
+    l.appendChild(s);
+    var pb = el("button", "mini", "Panels");
+    pb.type = "button";
+    pb.addEventListener("click", panelMenu);
+    l.appendChild(pb);
+  }
+
+  // Entwurfsmaß 1152x800 Pixel: auf kleineren Flächen (Tablet-WebView mit Pixeldichte 1,33 = 866x600 CSS-Pixel)
+  // wird die ganze Ansicht verkleinert statt umgebrochen - ein Entwurfspixel ist dort ein Gerätepixel.
+  function fit() {
+    var z = Math.min(1, innerWidth / 1152, innerHeight / 800), r = document.documentElement;
+    r.style.zoom = z < 1 ? z : "";
+    r.style.setProperty("--fit-w", z < 1 ? innerWidth / z + "px" : "auto");
+    r.style.setProperty("--fit-h", z < 1 ? innerHeight / z + "px" : "100vh");
+  }
+  fit();
+  addEventListener("resize", fit);
+
+  var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
+  SCLive.on(function (v, info) {
+    if (info.ctx !== "standby") {
+      lastPage = info.ctx;
+      try { localStorage.setItem("sc:page", lastPage); } catch (e) {}
+    }
+    var page = info.ctx === "standby" ? lastPage : info.ctx;
+    trackFaults(v);
+    events(v);
+    renderTop(v, info, page);
+    renderQuest(v);
+    renderVitals(v, info.ctx);
+    document.body.classList.toggle("onfoot", info.ctx === "fuss");
+    renderLog();
+    renderStrip(info.ctx, v, info);
+    renderKeys(page, v);
+    prev = JSON.parse(JSON.stringify(v));
+  });
+  if (/[?&]demo=/.test(location.search)) { document.body.classList.add("demo"); U.demoMenu(); }
+})();

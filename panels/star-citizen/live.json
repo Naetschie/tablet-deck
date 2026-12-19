@@ -1,0 +1,404 @@
+{
+ "title": "Cockpit Live",
+ "view": "sc-live",
+ "holdMs": 1000,
+ "_hinweis": "Aktionen der Live-Ansicht web/sc/. Die Ansicht ordnet die Tasten selbst an; der Hub setzt die Belegung ein.",
+ "pages": [
+  {
+   "id": "aktionen",
+   "title": "Aktionen",
+   "cols": 12,
+   "rows": 8,
+   "buttons": [
+    {
+     "id": "downedRevivalRequest",
+     "label": "Wiederbelebung anfordern",
+     "sc": "downedRevivalRequest"
+    },
+    {
+     "id": "emote_agree",
+     "label": "Ja",
+     "sc": "emote_agree"
+    },
+    {
+     "id": "emote_cheer",
+     "label": "Jubeln",
+     "sc": "emote_cheer"
+    },
+    {
+     "id": "emote_come",
+     "label": "Komm her",
+     "sc": "emote_come"
+    },
+    {
+     "id": "emote_cs_stop",
+     "label": "Stopp",
+     "sc": "emote_cs_stop"
+    },
+    {
+     "id": "emote_disagree",
+     "label": "Nein",
+     "sc": "emote_disagree"
+    },
+    {
+     "id": "emote_greet",
+     "label": "Gruß",
+     "sc": "emote_greet"
+    },
+    {
+     "id": "emote_point",
+     "label": "Zeigen",
+     "sc": "emote_point"
+    },
+    {
+     "id": "emote_salute",
+     "label": "Salut",
+     "sc": "emote_salute"
+    },
+    {
+     "id": "force_respawn",
+     "label": "Respawn",
+     "sc": "force_respawn",
+     "mode": "hold-confirm",
+     "style": "danger"
+    },
+    {
+     "id": "mobiglas",
+     "label": "mobiGlas",
+     "sc": "mobiglas"
+    },
+    {
+     "id": "pc_pit_inventory",
+     "label": "Inventar",
+     "sc": "pc_pit_inventory"
+    },
+    {
+     "id": "ship_recall",
+     "label": "Schiff rufen",
+     "sc": "ship_recall"
+    },
+    {
+     "id": "toggleEquipHelmet",
+     "label": "Helm",
+     "sc": "toggleEquipHelmet"
+    },
+    {
+     "id": "toggle_ar_mode",
+     "label": "AR-Markierungen",
+     "sc": "toggle_ar_mode"
+    },
+    {
+     "id": "toggle_flashlight",
+     "label": "Lampe",
+     "sc": "toggle_flashlight"
+    },
+    {
+     "id": "v_atc_loading_area_request",
+     "label": "Ladebereich anfragen",
+     "sc": "v_atc_loading_area_request"
+    },
+    {
+     "id": "v_atc_request",
+     "label": "Landeerlaubnis",
+     "sc": "v_atc_request"
+    },
+    {
+     "id": "v_autoland",
+     "label": "Autolandung",
+     "sc": "v_autoland"
+    },
+    {
+     "id": "v_cooler_throttle_down",
+     "label": "Kühler weniger",
+     "sc": "v_cooler_throttle_down"
+    },
+    {
+     "id": "v_cooler_throttle_up",
+     "label": "Kühler mehr",
+     "sc": "v_cooler_throttle_up"
+    },
+    {
+     "id": "v_dock_toggle_view",
+     "label": "Andockansicht",
+     "sc": "v_dock_toggle_view"
+    },
+    {
+     "id": "v_eject",
+     "label": "Schleudersitz",
+     "sc": "v_eject",
+     "mode": "hold-confirm",
+     "style": "danger"
+    },
+    {
+     "id": "v_emergency_exit",
+     "label": "Notausstieg",
+     "sc": "v_emergency_exit",
+     "mode": "hold-confirm",
+     "style": "danger"
+    },
+    {
+     "id": "v_engineering_assignment_engine_decrease",
+     "label": "Antrieb weniger",
+     "sc": "v_engineering_assignment_engine_decrease"
+    },
+    {
+     "id": "v_engineering_assignment_engine_increase",
+     "label": "Antrieb mehr",
+     "sc": "v_engineering_assignment_engine_increase"
+    },
+    {
+     "id": "v_engineering_assignment_engine_max",
+     "label": "Antrieb Max",
+     "sc": "v_engineering_assignment_engine_max"
+    },
+    {
+     "id": "v_engineering_assignment_engine_min",
+     "label": "Antrieb Min",
+     "sc": "v_engineering_assignment_engine_min"
+    },
+    {
+     "id": "v_engineering_assignment_reset",
+     "label": "Energie gleich verteilen",
+     "sc": "v_engineering_assignment_reset"
+    },
+    {
+     "id": "v_engineering_assignment_shields_decrease",
+     "label": "Schilde weniger",
+     "sc": "v_engineering_assignment_shields_decrease"
+    },
+    {
+     "id": "v_engineering_assignment_shields_increase",
+     "label": "Schilde mehr",
+     "sc": "v_engineering_assignment_shields_increase"
+    },
+    {
+     "id": "v_engineering_assignment_shields_max",
+     "label": "Schilde Max",
+     "sc": "v_engineering_assignment_shields_max"
+    },
+    {
+     "id": "v_engineering_assignment_shields_min",
+     "label": "Schilde Min",
+     "sc": "v_engineering_assignment_shields_min"
+    },
+    {
+     "id": "v_engineering_assignment_weapons_decrease",
+     "label": "Waffen weniger",
+     "sc": "v_engineering_assignment_weapons_decrease"
+    },
+    {
+     "id": "v_engineering_assignment_weapons_increase",
+     "label": "Waffen mehr",
+     "sc": "v_engineering_assignment_weapons_increase"
+    },
+    {
+     "id": "v_engineering_assignment_weapons_max",
+     "label": "Waffen Max",
+     "sc": "v_engineering_assignment_weapons_max"
+    },
+    {
+     "id": "v_engineering_assignment_weapons_min",
+     "label": "Waffen Min",
+     "sc": "v_engineering_assignment_weapons_min"
+    },
+    {
+     "id": "v_flightready",
+     "label": "Flight Ready",
+     "sc": "v_flightready"
+    },
+    {
+     "id": "v_ifcs_toggle_esp",
+     "label": "ESP",
+     "sc": "v_ifcs_toggle_esp"
+    },
+    {
+     "id": "v_ifcs_toggle_gforce_safety",
+     "label": "G-Schutz",
+     "sc": "v_ifcs_toggle_gforce_safety"
+    },
+    {
+     "id": "v_ifcs_vector_decoupling_toggle",
+     "label": "Entkoppeln",
+     "sc": "v_ifcs_vector_decoupling_toggle"
+    },
+    {
+     "id": "v_invoke_ping",
+     "label": "Ping",
+     "sc": "v_invoke_ping"
+    },
+    {
+     "id": "v_light_amplification_toggle",
+     "label": "Nachtsicht",
+     "sc": "v_light_amplification_toggle"
+    },
+    {
+     "id": "v_lights",
+     "label": "Lichter",
+     "sc": "v_lights"
+    },
+    {
+     "id": "v_master_mode_set_nav",
+     "label": "Master NAV",
+     "sc": "v_master_mode_set_nav"
+    },
+    {
+     "id": "v_master_mode_set_scm",
+     "label": "Master SCM",
+     "sc": "v_master_mode_set_scm"
+    },
+    {
+     "id": "v_power_throttle_down",
+     "label": "Reaktor weniger",
+     "sc": "v_power_throttle_down"
+    },
+    {
+     "id": "v_power_throttle_up",
+     "label": "Reaktor mehr",
+     "sc": "v_power_throttle_up"
+    },
+    {
+     "id": "v_power_toggle",
+     "label": "Strom",
+     "sc": "v_power_toggle"
+    },
+    {
+     "id": "v_power_toggle_shields",
+     "label": "Schilde Strom",
+     "sc": "v_power_toggle_shields"
+    },
+    {
+     "id": "v_power_toggle_thrusters",
+     "label": "Antrieb Strom",
+     "sc": "v_power_toggle_thrusters"
+    },
+    {
+     "id": "v_power_toggle_weapons",
+     "label": "Waffen Strom",
+     "sc": "v_power_toggle_weapons"
+    },
+    {
+     "id": "v_self_destruct",
+     "label": "Selbstzerstörung",
+     "sc": "v_self_destruct",
+     "mode": "hold-confirm",
+     "style": "danger"
+    },
+    {
+     "id": "v_shield_raise_level_back",
+     "label": "Schild Hinten",
+     "sc": "v_shield_raise_level_back"
+    },
+    {
+     "id": "v_shield_raise_level_forward",
+     "label": "Schild Vorn",
+     "sc": "v_shield_raise_level_forward"
+    },
+    {
+     "id": "v_shield_raise_level_left",
+     "label": "Schild Links",
+     "sc": "v_shield_raise_level_left"
+    },
+    {
+     "id": "v_shield_raise_level_right",
+     "label": "Schild Rechts",
+     "sc": "v_shield_raise_level_right"
+    },
+    {
+     "id": "v_shield_reset_level",
+     "label": "Schilde zurücksetzen",
+     "sc": "v_shield_reset_level"
+    },
+    {
+     "id": "v_starmap",
+     "label": "Sternkarte · Route",
+     "sc": "v_starmap"
+    },
+    {
+     "id": "v_toggle_all_doorlocks",
+     "label": "Verriegelung",
+     "sc": "v_toggle_all_doorlocks"
+    },
+    {
+     "id": "v_toggle_all_doors",
+     "label": "Türen",
+     "sc": "v_toggle_all_doors"
+    },
+    {
+     "id": "v_toggle_all_portlocks",
+     "label": "Andockklammern",
+     "sc": "v_toggle_all_portlocks"
+    },
+    {
+     "id": "v_toggle_cabin_lights",
+     "label": "Kabine",
+     "sc": "v_toggle_cabin_lights"
+    },
+    {
+     "id": "v_toggle_docking_request",
+     "label": "Andocken",
+     "sc": "v_toggle_docking_request"
+    },
+    {
+     "id": "v_toggle_landing_system",
+     "label": "Fahrwerk",
+     "sc": "v_toggle_landing_system"
+    },
+    {
+     "id": "v_toggle_qdrive_engagement",
+     "label": "Sprung",
+     "sc": "v_toggle_qdrive_engagement"
+    },
+    {
+     "id": "v_toggle_quantum_mode",
+     "label": "Quantum-Modus",
+     "sc": "v_toggle_quantum_mode"
+    },
+    {
+     "id": "v_toggle_refuel_mode",
+     "label": "Betanken",
+     "sc": "v_toggle_refuel_mode"
+    },
+    {
+     "id": "v_toggle_running_lights",
+     "label": "Positionslichter",
+     "sc": "v_toggle_running_lights"
+    },
+    {
+     "id": "v_toggle_scan_mode",
+     "label": "Scan-Modus",
+     "sc": "v_toggle_scan_mode"
+    },
+    {
+     "id": "v_vtol_toggle",
+     "label": "VTOL",
+     "sc": "v_vtol_toggle"
+    },
+    {
+     "id": "v_weapon_countermeasure_decoy_launch",
+     "label": "Köder · Salve",
+     "sc": "v_weapon_countermeasure_decoy_launch"
+    },
+    {
+     "id": "v_weapon_countermeasure_decoy_launch_panic",
+     "label": "Köder · Panik",
+     "sc": "v_weapon_countermeasure_decoy_launch_panic"
+    },
+    {
+     "id": "v_weapon_countermeasure_noise_launch",
+     "label": "Störsender",
+     "sc": "v_weapon_countermeasure_noise_launch"
+    },
+    {
+     "id": "v_weapon_gimbals_state_toggle",
+     "label": "Gimbal fest",
+     "sc": "v_weapon_gimbals_state_toggle"
+    },
+    {
+     "id": "visor_wipe",
+     "label": "Visier wischen",
+     "sc": "visor_wipe"
+    }
+   ]
+  }
+ ]
+}

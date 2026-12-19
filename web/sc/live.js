@@ -1,0 +1,223 @@
+"use strict";
+/* Datenschicht der SC-Live-Ansicht: Zustand vom Hub ({"t":"sc"}, docs/star-citizen.md); mit ?demo=<szenario>
+   Beispieldaten statt Telemetrie (für Doku-Bilder und zum Ausprobieren ohne Spiel).
+   SCLive.on(fn) ruft fn(v, info) bei jeder Änderung; info = {live, status, ctx, auto, pinned, scenario}.
+   Kontext: automatisch aus der Telemetrie; eine Wahl von Hand gilt bis zum nächsten automatischen Wechsel. */
+(function () {
+  var CONTEXTS = [
+    { id: "standby", label: "Bereit" },
+    { id: "fuss", label: "Zu Fuß" },
+    { id: "flug", label: "Flug & Landung" },
+    { id: "kampf", label: "Kampf" },
+    { id: "quantum", label: "Quantum" }
+  ];
+  // vorgemerkt, noch ohne eigene Seite: erkannt, aber auf die nächstliegende Seite gelegt
+  var LATER = { mining: "flug", salvage: "flug", scanning: "flug", refuel: "flug", turret: "kampf", ground: "flug" };
+
+  function detect(v) {
+    if (v["game.state"] !== "in_game") return "standby";
+    if (v["me.move"] === "on_foot" || v["me.move"] === "eva") return "fuss";
+    if (v["me.move"] !== "seated") return "standby";
+    var op = v["me.op"];
+    if (v["me.role"] === "gunner") return LATER.turret;
+    if (v["ship.type"] === "ground") return LATER.ground;
+    if (op === "mining" || op === "salvage" || op === "scanning" || op === "refuel") return LATER[op];
+    var qs = v["qt.state"];
+    if (op === "quantum_navigation" || qs === "aligning" || qs === "traveling") return "quantum";
+    if (op === "combat" || op === "missile" || v["ship.mode"] === "scm" && !v["flight.landed"]) return "kampf";
+    return "flug";
+  }
+
+  // ---------- Demo (ohne Spiel): Werte aus einer echten Aufnahme (Constellation, Arena Commander) ----------
+  var BASE = {
+    "game.state": "in_game", "game.menu": false, "game.mode": "SC_Default",
+    "ship.name": "RSI Constellation Mk V Centaurus", "ship.maker": "RSI",
+    "ship.maker_name": "Roberts Space Industries", "ship.type": "spaceship", "ship.health": 1, "ship.lights": false,
+    "ship.doors_open": false, "ship.doors_locked": false, "ship.mode": "scm", "ship.spooled": true,
+    "pwr.plant": true, "pwr.engines": true, "pwr.weapons": true, "pwr.shields": true, "pwr.emitters": true,
+    "pwr.coolers": true, "pwr.life": true, "pwr.gravity": false, "pwr.sensors": true,
+    "shield.level": 0.92, "shield.faces": [0.98, 0.9, 0.94, 0.86],
+    "warn.pwr": "nominal", "warn.wpn": "nominal", "warn.thr": "nominal", "warn.shld": "nominal", "warn.cool": "nominal",
+    "warn.qdrv": "nominal", "warn.radr": "nominal", "warn.prox": "nominal", "warn.hit": "nominal", "warn.misl": "nominal",
+    "ifcs.coupled": true, "ifcs.esp": true, "ifcs.gsafe": true, "ifcs.limiter": true, "ifcs.prox": false,
+    "ifcs.gravcomp": true, "ifcs.stability": true, "ifcs.core": true,
+    "flight.landed": false, "flight.gear": "retracted", "flight.vtol": "retracted", "flight.speed": 182.4,
+    "flight.h2": 0.81, "flight.qf": 0.64, "flight.vs": 0, "flight.heading": 74, "flight.g": 1.2, "flight.boost": 1,
+    "flight.boosting": false, "flight.nightvision": false,
+    "qt.state": "idle", "qt.spool": 0, "qt.cal": 0,
+    "wpn.preset": "Alle Waffen", "wpn.gimbals_locked": true, "wpn.ready": 4, "wpn.count": 4, "cm.decoy": 48, "cm.noise": 5,
+    "me.move": "seated", "me.role": "pilot", "me.op": "flight", "me.health": 1, "me.oxygen": 1, "me.hunger": 0.72,
+    "me.thirst": 0.55, "me.pulse": 74, "me.crime": 0, "me.where": ["Stanton", "Crusader", "Orison"],
+    "me.armistice": false, "me.law": "Crusader Industries", "env.temp": 21, "env.air": true,
+    "contract.title": "Fracht nach Seraphim Station", "contract.goal": "Liefere 12/32 SCU Agricium",
+    "contract.done": 1, "contract.total": 3
+  };
+  function mix(over) { var o = {}, k; for (k in BASE) o[k] = BASE[k]; for (k in over) o[k] = over[k]; return o; }
+  var SCENARIOS = {
+    standby: { label: "Hauptmenü", v: { "game.state": "front_end", "game.menu": true } },
+    fuss: { label: "Zu Fuß", v: mix({ "me.move": "on_foot", "me.role": null, "me.op": null, "me.armistice": true,
+      "me.where": ["Stanton", "Crusader", "Orison", "August Dunlow Spaceport"], "me.health": 0.86, "me.oxygen": 1,
+      "me.pulse": 92, "me.temp": 36.8, "env.temp": 19, "env.rad": 0.04, "me.drugs": 0 }) },
+    flug: { label: "Landeanflug", v: mix({ "ship.mode": "navigation", "flight.gear": "deploying", "flight.speed": 34.2,
+      "flight.alt": 1420, "flight.ralt": 182, "flight.vs": -6.4, "ship.lights": true, "me.op": "flight" }) },
+    kampf: { label: "Gefecht", v: mix({ "me.op": "combat", "shield.level": 0.41, "shield.faces": [0.12, 0.66, 0.38, 0.51],
+      "ship.health": 0.74, "warn.shld": "major_flashing", "warn.hit": "major_on", "warn.misl": "minor_flashing",
+      "warn.wpn": "minor_on", "cm.decoy": 31, "cm.noise": 3, "flight.boost": 0.38, "flight.boosting": true,
+      "wpn.ready": 3, "flight.speed": 241.7 }) },
+    quantum: { label: "Quantumsprung", v: mix({ "ship.mode": "navigation", "me.op": "quantum_navigation",
+      "qt.state": "traveling", "qt.spool": 1, "qt.cal": 1, "qt.dest": "Seraphim Station", "qt.eta": 94,
+      "qt.dist": 31400000000, "flight.speed": 0.2 * 299792458 }) }
+  };
+
+  var DEMO = new URLSearchParams(location.search).get("demo");
+  var state = {}, info = { live: false, status: "off", ctx: "standby", auto: "standby", pinned: null, scenario: DEMO, demo: !!DEMO };
+  var subs = [], lastLive = 0;
+
+  // Hersteller-Look: Farben kommen vom Hub (bridge/themes.py MAKERS) über /lib/theme.css?maker=…
+  var maker = null;
+  function applyMaker(code) {
+    if (document.documentElement.getAttribute("data-maker") === "off") return;   // Seite ohne Hersteller-Look
+    code = /^[A-Z]{2,5}$/.test(code || "") ? code : null;
+    if (code === maker) return;
+    maker = code;
+    var link = document.getElementById("theme");
+    if (link) link.href = "/lib/theme.css" + (code ? "?maker=" + code : "");
+  }
+  var SHIPS = {   // nur fürs Demo: Hersteller zum Durchschalten
+    RSI: ["RSI Constellation Mk V Centaurus", "Roberts Space Industries"], DRAK: ["Drake Cutlass Black", "Drake Interplanetary"],
+    AEGS: ["Aegis Gladius", "Aegis Dynamics"], ANVL: ["Anvil F7C Hornet Mk II", "Anvil Aerospace"],
+    ORIG: ["Origin 400i", "Origin Jumpworks"], CRUS: ["Crusader Mercury Star Runner", "Crusader Industries"],
+    MISC: ["MISC Freelancer MAX", "MISC"]
+  };
+  var demoMaker = (/[?&]maker=([A-Z]{2,5})/.exec(location.search) || [])[1] || "RSI";
+  if (!SHIPS[demoMaker]) demoMaker = "RSI";
+
+  function emit() {
+    info.auto = detect(state);
+    if (info.pinned && info.pinned.from !== info.auto) info.pinned = null;   // Kontextwechsel hebt die Handwahl auf
+    info.ctx = info.pinned ? info.pinned.ctx : info.auto;
+    applyMaker(state["ship.name"] && info.ctx !== "fuss" ? state["ship.maker"] : null);
+    subs.forEach(function (fn) { fn(state, info); });
+  }
+
+  function demo(id) {
+    info.live = false; info.status = "demo"; info.scenario = id; info.demo = true;
+    state = JSON.parse(JSON.stringify(SCENARIOS[id].v));
+    if (state["ship.name"]) {
+      state["ship.maker"] = demoMaker; state["ship.name"] = SHIPS[demoMaker][0]; state["ship.maker_name"] = SHIPS[demoMaker][1];
+    }
+    info.pinned = null;
+    emit();
+  }
+
+  // Demo lebt: Quantum zählt herunter, Schilde laden nach, Fahrwerk fährt aus
+  setInterval(function () {
+    if (!DEMO || info.live) return;
+    var ch = false;
+    if (state["qt.state"] === "traveling" && state["qt.eta"] > 0) {
+      state["qt.eta"] = Math.max(0, state["qt.eta"] - 1);
+      state["qt.dist"] = state["qt.eta"] * 334000000; ch = true;
+      if (!state["qt.eta"]) { state["qt.state"] = "idle"; state["me.op"] = "flight"; state["flight.speed"] = 120; }
+    }
+    if (state["shield.faces"] && state["pwr.shields"]) {
+      state["shield.faces"] = state["shield.faces"].map(function (f) { return Math.min(1, f + 0.004); });
+      state["shield.level"] = state["shield.faces"].reduce(function (a, b) { return a + b; }, 0) / state["shield.faces"].length;
+      ch = true;
+    }
+    if (ch) emit();
+  }, 1000);
+
+  // Antippen im Demo: so tun, als käme die Rückmeldung aus dem Spiel (mit echter Verzögerung)
+  var EFFECTS = {
+    v_lights: function () { state["ship.lights"] = !state["ship.lights"]; },
+    v_power_toggle_shields: function () { state["pwr.shields"] = !state["pwr.shields"]; },
+    v_power_toggle_weapons: function () { state["pwr.weapons"] = !state["pwr.weapons"]; },
+    v_power_toggle_thrusters: function () { state["pwr.engines"] = !state["pwr.engines"]; },
+    v_master_mode_set_nav: function () { state["ship.mode"] = "navigation"; },
+    v_master_mode_set_scm: function () { state["ship.mode"] = "scm"; },
+    v_weapon_gimbals_state_toggle: function () { state["wpn.gimbals_locked"] = !state["wpn.gimbals_locked"]; },
+    v_ifcs_toggle_gforce_safety: function () { state["ifcs.gsafe"] = !state["ifcs.gsafe"]; },
+    v_ifcs_vector_decoupling_toggle: function () { state["ifcs.coupled"] = !state["ifcs.coupled"]; },
+    v_light_amplification_toggle: function () { state["flight.nightvision"] = !state["flight.nightvision"]; },
+    v_toggle_all_doors: function () { state["ship.doors_open"] = !state["ship.doors_open"]; },
+    v_toggle_all_doorlocks: function () { state["ship.doors_locked"] = !state["ship.doors_locked"]; },
+    v_weapon_countermeasure_decoy_launch_panic: function () { state["cm.decoy"] = Math.max(0, state["cm.decoy"] - 8); },
+    v_shield_raise_level_forward: function () { raise(0); }, v_shield_raise_level_back: function () { raise(1); },
+    v_shield_raise_level_left: function () { raise(2); }, v_shield_raise_level_right: function () { raise(3); },
+    v_shield_reset_level: function () {
+      var f = state["shield.faces"] || [], m = f.reduce(function (a, b) { return a + b; }, 0) / (f.length || 1);
+      state["shield.faces"] = f.map(function () { return m; });
+    },
+    v_toggle_landing_system: function () {
+      var up = state["flight.gear"] === "deployed" || state["flight.gear"] === "deploying";
+      state["flight.gear"] = up ? "retracting" : "deploying";
+      setTimeout(function () { state["flight.gear"] = up ? "retracted" : "deployed"; emit(); }, 5000);
+    }
+  };
+
+  function raise(i) {   // Demo: eine Seite stärken kostet die anderen etwas
+    var f = state["shield.faces"]; if (!f || f[i] == null) return;
+    state["shield.faces"] = f.map(function (x, j) { return j === i ? Math.min(1, x + 0.18) : Math.max(0, x - 0.06); });
+  }
+
+  function press(action) {
+    if (!DEMO || info.live) return;   // nur Beispieldaten: so tun, als käme die Rückmeldung aus dem Spiel
+    var fx = EFFECTS[action];
+    if (fx) setTimeout(function () { fx(); emit(); }, 350);
+  }
+
+  // ---------- Live über den Hub ----------
+  // Eine Verbindung für alles: Panel anmelden (vor jeder Taste), Telemetrie abonnieren, Tasten senden.
+  var ws = null, panelMsg = null, webVer = null;
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function connect() {
+    try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"); }
+    catch (e) { setTimeout(connect, 3000); return; }
+    ws.onopen = function () {
+      if (panelMsg) send(panelMsg);
+      send({ t: "sc_sub" });
+      info.connected = true; emit();
+    };
+    ws.onmessage = function (ev) {
+      var m = JSON.parse(ev.data);
+      if (m.t === "hello") {   // Web-Dateien geändert (Update, Hub neu gestartet): neu laden
+        if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
+        webVer = m.web || webVer;
+      } else if (m.t === "game") {   // anderes Spiel gestartet: dessen Panel im Panel-Client zeigen
+        if (m.game && m.game.id !== "star-citizen" && m.game.panels && m.game.panels.length) {
+          try { localStorage.setItem("game", m.game.id); } catch (e) {}
+          location.href = "/";
+        }
+      }
+      if (m.t !== "sc") return;
+      info.status = m.status;
+      if (m.status === "live") {
+        if (!info.live) info.pinned = null;
+        info.live = true; state = m.v || {}; emit();
+      } else {
+        info.live = false;
+        if (DEMO) { if (info.status !== "demo") demo(info.scenario); return; }
+        state = m.v || {};   // wait/stale/auth/nopass: letzte Werte bleiben, off leert
+        emit();
+      }
+    };
+    ws.onclose = function () {
+      info.connected = false; info.live = false;
+      if (DEMO) demo(info.scenario); else emit();
+      setTimeout(connect, 2000);
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+
+  window.SCLive = {
+    contexts: CONTEXTS, scenarios: SCENARIOS,
+    on: function (fn) { subs.push(fn); fn(state, info); },
+    pin: function (ctx) { info.pinned = ctx === info.auto ? null : { ctx: ctx, from: info.auto }; emit(); },
+    demo: demo, press: press, detect: detect, makers: SHIPS, send: send,
+    panel: function (game, panel) { panelMsg = { t: "panel", game: game, panel: panel }; send(panelMsg); },
+    demoMaker: function (code) { demoMaker = code; if (!info.live) demo(info.scenario); },
+    maker: function () { return maker; }
+  };
+  if (DEMO) demo(SCENARIOS[DEMO] ? DEMO : "kampf"); else emit();
+  connect();
+})();

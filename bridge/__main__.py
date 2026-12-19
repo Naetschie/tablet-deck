@@ -1079,8 +1079,7 @@ class Bridge:
             ctype = "application/json"
         elif path == "/lib/theme.css":
             # ?maker=DRAK: Hersteller-Look fürs SC-Panel (bridge/themes.py MAKERS), sonst das Schema des Geräts
-            maker = re.fullmatch(r"/lib/theme\.css\?maker=([A-Z]{2,5})", request.path)
-            body = ((maker and themes.maker_css(maker.group(1))) or themes.css(self.request_theme(request))).encode()
+            body = themes.css_for(request.path, self.request_theme(request)).encode()
             ctype = "text/css; charset=utf-8"
         else:
             rel = "index.html" if path in ("", "/") else path.lstrip("/")
