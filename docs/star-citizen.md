@@ -204,6 +204,10 @@ Nachholens - dafür kann kein Tipp verloren gehen; ein Finger verfällt nach 3 s
 Für `--apply-game` gibt es keinen Test mit Beispiel-XML; die Ausgabe zählt nur wirklich geschriebene Einträge,
 geprüft wird beim Anwenden über den Vergleich mit der Sicherung.
 
+Bewusst nicht geändert (Review ae3721e): Die Datenliste im README nennt mit „darunter“ nur die persönlichen Werte
+(Ort, Auftrag, Kontostand, CrimeStat, Körperwerte); die vollständige Liste ist die Schlüssel-Tabelle oben. Das Log
+nennt beim Statuswechsel einen kurzen Grund (Fehlerart), nie Werte aus dem Spiel.
+
 **Neue Spielversion:** Die Protos (`bridge/sctelemetry/proto/`) sind Kopien aus dem offiziellen SDK
 (github.com/cig-oss/starcitizen-sdk, Stand SDK 5.0.4). Neue Fassung hineinkopieren und
 `python scripts/gen_sc_proto.py` ausführen (braucht `pip install grpcio-tools`). Lizenz: `proto/LICENSE`
