@@ -77,15 +77,17 @@ der Standard (siehe `docs/star-citizen.md`).
 Das Panel **Cockpit Live** zeigt den Live-Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot,
 verfolgter Auftrag). Der Hub liest ihn über die offizielle lokale Schnittstelle des Spiels (`127.0.0.1:2942`, nur
 dieser PC); sie muss im Spiel eingeschaltet sein (Einrichtung in `docs/star-citizen.md`).
-- **Daten:** nur für die Anzeige im Panel. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Die
-  Werte liegen nur im Arbeitsspeicher des Hubs; nichts wird gespeichert, nichts verlässt PC und Tablet. Das Log
-  enthält nur Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
-- **Aktionen** löst das Tablet nur auf deinen Tastendruck aus, nie automatisch aus der Telemetrie.
+- **Daten:** nur für die Anzeige im Panel (darunter Spielername, Ort und verfolgter Auftrag). Empfänger ist allein
+  dein Tablet (USB oder verschlüsselt im WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs; nichts wird
+  gespeichert, nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
+- **Aktionen:** Das Panel schickt nur Tastendrücke an den PC, und nur, wenn du tippst - nie automatisch aus der
+  Telemetrie. Befehle über die Schnittstelle des Spiels sendet Tablet Deck derzeit nicht.
 - **Grenzen:** Energiestufen, Munition, eigene Raketen, Ladung und Koordinaten meldet das Spiel nicht.
 - Die Anbindung nutzt Dateien aus dem Star Citizen SDK von RSI; für sie gelten die Star Citizen Developer Terms
   (nur kostenlos, nicht kommerziell, nur für Star Citizen), siehe `LICENSE-EXCEPTION.md`.
 - Tablet Deck ist ein unabhängiges Projekt und wird weder von Cloud Imperium Games noch von RSI unterstützt.
-- Fragen, Fehler und Datenschutz: [GitHub-Issues](https://github.com/Naetschie/tablet-deck/issues).
+- Fragen, Fehler und Datenschutz: [GitHub-Issues](https://github.com/Naetschie/tablet-deck/issues). Dort bitte
+  keine Passphrasen, Logs mit Heimnetz-Daten oder andere vertrauliche Angaben posten.
 
 `panels/<spiel>/<name>.json`: **mitgelieferte** Panels (im Git und im Zip, schreibgeschützt). Sie erscheinen
 im Editor und am Tablet mit Schloss neben den eigenen (`profiles/`), nichts wird verdeckt; intern heißen sie
