@@ -184,6 +184,11 @@ def reduce(resp):
     if resp.HasField("vehicle") and resp.vehicle.HasField("state"):
         v = resp.vehicle.state
         s["ship.name"] = v.name or v.class_name
+        m = re.match(r"([A-Za-z]{2,5})_", v.class_name)
+        if m:
+            s["ship.maker"] = m.group(1).upper()      # stabiles Kürzel, z. B. DRAK, RSI, AEGS
+        if v.manufacturer:
+            s["ship.maker_name"] = v.manufacturer
         s["ship.type"] = _enum(T.VehicleType, v.type, "VEHICLE_TYPE_")
         s["ship.lights"] = v.lights_enabled
         if v.HasField("health"):

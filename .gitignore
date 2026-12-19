@@ -66,3 +66,7 @@ templates/*/web-*.json
 ai_settings.json
 # Geräteliste des Hubs (Seriennummern)
 devices.json
+
+# Design-Werkzeug (lokal)
+PRODUCT.md
+.impeccable/

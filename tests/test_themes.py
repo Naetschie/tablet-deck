@@ -55,6 +55,26 @@ class ContrastTest(unittest.TestCase):
                 for n, s in STATES.items():   # feste Zustandsfarben bleiben auf Tasten sichtbar
                     self.assertGreaterEqual(contrast(s, c["s2"]), 3, n)
 
+    def test_hersteller(self):
+        """Hersteller-Looks (SC-Panel): gleiche Kontrastregeln, Akzent fern von den Zustandsfarben."""
+        self.assertIsNone(themes.maker_colors("XYZ"))
+        for code in themes.MAKERS:
+            c = themes.maker_colors(code)
+            with self.subTest(code):
+                self.assertEqual(set(c), set(themes.colors(themes.DEFAULT)))
+                for f in ("bg", "s1", "s2", "s3"):
+                    self.assertGreaterEqual(contrast(c["tx"], c[f]), 7, f)
+                for f in ("bg", "s1", "s2"):
+                    self.assertGreaterEqual(contrast(c["dim"], c[f]), 4.5, f)
+                self.assertGreaterEqual(contrast(c["acTx"], c["ac"]), 4.5)
+                self.assertGreaterEqual(contrast(c["ac"], c["s3"]), 3)
+                self.assertGreaterEqual(contrast(c["tx"], themes.mix(c["ac"], c["s3"], .3)), 4.5)
+                for n, col in STATES.items():
+                    self.assertGreaterEqual(contrast(col, c["s2"]), 3, n)
+                    d = sum((x - y) ** 2 for x, y in zip(lab(c["ac"]), lab(col))) ** .5
+                    self.assertGreaterEqual(d, 30, f"{code} zu nah an {n}")
+                self.assertTrue(themes.maker_css(code).startswith(":root {"))
+
     def test_akzent_nicht_wie_zustand(self):
         for n, (_, ac) in themes.ACCENTS.items():
             for s, col in STATES.items():

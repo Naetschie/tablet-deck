@@ -32,6 +32,27 @@ ACCENTS = {
 AC_TEXT = "#04121D"   # Text auf dem Akzent
 DEFAULT = {"surface": "standard", "accent": "blau"}
 
+# Star Citizen: Hersteller-Look für das SC-Panel (Kürzel = Anfang des internen Schiffsnamens aus der Telemetrie,
+# z. B. "DRAK_Cutlass_Black" -> DRAK). Eigene Farben, angelehnt an den Stil der Hersteller - keine Logos oder
+# Artwork von CIG. Der Charakter steckt in den Flächen; der Akzent bleibt fern von Grün/Bernstein/Rot, weil diese
+# Farben Zustände bedeuten (OK, Warnung, Gefahr). Geprüft in tests/test_themes.py wie die übrigen Schemas.
+MAKERS = {
+    "RSI": ("Roberts Space Industries", {"bg": "#0C1015", "s1": "#141A22", "s2": "#1C242E", "s3": "#26303C",
+                                          "line": "#2E3947", "tx": "#EAF0F6", "dim": "#9DAAB8"}, "#8CCBFF"),
+    "DRAK": ("Drake Interplanetary", {"bg": "#0F110C", "s1": "#171A12", "s2": "#20241A", "s3": "#2A2F22",
+                                       "line": "#353B2B", "tx": "#ECEADF", "dim": "#A7A895"}, "#D9CFAE"),
+    "AEGS": ("Aegis Dynamics", {"bg": "#0A0E16", "s1": "#111827", "s2": "#182133", "s3": "#212C41",
+                                "line": "#2A3750", "tx": "#E6ECF5", "dim": "#98A6BC"}, "#9DB8E8"),
+    "ANVL": ("Anvil Aerospace", {"bg": "#0E0F10", "s1": "#16181A", "s2": "#1F2225", "s3": "#292D31",
+                                 "line": "#33383D", "tx": "#E9EBED", "dim": "#A2A8AE"}, "#B9C7D4"),
+    "ORIG": ("Origin Jumpworks", {"bg": "#12100E", "s1": "#1A1714", "s2": "#23201C", "s3": "#2E2A25",
+                                  "line": "#3A352F", "tx": "#F2EEE8", "dim": "#ADA59A"}, "#E8DFF0"),
+    "CRUS": ("Crusader Industries", {"bg": "#0C1116", "s1": "#131B22", "s2": "#1A242D", "s3": "#232F3A",
+                                     "line": "#2C3A47", "tx": "#E8F0F6", "dim": "#9BABB9"}, "#6EC6FF"),
+    "MISC": ("MISC", {"bg": "#0B1112", "s1": "#121A1C", "s2": "#192326", "s3": "#222E32",
+                      "line": "#2B3A3E", "tx": "#E6EFF0", "dim": "#98AAAD"}, "#4FD1D9"),
+}
+
 
 def valid(t):
     return (isinstance(t, dict) and set(t) == {"surface", "accent"}
@@ -70,6 +91,25 @@ def colors(theme):
     c["s1Veil"] = _rgba(c["s1"], ".5")
     c["bgVeil"] = _rgba(c["bg"], ".85")
     return c
+
+
+def maker_colors(code):
+    """Alle Rollen des Hersteller-Looks (wie colors()) oder None bei unbekanntem Kürzel."""
+    m = MAKERS.get(code) if isinstance(code, str) else None
+    if not m:
+        return None
+    c = dict(m[1])
+    c["ac"] = m[2]
+    c["acTx"] = AC_TEXT
+    c["acSoft"] = _rgba(c["ac"], ".14")
+    c["s1Veil"] = _rgba(c["s1"], ".5")
+    c["bgVeil"] = _rgba(c["bg"], ".85")
+    return c
+
+
+def maker_css(code):
+    c = maker_colors(code)
+    return None if c is None else ":root { " + " ".join(f"--{k}: {v};" for k, v in c.items()) + " }\n"
 
 
 def css(theme):

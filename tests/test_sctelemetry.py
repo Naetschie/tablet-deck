@@ -70,6 +70,7 @@ def frame():
     r.game.state = T.GAME_STATE_IN_GAME
     v = r.vehicle.state
     v.name, v.type, v.lights_enabled, v.health = "Aurora", T.VEHICLE_TYPE_SPACESHIP, True, 0.87654
+    v.class_name, v.manufacturer = "RSI_Aurora_MR", "Roberts Space Industries"
     v.shields.level = 0.5
     v.shields.faces.extend([1.0, 0.25, 0.5, 0.75])
     v.power.shield_generators = True
@@ -108,7 +109,8 @@ class ReduceTest(unittest.TestCase):
         s, ev = C.reduce(frame())
         self.assertEqual(ev, ["enter_seat"])
         expect = {"game.state": "in_game", "ship.name": "Aurora", "ship.type": "spaceship", "ship.lights": True,
-                  "ship.health": 0.877, "shield.level": 0.5, "shield.faces": [1.0, 0.25, 0.5, 0.75],
+                  "ship.health": 0.877, "ship.maker": "RSI",
+                  "ship.maker_name": "Roberts Space Industries", "shield.level": 0.5, "shield.faces": [1.0, 0.25, 0.5, 0.75],
                   "pwr.shields": True, "pwr.engines": False, "ship.mode": "scm", "warn.misl": "major_flashing",
                   "warn.pwr": None, "flight.gear": "deployed", "ifcs.esp": True, "ifcs.gsafe": False,
                   "flight.speed": 123.5, "qt.state": "traveling", "qt.dest": "Hurston", "qt.eta": 42.0,

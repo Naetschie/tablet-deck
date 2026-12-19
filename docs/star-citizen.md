@@ -111,11 +111,11 @@ höchstens 5 Nachrichten je Sekunde, nur bei Änderung: `{"t":"sc","status":…,
 | `auth` | alle gefundenen Passphrasen abgelehnt |
 | `nodep` | `grpcio`/`protobuf` fehlen (`pip install -r requirements.txt`), neuer Versuch alle 5 min |
 | `stale` | Verbindung steht, aber seit 3 s kein Frame (nach 10 s baut der Hub sie neu auf) |
+| `live` | Daten kommen |
 
 Bei `wait`, `stale`, `auth` und `nopass` bleiben die letzten Werte in `v` stehen (nur `off` leert sie); das Panel
 entscheidet über `status`, ob es sie noch zeigt. Kommt nach dem Verbindungsaufbau nie ein Frame, bleibt der Status
-`wait` ohne Neuaufbau (das Spiel schickt sonst auch im Menü Frames; bisher nicht beobachtet).
-| `live` | Daten kommen |
+`wait` ohne Neuaufbau (die Neuverbindung nach 10 s greift erst nach dem ersten Frame; das Spiel schickt auch im Menü Frames, der Fall ist bisher nicht beobachtet).
 
 Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 
@@ -123,7 +123,7 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 |---|---|
 | Spiel | `game.state` (front_end, loading, in_game), `game.menu`, `game.mode` (SC_Default = Universum; Arena Commander z. B. EA_FreeFlight, EA_Duel) |
 | Debug | nur mit *Game Telemetry Debug Info*: `dbg.fps`, `dbg.frame_ms`, `dbg.gpu_ms`, `dbg.vram_mb`, `dbg.vram_budget_mb`, `dbg.ping`, `dbg.loss`, `dbg.server_fps`, `dbg.shard` |
-| Schiff | `ship.name`, `ship.type`, `ship.health`, `ship.lights`, `ship.doors_open`, `ship.doors_locked`, `ship.mode` (navigation, scm, stealth), `ship.spooled` |
+| Schiff | `ship.name`, `ship.maker` (Herstellerkürzel aus dem Klassennamen, z. B. `RSI`, `DRAK`), `ship.maker_name`, `ship.type`, `ship.health`, `ship.lights`, `ship.doors_open`, `ship.doors_locked`, `ship.mode` (navigation, scm, stealth), `ship.spooled` |
 | Energie | `pwr.plant`, `pwr.engines`, `pwr.weapons`, `pwr.shields`, `pwr.emitters`, `pwr.coolers`, `pwr.life`, `pwr.gravity`, `pwr.sensors` |
 | Schilde | `shield.level`, `shield.faces` (Liste: vorn, hinten, links, rechts; 1, 2 oder 4 Einträge) |
 | Warnlampen | `warn.pwr`, `warn.wpn`, `warn.thr`, `warn.shld`, `warn.cool`, `warn.qdrv`, `warn.radr`, `warn.prox`, `warn.hit`, `warn.misl` (nominal, off, minor_on, minor_flashing, major_on, major_flashing) |
@@ -135,9 +135,15 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 | Umgebung | `env.temp`, `env.rad`, `env.air` |
 | Auftrag | `contract.title`, `contract.goal`, `contract.done`, `contract.total`, `contract.ends` (UTC ms) |
 
+Hersteller-Look: `/lib/theme.css?maker=<Kürzel>` liefert eigene Flächenfarben je Hersteller (`bridge/themes.py`,
+`MAKERS`: RSI, DRAK, AEGS, ANVL, ORIG, CRUS, MISC; unbekannte Kürzel bekommen das normale Farbschema). Grün, Gelb und
+Rot bleiben bei allen Herstellern für Zustände reserviert (Test `test_hersteller`). Das SC-Panel nutzt das vorerst nicht.
+
 `ev`: Ereignisse seit der letzten Nachricht (`spawn`, `dead`, `enter_seat`, `leave_seat`, `respawn`, `downed`).
 
-Nicht in der Telemetrie: die Energieverteilung (Waffen/Schilde/Antrieb-Pfeile) und Positionskoordinaten.
+Nicht in der Telemetrie (SDK 5.0.4): die Energieverteilung (Stufen je System), Reaktorleistung und Verbrauch (nur
+Strom an/aus je Systemgruppe), die Liste aller Aufträge (nur der verfolgte), Ladung und Handelswerte sowie
+Positionskoordinaten. Das Panel zeigt dafür keine geschätzten Werte; bei neuen SDK-Versionen erneut prüfen.
 
 Geprüft am Spiel (5.0.205, Arena Commander, Constellation Mk V): 83 Werte, Verbindung mit Passphrase aus dem Profil.
 Auffällig: `me.temp` war dort 0 (Körpertemperatur im Arena Commander offenbar nicht gefüllt).
