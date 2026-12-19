@@ -381,8 +381,7 @@
     });
     box.appendChild(seq);
     var side = el("div", "qside");
-    side.appendChild(key({ n: "Sprung", a: "v_toggle_qdrive_engagement", st: function () {
-      return trav ? ["on", "abbrechen"] : q === "aligning" ? ["busy", "richtet aus"] : q === "cooldown" ? ["", "kühlt ab"] : ["", "springen"]; } }, v));
+    // Springen selbst liegt im Spiel auf der Feuertaste (Quantum-Modus) - bewusst keine Panel-Taste
     side.appendChild(key({ n: "Quantum-Modus", a: "v_toggle_quantum_mode", st: function () {
       return v["me.op"] === "quantum_navigation" ? ["on", "an"] : ["", "aus"]; } }, v));
     box.appendChild(side);

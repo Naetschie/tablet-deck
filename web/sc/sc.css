@@ -285,7 +285,7 @@ button.crow:active { background: var(--s2); }
 .qv { color: var(--dim); font-size: var(--fs-sm); text-align: right; }
 .qseq li.run .qv { color: var(--warn); }
 .qseq li.run .bar i { background: var(--warn); }
-.qside { display: grid; grid-template-rows: 2fr 1fr; gap: 6px; min-height: 0; }
+.qside { display: grid; grid-template-rows: 1fr; gap: 6px; min-height: 0; }
 .qside .k .n { font-size: var(--fs-lg); }
 .grp.fuel > .body { align-content: space-evenly; padding: 0 4px; }
 

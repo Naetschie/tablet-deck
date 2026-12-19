@@ -344,11 +344,6 @@
      "sc": "v_toggle_landing_system"
     },
     {
-     "id": "v_toggle_qdrive_engagement",
-     "label": "Sprung",
-     "sc": "v_toggle_qdrive_engagement"
-    },
-    {
      "id": "v_toggle_quantum_mode",
      "label": "Quantum-Modus",
      "sc": "v_toggle_quantum_mode"

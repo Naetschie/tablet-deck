@@ -95,9 +95,11 @@ Stand 2026-11-12: angewendet, 20 Belegungen eingetragen (Schilde `RCTRL+NUMPAD1�
 `RCTRL+F9`, Vorhalt `RCTRL+F10`). Geprüft: 179 → 199 Einträge, keiner entfernt, Joystick unverändert.
 Alle 60 Panel-Tasten sind damit belegt.
 
-Als fehlend zählt jede Aktion ohne **Tastatur**taste, auch wenn sie auf der Maus liegt (Quantumsprung
-`v_toggle_qdrive_engagement` = `mouse1`); die Mausbelegung bleibt, die Taste kommt dazu. Stand 2026-12-19 für
-Cockpit Live (`--layout panels/star-citizen/live.json --apply-game`): Sprung `RCTRL+RSHIFT+F8`, 196 → 197 Einträge.
+Als fehlend zählt jede Aktion ohne **Tastatur**taste, auch wenn sie auf der Maus liegt (z. B. Quantumsprung
+`v_toggle_qdrive_engagement` = `mouse1`); die Mausbelegung bleibt, die Taste kommt dazu.
+
+Quantumsprung hat bewusst keine Panel-Taste: Gesprungen wird im Quantum-Modus mit der Feuertaste am HOTAS,
+das Panel schaltet nur den Modus.
 
 Rückgängig: Sicherung zurückkopieren (bei geschlossenem Spiel) oder die Einträge im Spiel löschen.
 
