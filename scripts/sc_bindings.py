@@ -91,7 +91,7 @@ def apply_to_game(user_path, default_path, layout_path, eff, free):
             written += 1
             print(f"  {act:48} {key:22} ({label})")
         else:
-            print(f"  {act:48} übersprungen (Tastatur-Eintrag vorhanden, Taste dem Skript unbekannt)")
+            print(f"  {act:48} übersprungen (schon eine Tastatur-Belegung oder in keiner Actionmap des Standardprofils)")
     ET.indent(tree, space=" ")
     tree.write(user_path, encoding="utf-8")
     print(f"{written} Belegungen in {user_path} eingetragen. Wirksam beim nächsten Spielstart.")

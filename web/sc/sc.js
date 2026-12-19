@@ -678,11 +678,12 @@
   var STALE_MS = 3000, QUIET_MS = 350;
   var fingers = {}, quietUntil = 0, pending = null, flushT = 0;
   function busy() {
-    var now = Date.now(), any = false;
+    var now = performance.now(), any = false;   // monoton: Uhrsprünge am Tablet stören nicht
     for (var id in fingers) { if (now - fingers[id] > STALE_MS) delete fingers[id]; else any = true; }
     return any || now < quietUntil;
   }
   function flush() {
+    clearTimeout(flushT);   // auch beim direkten Aufruf: nur eine Kette
     flushT = 0;
     if (!pending) return;
     if (busy()) { flushT = setTimeout(flush, 120); return; }
@@ -690,8 +691,8 @@
     update(p[0], p[1]);
   }
   function schedule() { if (!flushT) flushT = setTimeout(flush, 0); }
-  document.addEventListener("pointerdown", function (e) { fingers[e.pointerId] = Date.now(); }, true);
-  function lift(e) { delete fingers[e.pointerId]; quietUntil = Date.now() + QUIET_MS; schedule(); }
+  document.addEventListener("pointerdown", function (e) { fingers[e.pointerId] = performance.now(); }, true);
+  function lift(e) { delete fingers[e.pointerId]; quietUntil = performance.now() + QUIET_MS; schedule(); }
   document.addEventListener("pointerup", lift, true);
   document.addEventListener("pointercancel", lift, true);
   function forget() { fingers = {}; disarm(); schedule(); }
