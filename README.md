@@ -71,9 +71,21 @@ Namen der installierten Spiele an mapgenie.io (eine Anfrage je Spiel und Monat).
 Tastenkombination (z. B. `"LALT+F"`), `mode: "hold-confirm"` löst erst nach `holdMs` Halten aus. Tasten
 ohne Belegung sind gestrichelt. Ein altes `layout.json` (frühe Versionen) wird beim ersten Start als
 `profiles/star-citizen/main.json` übernommen; sonst ist für Star Citizen das mitgelieferte Panel **Cockpit**
-der Standard (siehe `docs/star-citizen.md`). Ab Star Citizen 5.0 liest der Hub über die offizielle
-Telemetrie-Schnittstelle den Live-Zustand des Spiels (im Spiel einschalten; Datenumgang und Einrichtung ebenda).
-Tablet Deck ist unabhängig und weder von Cloud Imperium Games noch von RSI unterstützt.
+der Standard (siehe `docs/star-citizen.md`).
+
+### Star-Citizen-Telemetrie (ab Star Citizen 5.0)
+Das Panel **Cockpit Live** zeigt den Live-Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot,
+verfolgter Auftrag). Der Hub liest ihn über die offizielle lokale Schnittstelle des Spiels (`127.0.0.1:2942`, nur
+dieser PC); sie muss im Spiel eingeschaltet sein (Einrichtung in `docs/star-citizen.md`).
+- **Daten:** nur für die Anzeige im Panel. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Die
+  Werte liegen nur im Arbeitsspeicher des Hubs; nichts wird gespeichert, nichts verlässt PC und Tablet. Das Log
+  enthält nur Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
+- **Aktionen** löst das Tablet nur auf deinen Tastendruck aus, nie automatisch aus der Telemetrie.
+- **Grenzen:** Energiestufen, Munition, eigene Raketen, Ladung und Koordinaten meldet das Spiel nicht.
+- Die Anbindung nutzt Dateien aus dem Star Citizen SDK von RSI; für sie gelten die Star Citizen Developer Terms
+  (nur kostenlos, nicht kommerziell, nur für Star Citizen), siehe `LICENSE-EXCEPTION.md`.
+- Tablet Deck ist ein unabhängiges Projekt und wird weder von Cloud Imperium Games noch von RSI unterstützt.
+- Fragen, Fehler und Datenschutz: [GitHub-Issues](https://github.com/Naetschie/tablet-deck/issues).
 
 `panels/<spiel>/<name>.json`: **mitgelieferte** Panels (im Git und im Zip, schreibgeschützt). Sie erscheinen
 im Editor und am Tablet mit Schloss neben den eigenen (`profiles/`), nichts wird verdeckt; intern heißen sie
@@ -106,4 +118,7 @@ stellt die Standard-Ausgabe um. Nachrichten (`/ws`, Details in `bridge/pcinput.p
 `python tests/smoke_bridge.py` gegen einen laufenden Hub. Er sendet nur Tasten ohne Belegung.
 
 ## Lizenz
-GNU General Public License v3.0, siehe `LICENSE`. Fremde Bestandteile (Icons, Schriften, Abhängigkeiten): `THIRD_PARTY.md`.
+GNU General Public License v3.0, siehe `LICENSE`, mit einer zusätzlichen Erlaubnis für die
+Star-Citizen-Telemetrie (`LICENSE-EXCEPTION.md`): `bridge/sctelemetry/proto/` und der daraus erzeugte Code stehen
+unter den Star Citizen Developer Terms von RSI, nicht unter der GPL. Fremde Bestandteile (Icons, Schriften,
+Abhängigkeiten): `THIRD_PARTY.md`.

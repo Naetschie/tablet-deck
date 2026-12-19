@@ -19,7 +19,8 @@ PKG = ROOT / "bridge" / "sctelemetry"
 PROTO = PKG / "proto"
 FILES = ("sc/game/telemetry/v1/types.proto", "sc/game/telemetry/v1/api.proto")
 HEADER = ("# Erzeugt von scripts/gen_sc_proto.py aus bridge/sctelemetry/proto (Star Citizen SDK,\n"
-          "# Star Citizen Developer Terms, siehe proto/LICENSE). Nicht von Hand ändern.\n")
+          "# Star Citizen Developer Terms, siehe proto/LICENSE). Nicht von Hand ändern.\n"
+          "# Geändert gegenüber protoc: diese Kopfzeilen, Import von types_pb2 relativ.\n")
 
 
 def main():

@@ -8,7 +8,7 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | Icon-Formen nach [Lucide](https://lucide.dev) (teils aus Feather) | `web/lib/icons.svg` | ISC bzw. MIT (Feather) | `web/lib/LICENSE-lucide.txt` |
 | Schrift [Inter](https://github.com/rsms/inter) | `web/lib/fonts/inter-latin-var.woff2` | SIL Open Font License 1.1 | `web/lib/fonts/OFL-Inter.txt` |
 | Schrift [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | `web/lib/fonts/space-grotesk-latin-var.woff2` | SIL Open Font License 1.1 | `web/lib/fonts/OFL-SpaceGrotesk.txt` |
-| Star-Citizen-Telemetrie-Protos aus dem [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk) (unverändert) und daraus erzeugter Code (`api_pb2.py`, `types_pb2.py`) | `bridge/sctelemetry/` | Star Citizen Developer Terms and Licence (nur kostenlos, nicht kommerziell, nur für Star Citizen) | `bridge/sctelemetry/proto/LICENSE` |
+| Star-Citizen-Telemetrie-Protos aus dem [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk) (unverändert) und daraus erzeugter Code (`api_pb2.py`, `types_pb2.py`; geändert: Kopfzeilen und relativer Import von `types_pb2`, siehe `scripts/gen_sc_proto.py`) | `bridge/sctelemetry/` | Star Citizen Developer Terms and Licence (nur kostenlos, nicht kommerziell, nur für Star Citizen); Verhältnis zur GPL: `LICENSE-EXCEPTION.md` | `bridge/sctelemetry/proto/LICENSE` |
 
 ## Bei der Installation geladen (nicht im Repo)
 | Bestandteil | Woher | Lizenz |

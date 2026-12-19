@@ -13,11 +13,12 @@ Neues Star-Citizen-Panel **Cockpit Live** mit dem Live-Zustand aus dem Spiel (of
   Entkoppeln, Gimbal, Vorhalt Lead/Lag), Abwehr mit Restanzahl, NAV/SCM, Ping, Scan, Nachtsicht.
 - Start & Landung: Startbereit-Liste mit Strom, Triebwerken, Flight Ready; Landung, Andocken, Licht, Türen, Notfall.
   Reise: Quantumsprung-Ablauf mit Fortschritt, Treibstoff, Ankunft vorbereiten. Zu Fuß: Körper- und Umgebungswerte.
-- Tasten kommen wie bisher aus der eigenen Belegung im Spiel. Notausstieg, Schleudersitz und Selbstzerstörung lösen
-  erst nach 1 s Halten aus.
+- Tasten kommen wie bisher aus der eigenen Belegung im Spiel. Notausstieg, Schleudersitz, Selbstzerstörung und
+  Respawn lösen erst nach 1 s Halten aus.
 - Die Telemetrie muss im Spiel eingeschaltet sein (Options › Comms, FOIP, VR & Head Tracking › Game Telemetry);
-  Einrichtung und Grenzen in `docs/star-citizen.md`. Tablet Deck ist unabhängig und weder von Cloud Imperium Games
-  noch von RSI unterstützt.
+  Einrichtung, Datenumgang und Grenzen im README und in `docs/star-citizen.md`. Die Anbindung nutzt Dateien aus dem
+  Star Citizen SDK unter den Developer Terms von RSI (`LICENSE-EXCEPTION.md`). Tablet Deck ist unabhängig und weder
+  von Cloud Imperium Games noch von RSI unterstützt.
 - `scripts/sc_bindings.py --apply-game`: Aktionen, die nur auf der Maus liegen, bekommen zusätzlich eine freie Taste.
 
 ### Hub unter Volllast
