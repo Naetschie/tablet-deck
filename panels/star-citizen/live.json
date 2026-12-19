@@ -389,6 +389,11 @@
      "sc": "v_weapon_gimbals_state_toggle"
     },
     {
+     "id": "v_weapon_pip_toggle_lead_lag",
+     "label": "Vorhalt",
+     "sc": "v_weapon_pip_toggle_lead_lag"
+    },
+    {
      "id": "visor_wipe",
      "label": "Visier wischen",
      "sc": "visor_wipe"

@@ -7,6 +7,8 @@ Als Start-Panel eines Geräts: `devices.json` → `"panel": "star-citizen/std--h
 **Cockpit Live** (`panels/star-citizen/live.json`, Ansicht `web/sc/`) zeigt den Zustand aus dem Spiel
 (Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Start & Landung, Reise, Zu Fuß (Industrie folgt).
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
+Modi ohne eigene Seite (Scannen, Mining, Salvage, Betanken) lassen die Seite stehen - Scannen im Kampf bleibt
+auf Kampf.
 Oben steht der verfolgte Auftrag, unten links der Fehlerspeicher (Warnungen mit Uhrzeit, nicht zu Fuß), unten
 rechts Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantum bereit“ oder kritische Treffer.
 - Die Panel-Datei hat nur eine Seite mit allen Aktionen (`"view": "sc-live"`); die Anordnung macht die Ansicht.
@@ -95,8 +97,8 @@ Stand 2026-11-12: angewendet, 20 Belegungen eingetragen (Schilde `RCTRL+NUMPAD1�
 `RCTRL+F9`, Vorhalt `RCTRL+F10`). Geprüft: 179 → 199 Einträge, keiner entfernt, Joystick unverändert.
 Alle 60 Panel-Tasten sind damit belegt.
 
-Als fehlend zählt jede Aktion ohne **Tastatur**taste, auch wenn sie auf der Maus liegt (z. B. Quantumsprung
-`v_toggle_qdrive_engagement` = `mouse1`); die Mausbelegung bleibt, die Taste kommt dazu.
+Als fehlend zählt jede Aktion ohne **Tastatur**taste, auch wenn sie nur auf der Maus liegt (`mouse1` …); die
+Mausbelegung bleibt, die Taste kommt dazu.
 
 Quantumsprung hat bewusst keine Panel-Taste: Gesprungen wird im Quantum-Modus mit der Feuertaste am HOTAS,
 das Panel schaltet nur den Modus.
@@ -160,7 +162,7 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 | Flugsysteme | `ifcs.coupled`, `ifcs.esp`, `ifcs.gsafe`, `ifcs.cruise`, `ifcs.limiter`, `ifcs.prox`, `ifcs.gravcomp`, `ifcs.stability`, `ifcs.core` (nur wenn umschaltbar) |
 | Flug | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
 | Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m) |
-| Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
+| Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (Zielmarke Lag statt Lead), `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
 | Pilot | `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (Liste: System … Ort), `me.law`, `me.armistice` |
 | Umgebung | `env.temp`, `env.rad`, `env.air` |
 | Auftrag | `contract.title`, `contract.goal`, `contract.done`, `contract.total`, `contract.ends` (UTC ms) |

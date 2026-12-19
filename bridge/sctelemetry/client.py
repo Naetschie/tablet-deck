@@ -225,7 +225,9 @@ def reduce(resp):
                               ("prox", "ifcs_proximity_assist"), ("gravcomp", "ifcs_gravity_compensation"),
                               ("stability", "ifcs_stability"), ("core", "ifcs_core")):
                 av = getattr(se, name)
-                if av.enabled:
+                # Ausnahme gekoppelt: entkoppelt meldet das Spiel enabled=false (am Spiel geprüft, 5.0.205) -
+                # bei Raumschiffen trotzdem melden, sonst fehlt genau der entkoppelte Zustand
+                if av.enabled or (key == "coupled" and s.get("ship.type") == "spaceship"):
                     s["ifcs." + key] = av.active
             s["flight.nightvision"] = se.flight_light_amplification
             s["flight.speed"] = _r(ins.speed, 1)
@@ -259,6 +261,7 @@ def reduce(resp):
         w = resp.weapons
         s["wpn.preset"] = w.preset_name
         s["wpn.gimbals_locked"] = w.settings.gimbals_locked
+        s["wpn.lag_pips"] = w.settings.use_lag_pips   # Zielmarke: true = Lag, false = Lead
         s["wpn.ready"] = sum(1 for x in w.weapons if x.ready_to_fire)
         s["wpn.count"] = len(w.weapons)
         for c in w.countermeasures:

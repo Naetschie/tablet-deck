@@ -114,13 +114,24 @@ class ReduceTest(unittest.TestCase):
                   "pwr.shields": True, "pwr.engines": False, "ship.mode": "scm", "warn.misl": "major_flashing",
                   "warn.pwr": None, "flight.gear": "deployed", "ifcs.esp": True, "ifcs.gsafe": False,
                   "flight.speed": 123.5, "qt.state": "traveling", "qt.dest": "Hurston", "qt.eta": 42.0,
-                  "wpn.gimbals_locked": True, "cm.decoy": 12, "me.move": "seated", "me.op": "quantum_navigation",
+                  "wpn.gimbals_locked": True, "wpn.lag_pips": False, "cm.decoy": 12, "me.move": "seated", "me.op": "quantum_navigation",
                   "me.crime": 2, "me.where": ["Stanton", "hurston_rec"], "me.health": 0.25}
         for k, v in expect.items():
             self.assertEqual(s.get(k), v, k)
         for k in ("ifcs.cruise", "flight.ralt", "flight.alt", "flight.vtol", "turret.nightvision"):
             self.assertNotIn(k, s)
         json.dumps(s)        # nur JSON-Grundtypen
+
+    def test_decoupled(self):
+        # Entkoppelt meldet das Spiel ifcs_coupled enabled=false, active=false: trotzdem ifcs.coupled = False
+        f = frame()
+        c = f.vehicle.state.flight.settings.ifcs_coupled
+        c.enabled, c.active = False, False
+        s, _ = C.reduce(f)
+        self.assertIs(s.get("ifcs.coupled"), False)
+        f.vehicle.state.type = T.VEHICLE_TYPE_GROUND   # andere Fahrzeuge: wie alle Schalter nur, wenn umschaltbar
+        s, _ = C.reduce(f)
+        self.assertNotIn("ifcs.coupled", s)
 
     def test_maker_missing(self):
         # Klassenname ohne Herstellerpräfix, kein Hersteller: Schlüssel fehlen (kein leerer Text)

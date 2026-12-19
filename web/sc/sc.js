@@ -41,11 +41,13 @@
     kampf: [
       { g: "Energieverteilung", at: [1, 4, 1, 2], kind: "energy" },
       { g: "Schildverteilung", at: [5, 2, 1, 2], kind: "shields" },
-      { g: "Systeme", at: [1, 2, 3, 1], cols: 2, rows: 2, items: [
+      { g: "Systeme", at: [1, 2, 3, 1], cols: 3, rows: 2, items: [
         { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
         { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
         { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: function (v) { return v["ifcs.coupled"] == null ? null : v["ifcs.coupled"] ? ["", "aus"] : ["on", "an"]; } },
-        { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") } ] },
+        { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") },
+        { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", c: 2, st: function (v) {
+          return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } } ] },
       { g: "Abwehr", at: [3, 2, 3, 1], cols: 2, rows: 2, items: [
         { n: "Köder · Panik", a: "v_weapon_countermeasure_decoy_launch_panic", r: 2, big: function (v) { return F.num(v["cm.decoy"]); },
           st: function (v) { return v["cm.decoy"] != null && v["cm.decoy"] < 10 ? ["hot", "fast leer"] : ["", "Decoy"]; } },

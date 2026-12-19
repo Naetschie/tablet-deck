@@ -11,8 +11,9 @@
     { id: "kampf", label: "Kampf" },
     { id: "quantum", label: "Quantum" }
   ];
-  // vorgemerkt, noch ohne eigene Seite: erkannt, aber auf die nächstliegende Seite gelegt
-  var LATER = { mining: "flug", salvage: "flug", scanning: "flug", refuel: "flug", turret: "kampf", ground: "flug" };
+  // vorgemerkt, noch ohne eigene Seite. null = Seite bleibt, wie sie ist (Scannen im Kampf soll nicht
+  // nach Start & Landung springen); sonst die nächstliegende Seite.
+  var LATER = { mining: null, salvage: null, scanning: null, refuel: null, turret: "kampf", ground: "flug" };
 
   function detect(v) {
     if (v["game.state"] !== "in_game") return "standby";
@@ -39,7 +40,7 @@
     "shield.level": 0.92, "shield.faces": [0.98, 0.9, 0.94, 0.86],
     "warn.pwr": "nominal", "warn.wpn": "nominal", "warn.thr": "nominal", "warn.shld": "nominal", "warn.cool": "nominal",
     "warn.qdrv": "nominal", "warn.radr": "nominal", "warn.prox": "nominal", "warn.hit": "nominal", "warn.misl": "nominal",
-    "ifcs.coupled": true, "ifcs.esp": true, "ifcs.gsafe": true, "ifcs.limiter": true, "ifcs.prox": false,
+    "ifcs.coupled": true, "wpn.lag_pips": false, "ifcs.esp": true, "ifcs.gsafe": true, "ifcs.limiter": true, "ifcs.prox": false,
     "ifcs.gravcomp": true, "ifcs.stability": true, "ifcs.core": true,
     "flight.landed": false, "flight.gear": "retracted", "flight.vtol": "retracted", "flight.speed": 182.4,
     "flight.h2": 0.81, "flight.qf": 0.64, "flight.vs": 0, "flight.heading": 74, "flight.g": 1.2, "flight.boost": 1,
@@ -93,7 +94,9 @@
   if (!SHIPS[demoMaker]) demoMaker = "RSI";
 
   function emit() {
-    info.auto = detect(state);
+    var a = detect(state);
+    if (a === null) a = info.auto === "kampf" || info.auto === "flug" || info.auto === "quantum" ? info.auto : "flug";
+    info.auto = a;
     if (info.pinned && info.pinned.from !== info.auto) info.pinned = null;   // Kontextwechsel hebt die Handwahl auf
     info.ctx = info.pinned ? info.pinned.ctx : info.auto;
     applyMaker(state["ship.name"] && info.ctx !== "fuss" ? state["ship.maker"] : null);
