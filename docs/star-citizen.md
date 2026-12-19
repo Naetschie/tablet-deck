@@ -18,7 +18,12 @@ rechts Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantu
   ganze Ansicht verkleinert (`zoom`) statt umgebrochen.
 - Ohne Spiel zeigt die Ansicht den Telemetrie-Status und die zuletzt passende Seite; die Tasten gehen trotzdem.
   `/sc/?demo=kampf` (auch `flug`, `quantum`, `fuss` …) zeigt Beispieldaten, Tipps senden dann nichts.
-- Gefährliche Aktionen (Notausstieg, Schleudersitz, Selbstzerstörung, Respawn) lösen erst nach 1 s Halten aus.
+- Gefährliche Aktionen (Notausstieg, Schleudersitz, Selbstzerstörung, Respawn) lösen erst nach 1 s Halten aus,
+  und nur, wenn der Finger dann noch auf der Taste liegt.
+- Telemetrie kommt bis zu 5-mal pro Sekunde. Solange ein Finger liegt, baut die Ansicht nichts neu (sonst gingen
+  Tipps und Halten verloren), danach holt sie den neuesten Stand nach. Tasten werden nur neu gebaut, wenn sich ihre
+  Darstellung ändert. Ohne Verbindung meldet ein Tipp „keine Verbindung zum PC“; nach jedem Neuverbinden lädt die
+  Ansicht die Belegung neu.
 - Energiestufen und Reaktorleistung meldet das Spiel nicht: Die Energieverteilung hat Tasten und Strom-Lampen,
   aber keine Balken.
 - Zurück zu den anderen SC-Panels: Schalter „Panels“ oben rechts.
@@ -89,6 +94,10 @@ Stand 2026-11-12: angewendet, 20 Belegungen eingetragen (Schilde `RCTRL+NUMPAD1�
 `RCTRL+NUMPAD8/9`, MFD-Ansichten `RCTRL+NUMPAD0`, `RCTRL+F1–F7`, Reparieren `RCTRL+F8`, Gimbal sperren
 `RCTRL+F9`, Vorhalt `RCTRL+F10`). Geprüft: 179 → 199 Einträge, keiner entfernt, Joystick unverändert.
 Alle 60 Panel-Tasten sind damit belegt.
+
+Als fehlend zählt jede Aktion ohne **Tastatur**taste, auch wenn sie auf der Maus liegt (Quantumsprung
+`v_toggle_qdrive_engagement` = `mouse1`); die Mausbelegung bleibt, die Taste kommt dazu. Stand 2026-12-19 für
+Cockpit Live (`--layout panels/star-citizen/live.json --apply-game`): Sprung `RCTRL+RSHIFT+F8`, 196 → 197 Einträge.
 
 Rückgängig: Sicherung zurückkopieren (bei geschlossenem Spiel) oder die Einträge im Spiel löschen.
 

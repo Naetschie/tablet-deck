@@ -47,7 +47,9 @@ def apply_to_game(user_path, default_path, layout_path, eff, free):
     for page in layout["pages"]:
         for b in page["buttons"]:
             act = b.get("sc")
-            if act and act in eff and not eff[act][0] and act not in [w[0] for w in wanted]:
+            # ohne Tastaturtaste (leer oder nur Maus, z. B. Quantumsprung = mouse1) - wie im Bericht unten
+            if act and act in eff and not (eff[act][0] and sc_to_key(eff[act][0])) \
+                    and act not in [w[0] for w in wanted]:
                 wanted.append((act, b["label"]))
     if not wanted:
         print("Alle Panel-Aktionen haben bereits eine Tastaturbelegung.")

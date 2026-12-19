@@ -69,7 +69,7 @@
       "qt.dist": 31400000000, "flight.speed": 0.2 * 299792458 }) }
   };
 
-  var DEMO = new URLSearchParams(location.search).get("demo");
+  var DEMO = new URLSearchParams(location.search).get("demo") || null;   // "?demo=" ohne Wert = kein Demo
   var state = {}, info = { live: false, status: "off", ctx: "standby", auto: "standby", pinned: null, scenario: DEMO, demo: !!DEMO };
   var subs = [], lastLive = 0;
 
@@ -169,7 +169,17 @@
   // ---------- Live über den Hub ----------
   // Eine Verbindung für alles: Panel anmelden (vor jeder Taste), Telemetrie abonnieren, Tasten senden.
   var ws = null, panelMsg = null, webVer = null;
-  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function send(o) {   // true = an den Hub übergeben
+    if (!ws || ws.readyState !== 1) return false;
+    ws.send(JSON.stringify(o));
+    return true;
+  }
+  var openSubs = [];
+  function otherGame(g) {   // anderes Spiel mit Panels läuft: dessen Panel im Panel-Client zeigen
+    if (!g || g.id === "star-citizen" || !g.panels || !g.panels.length) return;
+    try { localStorage.setItem("game", g.id); } catch (e) {}
+    location.href = "/";
+  }
   function connect() {
     try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"); }
     catch (e) { setTimeout(connect, 3000); return; }
@@ -177,19 +187,16 @@
       if (panelMsg) send(panelMsg);
       send({ t: "sc_sub" });
       info.connected = true; emit();
+      openSubs.forEach(function (fn) { fn(); });   // z. B. Belegung neu laden (kann sich im Spiel geändert haben)
     };
     ws.onmessage = function (ev) {
       var m = JSON.parse(ev.data);
       if (m.t === "hello") {   // Web-Dateien geändert (Update, Hub neu gestartet): neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
-      } else if (m.t === "game") {   // anderes Spiel gestartet: dessen Panel im Panel-Client zeigen
-        if (m.game && m.game.id !== "star-citizen" && m.game.panels && m.game.panels.length) {
-          try { localStorage.setItem("game", m.game.id); } catch (e) {}
-          location.href = "/";
-        }
-      }
-      if (m.t !== "sc") return;
+        otherGame(m.game);   // Spiel kann während einer Trennung gewechselt haben
+      } else if (m.t === "game") otherGame(m.game);
+      if (m.t !== "sc" || DEMO) return;   // Demo: Beispieldaten bleiben, auch wenn das Spiel läuft
       info.status = m.status;
       if (m.status === "live") {
         if (!info.live) info.pinned = null;
@@ -213,7 +220,8 @@
     contexts: CONTEXTS, scenarios: SCENARIOS,
     on: function (fn) { subs.push(fn); fn(state, info); },
     pin: function (ctx) { info.pinned = ctx === info.auto ? null : { ctx: ctx, from: info.auto }; emit(); },
-    demo: demo, press: press, detect: detect, makers: SHIPS, send: send,
+    demo: demo, press: press, detect: detect, makers: SHIPS, send: send, isDemo: !!DEMO,
+    onOpen: function (fn) { openSubs.push(fn); },
     panel: function (game, panel) { panelMsg = { t: "panel", game: game, panel: panel }; send(panelMsg); },
     demoMaker: function (code) { demoMaker = code; if (!info.live) demo(info.scenario); },
     maker: function () { return maker; }

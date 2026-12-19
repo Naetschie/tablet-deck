@@ -129,22 +129,40 @@
     }).catch(function () { setTimeout(loadLayout, 3000); });
   }
   SCLive.panel(GAME, PANEL);
-  loadLayout();
+  SCLive.onOpen(loadLayout);   // bei jeder (Wieder-)Verbindung: Belegung und unbelegte Tasten frisch
   function fire(label, action) {
-    if (/[?&]demo=/.test(location.search)) { SCLive.press(action); U.sent(label, "Beispiel, nichts gesendet"); return; }
+    if (SCLive.isDemo) { SCLive.press(action); U.sent(label, "Beispiel, nichts gesendet"); return; }
     var id = ACT[action];
     if (!layoutOk) { U.sent(label, "Panel lädt noch"); return; }
     if (!id || UNMAPPED[id]) { U.sent(label, "keine Taste belegt"); return; }
-    // Ein Tipp = Drücken und Loslassen; Mindestdruck (press_ms) hält der Hub selbst
-    SCLive.send({ t: "down", id: id, panel: PKEY });
+    // Ein Tipp = Drücken und Loslassen; Mindestdruck (press_ms) hält der Hub selbst.
+    // Bricht die Verbindung zwischen down und up ab, lässt der Hub die Taste selbst los.
+    if (!SCLive.send({ t: "down", id: id, panel: PKEY })) { U.sent(label, "keine Verbindung zum PC"); return; }
     if (HELD[id]) setTimeout(function () { SCLive.send({ t: "up", id: id, panel: PKEY }); }, 300);
     else SCLive.send({ t: "up", id: id, panel: PKEY });
     U.sent(label, "gesendet");
   }
-  function holdable(b, label, action) {   // Notfall: 1 s halten
-    var t = 0;
-    b.addEventListener("pointerdown", function () { b.classList.add("arming"); t = setTimeout(function () { b.classList.remove("arming"); fire(label, action); }, 1000); });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(function (e) { b.addEventListener(e, function () { clearTimeout(t); b.classList.remove("arming"); }); });
+  // Notfall: 1 s halten; löst nur aus, solange der Finger noch auf der Taste liegt.
+  // Ein gemeinsamer Abbruch für Loslassen irgendwo (Tasten werden neu gebaut, keine Listener je Taste am Dokument).
+  var arming = null;
+  function disarm() { if (arming) { var f = arming; arming = null; f(); } }
+  document.addEventListener("pointerup", disarm, true);
+  document.addEventListener("pointercancel", disarm, true);
+  function holdable(b, label, action) {
+    var t = 0, down = false;
+    function stop() { down = false; clearTimeout(t); b.classList.remove("arming"); }
+    b.addEventListener("pointerdown", function () {
+      disarm();
+      arming = stop;
+      down = true;
+      b.classList.add("arming");
+      t = setTimeout(function () {
+        var ok = down && b.isConnected;
+        stop();
+        if (ok) fire(label, action);
+      }, 1000);
+    });
+    b.addEventListener("pointerleave", stop);
   }
   function key(k, v) {
     if (k.mode) {
@@ -366,9 +384,17 @@
     box.appendChild(meter("Quantum", v["flight.qf"], .3, .15));
   }
 
+  // Tasten nur neu bauen, wenn sich ihre Darstellung ändert (Telemetrie kommt bis zu 5x/s)
+  var keysSig = "";
   function renderKeys(ctx, v) {
-    var box = $("keys");
-    box.innerHTML = "";
+    var real = $("keys"), box = document.createElement("div");
+    buildKeys(box, ctx, v);
+    var sig = ctx + "|" + box.innerHTML;
+    if (sig === keysSig) return;
+    keysSig = sig;
+    real.replaceChildren.apply(real, Array.prototype.slice.call(box.childNodes));
+  }
+  function buildKeys(box, ctx, v) {
     (PAGES[ctx] || []).forEach(function (g) {
       var sec = el("section", "grp cham" + (g.kind ? " " + g.kind : ""));
       sec.style.gridColumn = g.at[0] + " / span " + g.at[1];
@@ -637,8 +663,24 @@
   fit();
   addEventListener("resize", fit);
 
+  // Solange ein Finger liegt, wird nichts neu gebaut (sonst gehen Tipps und Halten verloren);
+  // der neueste Zustand wird beim Loslassen nachgeholt.
+  var touching = 0, pending = null;
+  document.addEventListener("pointerdown", function () { touching++; }, true);
+  function release() {
+    touching = Math.max(0, touching - 1);
+    if (!touching && pending) { var p = pending; pending = null; setTimeout(function () { update(p[0], p[1]); }, 0); }
+  }
+  document.addEventListener("pointerup", release, true);
+  document.addEventListener("pointercancel", release, true);
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });   // langes Halten: kein Menü
+
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
   SCLive.on(function (v, info) {
+    if (touching) { pending = [v, info]; return; }
+    update(v, info);
+  });
+  function update(v, info) {
     if (info.ctx !== "standby") {
       lastPage = info.ctx;
       try { localStorage.setItem("sc:page", lastPage); } catch (e) {}
@@ -654,6 +696,6 @@
     renderStrip(info.ctx, v, info);
     renderKeys(page, v);
     prev = JSON.parse(JSON.stringify(v));
-  });
-  if (/[?&]demo=/.test(location.search)) { document.body.classList.add("demo"); U.demoMenu(); }
+  }
+  if (SCLive.isDemo) { document.body.classList.add("demo"); U.demoMenu(); }
 })();
