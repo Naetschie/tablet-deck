@@ -70,7 +70,9 @@ def apply_to_game(user_path, default_path, layout_path, eff, free):
     if prof is None:
         sys.exit("actionmaps.xml hat unerwarteten Aufbau (kein ActionProfiles) - nichts geändert.")
     print(f"Sicherung: {backup}")
+    written = 0
     for (act, label), key in zip(wanted, free):
+        wrote = False
         for mname in maps[act]:
             am = prof.find(f"actionmap[@name='{mname}']")
             if am is None:
@@ -84,10 +86,15 @@ def apply_to_game(user_path, default_path, layout_path, eff, free):
             if any(rb.get("input", "").startswith("kb1_") for rb in a.findall("rebind")):
                 continue               # in dieser Map schon eine echte Tastaturbelegung - nicht anfassen
             ET.SubElement(a, "rebind", input="kb1_" + key_to_sc(key))
-        print(f"  {act:48} {key:22} ({label})")
+            wrote = True
+        if wrote:
+            written += 1
+            print(f"  {act:48} {key:22} ({label})")
+        else:
+            print(f"  {act:48} übersprungen (Tastatur-Eintrag vorhanden, Taste dem Skript unbekannt)")
     ET.indent(tree, space=" ")
     tree.write(user_path, encoding="utf-8")
-    print(f"{len(wanted)} Belegungen in {user_path} eingetragen. Wirksam beim nächsten Spielstart.")
+    print(f"{written} Belegungen in {user_path} eingetragen. Wirksam beim nächsten Spielstart.")
 
 
 def main():

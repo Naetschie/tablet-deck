@@ -110,8 +110,11 @@
   }
   // Tasten: Aktion -> Tasten-id im Panel live.json; unbelegte meldet der Hub in "unmapped"
   var GAME = "star-citizen", PANEL = "std--live", PKEY = GAME + "/" + PANEL;
-  var ACT = {}, HELD = {}, UNMAPPED = {}, layoutOk = false;
-  function loadLayout() {
+  var ACT = {}, HELD = {}, UNMAPPED = {}, layoutOk = false, loading = false, again = 0;
+  function loadLayout() {   // eine einzige Abruf-Kette, auch bei mehreren Neuverbindungen
+    clearTimeout(again);
+    if (loading) return;
+    loading = true;
     fetch("/profiles/" + PKEY + ".json", { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
@@ -126,7 +129,8 @@
       });
       (l.unmapped || []).forEach(function (id) { UNMAPPED[id] = 1; });
       layoutOk = true;
-    }).catch(function () { setTimeout(loadLayout, 3000); });
+      loading = false;
+    }).catch(function () { loading = false; again = setTimeout(loadLayout, 3000); });
   }
   SCLive.panel(GAME, PANEL);
   SCLive.onOpen(loadLayout);   // bei jeder (Wieder-)Verbindung: Belegung und unbelegte Tasten frisch
@@ -144,16 +148,21 @@
   }
   // Notfall: 1 s halten; löst nur aus, solange der Finger noch auf der Taste liegt.
   // Ein gemeinsamer Abbruch für Loslassen irgendwo (Tasten werden neu gebaut, keine Listener je Taste am Dokument).
-  var arming = null;
-  function disarm() { if (arming) { var f = arming; arming = null; f(); } }
+  var arming = null, armId = null;
+  function disarm(e) {
+    if (!arming || (e && e.pointerId !== armId)) return;
+    var f = arming; arming = null; f();
+  }
   document.addEventListener("pointerup", disarm, true);
   document.addEventListener("pointercancel", disarm, true);
   function holdable(b, label, action) {
     var t = 0, down = false;
     function stop() { down = false; clearTimeout(t); b.classList.remove("arming"); }
-    b.addEventListener("pointerdown", function () {
+    b.addEventListener("pointerdown", function (e) {
       disarm();
-      arming = stop;
+      // Touch hält den Zeiger sonst an der Taste fest - dann käme pointerleave erst beim Loslassen
+      try { b.releasePointerCapture(e.pointerId); } catch (x) {}
+      arming = stop; armId = e.pointerId;
       down = true;
       b.classList.add("arming");
       t = setTimeout(function () {
@@ -663,22 +672,38 @@
   fit();
   addEventListener("resize", fit);
 
-  // Solange ein Finger liegt, wird nichts neu gebaut (sonst gehen Tipps und Halten verloren);
-  // der neueste Zustand wird beim Loslassen nachgeholt.
-  var touching = 0, pending = null;
-  document.addEventListener("pointerdown", function () { touching++; }, true);
-  function release() {
-    touching = Math.max(0, touching - 1);
-    if (!touching && pending) { var p = pending; pending = null; setTimeout(function () { update(p[0], p[1]); }, 0); }
+  // Solange ein Finger liegt und kurz danach (click folgt dem pointerup), wird nichts neu gebaut - sonst gehen
+  // Tipps und Halten verloren. Der neueste Zustand wird danach nachgeholt. Fehlt ein pointerup (Kachel
+  // ausgeblendet, Bildschirm aus), verfällt der Finger nach STALE_MS, damit die Ansicht nie einfriert.
+  var STALE_MS = 3000, QUIET_MS = 350;
+  var fingers = {}, quietUntil = 0, pending = null, flushT = 0;
+  function busy() {
+    var now = Date.now(), any = false;
+    for (var id in fingers) { if (now - fingers[id] > STALE_MS) delete fingers[id]; else any = true; }
+    return any || now < quietUntil;
   }
-  document.addEventListener("pointerup", release, true);
-  document.addEventListener("pointercancel", release, true);
+  function flush() {
+    flushT = 0;
+    if (!pending) return;
+    if (busy()) { flushT = setTimeout(flush, 120); return; }
+    var p = pending; pending = null;
+    update(p[0], p[1]);
+  }
+  function schedule() { if (!flushT) flushT = setTimeout(flush, 0); }
+  document.addEventListener("pointerdown", function (e) { fingers[e.pointerId] = Date.now(); }, true);
+  function lift(e) { delete fingers[e.pointerId]; quietUntil = Date.now() + QUIET_MS; schedule(); }
+  document.addEventListener("pointerup", lift, true);
+  document.addEventListener("pointercancel", lift, true);
+  function forget() { fingers = {}; disarm(); schedule(); }
+  addEventListener("blur", forget);
+  addEventListener("pagehide", forget);
+  document.addEventListener("visibilitychange", forget);
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });   // langes Halten: kein Menü
 
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
-  SCLive.on(function (v, info) {
-    if (touching) { pending = [v, info]; return; }
-    update(v, info);
+  SCLive.on(function (v, info) {   // immer der neueste Stand; gezeigt wird, sobald niemand tippt
+    pending = [v, info];
+    if (busy()) schedule(); else flush();
   });
   function update(v, info) {
     if (info.ctx !== "standby") {

@@ -192,6 +192,12 @@ Bewusst nicht geändert (Review 12860c3): Ganzzahlig gerundete Werte bleiben Fli
 JSON und die Anzeige gleich. Ein NaN aus dem Spiel wird in `shield.faces` zu `null` statt die Liste zu kürzen,
 damit die Reihenfolge vorn/hinten/links/rechts stimmt.
 
+Bewusst nicht geändert (Review 0f9de42): Während ein Finger liegt, fasst Cockpit Live Telemetrie-Updates zusammen.
+Eine Warnung, die in dieser Zeit kommt und wieder geht, fehlt im Fehlerspeicher, und die Uhrzeit ist die des
+Nachholens - dafür kann kein Tipp verloren gehen; ein Finger verfällt nach 3 s, länger hängt die Anzeige nie.
+Für `--apply-game` gibt es keinen Test mit Beispiel-XML; die Ausgabe zählt nur wirklich geschriebene Einträge,
+geprüft wird beim Anwenden über den Vergleich mit der Sicherung.
+
 **Neue Spielversion:** Die Protos (`bridge/sctelemetry/proto/`) sind Kopien aus dem offiziellen SDK
 (github.com/cig-oss/starcitizen-sdk, Stand SDK 5.0.4). Neue Fassung hineinkopieren und
 `python scripts/gen_sc_proto.py` ausführen (braucht `pip install grpcio-tools`). Lizenz: `proto/LICENSE`
