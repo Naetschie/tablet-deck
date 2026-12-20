@@ -293,7 +293,7 @@
 
   // Schildverteilung: Seiten mit echtem Füllstand aus der Telemetrie, Mitte = Diagramm + Zurücksetzen.
   function shields(box, v) {
-    var f = v["shield.faces"] || [], n = f.length, off = !v["pwr.shields"];
+    var f = v["shield.faces"] || [], n = f.length, off = v["pwr.shields"] === false;   // ohne Daten: "–", nicht "aus"
     function total() {
       var tot = el("div", "tot");
       tot.appendChild(el("span", "lbl", "Gesamt"));
@@ -503,8 +503,11 @@
       s.appendChild(ro("Rumpf", v["ship.health"] == null ? "–" : F.pct(v["ship.health"]).replace(" %", ""),
         v["ship.health"] == null ? null : "%", pctCls(v["ship.health"], .6, .3)));
       var q = v["qt.state"];
+      // "bereit" nur im Quantum-Modus mit Ziel und fertigem Hochfahren und Kalibrieren (wie die Reise-Seite)
+      var qm = v["me.op"] === "quantum_navigation";
       s.appendChild(ro("Quantum", q === "traveling" ? F.eta(v["qt.eta"]) : q === "aligning" ? "richtet aus" :
-        q === "cooldown" ? "kühlt ab" : v["qt.spool"] >= 1 ? "bereit" : v["me.op"] === "quantum_navigation" ? "fährt hoch" : "–"));
+        q === "cooldown" ? "kühlt ab" : !qm ? "–" : !v["qt.dest"] ? "kein Ziel" :
+        v["qt.spool"] >= 1 && v["qt.cal"] >= 1 ? "bereit" : "fährt hoch"));
       return;
     }
     if (ctx === "kampf") {

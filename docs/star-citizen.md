@@ -223,3 +223,7 @@ nennt beim Statuswechsel einen kurzen Grund (Fehlerart), nie Werte aus dem Spiel
 `python scripts/gen_sc_proto.py` ausführen (braucht `pip install grpcio-tools`). Lizenz: `proto/LICENSE`
 (Star Citizen Developer Terms): kostenlos, nicht kommerziell, nur für Star Citizen; Aktionen nur auf ausdrücklichen
 Tastendruck, nie automatisch aus der Telemetrie heraus.
+
+Bewusst nicht geändert (Review 65143f2): Hochformat heißt immer Handy-Seite, auch bei einem hochkant montierten
+Tablet - ein Schalter lohnt erst, wenn jemand das braucht. Das Handy-Layout ist am Gerät (360 × 709 CSS-Pixel) per
+Screenshot geprüft; nichts abgeschnitten.
