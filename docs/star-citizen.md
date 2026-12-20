@@ -227,3 +227,5 @@ Tastendruck, nie automatisch aus der Telemetrie heraus.
 Bewusst nicht geändert (Review 65143f2): Hochformat heißt immer Handy-Seite, auch bei einem hochkant montierten
 Tablet - ein Schalter lohnt erst, wenn jemand das braucht. Das Handy-Layout ist am Gerät (360 × 709 CSS-Pixel) per
 Screenshot geprüft; nichts abgeschnitten.
+Bewusst nicht geändert (Review 31619da): Die Einblendung „Quantum bereit“ prüft weiter nur das Hochfahren. Ob
+`qt.cal` im Spiel verlässlich 1 erreicht, ist noch nicht beobachtet; erst nach dem Test im Spiel angleichen.

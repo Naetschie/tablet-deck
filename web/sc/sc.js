@@ -589,9 +589,9 @@
     b.className = "vitals cham " + (seated ? "ship" : "me");
     if (seated) {
       var d = el("div", "dia");
-      d.appendChild(U.shield(v["shield.faces"], { off: !v["pwr.shields"], shipScale: .8 }));
+      d.appendChild(U.shield(v["shield.faces"], { off: v["pwr.shields"] === false, shipScale: .8 }));
       b.appendChild(d);
-      b.appendChild(meter("Schild", v["pwr.shields"] ? v["shield.level"] : 0));
+      b.appendChild(meter("Schild", v["pwr.shields"] === false ? 0 : v["shield.level"]));
       b.appendChild(meter("Rumpf", v["ship.health"], .6, .3));
       b.appendChild(meter("Ich", v["me.health"], .6, .3));
     } else {
