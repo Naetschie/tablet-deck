@@ -1,8 +1,18 @@
 # Star-Citizen-Belegung für das Panel
 
-Für ein Handy hochkant gibt es zusätzlich **Handy (hochkant)** (`panels/star-citizen/handy.json`): Seite
+**Handy am Throttle:** Cockpit Live hat im Hochformat eine eigene, feste Seite („Cockpit“): Jede Taste bleibt
+immer an derselben Stelle, damit man sie neben dem HOTAS ohne Hinschauen trifft. Kein Seitenwechsel, kein Auftrag und
+kein Fehlerspeicher (das zeigt das Tablet), oben nur Schild, Rumpf und Quantum; Einblendungen bleiben. Drauf sind nur
+Cockpit-Funktionen, die am HOTAS (hier X-56) fehlen oder ungünstig liegen: Schildverteilung, Energie (+/− je System,
+gleich verteilen), Abwehr (Köder-Panik, Köder-Salve, Störsender), Entkoppeln, G-Schutz, ESP, Scan-Modus, Gimbal,
+Vorhalt, Quantum-Modus, Landeerlaubnis, Flight Ready, Autolandung, Andocken, Lichter, Nachtsicht, Türen,
+Verriegelung. Fahrwerk, VTOL, Ping und Master-Mode bleiben am HOTAS. Ausgewählt nach der eigenen `actionmaps.xml`
+(Joystick-Belegungen `js1_`/`js2_`); wer ein anderes HOTAS hat, ändert `PAGES.handy` in `web/sc/sc.js`.
+Einrichten: `devices.json` → `"panel": "star-citizen/std--live"` für das Handy (siehe docs/install.md); die Ansicht
+wählt die Handy-Seite selbst, sobald sie höher als breit ist.
+
+Das ältere Panel **Handy (hochkant)** (`panels/star-citizen/handy.json`, ohne Telemetrie) bleibt wählbar: Seite
 „Schilde“ mit großem Schildfeld, Energieverteilung und Abwehr, Seite „Komfort“ mit Systemen, Schiff und Pilot.
-Als Start-Panel eines Geräts: `devices.json` → `"panel": "star-citizen/std--handy"` (siehe docs/install.md).
 
 **Cockpit Live** (`panels/star-citizen/live.json`, Ansicht `web/sc/`) zeigt den Zustand aus dem Spiel
 (Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Start & Landung, Reise, Zu Fuß (Industrie folgt).

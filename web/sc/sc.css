@@ -298,3 +298,32 @@ body.demo .link { padding-right: 80px; }
 .pmenu .mini { height: 44px; text-align: left; }
 .pmenu .mini.on { border-color: var(--ac); color: var(--ac); }
 .link { padding-right: 0; }
+
+/* Handy am Throttle (Hochformat, sc.js isHandy): eine feste Seite, Entwurfsmaß 360x640.
+   Kein Auftrag, kein Fehlerspeicher, keine Lebenspunkte unten - das zeigt das Tablet; Einblendungen bleiben. */
+body.handy { grid-template-rows: 40px 1fr; gap: 6px; padding: 0 6px 6px; --gap: 6px; }
+body.handy .questbar, body.handy .foot { display: none; }
+body.handy .top { gap: 8px; }
+body.handy .tabs { align-items: center; padding-left: 4px; }
+body.handy .htitle { font: 600 var(--fs-md)/1 var(--fh); letter-spacing: .08em; text-transform: uppercase; }
+body.handy .link { gap: 8px; }
+body.handy .link .ship b { font-size: var(--fs-sm); max-width: 170px; }
+body.handy .link .mini { height: 30px; padding: 0 8px; }
+body.handy .page { grid-template-rows: 46px 1fr; }
+body.handy .ro { padding: 0 10px; gap: 4px; }
+body.handy .ro b { font-size: var(--fs-lg); }
+body.handy .ro b small { font-size: var(--fs-xs); }
+body.handy .note { height: 46px; padding: 0 12px; gap: 10px; }
+body.handy .note b { font-size: var(--fs-lg); }
+body.handy .note span { font-size: var(--fs-sm); }
+body.handy .keys { grid-template-columns: repeat(4, 1fr); grid-template-rows: 1.9fr 1.3fr .8fr 1.3fr 1.3fr; }
+body.handy .grp { --cut: 8px; gap: 5px; padding: 6px; }
+body.handy .grp .body { gap: 5px; }
+body.handy .k { padding: 6px 7px; gap: 3px; }
+body.handy .k .n { font-size: 13px; }
+body.handy .k .s { font-size: 9px; }
+body.handy .k .big { font-size: var(--fs-md); }
+body.handy .shields .body { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto 1fr 1fr 1fr; }
+body.handy .shields .tot b { font-size: var(--fs-lg); }
+body.handy .shields .mid .k.reset { min-height: 30px; }
+body.handy .pmenu { top: 44px; right: 6px; }

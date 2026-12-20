@@ -181,11 +181,11 @@ bekommt „An Tablet senden“ (Browser-Erweiterung, Taskleiste, `bridge.send`);
 „Webseiten senden an“ (erscheint ab zwei Geräten). Mit nur einem Gerät ändert sich nichts. Pro Gerät lassen
 sich in `devices.json` außerdem `name`, `mode` (`home`/`companion`, geht `tablet_modes` vor) und `rotation`
 (0-3 wie `tablet_rotation`, `null` = nicht anfassen), `tiles` (Kachel-IDs aus `launcher.json`, die das Gerät
-zeigt; fehlt das Feld, alle) und `panel` (Start-Panel, z. B. `"star-citizen/std--handy"`; eine Wahl von Hand am
+zeigt; fehlt das Feld, alle) und `panel` (Start-Panel, z. B. `"star-citizen/std--live"`; eine Wahl von Hand am
 Gerät geht vor, bis dort wieder das Start-Panel angetippt wird) setzen; wirksam nach Hub-Neustart:
 ```
 {"devices": {"<Seriennummer>": {"name": "Handy HOTAS", "main": false, "mode": "companion", "rotation": 0,
-                                "tiles": ["touchpad", "panel"], "panel": "star-citizen/std--handy"}}}
+                                "tiles": ["touchpad", "panel"], "panel": "star-citizen/std--live"}}}
 ```
 Hochkant steht die Leiste des Launchers unten statt links.
 Die Seriennummer bekommt der Launcher beim Anstecken per USB und meldet sich damit auch im WLAN; ein neues Gerät

@@ -1,5 +1,12 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Star Citizen
+- **Cockpit Live am Handy:** Im Hochformat zeigt die Ansicht eine feste Seite für ein Handy neben dem HOTAS, mit
+  Schildverteilung, Energie, Abwehr, Flug- und Waffensystemen, Quantum-Modus, Landung, Licht und Türen. Sie enthält
+  nur Funktionen, die am HOTAS fehlen oder ungünstig liegen. Start-Panel des Handys: `star-citizen/std--live`.
+
 ## 5.4 – 19.12.2026
 
 Neues Star-Citizen-Panel **Cockpit Live** mit dem Live-Zustand aus dem Spiel (offizielle Telemetrie ab Star Citizen 5.0).

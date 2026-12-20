@@ -105,6 +105,46 @@
     ]
   };
 
+  // Handy am Throttle (Hochformat): eine feste Seite, jede Taste bleibt an ihrem Platz (blind greifbar).
+  // Nur Cockpit-Funktionen, die am X-56 fehlen oder ungünstig liegen (Auswahl des Nutzers nach seiner
+  // actionmaps.xml, docs/star-citizen.md); Fahrwerk, VTOL, Ping und Master-Mode bleiben am HOTAS.
+  // Raster 4 Spalten; at = [Spalte, Breite, Zeile, Höhe].
+  PAGES.handy = [
+    { g: "Schildverteilung", at: [1, 4, 1, 1], kind: "shields" },
+    { g: "Energie", at: [1, 4, 2, 1], cols: 4, rows: 2, items: [
+      { n: "Waffen +", a: "v_engineering_assignment_weapons_increase" },
+      { n: "Antrieb +", a: "v_engineering_assignment_engine_increase" },
+      { n: "Schilde +", a: "v_engineering_assignment_shields_increase" },
+      { n: "Gleich verteilen", a: "v_engineering_assignment_reset", r: 2 },
+      { n: "Waffen −", a: "v_engineering_assignment_weapons_decrease" },
+      { n: "Antrieb −", a: "v_engineering_assignment_engine_decrease" },
+      { n: "Schilde −", a: "v_engineering_assignment_shields_decrease" } ] },
+    { g: "Abwehr", at: [1, 4, 3, 1], cols: 3, rows: 1, items: [
+      { n: "Köder · Panik", a: "v_weapon_countermeasure_decoy_launch_panic", big: function (v) { return F.num(v["cm.decoy"]); },
+        st: function (v) { return v["cm.decoy"] != null && v["cm.decoy"] < 10 ? ["hot", "fast leer"] : null; } },
+      { n: "Köder · Salve", a: "v_weapon_countermeasure_decoy_launch" },
+      { n: "Störsender", a: "v_weapon_countermeasure_noise_launch", big: function (v) { return F.num(v["cm.noise"]); } } ] },
+    { g: "Flug & Waffen", at: [1, 4, 4, 1], cols: 4, rows: 2, items: [
+      { n: "Entkop­peln", a: "v_ifcs_vector_decoupling_toggle", st: function (v) { return v["ifcs.coupled"] == null ? null : v["ifcs.coupled"] ? ["", "aus"] : ["on", "an"]; } },
+      { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
+      { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
+      { n: "Scan-Modus", a: "v_toggle_scan_mode" },
+      { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") },
+      { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", st: function (v) {
+        return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } },
+      { n: "Quantum-Modus", a: "v_toggle_quantum_mode", c: 2, st: function (v) {
+        return v["me.op"] == null ? null : v["me.op"] === "quantum_navigation" ? ["on", "an"] : ["", "aus"]; } } ] },
+    { g: "Landung & Schiff", at: [1, 4, 5, 1], cols: 4, rows: 2, items: [
+      { n: "Lande­erlaubnis", a: "v_atc_request" }, { n: "Flight Ready", a: "v_flightready" },
+      { n: "Auto­landung", a: "v_autoland" }, { n: "Andocken", a: "v_toggle_docking_request" },
+      { n: "Lichter", a: "v_lights", st: onOff("ship.lights") },
+      { n: "Nacht­sicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
+      { n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
+      { n: "Verriege­lung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", "zu", "offen") } ] }
+  ];
+  // Hochformat = Handy-Seite (gilt fürs Gerät, nicht für ein gedrehtes Tablet im Querformat)
+  function isHandy() { return innerWidth < innerHeight; }
+
   // Symbole direkt als Pfad (wie in /lib/icons.svg): ein <use> auf die externe Datei flackert in der
   // Tablet-WebView bei jedem Neuaufbau
   var ICONS = { plus: "M5 12h14M12 5v14", minus: "M5 12h14" };
@@ -457,6 +497,16 @@
     var s = $("strip");
     s.innerHTML = "";
     s.className = "strip cham";
+    if (handy) {   // Handy: immer dieselben drei Werte, die Tasten bleiben auch ohne Spiel stehen
+      var sh = v["pwr.shields"] === false ? "aus" : v["shield.level"] == null ? "–" : F.pct(v["shield.level"]).replace(" %", "");
+      s.appendChild(ro("Schild", sh, sh === "aus" || sh === "–" ? null : "%", v["pwr.shields"] === false ? "bad" : pctCls(v["shield.level"])));
+      s.appendChild(ro("Rumpf", v["ship.health"] == null ? "–" : F.pct(v["ship.health"]).replace(" %", ""),
+        v["ship.health"] == null ? null : "%", pctCls(v["ship.health"], .6, .3)));
+      var q = v["qt.state"];
+      s.appendChild(ro("Quantum", q === "traveling" ? F.eta(v["qt.eta"]) : q === "aligning" ? "richtet aus" :
+        q === "cooldown" ? "kühlt ab" : v["qt.spool"] >= 1 ? "bereit" : v["me.op"] === "quantum_navigation" ? "fährt hoch" : "–"));
+      return;
+    }
     if (ctx === "kampf") {
       s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
       s.appendChild(ro("Boost", F.pct(v["flight.boost"]).replace(" %", ""), "%", pctCls(v["flight.boost"], .3, .1)));
@@ -649,7 +699,8 @@
   function renderTop(v, info, page) {
     var nav = $("tabs");
     nav.innerHTML = "";
-    TABS.forEach(function (t) {
+    if (handy) nav.appendChild(el("b", "htitle", "Cockpit"));   // feste Seite: keine Reiter
+    else TABS.forEach(function (t) {
       var b = el("button", "tab" + (t.id === page ? " on" : ""), t.label);
       b.type = "button";
       if (t.later) { b.disabled = true; b.appendChild(el("small", null, "kommt")); }
@@ -659,7 +710,7 @@
     });
     var l = $("link");
     l.innerHTML = "";
-    if (info.pinned) {
+    if (info.pinned && !handy) {
       var h = el("button", "hand", "Von Hand · zurück zu " + (TABNAME[info.auto] || "Automatik"));
       h.type = "button";
       h.addEventListener("click", function () { SCLive.pin(info.auto); });
@@ -678,8 +729,15 @@
 
   // Entwurfsmaß 1152x800 Pixel: auf kleineren Flächen (Tablet-WebView mit Pixeldichte 1,33 = 866x600 CSS-Pixel)
   // wird die ganze Ansicht verkleinert statt umgebrochen - ein Entwurfspixel ist dort ein Gerätepixel.
+  // Handy (Hochformat): Entwurfsmaß 360x640, sonst gleiches Verfahren.
+  var handy = false, lastState = null;
   function fit() {
-    var z = Math.min(1, innerWidth / 1152, innerHeight / 800), r = document.documentElement;
+    var was = handy;
+    handy = isHandy();
+    document.body.classList.toggle("handy", handy);
+    var W = handy ? 360 : 1152, H = handy ? 640 : 800;
+    var z = Math.min(1, innerWidth / W, innerHeight / H), r = document.documentElement;
+    if (was !== handy && lastState) { keysSig = ""; pending = lastState; schedule(); }   // gedreht: neu aufbauen
     r.style.zoom = z < 1 ? z : "";
     r.style.setProperty("--fit-w", z < 1 ? innerWidth / z + "px" : "auto");
     r.style.setProperty("--fit-h", z < 1 ? innerHeight / z + "px" : "100vh");
@@ -718,7 +776,7 @@
 
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
   SCLive.on(function (v, info) {   // immer der neueste Stand; gezeigt wird, sobald niemand tippt
-    pending = [v, info];
+    pending = lastState = [v, info];
     if (busy()) schedule(); else flush();
   });
   function update(v, info) {
@@ -735,7 +793,7 @@
     document.body.classList.toggle("onfoot", info.ctx === "fuss");
     renderLog();
     renderStrip(info.ctx, v, info);
-    renderKeys(page, v);
+    renderKeys(handy ? "handy" : page, v);
     prev = JSON.parse(JSON.stringify(v));
   }
   if (SCLive.isDemo) { document.body.classList.add("demo"); U.demoMenu(); }
