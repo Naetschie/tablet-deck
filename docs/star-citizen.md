@@ -12,9 +12,6 @@ Einrichten: `devices.json` → `"panel": "star-citizen/std--live"` für das Hand
 wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt sie auf eine zweite feste Seite
 (`PAGES.handyfuss`): Gesten, Helm & Visier, Wege, Notfall, oben Gesundheit, Sauerstoff und Durst.
 
-Das ältere Panel **Handy (hochkant)** (`panels/star-citizen/handy.json`, ohne Telemetrie) bleibt wählbar: Seite
-„Schilde“ mit großem Schildfeld, Energieverteilung und Abwehr, Seite „Komfort“ mit Systemen, Schiff und Pilot.
-
 **Cockpit Live** (`panels/star-citizen/live.json`, Ansicht `web/sc/`) zeigt den Zustand aus dem Spiel
 (Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Flug, Start & Landung, Industrie, Zu Fuß.
 - **Start & Landung:** gelandet, Fahrwerk nicht eingefahren oder (in NAV, ohne Kampf-Meldung) weniger als 300 m über
@@ -72,15 +69,14 @@ sie, die Mitte nimmt keinen Tipp an; daneben „Gleich verteilen“ und der Stro
 - Strom für Waffen, Antrieb, Schilde und gesamt: Tipp schaltet ein, zum Ausschalten eine Sekunde halten.
 - Energiestufen und Reaktorleistung meldet das Spiel nicht: Die Energieverteilung hat Tasten und Strom-Lampen,
   aber keine Balken.
-- Zurück zu den anderen SC-Panels: Schalter „Panels“ oben rechts.
+- Eigene Star-Citizen-Panels: Schalter „Panels“ oben rechts (erscheint nur, wenn es welche gibt).
 
-Mitgeliefert ist außerdem das Panel **Cockpit** (`panels/star-citizen/cockpit.json`) mit vier Bereichen: Flug & Kampf,
-Start & Landung, Industrie, Zu Fuß. Es enthält bewusst nur, was nicht ohnehin auf einem HOTAS liegt (Energie,
-Schilde, MFD, Systeme, Abwehr). Die Panel-Tasten verweisen über das Feld `sc` auf die Spielaktion. Die
+Cockpit Live ist das einzige mitgelieferte Star-Citizen-Panel und enthält bewusst wenig, was ohnehin auf einem HOTAS
+liegt. Die Panel-Tasten verweisen über das Feld `sc` auf die Spielaktion. Die
 Tastenkombination (`key`) wird **aus dem Spiel abgeleitet**:
 
 ```
-python scripts/sc_bindings.py                                   # Bericht (Standard: Cockpit)
+python scripts/sc_bindings.py                                   # Bericht (Standard: Cockpit Live)
 python scripts/sc_bindings.py --layout profiles/star-citizen/x.json --write   # eigenes Panel aktualisieren
 ```
 
@@ -146,9 +142,9 @@ Profil auf dem X-56-Throttle (`js2_button20–23`, `js2_button3`).
 ## Fehlende Belegungen für andere Panels
 Für Cockpit Live macht das der Hub (oben). Für ein anderes Panel von Hand, bei beendetem Spiel:
 ```
-python scripts/sc_bindings.py --apply-game --layout panels/star-citizen/cockpit.json
+python scripts/sc_bindings.py --apply-game --layout profiles/star-citizen/x.json
 ```
-Stand 2026-11-12: angewendet, 20 Belegungen eingetragen (Schilde `RCTRL+NUMPAD1–7`, Quantum-/Raketen-Modus
+Stand 2026-11-12 (damaliges Panel Cockpit): angewendet, 20 Belegungen eingetragen (Schilde `RCTRL+NUMPAD1–7`, Quantum-/Raketen-Modus
 `RCTRL+NUMPAD8/9`, MFD-Ansichten `RCTRL+NUMPAD0`, `RCTRL+F1–F7`, Reparieren `RCTRL+F8`, Gimbal sperren
 `RCTRL+F9`, Vorhalt `RCTRL+F10`). Geprüft: 179 → 199 Einträge, keiner entfernt, Joystick unverändert.
 Alle 60 Panel-Tasten sind damit belegt.

@@ -22,7 +22,7 @@
   function onOff(k, on, off) {
     return function (v) { return v[k] == null ? null : v[k] ? ["on", on || "an"] : ["", off || "aus"]; };
   }
-  // Tastenbereich: beschriftete Gruppen wie auf einer Schalttafel (Aufteilung nach panels/star-citizen/cockpit.json).
+  // Tastenbereich: beschriftete Gruppen wie auf einer Schalttafel (Aktionen in panels/star-citizen/live.json).
   // Gruppe: g = Titel, at = [Spalte, Breite, Zeile, Höhe] im 12x3-Raster, cols/rows = Raster innen, items.
   // Taste: n, a (Aktion), st(v) -> [Klasse, Zustandstext], big(v) = Wert, c/r = Spalten/Zeilen, hold = Notfall (halten).
   var MODE = { mode: true, c: 2 };
@@ -246,8 +246,19 @@
       setNoKey(l.bindings || {});
       layoutOk = true;
       loading = false;
+      countPanels();
       if (stale) loadLayout();
     }).catch(function () { loading = false; again = setTimeout(loadLayout, 3000); });
+  }
+  // Schalter „Panels“ nur, wenn es für das Spiel noch andere gibt (selbst gebaute)
+  var morePanels = false;
+  function countPanels() {
+    fetch("/api/games", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      var g = d.games.filter(function (x) { return x.id === GAME; })[0], m = !!g && g.panels.length > 1;
+      if (m === morePanels) return;
+      morePanels = m;
+      if (lastState) { pending = lastState; schedule(); }
+    }).catch(function () {});   // nur ein Zusatz: bei der nächsten Verbindung wieder
   }
   // Tasten ohne Belegung: grau auf der Seite, Liste hinter dem Knopf oben
   var noKey = { list: [], hint: "" };
@@ -988,6 +999,7 @@
       nk.addEventListener("click", function () { logOpen = logOpen === "keys" ? false : "keys"; logSig = ""; renderLog(); });
       l.appendChild(nk);
     }
+    if (!morePanels) return;
     var pb = el("button", "mini", "Panels");
     pb.type = "button";
     pb.addEventListener("click", panelMenu);

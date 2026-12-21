@@ -18,6 +18,8 @@
 - **Star Citizen einrichten:** `install.ps1 -StarCitizen` (auch in `einrichten.bat`) lädt StarBreaker und liest die
   Standardbelegung aus dem Spiel; nach einem Spiel-Patch erneuert der Hub sie selbst. Mit `-BindKeys` belegt er
   Aktionen ohne Taste automatisch. Das Tablet zeigt Tasten ohne Belegung an.
+- **Cockpit Live ist jetzt das einzige mitgelieferte Star-Citizen-Panel.** Die älteren Panels „Cockpit“ und „Handy
+  (hochkant)“ sind entfernt; wer sie im Editor kopiert hat, behält die Kopie.
 - **Rundumschild:** Schiffe ohne einzelne Schildseiten zeigen eine Blase statt vier Felder ohne Wirkung.
 - **Hologramm bei Schaden:** blitzt bei Treffern rot auf und flackert bei beschädigtem Rumpf.
 - **Cockpit Live, Hologramm (optional):** Das eigene Schiff als 3D-Modell im Schildring, vom Hub einmal je Schiff aus

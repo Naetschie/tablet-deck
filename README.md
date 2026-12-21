@@ -70,7 +70,7 @@ Namen der installierten Spiele an mapgenie.io (eine Anfrage je Spiel und Monat).
 `profiles/<spiel>/<panel>.json`: ein Panel (Titel, Seiten, Tasten), live neu geladen. `key` =
 Tastenkombination (z. B. `"LALT+F"`), `mode: "hold-confirm"` löst erst nach `holdMs` Halten aus. Tasten
 ohne Belegung sind gestrichelt. Ein altes `layout.json` (frühe Versionen) wird beim ersten Start als
-`profiles/star-citizen/main.json` übernommen; sonst ist für Star Citizen das mitgelieferte Panel **Cockpit**
+`profiles/star-citizen/main.json` übernommen; sonst ist für Star Citizen das mitgelieferte Panel **Cockpit Live**
 der Standard (siehe `docs/star-citizen.md`).
 
 ### Star-Citizen-Telemetrie (ab Star Citizen 5.0)

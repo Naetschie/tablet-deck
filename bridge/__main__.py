@@ -730,7 +730,7 @@ class Bridge:
                 log.error("WLAN-Zertifikat: %s", e)
 
     def device_panels(self, dev):
-        """Start-Panels eines Geräts je Spiel (devices.json panel, z. B. "star-citizen/handy"): {spiel: panel}.
+        """Start-Panels eines Geräts je Spiel (devices.json panel, z. B. "star-citizen/std--live"): {spiel: panel}.
         Nur vorhandene Panels; die Seite nimmt sie, solange am Gerät nichts anderes gewählt wurde."""
         key = self.devices.panel(dev) if dev else None
         if not key or key not in self.profiles.panels:
