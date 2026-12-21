@@ -1,0 +1,158 @@
+"""Star-Citizen-Belegung: StarBreaker laden, Standardbelegung erneuern, fehlende Tasten eintragen (ohne Spiel)."""
+import asyncio
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+from bridge import starcitizen as sc
+
+USER = """<ActionMaps>
+ <ActionProfiles version="1" optionsVersion="2" rebindVersion="2" profileName="default">
+  <options type="joystick" instance="1"/>
+  <actionmap name="ship">
+   <action name="light"><rebind input="kb1_k"/></action>
+   <action name="shield"><rebind input="js2_button20"/></action>
+   <action name="gone"><rebind input="kb1_ "/></action>
+   <action name="other"><rebind input="kb1_rctrl+np_1"/></action>
+  </actionmap>
+ </ActionProfiles>
+</ActionMaps>"""
+
+
+def profile(extra=""):
+    acts = {"gear": "n", "light": "t", "shield": " ", "gone": "h", "other": "", "both": ""}
+    body = "".join(f'<action name="{a}" keyboard="{k}" activationMode="press"/>' for a, k in acts.items())
+    return (f'<profile><actionmap name="ship">{body}{extra}</actionmap>'
+            '<actionmap name="foot"><action name="both" keyboard=""/></actionmap></profile>')
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.root = Path(t.name)
+        self.channel = self.root / "game" / "LIVE"
+        self.user = self.channel / sc.USER_FILE
+        self.user.parent.mkdir(parents=True)
+        self.user.write_text(USER, encoding="utf-8")
+        (self.channel / "Data.p4k").write_bytes(b"x")
+        self.version("5.0.1")
+        self.put(sc.PROFILE, profile())
+        self.put(sc.PANEL, json.dumps({"pages": [{"buttons": [
+            {"sc": a} for a in ("gear", "light", "shield", "gone", "other", "both")] + [{"sc": "door", "api": True}]}]}))
+
+    def put(self, rel, text):
+        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / rel).write_text(text, encoding="utf-8")
+
+    def version(self, v):
+        (self.channel / "build_manifest.id").write_text(json.dumps({"Data": {"Version": v}}), encoding="utf-8")
+
+    def binds(self):
+        return {(m.get("name"), a.get("name")): [r.get("input") for r in a]
+                for m in ET.parse(self.user).getroot().iter("actionmap") for a in m}
+
+
+class BindTest(Base):
+    def test_nur_fehlende_werden_belegt(self):
+        done = sc.bind_missing(self.root, self.channel, lambda: False)
+        self.assertEqual([a for a, _ in done], ["shield", "gone", "both"])
+        self.assertNotIn("RCTRL+NUMPAD1", [k for _, k in done])          # schon vom Spieler benutzt
+        self.assertEqual(self.binds(), {
+            ("ship", "light"): ["kb1_k"], ("ship", "other"): ["kb1_rctrl+np_1"],
+            ("ship", "shield"): ["js2_button20", "kb1_rctrl+np_2"], ("ship", "gone"): ["kb1_rctrl+np_3"],
+            ("ship", "both"): ["kb1_rctrl+np_4"], ("foot", "both"): ["kb1_rctrl+np_4"]})
+        saved = list(self.user.parent.glob("actionmaps.backup-*.xml"))
+        self.assertEqual([p.read_text(encoding="utf-8") for p in saved], [USER])
+        self.assertEqual(sc.missing(self.root, self.user)[0], [])
+
+    def test_vom_spieler_entfernt_kommt_nicht_wieder(self):
+        sc.bind_missing(self.root, self.channel, lambda: False)
+        self.user.write_text(USER, encoding="utf-8")
+        self.assertEqual(sc.bind_missing(self.root, self.channel, lambda: False), [])
+        self.assertEqual(self.user.read_text(encoding="utf-8"), USER)
+
+    def test_laufendes_spiel_aendert_nichts(self):
+        with self.assertRaises(RuntimeError):
+            sc.bind_missing(self.root, self.channel, lambda: True)
+        self.assertEqual(self.user.read_text(encoding="utf-8"), USER)
+        self.assertFalse((self.root / "sc_keys.json").exists())
+
+    def test_unerwartete_datei(self):
+        self.user.write_text("<ActionMaps/>", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            sc.bind_missing(self.root, self.channel, lambda: False)
+        self.assertEqual(self.user.read_text(encoding="utf-8"), "<ActionMaps/>")
+
+
+class KeeperTest(Base):
+    def keeper(self, new, is_running=False, auto=True):
+        exe = self.root / "tools/starbreaker/starbreaker.exe"
+        exe.parent.mkdir(parents=True, exist_ok=True)
+        exe.write_bytes(b"")
+        self.calls = 0
+
+        async def runner(args, timeout, cwd=None):
+            self.calls += 1
+            if "convert" in args:
+                Path(args[-1]).write_text(new, encoding="utf-8")
+        return sc.Keeper(self.root, {"star_citizen": {"auto_bind": auto}}, runner, lambda: self.channel,
+                         lambda: is_running, 0)
+
+    def test_neue_spielversion(self):
+        many = "".join(f'<action name="a{i}" keyboard=""/>' for i in range(sc.MIN_ACTIONS))
+        k = self.keeper(profile(many), is_running=True)
+        asyncio.run(k.check())
+        self.assertEqual(sc.count_actions(self.root / sc.PROFILE), sc.MIN_ACTIONS + 7)
+        self.assertEqual(self.user.read_text(encoding="utf-8"), USER)    # Spiel läuft: nur gelesen
+        asyncio.run(k.check())
+        self.assertEqual(self.calls, 2)                                  # gleiche Version: nichts zu tun
+        self.version("5.0.2")
+        asyncio.run(k.check())
+        self.assertEqual(self.calls, 4)
+
+    def test_unvollstaendig_behaelt_alte(self):
+        with self.assertLogs("starcitizen", "WARNING"):
+            asyncio.run(self.keeper("<profile/>", is_running=True).check())
+        self.assertEqual((self.root / sc.PROFILE).read_text(encoding="utf-8"), profile())
+        self.assertFalse((self.root / "tools/sc/neu").exists())
+
+    def test_belegen_nur_mit_schalter(self):
+        with self.assertLogs("starcitizen", "WARNING"):
+            asyncio.run(self.keeper("<profile/>", auto=False).check())
+        self.assertEqual(self.user.read_text(encoding="utf-8"), USER)
+        with self.assertLogs("starcitizen", "INFO"):
+            asyncio.run(self.keeper("<profile/>").check())
+        self.assertNotEqual(self.user.read_text(encoding="utf-8"), USER)
+
+
+class StarBreakerTest(Base):
+    def test_pruefsumme(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("starbreaker.exe", b"neu")
+            z.writestr("../boese.txt", b"x")
+        data = buf.getvalue()
+        d = sc.starbreaker_dir(self.root)
+        with self.assertRaises(ValueError):
+            sc.install_starbreaker(self.root, lambda url: data)
+        self.assertFalse(d.exists())
+        with mock.patch.object(sc, "SB_SHA256", hashlib.sha256(data).hexdigest()):
+            self.assertTrue(sc.install_starbreaker(self.root, lambda url: data))
+            self.assertFalse(sc.install_starbreaker(self.root, lambda url: self.fail("kein zweiter Download")))
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["starbreaker.exe", "version.json"])
+        self.assertEqual((d / "starbreaker.exe").read_bytes(), b"neu")
+
+    def test_kanal_finden(self):
+        with mock.patch("bridge.sctelemetry.client.running_exe", return_value=None):
+            self.assertEqual(sc.find_channel([{"name": "Star Citizen", "dir": str(self.channel.parent)}]), self.channel)
+
+
+if __name__ == "__main__":
+    unittest.main()

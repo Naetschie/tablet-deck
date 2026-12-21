@@ -40,10 +40,9 @@ Schiff im Hintergrund mit niedriger Priorität, bei laufendem Spiel gemessen 40 
 1 GB Arbeitsspeicher und 100 MB Platte. Nach einem Spiel-Update wird ein Modell neu erzeugt, sobald man wieder in dem
 Schiff sitzt; klappt das nicht, bleibt das alte (Grund im
 `bridge.log`, neuer Versuch erst nach einem Hub-Neustart).
-Einrichten: `pip install -r requirements-holo.txt`, dazu die CLI von StarBreaker (Release „windows-x86_64“) nach
-`tools/starbreaker/starbreaker.exe` entpacken oder ihren Pfad in `config.json` eintragen:
-`"holo": {"starbreaker": "D:\\Tools\\starbreaker.exe", "cache": "D:\\holo", "enabled": true}` (alles optional), dann den
-Hub neu starten. Die Modelle gehören dem Spielhersteller: nur für den eigenen Gebrauch, nicht weitergeben.
+Eingerichtet wird es mit `install.ps1 -StarCitizen` (siehe „Tastenbelegung“). In `config.json` geht außerdem
+`"holo": {"cache": "D:\\holo", "enabled": false}`. Die Modelle gehören dem Spielhersteller: nur für den eigenen
+Gebrauch, nicht weitergeben.
 **VoIP (zu Fuß):** rastet ein - ein Tipp hält `foip_pushtotalk_proximity` gedrückt, der nächste lässt los. Solange es
 offen ist, steht „VoIP offen“ rot in der Warnleiste jeder Seite (Tipp schaltet aus). Der Hub lässt von selbst los, wenn
 die Seite oder das Tablet wegfällt, die Ansicht am Tablet wechselt, das Spiel endet oder der Hub stoppt. Die Aktion
@@ -92,16 +91,28 @@ ein Tipp am Tablet genügt.
 `actionmaps.xml`) und lädt neu, wenn sich eine der Dateien ändert. Aktionen ohne Tastaturbelegung oder unbekannte
 Aktionen behalten, was in der Panel-Datei steht. Das Skript bleibt für eigene Panels in `profiles/`.
 
+## Tastenbelegung: automatisch aktuell
+Einmal `install.ps1 -StarCitizen` (oder die Frage in `einrichten.bat`), danach hält der Hub alles selbst aktuell:
+
+| Wann | Was |
+|---|---|
+| `install.ps1`, auch jeder spätere Lauf | StarBreaker in der festgelegten Version laden (SHA-256 geprüft), Belegung prüfen |
+| Hub-Start, Spielstart, nach Spielende | Neue Spielversion? Dann die Standardbelegung neu aus dem Spiel lesen |
+| Belegung im Spiel geändert | Panels übernehmen sie innerhalb von Sekunden |
+| Nach Spielende (nur mit `-BindKeys`) | Aktionen von Cockpit Live ganz ohne Taste bekommen eine freie Kombination |
+
+Eigene Änderungen gehen immer vor; ersetzt wird nur unsere Kopie der Standardbelegung. Mit `-BindKeys`
+(`"star_citizen": {"auto_bind": true}` in `config.json`) schreibt der Hub in die `actionmaps.xml` des Spiels: nur bei
+beendetem Spiel, mit Sicherung `actionmaps.backup-<zeit>.xml` daneben, nie über eine vorhandene Taste. Wer eine so
+belegte Taste im Spiel wieder entfernt, bekommt sie nicht zurück (`sc_keys.json`). Aktionen, die das Spiel über seine
+Schnittstelle annimmt, brauchen keine Taste und werden nicht belegt.
+Fehlt trotzdem etwas, ist die Taste auf dem Tablet grau („keine Taste“) und oben steht „1 Taste fehlt“ mit Liste.
+Der Hub sieht nur, ob eine Taste belegt ist, nicht ob das Spiel darauf reagiert. Prüfen am PC:
+`python -m bridge.starcitizen --check`.
+
 Quellen:
-- Standardbelegung: `Data.p4k → Data/Libs/Config/defaultProfile.xml`, mit StarBreaker extrahiert und
-  umgewandelt. Die Datei stammt aus den Spieldateien und liegt deshalb nicht im Repo - jeder erzeugt sie
-  aus der eigenen Installation (Pfad anpassen):
-  ```
-  set SC_DATA_P4K=<Star-Citizen-Ordner>\LIVE\Data.p4k
-  starbreaker p4k extract -o tools\sc --filter "Data/Libs/Config/defaultProfile.xml"
-  starbreaker cryxml convert tools\sc\Data\Libs\Config\defaultProfile.xml tools\sc\Data\Libs\Config\defaultProfile.plain.xml
-  ```
-  Nach einem Spiel-Patch erneut ausführen (Belegungen ändern sich).
+- Standardbelegung: `Data.p4k → Data/Libs/Config/defaultProfile.xml`, abgelegt unter `tools/sc/`. Die Datei stammt aus
+  den Spieldateien und liegt deshalb nicht im Repo.
 - Eigene Änderungen: `<Star-Citizen-Ordner>\LIVE\user\client\0\Profiles\default\actionmaps.xml`
   (nur `kb1_…`-Einträge zählen). Der Ordner wird über die Spielebibliothek gefunden; sonst `--user <Pfad>`.
 
@@ -126,15 +137,11 @@ Standard-Tastaturbelegung mehr. Numpad 1–6 sind jetzt Emotes (`emote_cs_*`). D
 Eine frühere Annahme „Numpad 8/2/4/6/7/1/5 = Schilde“ gilt nicht mehr. Die Schilde liegen in deinem
 Profil auf dem X-56-Throttle (`js2_button20–23`, `js2_button3`).
 
-## Fehlende Belegungen im Spiel anlegen (wie ein GameGlass-Belegungsprofil)
+## Fehlende Belegungen für andere Panels
+Für Cockpit Live macht das der Hub (oben). Für ein anderes Panel von Hand, bei beendetem Spiel:
 ```
-python scripts/sc_bindings.py --apply-game --write
+python scripts/sc_bindings.py --apply-game --layout panels/star-citizen/cockpit.json
 ```
-Trägt für Panel-Aktionen **ohne** Tastaturbelegung freie Kombinationen (`RCTRL+Numpad`, `RCTRL+F…`,
-danach `RCTRL+RSHIFT+…`) **zusätzlich** in `actionmaps.xml` ein. Bestehende Belegungen bleiben unverändert,
-auch die des X-56 und eigene Doppeltipp-Belegungen. Vorher wird `actionmaps.backup-<zeit>.xml` angelegt.
-Das Spiel muss geschlossen sein, weil es die Datei beim Beenden überschreibt. Wirksam beim nächsten Spielstart.
-
 Stand 2026-11-12: angewendet, 20 Belegungen eingetragen (Schilde `RCTRL+NUMPAD1–7`, Quantum-/Raketen-Modus
 `RCTRL+NUMPAD8/9`, MFD-Ansichten `RCTRL+NUMPAD0`, `RCTRL+F1–F7`, Reparieren `RCTRL+F8`, Gimbal sperren
 `RCTRL+F9`, Vorhalt `RCTRL+F10`). Geprüft: 179 → 199 Einträge, keiner entfernt, Joystick unverändert.

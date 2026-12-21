@@ -25,7 +25,6 @@ log = logging.getLogger("holo")
 
 CLASS_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{2,79}")
 EXPORT_S, CONVERT_S = 180, 120
-MEM_MB = 8000
 LOW = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PACKAGES = ("numpy", "fast_simplification")
 
@@ -120,7 +119,7 @@ class Holo:
         return out
 
     def _clean(self):
-        """Reste eines hart beendeten Hubs (bis 100 MB). Läuft dessen StarBreaker noch, ist die Datei gesperrt."""
+        """Reste eines hart beendeten Hubs (bis 100 MB)."""
         for f in self.dir().glob("*.tmp.*"):
             try:
                 f.unlink()
@@ -154,7 +153,7 @@ class Holo:
         try:
             out = await self.run([str(self.exe), "entity", "export", cls, str(glb), "--p4k", str(channel / "Data.p4k"),
                                   "--lod", "1", "--materials", "colors", "--no-interior", "--no-lights",
-                                  "--threads", "4", "--mem-cap", str(MEM_MB)], EXPORT_S)
+                                  "--threads", "4"], EXPORT_S)
             # Der Name ist für StarBreaker nur ein Suchtext, bei mehreren Treffern gewinnt der kürzeste
             m = re.search(r"shortest match: \w+\.(\w+)", out)
             if m and m.group(1).lower() != cls.lower():

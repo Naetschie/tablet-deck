@@ -11,6 +11,10 @@
 #   .\install.ps1 -Check          nur prüfen und melden, was fehlt (ändert nichts)
 #   .\install.ps1 -AllowLocalChanges  Sensor-Helfer auch mit nicht eingecheckten Änderungen einrichten
 #   .\install.ps1 -Apk <Pfad>     diese Launcher-APK installieren (z. B. tablet-deck.apk aus den GitHub-Releases)
+#   .\install.ps1 -StarCitizen    Star Citizen einrichten: StarBreaker laden (feste Version, SHA-256), Standardbelegung
+#                                 aus dem Spiel lesen, Pakete für die Schiffs-Hologramme. Ist es einmal eingerichtet,
+#                                 hält jeder weitere Lauf (Update) alles aktuell, auch ohne den Schalter
+#   .\install.ps1 -StarCitizen -BindKeys  zusätzlich fehlende Tasten im Spiel automatisch belegen (mit Sicherung)
 #   .\install.ps1 -ListDevices    angesteckte Android-Geräte mit Seriennummer und Modell anzeigen (ändert nichts)
 #   .\install.ps1 -Serial <Nr>    nur dieses Gerät einrichten (weiteres Gerät, mehrere angesteckt). Sind mehrere
 #                                 angesteckt und fehlt -Serial, fragt das Skript, welches. Mit -Companion gilt der
@@ -40,7 +44,7 @@
 #   7. Smoke-Test gegen die laufende Bridge
 param([switch]$SkipTablet, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
-      [switch]$ListDevices, [switch]$Light, [switch]$Interactive)
+      [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 . (Join-Path $root "scripts\install-helpers.ps1")
@@ -131,6 +135,16 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
     Note "PC-Werte: Temperaturen, Lüfter und Takte brauchen einen kleinen Helfer mit Administratorrechten"
     Note "(einmalige UAC-Abfrage). Ohne ihn zeigt die Kachel nur CPU-Last, RAM, Netz und NVIDIA-GPU."
     if (-not $SkipSensors) { $SkipSensors = -not (Ask-YesNo "Alle PC-Werte einrichten?" $true) }
+    if (-not (Test-Path (Join-Path $root "tools\starbreaker\starbreaker.exe"))) {
+        Note "Star Citizen: Die Panels brauchen die Tastenbelegung aus deinem Spiel. Dafür wird das Programm StarBreaker"
+        Note "geladen (GitHub, MIT-Lizenz, 12 MB); es liest nur. Damit entstehen auch die Schiffs-Hologramme."
+        if (-not $StarCitizen) { $StarCitizen = Ask-YesNo "Star Citizen einrichten?" $false }
+        if ($StarCitizen -and -not $BindKeys) {
+            Note "Einige Aktionen haben im Spiel ab Werk keine Taste (z. B. die Schilde). Tablet Deck kann sie mit freien"
+            Note "Kombinationen (rechte Strg + F-Tasten/Ziffernblock) belegen. Vorhandene Tasten bleiben, die Datei wird gesichert."
+            $BindKeys = Ask-YesNo "Fehlende Tasten automatisch belegen?" $true
+        }
+    }
 }
 
 # Sensor-Helfer abfragen (Token aus secrets\sensors.key, nie ausgeben). Ergebnis: Quellen-Status oder $null
@@ -191,6 +205,10 @@ if ($Check) {
         if (-not (Test-Path (Join-Path $root "sensors.json"))) {
             Warn "keine sensors.json - Standardzuordnung (MSI/NCT6687D). Andere Boards: python -m bridge.sensors --list (docs\sensors.md)"
         }
+    }
+    if (Test-Path (Join-Path $root "tools\starbreaker\starbreaker.exe")) {
+        $r = if ($py) { Run $py -m bridge.starcitizen --check } else { $null }
+        Need ($r -and $r.Code -eq 0) "Star Citizen: $($r.Out)" "Star Citizen: $($r.Out) - install.ps1 ausführen"
     }
     if (-not $SkipTablet) {
         $adbExe = Join-Path $root "tools\platform-tools\adb.exe"
@@ -404,6 +422,17 @@ $firstDevice = -not (Test-Path (Join-Path $root "devices.json"))
 if ($Companion -and $SkipTablet) {
     $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath "companion"
     if ($r.Code -ne 0) { throw "config.json nicht änderbar: $($r.Out)" }
+}
+
+# ---------------------------------------------------------------- 3b. Star Citizen
+if ($BindKeys) { $StarCitizen = $true }
+if ($StarCitizen -or (Test-Path (Join-Path $root "tools\starbreaker\starbreaker.exe"))) {
+    Step "Star Citizen (Tastenbelegung, Hologramme)"
+    $r = Run $python -m pip install --user --disable-pip-version-check -q -r (Join-Path $root "requirements-holo.txt")
+    if ($r.Code -ne 0) { Warn "Pakete für die Hologramme nicht installiert - die Panels gehen trotzdem" }
+    $scArgs = @("-m", "bridge.starcitizen", "--setup"); if ($BindKeys) { $scArgs += "--auto-bind" }
+    $r = Run $python @scArgs
+    $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0) { Ok $_ } else { Warn $_ } }
 }
 
 # ---------------------------------------------------------------- 4. Autostart + Bridge

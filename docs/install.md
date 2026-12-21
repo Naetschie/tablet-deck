@@ -58,6 +58,8 @@ Danach: Taskleisten-Symbol am PC, die App „Tablet Deck“ am Tablet. Weiter mi
 | `-Companion` | Begleit-Modus ohne Root: kein Startbildschirm. Gilt für das eingerichtete Gerät (`tablet_modes`); beim allerersten Gerät zusätzlich als Standard für alle (`tablet_mode`), mit `-SkipTablet` nur als Standard (siehe unten) |
 | `-Interactive` | geführte Einrichtung mit Erklärungen und Verbindungstest (wie `einrichten.bat`); vorgegebene Schalter (`-Companion`, `-Light`, `-SkipSpacedesk`, `-SkipSensors`) gelten als schon beantwortet |
 | `-Light` | [Light-Modus](#light-modus-schwache-tablets) für das angesteckte Gerät (schwache Tablets); startet die Bridge neu |
+| `-StarCitizen` | Star Citizen einrichten: StarBreaker laden, Tastenbelegung aus dem Spiel lesen, Pakete für die Hologramme; spätere Läufe halten es ohne Schalter aktuell ([Details](star-citizen.md#tastenbelegung-automatisch-aktuell)) |
+| `-BindKeys` | dazu fehlende Tasten im Spiel automatisch belegen (mit Sicherung, nie über vorhandene) |
 | `-ListDevices` | angesteckte Android-Geräte mit Seriennummer und Modell anzeigen, nichts ändern |
 | `-Serial <Nr>` | nur dieses Gerät einrichten (weiteres Gerät, mehrere angesteckt; ohne den Schalter fragt das Skript) |
 | `-Modules` | zusätzlich die Magisk-Module `chargectl` (Akku 45–55 %) und `hardening`, danach Tablet-Neustart |

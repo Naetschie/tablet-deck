@@ -10,17 +10,17 @@ Aufruf:
   python scripts/sc_bindings.py --write         # Panel-Profil aktualisieren
 Mitgelieferte Panels (panels/) werden hier NICHT beschrieben: der Hub setzt deren Tasten beim Laden selbst aus
 der echten Belegung (bridge/bindings apply_sc); --layout auf panels/… schreibt das Skript nicht (Abbruch bei --write).
-Standardprofil: tools/sc/Data/Libs/Config/defaultProfile.plain.xml (StarBreaker: p4k extract + cryxml convert)
+Standardprofil: tools/sc/Data/Libs/Config/defaultProfile.plain.xml (python -m bridge.starcitizen --setup)
 """
 import argparse
 import json
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from bridge.layout import save_layout  # noqa: E402
+from bridge.starcitizen import bind  # noqa: E402
 
 DEFAULT_PROFILE = ROOT / "tools/sc/Data/Libs/Config/defaultProfile.plain.xml"
 from bridge.bindings.cryengine import (  # noqa: E402  (gemeinsam mit dem Panel-Generator)
@@ -28,73 +28,24 @@ from bridge.bindings.cryengine import (  # noqa: E402  (gemeinsam mit dem Panel-
 
 
 def apply_to_game(user_path, default_path, layout_path, eff, free):
-    """Wie ein GameGlass-Belegungsprofil: fehlende Tastaturbelegungen für Panel-Aktionen im Spielprofil
-    anlegen. Nur Aktionen ganz ohne Tastaturbelegung; bestehende Belegungen (auch Joystick/X-56 und
-    eigene Doppeltipp-Belegungen) bleiben unverändert."""
-    import datetime
-    import shutil
-    import subprocess
-    from collections import defaultdict
-
-    tl = subprocess.run(["tasklist", "/fi", "imagename eq StarCitizen.exe", "/fo", "csv", "/nh"],
-                        capture_output=True, encoding="oem", errors="replace",
-                        creationflags=0x08000000).stdout or ""
-    if "starcitizen.exe" in tl.lower():
-        sys.exit("Star Citizen läuft - bitte erst beenden (das Spiel überschreibt actionmaps.xml beim Beenden).")
-
+    """Fehlende Tastaturbelegungen für Panel-Aktionen im Spielprofil anlegen (bridge/starcitizen.bind: nur bei
+    beendetem Spiel, mit Sicherung, bestehende Belegungen bleiben)."""
     layout = json.loads(Path(layout_path).read_text(encoding="utf-8"))
     wanted = []
-    for page in layout["pages"]:
-        for b in page["buttons"]:
-            act = b.get("sc")
-            # ohne Tastaturtaste (leer oder nur Maus, z. B. Quantumsprung = mouse1) - wie im Bericht unten
-            if act and act in eff and not (eff[act][0] and sc_to_key(eff[act][0])) \
-                    and act not in [w[0] for w in wanted]:
-                wanted.append((act, b["label"]))
-    if not wanted:
-        print("Alle Panel-Aktionen haben bereits eine Tastaturbelegung.")
-        return
+    for b in (b for page in layout["pages"] for b in page["buttons"]):
+        act = b.get("sc")
+        # ohne Tastaturtaste (leer oder nur Maus, z. B. Quantumsprung = mouse1) - wie im Bericht unten
+        if act in eff and not b.get("api") and not sc_to_key(eff[act][0]) and act not in wanted:
+            wanted.append(act)
     if len(wanted) > len(free):
         sys.exit(f"Nicht genug freie Kombinationen ({len(free)}) für {len(wanted)} Aktionen.")
-
-    maps = defaultdict(list)   # Aktion -> actionmaps, in denen sie im Standardprofil vorkommt
-    for am in ET.parse(default_path).getroot().iter("actionmap"):
-        for a in am.iter("action"):
-            maps[a.get("name")].append(am.get("name"))
-
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup = user_path.with_name(f"actionmaps.backup-{stamp}.xml")
-    shutil.copy2(user_path, backup)
-    tree = ET.parse(user_path)
-    prof = tree.getroot().find("ActionProfiles")
-    if prof is None:
-        sys.exit("actionmaps.xml hat unerwarteten Aufbau (kein ActionProfiles) - nichts geändert.")
-    print(f"Sicherung: {backup}")
-    written = 0
-    for (act, label), key in zip(wanted, free):
-        wrote = False
-        for mname in maps[act]:
-            am = prof.find(f"actionmap[@name='{mname}']")
-            if am is None:
-                am = ET.SubElement(prof, "actionmap", name=mname)
-            a = am.find(f"action[@name='{act}']")
-            if a is None:
-                a = ET.SubElement(am, "action", name=act)
-            for rb in a.findall("rebind"):
-                if rb.get("input", "").strip() == "kb1_":
-                    a.remove(rb)       # nur leere (bewusst entfernte) Tastatur-Einträge
-            if any(rb.get("input", "").startswith("kb1_") for rb in a.findall("rebind")):
-                continue               # in dieser Map schon eine echte Tastaturbelegung - nicht anfassen
-            ET.SubElement(a, "rebind", input="kb1_" + key_to_sc(key))
-            wrote = True
-        if wrote:
-            written += 1
-            print(f"  {act:48} {key:22} ({label})")
-        else:
-            print(f"  {act:48} übersprungen (schon eine Tastatur-Belegung oder in keiner Actionmap des Standardprofils)")
-    ET.indent(tree, space=" ")
-    tree.write(user_path, encoding="utf-8")
-    print(f"{written} Belegungen in {user_path} eingetragen. Wirksam beim nächsten Spielstart.")
+    try:
+        done = bind(user_path, default_path, list(zip(wanted, free)))
+    except RuntimeError as e:
+        sys.exit(str(e))
+    for act, key in done:
+        print(f"  {act:48} {key}")
+    print(f"{len(done)} Belegungen eingetragen. Wirksam beim nächsten Spielstart.")
 
 
 def main():

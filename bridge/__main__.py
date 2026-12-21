@@ -41,6 +41,7 @@ from .webhome import WebHome
 from .pcinput import PcInput
 from .stats import Stats
 from .holo import Holo
+from .starcitizen import Keeper, starbreaker_exe
 from .sctelemetry.client import SCTelemetry, find_roots
 from . import dashboard
 from . import themes
@@ -168,7 +169,8 @@ class Bridge:
         self.stats = Stats(ROOT, cfg, self.profiles)   # PC-Werte für /stats/ (Sensor-Helfer bzw. psutil)
         self.stats.raw_filter = self.dashboards.raw_ids   # Rohwerte ans Tablet nur, wenn ein Dashboard sie nutzt
         self.api_running, self.api_tasks = set(), set()   # laufende Spielaktionen (_trigger)
-        self.holo = Holo(ROOT, cfg.get("holo"), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
+        self.sc_keys = Keeper(ROOT, cfg)       # Belegung: Standard aktuell halten, fehlende Tasten eintragen
+        self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
@@ -1129,7 +1131,10 @@ class Bridge:
                 prof = self.profiles.get(f"{m.group(1)}/{m.group(2)}") if m else None
                 if not prof:
                     return connection.respond(404, "not found\n")
-                body = json.dumps(dict(prof["layout"], unmapped=self.unmapped(f"{m.group(1)}/{m.group(2)}"))).encode()
+                extra = {"unmapped": self.unmapped(f"{m.group(1)}/{m.group(2)}")}
+                if m.group(1) == "star-citizen":
+                    extra["bindings"] = self.sc_keys.info()
+                body = json.dumps(dict(prof["layout"], **extra)).encode()
             ctype = "application/json"
         elif path == "/lib/theme.css":
             # ?maker=DRAK: Hersteller-Look fürs SC-Panel (bridge/themes.py MAKERS), sonst das Schema des Geräts
@@ -1958,6 +1963,7 @@ async def main():
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
                      asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
                      asyncio.create_task(watch_loop())]
+            bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
                 tasks.append(asyncio.create_task(proxy.serve(int(cfg.get("web_proxy_port", 8766)))))
             if cfg.get("wlan", {}).get("enabled", False):

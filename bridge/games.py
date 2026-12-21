@@ -161,12 +161,13 @@ async def watch_games(bridge, cfg, interval=3):
             if gid is None and bridge.game is not None and misses < NONE_RUNS:
                 gid = bridge.game      # Entprellung: "kein Spiel" erst nach zwei Durchläufen
             if gid != bridge.game:
-                bridge.game = gid
+                was, bridge.game = bridge.game, gid
                 info = bridge.profiles.summary(gid) if gid else None
                 log.info("Spiel: %s", info["name"] if info else "keins")
                 await bridge.game_changed()                # Gehaltenes (eingerastetes VoIP) loslassen
                 await bridge.broadcast({"t": "game", "game": info})
                 await bridge.ctl_send(bridge.maps_msg())   # Karten-Kachel: Karte des Spiels
+                bridge.sc_keys.set_game(was, gid)
                 bridge.sc.set_game(gid)                    # SC-Telemetrie nur, solange Star Citizen läuft
                 try:
                     bridge.stats.set_game(gid, procs)      # PresentMon-Ziel (läuft im Hintergrund)

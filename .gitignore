@@ -73,3 +73,5 @@ PRODUCT.md
 
 # Schiffsmodelle aus der eigenen Spielinstallation (Eigentum des Herstellers)
 holo_cache/
+# vom Hub im Spiel eingetragene Tasten
+sc_keys.json

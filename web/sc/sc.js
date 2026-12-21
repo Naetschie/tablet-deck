@@ -243,11 +243,25 @@
         });
       });
       (l.unmapped || []).forEach(function (id) { UNMAPPED[id] = 1; });
+      setNoKey(l.bindings || {});
       layoutOk = true;
       loading = false;
       if (stale) loadLayout();
     }).catch(function () { loading = false; again = setTimeout(loadLayout, 3000); });
   }
+  // Tasten ohne Belegung: grau auf der Seite, Liste hinter dem Knopf oben
+  var noKey = { list: [], hint: "" };
+  function setNoKey(info) {
+    var list = Object.keys(UNMAPPED).map(function (id) { return LABEL[id] || id; });
+    var hint = !info.defaults ? "Die Standardbelegung des Spiels fehlt. Am PC install.ps1 -StarCitizen ausführen." :
+      info.auto ? "Der PC belegt sie von selbst, sobald Star Citizen beendet ist. Danach gelten sie ab dem nächsten Spielstart." :
+        "Im Spiel unter Optionen > Tastenbelegung eine Taste vergeben, das Panel übernimmt sie von selbst.";
+    if (JSON.stringify(list) === JSON.stringify(noKey.list) && hint === noKey.hint) return;
+    noKey = { list: list, hint: hint };
+    keysSig = "";
+    if (lastState) { pending = lastState; schedule(); }
+  }
+  function keyless(action) { var id = ACT[action]; return !!id && !!UNMAPPED[id]; }
   // Antwort des Spiels auf Aktionen ohne Taste: nur Ablehnungen zeigen
   var WHY = { map_inactive: "hier nicht möglich", unknown_action: "kennt das Spiel nicht", filtered: "gerade gesperrt", rate_limited: "zu schnell", unavailable: "Spiel nicht erreichbar",
     nopass: "Telemetrie im Spiel aus", unauthenticated: "Telemetrie abgelehnt", deadline_exceeded: "keine Antwort vom Spiel" };
@@ -349,6 +363,11 @@
     if (st || k.hold) { foot.appendChild(el("i", "lamp")); foot.appendChild(el("span", "s", k.hold ? "halten" : st[1])); }
     if (k.big) foot.appendChild(el("b", "big", k.big(v)));
     b.appendChild(foot);
+    if (keyless(k.a)) {   // Tipp erklärt nur, warum nichts passiert
+      b.className = "k nokey"; foot.innerHTML = ""; foot.appendChild(el("span", "s", "keine Taste"));
+      b.addEventListener("click", function () { fire(k.n, k.a); });
+      return b;
+    }
     if (k.hold) holdable(b, k.n, k.a);
     else if (k.latch) b.addEventListener("click", function () { latch(k.n, k.a); });
     else b.addEventListener("click", function () { fire(k.n, k.a); });
@@ -744,13 +763,13 @@
       var l = el("span", "wl", WARN[k][0]); l.title = WARN[k][1]; B.lamps.appendChild(l); B.wl[k] = l;
     });
     B.log.type = "button";
-    B.log.addEventListener("click", function () { logOpen = !logOpen; renderLog(); });
+    B.log.addEventListener("click", function () { logOpen = logOpen === true ? false : true; logSig = ""; renderLog(); });
     [B.nom, B.lamps, B.chips, B.voip, B.log].forEach(function (x) { w.appendChild(x); });
     // Tipp daneben schließt nur das Fenster: Drücken und Klick kommen bei keiner Taste an
     // (verfällt nach 600 ms, falls auf das Drücken kein Klick folgt)
     var eat = 0;
     document.addEventListener("pointerdown", function (e) {
-      if (!logOpen || $("log").contains(e.target) || e.target === B.log) return;
+      if (!logOpen || $("log").contains(e.target) || e.target === B.log || e.target.classList.contains("nk")) return;
       eat = performance.now() + 600; e.stopPropagation(); logOpen = false; renderLog();
     }, true);
     document.addEventListener("click", function (e) {
@@ -809,13 +828,23 @@
     var b = $("log");
     b.hidden = !logOpen;
     if (!logOpen) { logSig = ""; return; }
-    var sig = JSON.stringify(faults);
+    var keys = logOpen === "keys", sig = JSON.stringify(keys ? noKey : faults);
     if (sig === logSig) return;   // offen und unverändert: Liste bleibt gescrollt
     logSig = sig;
     var top = b.scrollTop;
     b.innerHTML = "";
     var h = el("div", "lh");
-    h.appendChild(el("span", "lbl", "Fehlerspeicher"));
+    h.appendChild(el("span", "lbl", keys ? "Aktionen ohne Taste" : "Fehlerspeicher"));
+    if (keys) {
+      b.appendChild(h);
+      if (noKey.list.length) b.appendChild(el("p", "empty", noKey.hint));
+      else b.appendChild(el("p", "empty", "Alle Aktionen haben eine Taste."));
+      var ul = el("ul", "nkl");
+      noKey.list.forEach(function (n) { ul.appendChild(el("li", null, n)); });
+      b.appendChild(ul);
+      b.scrollTop = top;
+      return;
+    }
     if (faults.length) {
       var c = el("button", "mini", "Leeren"); c.type = "button";
       c.addEventListener("click", function () {
@@ -919,6 +948,12 @@
     s.appendChild(el("span", "tm " + (info.live || info.demo ? "live" : ""), info.demo ? "Beispieldaten" :
       !info.connected ? "keine Verbindung zum PC" : STATUS[info.status] || info.status));
     l.appendChild(s);
+    if (noKey.list.length && !handy && !info.pinned) {   // neben „Von Hand“ ist kein Platz
+      var nk = el("button", "mini nk", noKey.list.length === 1 ? "1 Taste fehlt" : noKey.list.length + " Tasten fehlen");
+      nk.type = "button";
+      nk.addEventListener("click", function () { logOpen = logOpen === "keys" ? false : "keys"; logSig = ""; renderLog(); });
+      l.appendChild(nk);
+    }
     var pb = el("button", "mini", "Panels");
     pb.type = "button";
     pb.addEventListener("click", panelMenu);

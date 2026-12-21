@@ -57,13 +57,15 @@
     S.me = bar(c, "Ich", .6, .3, true); S.hunger = bar(c, "Hunger", .3, .15); S.thirst = bar(c, "Durst", .3, .15);
   }
   // Hologramm: der Hub meldet mit ship.holo die Spielversion des Modells, sobald es eines gibt. Bis dahin Silhouette.
-  var model = "", retry = 0;
+  var model = "", retry = 0, fails = 0, ship3 = "";   // nach drei Ladefehlern bis zum nächsten Schiff nicht mehr versuchen
   function hologram(v) {
-    var c = v["ship.class"], want = S.holo && c && v["ship.holo"] && Date.now() > retry ? "/holo/" + c + ".bin?v=" + v["ship.holo"] : "";
+    var c = v["ship.class"];
+    if (c !== ship3) { ship3 = c; retry = fails = 0; }
+    var want = S.holo && c && v["ship.holo"] && Date.now() > retry ? "/holo/" + c + ".bin?v=" + v["ship.holo"] : "";
     if (want !== model) {
       model = want; S.box.classList.remove("m3");
       if (want) S.holo.load(want).then(function () { if (model === want) S.box.classList.add("m3"); })
-        .catch(function () { if (model === want) { model = ""; retry = Date.now() + 10000; } });   // Silhouette bleibt, später noch einmal
+        .catch(function () { if (model === want) { model = ""; retry = ++fails < 3 ? Date.now() + 10000 : Infinity; } });   // Silhouette bleibt, später noch einmal
     }
     txt(S.note, v["ship.holo_busy"] ? "Hologramm wird erstellt" : "");
     if (!want) return;

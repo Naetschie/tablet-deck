@@ -26,7 +26,7 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | protobuf | pip | BSD-3-Clause |
 | numpy (nur Hologramme) | pip | BSD-3-Clause |
 | fast-simplification (nur Hologramme) | pip | MIT |
-| StarBreaker (nur Hologramme) | GitHub-Release von diogotr7, von Hand | MIT |
+| StarBreaker (nur mit `-StarCitizen`) | GitHub-Release von diogotr7 (`bridge/starcitizen.py`) | MIT |
 | HardwareMonitor (bringt LibreHardwareMonitorLib mit) | pip | BSD-3-Clause; LibreHardwareMonitor: MPL-2.0 |
 | PresentMon | GitHub-Release von Intel (`scripts/install-sensors.ps1`) | MIT |
 | Android platform-tools (adb) | Google (`install.ps1`) | Android SDK-Lizenz |
