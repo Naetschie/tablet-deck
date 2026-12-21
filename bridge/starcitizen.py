@@ -356,6 +356,9 @@ def main(argv):
         except Exception as e:  # noqa: BLE001
             print(f"StarBreaker nicht geladen: {e}")
             ok = False
+    if a.setup and (a.auto_bind or a.hud) and not cfg:
+        print("config.json fehlt oder ist unlesbar - Einstellungen nicht gespeichert (erst install.ps1 ausführen)")
+        ok = False
     if a.setup and a.auto_bind and cfg:
         sc = dict(cfg.get("star_citizen") or {}, auto_bind=True)
         if cfg.get("star_citizen") != sc:

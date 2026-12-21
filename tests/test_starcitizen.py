@@ -195,6 +195,10 @@ class SetupTest(Base):
                     mock.patch.object(sc, "find_channel", return_value=None), mock.patch("builtins.print"):
                 self.assertEqual(sc.main(["--setup", *args]), 0)
             return json.loads(cfg.read_text(encoding="utf-8"))
+        with mock.patch.object(sc, "__file__", str(self.root / "bridge" / "starcitizen.py")), \
+                mock.patch.object(sc, "install_starbreaker", return_value=False), \
+                mock.patch.object(sc, "find_channel", return_value=None), mock.patch("builtins.print"):
+            self.assertEqual(sc.main(["--setup", "--hud"]), 1)   # ohne config.json nicht still ins Leere
         cfg.write_text('{"port": 1}', encoding="utf-8")
         self.assertEqual(run(), {"port": 1})
         self.assertEqual(run("--auto-bind", "--hud"), {"port": 1, "star_citizen": {"auto_bind": True}, "tablet_theme": sc.HUD})

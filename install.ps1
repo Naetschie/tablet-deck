@@ -214,7 +214,10 @@ if ($Check) {
     }
     if (Test-Path (Join-Path $root "tools\starbreaker\starbreaker.exe")) {
         $r = if ($py) { Run $py -m bridge.starcitizen --check } else { $null }
-        Need ($r -and $r.Code -eq 0) "Star Citizen: $($r.Out)" "Star Citizen: $($r.Out) - install.ps1 ausführen"
+        $lines = @("$($r.Out)" -split "`r?`n" | Where-Object { $_ })
+        $lines | Where-Object { $_ -like "Im Spiel noch*" } | ForEach-Object { Warn "Star Citizen: $_" }
+        $rest = @($lines | Where-Object { $_ -notlike "Im Spiel noch*" }) -join "; "
+        Need ($r -and $r.Code -eq 0) "Star Citizen: $rest" "Star Citizen: $rest - install.ps1 ausführen"
     }
     if (-not $SkipTablet) {
         $adbExe = Join-Path $root "tools\platform-tools\adb.exe"
