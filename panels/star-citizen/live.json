@@ -212,8 +212,7 @@
     {
      "id": "v_ifcs_toggle_esp",
      "label": "ESP",
-     "sc": "v_ifcs_toggle_esp",
-     "api": true
+     "sc": "v_ifcs_toggle_esp"
     },
     {
      "id": "v_ifcs_toggle_gforce_safety",

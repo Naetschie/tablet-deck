@@ -115,6 +115,10 @@ def load_json(path):
         return json.load(f)
 
 
+# Panels, deren Tasten Spielaktionen über die Schnittstelle des Spiels auslösen dürfen (Bridge.api_action)
+API_PANELS = frozenset({"star-citizen/std--live"})
+
+
 class Bridge:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -823,11 +827,11 @@ class Bridge:
 
     # ---------------- Aktionen über die Schnittstelle des Spiels ----------------
     def api_action(self, btn, panel):
-        """Spielaktion einer Taste ohne Belegung ("api": true, bridge/sctelemetry), sonst None. Nur aus mitgelieferten
-        Star-Citizen-Panels: eigene und fremde Panels lösen darüber nichts aus."""
+        """Spielaktion einer Taste ohne Belegung ("api": true, bridge/sctelemetry), sonst None. Nur aus dem
+        mitgelieferten Cockpit Live (API_PANELS): eigene und beigesteuerte Panels lösen darüber nichts aus."""
         if btn.get("api") is not True or btn.get("key") or not isinstance(btn.get("sc"), str):
             return None
-        prof = self.profiles.get(panel) if panel.startswith("star-citizen/") else None
+        prof = self.profiles.get(panel) if panel in API_PANELS else None
         return btn["sc"] if prof and prof.get("origin") == "bundled" else None
 
     async def _trigger(self, action, bid, ws):
@@ -838,7 +842,8 @@ class Bridge:
         try:
             status = await self.sc.trigger(action)
         except Exception as e:  # noqa: BLE001 - Spiel weg, grpc fehlt: melden statt abstürzen
-            status = e.__class__.__name__.lower()
+            log.warning("SPIEL %s: %s", action, e.__class__.__name__)
+            status = "unavailable"
         finally:
             self.api_running.discard(action)
         log.info("SPIEL %-21s -> %s", action, status)

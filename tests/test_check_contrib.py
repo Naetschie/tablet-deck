@@ -20,6 +20,7 @@ class CommunityRulesTest(unittest.TestCase):
     def test_open_verboten(self):
         errs = cc.community_rules(panel({"id": "a", "label": "A", "open": "C:\\Windows\\System32\\cmd.exe"}))
         self.assertTrue(any("open" in e for e in errs))
+        self.assertTrue(cc.community_rules(panel({"id": "a", "label": "A", "sc": "v_eject", "api": True})))
         errs = cc.community_rules(panel({"id": "a", "label": "A", "open": "https://example.org"}))
         self.assertTrue(any("open" in e for e in errs))
 

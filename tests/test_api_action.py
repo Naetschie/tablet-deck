@@ -1,5 +1,5 @@
 """Aktionen ohne Taste über die Schnittstelle des Spiels (Bridge.api_action/_trigger): nur auf Tipp, nur aus
-mitgelieferten Star-Citizen-Panels, eine belegte Taste geht vor."""
+dem mitgelieferten Cockpit Live, eine belegte Taste geht vor."""
 import asyncio
 import json
 import unittest
@@ -31,7 +31,7 @@ class ApiActionTest(unittest.IsolatedAsyncioTestCase):
         b = self.b = object.__new__(Bridge)
         b.out = SimpleNamespace(name="keyboard", can=lambda x: bool(x.get("key")))
         b.profiles = SimpleNamespace(get=lambda k: {LIVE: {"origin": "bundled"}, OWN: {"origin": "own"},
-                                                    "anno/std--x": {"origin": "bundled"}}.get(k))
+                                                    "star-citizen/std--x": {"origin": "bundled"}}.get(k))
         b.sc = SimpleNamespace(trigger=trigger)
         b.api_running, b.api_tasks = set(), set()
         self.ws = FakeWs()
@@ -51,7 +51,7 @@ class ApiActionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls, ["v_doors"])   # Loslassen löst nichts aus
         await self.press(self.btn("v_nein"))
         await self.press(self.btn("v_kaputt"))
-        self.assertEqual([m["status"] for m in self.ws.sent], ["ok", "map_inactive", "oserror"])
+        self.assertEqual([m["status"] for m in self.ws.sent], ["ok", "map_inactive", "unavailable"])
         self.assertFalse(self.b.api_running)
 
     async def test_doppelter_tipp_waehrend_sie_laeuft(self):
@@ -59,8 +59,8 @@ class ApiActionTest(unittest.IsolatedAsyncioTestCase):
         await self.press(self.btn())
         self.assertEqual(self.calls, ["v_doors"])
 
-    async def test_nur_mitgeliefert_nur_star_citizen_nur_mit_feld(self):
-        for b in (self.btn(panel=OWN), self.btn(panel="anno/std--x"), self.btn(panel="gibt/esnicht"),
+    async def test_nur_cockpit_live_nur_mit_feld(self):
+        for b in (self.btn(panel=OWN), self.btn(panel="star-citizen/std--x"), self.btn(panel="gibt/esnicht"),
                   self.btn(api=False), self.btn(api="true"), self.btn(sc=None)):
             await self.press(b)
         self.assertEqual(self.calls, [])

@@ -122,6 +122,8 @@ def community_rules(data):
         here = f"{where}.{k}" if where else k
         if k == "open":
             errs.append(f"{here}: 'open' ist in beigetragenen Panels nicht erlaubt")
+        elif k == "api" and data.get("view") != "sc-live":   # der Hub lässt es ohnehin nur dort zu (API_PANELS)
+            errs.append(f"{here}: 'api' (Aktion über die Schnittstelle des Spiels) ist nur in Cockpit Live erlaubt")
         elif k in ("key", "up", "down") and isinstance(v, str):
             why = system_shortcut(v)
             if why:

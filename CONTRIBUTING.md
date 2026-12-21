@@ -18,6 +18,7 @@ der Hub prüft – Programmieren ist dafür nicht nötig.
 ### Was in beigetragenen Panels nicht erlaubt ist
 Ein Panel sendet Tastendrücke an das Fenster, das am PC gerade vorn ist – normalerweise das Spiel. Damit ein
 Panel aus fremder Hand dabei möglichst wenig anrichten kann:
+- **kein `api`** (Aktionen über die Schnittstelle des Spiels) – das darf nur das mitgelieferte Cockpit Live
 - **kein `open`** (Programme, Pfade oder Webseiten öffnen) – das trägt jeder nur für sich selbst ein
 - **keine Systemkürzel** (Esc mit Zusatztaste, Alt+F4, Alt+Tab, Alt+Leertaste). Tasten, die nur
   Strg/Alt/Shift halten oder umschalten (z. B. Sprinten mit Shift halten), sind erlaubt, werden aber als

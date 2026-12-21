@@ -218,8 +218,11 @@ Täuschkörper abfeuern - die bleiben Tastenkürzel.
 - Zwei verschiedene Aktionen im Abstand von 0,3 s: beide `ok` (keine Ratenbegrenzung bemerkt).
 - **Aktionen ohne Taste:** Trägt eine Taste in `panels/star-citizen/live.json` das Feld `"api": true` und hat der
   Spieler keine Taste belegt, löst der Hub sie über `TriggerGameAction` aus (`api_action`, `_trigger` in
-  `bridge/__main__.py`). Eine vorhandene Belegung geht vor. Nur aus mitgelieferten Star-Citizen-Panels; eigene und
-  fremde Panels können das nicht. Lehnt das Spiel ab (`map_inactive`, `filtered` …), zeigt die Seite den Grund.
+  `bridge/__main__.py`). Eine Tastaturbelegung geht vor (nur Joystick/Gamepad oder eine
+  nicht lesbare Belegung zählt nicht als Taste). Nur Cockpit Live darf das (`API_PANELS`); eigene und beigesteuerte
+  Panels nicht. Alle Aktionen mit `api` stehen in der Liste des Spiels (5.0.205), ausgelöst sind davon bisher nur
+  NAV/SCM. ESP hat das Feld bewusst nicht (siehe oben, ohne Wirkung).
+  Lehnt das Spiel ab (`map_inactive`, `filtered` …), zeigt die Seite den Grund.
 - In der Liste stehen auch (5.0.205, noch nicht ausgelöst): `v_set_mining_mode`, `v_set_salvage_mode`, `v_set_scan_mode`,
   `v_toggle_mining_laser_type`, `v_inc/dec_scan_focus_level`, `v_salvage_toggle_beam_spacing_axis`,
   `v_salvage_cycle_modifiers_focused`, `v_salvage_focus_disintegrate`. Nicht in der Liste, also nur als Tastenkürzel:
