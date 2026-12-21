@@ -43,7 +43,7 @@
   var PAGES = {
     kampf: [
       { g: "Energieverteilung", at: [1, 7, 1, 2], kind: "energy" },
-      { g: "Schildverteilung", at: [8, 5, 1, 2], kind: "shields" },
+      { g: "Schildverteilung", at: [8, 5, 1, 2], kind: "square" },
       { g: "Abwehr & Systeme", at: [1, 7, 3, 1], cols: 4, rows: 2, items: [
         { n: "Köder · Panik", a: "v_weapon_countermeasure_decoy_launch_panic", c: 2, big: function (v) { return F.num(v["cm.decoy"]); },
           st: function (v) { return v["cm.decoy"] != null && v["cm.decoy"] < 10 ? ["hot", "fast leer"] : null; } },
@@ -96,7 +96,8 @@
         { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] },
       { g: "Ankunft vorbereiten", at: [1, 7, 3, 1], cols: 4, rows: 2, items: [
         { n: "Lande­erlaubnis", a: "v_atc_request" }, { n: "Andocken", a: "v_toggle_docking_request" },
-        { n: "Fahrwerk", a: "v_toggle_landing_system", st: GEARST },
+        { n: "Fahrwerk", a: "v_toggle_landing_system", st: function (v) {
+          var s = GEARST(v); return s && [s[0], { eingefahren: "oben", ausgefahren: "unten" }[s[1]] || s[1]]; } },
         { n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
         { n: "Autolandung", a: "v_autoland" }, { n: "Ladebereich anfragen", a: "v_atc_loading_area_request" },
         { n: "VTOL", a: "v_vtol_toggle", st: VTOLST },
@@ -306,7 +307,38 @@
     box.appendChild(cols);
   }
 
-  // Schildverteilung: Seiten mit echtem Füllstand aus der Telemetrie, Mitte = Diagramm + Zurücksetzen.
+  // Schildverteilung am Tablet: Draufsicht in vier Dreiecken, je Seite eine Taste. Mitte nur Symbol, der Ring darum
+  // nimmt keinen Tipp an (sonst trifft man beim Zielen die falsche Seite). Gesamt steht klein im Kopf.
+  var FACES = [["forward", "Vorn", "0,0 200,0 100,100", 100, 30], ["back", "Hinten", "200,200 0,200 100,100", 100, 168],
+    ["left", "Links", "0,200 0,0 100,100", 32, 99], ["right", "Rechts", "200,0 200,200 100,100", 168, 99]];
+  function square(box, v, head) {
+    var f = v["shield.faces"] || [], n = f.length, off = v["pwr.shields"] === false, svg = U.svg;
+    head.appendChild(el("span", "tot " + (off ? "" : U.lvl(v["shield.level"], .5, .25)),
+      (n === 1 ? "Rundumschild · " : "Gesamt ") + (off ? "aus" : F.pct(v["shield.level"]))));
+    var s = svg("svg", { "class": "sq", viewBox: "-1 -1 202 202" });
+    FACES.forEach(function (d, i) {
+      var x = n === 1 ? f[0] : f[i], dis = x == null || off || n === 1;   // Rundumschild: nichts zu verteilen
+      var g = svg("g", { "class": "fz " + (off ? "" : U.lvl(x, .5, .25)) + (dis ? " dis" : ""), "aria-label": "Schild " + d[1] + " stärken" });
+      g.appendChild(svg("polygon", { points: d[2] }));
+      var a = svg("text", { x: d[3], y: d[4] - 6, "class": "fn" }), b = svg("text", { x: d[3], y: d[4] + 16, "class": "fv" });
+      a.textContent = d[1]; b.textContent = x == null ? "–" : off ? "aus" : Math.round(x * 100) + " %";
+      g.appendChild(a); g.appendChild(b);
+      if (!dis) {
+        g.setAttribute("role", "button");
+        g.addEventListener("click", function () { fire("Schild " + d[1] + " stärken", "v_shield_raise_level_" + d[0]); });
+      }
+      s.appendChild(g);
+    });
+    s.appendChild(svg("circle", { cx: 100, cy: 100, r: 36, "class": "dead" }));
+    s.appendChild(svg("path", { d: U.SHIP, transform: "translate(100 100) scale(.2) translate(-300 -193)", "class": "shp" }));
+    box.appendChild(s);
+    var side = el("div", "sqs");
+    side.appendChild(key({ n: "Gleich verteilen", a: "v_shield_reset_level" }, v));
+    side.appendChild(key({ n: "Schilde", a: "v_power_toggle_shields", st: onOff("pwr.shields") }, v));
+    box.appendChild(side);
+  }
+
+  // Schildverteilung am Handy: Seiten mit echtem Füllstand aus der Telemetrie, Mitte = Diagramm + Zurücksetzen.
   function shields(box, v) {
     var f = v["shield.faces"] || [], n = f.length, off = v["pwr.shields"] === false;   // ohne Daten: "–", nicht "aus"
     function total() {
@@ -484,6 +516,7 @@
       var body = el("div", "body");
       if (g.kind === "energy") energy(body, v);
       else if (g.kind === "shields") shields(body, v);
+      else if (g.kind === "square") square(body, v, h);
       else if (g.kind === "body") bodyPanel(body, v);
       else if (g.kind === "check") checkPanel(body, v);
       else if (g.kind === "qt") qtPanel(body, v);
@@ -510,6 +543,7 @@
   function pctCls(x, warn, bad) { return x == null ? "" : x < (bad || .25) ? "bad" : x < (warn || .5) ? "warn" : ""; }
   function renderStrip(ctx, v, info) {
     var s = $("strip");
+    if (!handy && SCStrip.render(s, ctx, v)) return;
     s.innerHTML = "";
     s.className = "strip cham";
     if (handy) {   // Handy: immer dieselben drei Werte, die Tasten bleiben auch ohne Spiel stehen
@@ -525,39 +559,11 @@
         v["qt.spool"] >= 1 && v["qt.cal"] >= 1 ? "bereit" : "fährt hoch"));
       return;
     }
-    if (ctx === "kampf") {
-      s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
-      s.appendChild(ro("Boost", F.pct(v["flight.boost"]).replace(" %", ""), "%", pctCls(v["flight.boost"], .3, .1)));
-      s.appendChild(ro("Waffen bereit", (v["wpn.ready"] == null ? "–" : v["wpn.ready"]) + " / " + (v["wpn.count"] || "–")));
-      s.appendChild(ro("Wasserstoff", F.pct(v["flight.h2"]).replace(" %", ""), "%", pctCls(v["flight.h2"], .3, .15)));
-    } else if (ctx === "flug") {
-      s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
-      s.appendChild(ro("Höhe", v["flight.alt"] == null ? "–" : F.num(v["flight.alt"]), v["flight.alt"] == null ? null : "m"));
-      s.appendChild(ro("Kurs", v["flight.heading"] == null ? "–" : ("00" + v["flight.heading"]).slice(-3), v["flight.heading"] == null ? null : "°"));
-      s.appendChild(ro("Steigrate", v["flight.vs"] == null ? "–" : F.num(v["flight.vs"], 1), "m/s"));
-    } else if (ctx === "landung") {
-      var low = v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] !== "deployed";
-      s.appendChild(ro("Fahrwerk", GEAR[v["flight.gear"]] || "–", null, /ing$/.test(v["flight.gear"] || "") ? "warn" : ""));
-      s.appendChild(ro("Über Grund", v["flight.ralt"] == null ? "–" : F.num(v["flight.ralt"]), "m", low ? "warn" : ""));
-      s.appendChild(ro("Steigrate", v["flight.vs"] == null ? "–" : F.num(v["flight.vs"], 1), "m/s", v["flight.vs"] < -10 ? "warn" : ""));
-      s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
-    } else if (ctx === "quantum") {
-      var t = v["qt.state"] === "traveling";
-      s.appendChild(ro("Ziel", v["qt.dest"] || "kein Ziel", null, "w2"));
-      s.appendChild(ro(t ? "Ankunft in" : "Status", t ? F.eta(v["qt.eta"]) : v["qt.state"] === "aligning" ? "richtet aus" : "bereit"));
-      s.appendChild(ro("Entfernung", t ? F.dist(v["qt.dist"]) : "–"));
-    } else if (ctx === "fuss") {
-      var w = v["me.where"] || [];
-      s.appendChild(ro(w.slice(0, -1).join(" › ") || "Ort", w.slice(-1)[0] || "–", null, "w2"));
-      s.appendChild(ro("Zone", v["me.armistice"] ? "Waffenruhe" : "frei"));
-      s.appendChild(ro("CrimeStat", String(v["me.crime"] || 0), null, v["me.crime"] ? "warn" : ""));
-    } else {
-      s.className = "standby";
-      s.appendChild(el("b", null, info.status === "live" ? "Im Menü" : "Warte auf Star Citizen"));
-      s.appendChild(el("p", null, info.status === "live" || info.status === "demo"
-        ? "Sobald du im Verse bist, wählt das Panel die passende Seite."
-        : "Im Spiel: Options › Comms, FOIP, VR & Head Tracking › Game Telemetry auf Yes."));
-    }
+    s.className = "standby";
+    s.appendChild(el("b", null, info.status === "live" ? "Im Menü" : "Warte auf Star Citizen"));
+    s.appendChild(el("p", null, info.status === "live" || info.status === "demo"
+      ? "Sobald du im Verse bist, wählt das Panel die passende Seite."
+      : "Im Spiel: Options › Comms, FOIP, VR & Head Tracking › Game Telemetry auf Yes."));
   }
 
   // ---------- Auftrag (Leiste oben) ----------

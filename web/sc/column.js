@@ -3,18 +3,10 @@
    Die Elemente bleiben stehen, nur Werte ändern sich. SCCol.build(ziel, fire), SCCol.render(v, zuFuss). */
 (function () {
   var U = SCUI, F = U.fmt, el = U.el, svg = U.svg;
+  var txt = U.txt, cls = U.cls, lvl = U.lvl, seg = U.seg, setSeg = U.setSeg;
   var MODE = { navigation: "NAV", scm: "SCM", stealth: "Stealth" };
   var S = {}, M = {}, box = null;
 
-  function txt(n, t) { if (n.textContent !== t) n.textContent = t; }
-  function cls(n, c) { if (n.getAttribute("class") !== c) n.setAttribute("class", c); }
-  function lvl(f, w, b) { return f == null ? "" : f < b ? "bad" : f < w ? "warn" : ""; }
-  function seg(n) { var s = el("div", "seg"); for (var i = 0; i < n; i++) s.appendChild(el("i")); return s; }
-  function setSeg(s, f, c) {
-    var on = f == null ? 0 : Math.round(Math.max(0, Math.min(1, f)) * s.children.length);
-    for (var i = 0; i < s.children.length; i++) cls(s.children[i], i < on ? "on" : "");
-    cls(s, "seg " + (c || ""));
-  }
   // Zeile mit Wert und Segmentbalken; ok = Grün, solange der Wert in Ordnung ist
   function bar(parent, label, warn, bad, ok) {
     var row = el("div", "crowv"), v = el("b"), s = seg(16);

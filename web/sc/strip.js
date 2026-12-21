@@ -1,0 +1,135 @@
+"use strict";
+/* Instrumentenleiste von Cockpit Live (Tablet): je Seite feste Anzeigen. Gebaut wird nur beim Seitenwechsel,
+   danach ändern sich nur Werte. SCStrip.render(ziel, seite, v) -> false, wenn die Seite keine Leiste hat. */
+(function () {
+  var U = SCUI, F = U.fmt, el = U.el, svg = U.svg, txt = U.txt, lvl = U.lvl;
+  var MODE = { navigation: "NAV", scm: "SCM", stealth: "Stealth" };
+  var GEAR = { retracted: "eingefahren", deployed: "ausgefahren", deploying: "fährt aus", retracting: "fährt ein" };
+  function moving(g) { return g === "deploying" || g === "retracting"; }
+  function dec(x) { return x.toFixed(1).replace(".", ","); }   // immer eine Stelle, sonst springt die Breite
+  function m(x) { return x == null ? ["–"] : [F.num(x), "m"]; }
+  function pct(x, w, b) { return x == null ? ["–"] : [String(Math.round(x * 100)), "%", lvl(x, w, b)]; }
+
+  // Anzeige: l = Name (Text oder Funktion), val(v) -> [Wert, Einheit, Klasse], sub(v) = Zeile darunter,
+  // w = Spalten, t = Text statt Zahl (kleiner), bar = Füllstand (Schlüssel), kind = eigene Bauform
+  var SPEED = { l: "Tempo", kind: "speed", w: 2 };
+  var ALT = { l: "Höhe", val: function (v) { return m(v["flight.alt"]); }, sub: function (v) {
+    return v["flight.ralt"] != null ? "Grund " + F.num(v["flight.ralt"]) + " m" : ""; } };
+  var VS = { l: "Steigrate", val: function (v) {
+    var x = v["flight.vs"];
+    return x == null ? ["–"] : [(x > 0 ? "+" : "") + dec(x), "m/s", x < -10 ? "warn" : ""];
+  }, sub: function (v) { var x = v["flight.vs"]; return x == null ? "" : Math.abs(x) < .5 ? "hält Höhe" : x > 0 ? "steigt" : "sinkt"; } };
+  var G = { l: "G-Last", val: function (v) {
+    var x = v["flight.g"]; return x == null ? ["–"] : [dec(x), "G", Math.abs(x) >= 6 ? "warn" : ""];
+  }, sub: function (v) { return v["ifcs.gsafe"] == null ? "" : v["ifcs.gsafe"] ? "G-Schutz an" : "G-Schutz aus"; } };
+  var HDG = { l: "Kurs", kind: "tape", val: function (v) {
+    var h = v["flight.heading"]; return h == null ? ["–"] : [("00" + Math.round(h) % 360).slice(-3), "°"]; } };
+  function fuel(l, k) { return { l: l, bar: k, val: function (v) { return pct(v[k], .3, .15); } }; }
+  function flying(v) { return v["qt.state"] === "traveling"; }
+
+  var PAGES = {
+    kampf: [SPEED, G,
+      { l: "Waffen bereit", val: function (v) {
+        var r = v["wpn.ready"], n = v["wpn.count"];
+        return [(r == null ? "–" : r) + " / " + (n || "–"), "", r < n ? "warn" : ""];
+      }, sub: function (v) { return v["wpn.gimbals_locked"] == null ? "" : v["wpn.gimbals_locked"] ? "Gimbal fest" : "Gimbal frei"; } },
+      fuel("Wasserstoff", "flight.h2")],
+    flug: [SPEED, ALT, HDG, VS, G],
+    landung: [
+      { l: "Fahrwerk", t: true, val: function (v) { var g = v["flight.gear"]; return [GEAR[g] || "–", "", moving(g) ? "warn" : ""]; },
+        sub: function (v) { return v["flight.landed"] ? "gelandet" : ""; } },
+      { l: "Über Grund", val: function (v) {
+        var r = v["flight.ralt"], x = m(r); x[2] = r != null && r < 50 && v["flight.gear"] !== "deployed" ? "warn" : ""; return x; },
+        sub: function (v) { return v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? "Fahrwerk ist oben" : ""; } },
+      VS, { l: "Tempo", val: function (v) { return [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
+    quantum: [
+      { l: "Ziel", t: true, w: 2, val: function (v) { return [v["qt.dest"] || "kein Ziel"]; } },
+      { l: function (v) { return flying(v) ? "Ankunft in" : "Status"; }, val: function (v) {
+        return [flying(v) ? F.eta(v["qt.eta"]) : v["qt.state"] === "aligning" ? "richtet aus" : v["qt.state"] === "cooldown" ? "kühlt ab" : "bereit"]; } },
+      { l: "Entfernung", val: function (v) { return [flying(v) ? F.dist(v["qt.dist"]) : "–"]; } }],
+    fuss: [
+      { l: function (v) { return (v["me.where"] || []).slice(0, -1).join(" › ") || "Ort"; }, t: true, w: 2,
+        val: function (v) { return [(v["me.where"] || []).slice(-1)[0] || "–"]; } },
+      { l: "Zone", t: true, val: function (v) { return [v["me.armistice"] ? "Waffenruhe" : "frei"]; } },
+      { l: "CrimeStat", val: function (v) { return [String(v["me.crime"] || 0), "", v["me.crime"] ? "warn" : ""]; } }]
+  };
+
+  // Kursband: einmal gezeichnet, danach nur verschoben (2 Einheiten je Grad)
+  var DIR = { 0: "N", 90: "O", 180: "S", 270: "W" };
+  function tape() {
+    var s = svg("svg", { "class": "tape", viewBox: "0 0 120 30", "aria-hidden": "true" }), g = svg("g", {}), last = null;
+    for (var d = -40; d <= 400; d += 5) {
+      var n = (d + 360) % 360, big = n % 15 === 0;
+      g.appendChild(svg("line", { x1: d * 2, x2: d * 2, y1: big ? 14 : 19, y2: 24, "class": big ? "m" : "" }));
+      if (n % 30 === 0) { var t = svg("text", { x: d * 2, y: 10, "class": DIR[n] ? "c" : "" }); t.textContent = DIR[n] || n; g.appendChild(t); }
+    }
+    s.appendChild(g);
+    s.appendChild(svg("path", { d: "M54 30 L60 24 L66 30 Z", "class": "ptr" }));
+    return { el: s, up: function (h) {
+      if (h === last) return;
+      last = h; g.style.display = h == null ? "none" : "";
+      if (h != null) g.setAttribute("transform", "translate(" + (60 - h * 2) + " 0)");
+    } };
+  }
+  function val() {
+    var b = el("div", "val"), n = el("span"), u = el("small"); b.appendChild(n); b.appendChild(u);
+    return { el: b, up: function (r, extra) {
+      txt(n, r[0]); txt(u, r[1] || "");
+      var c = "val" + (extra || "") + (r[2] ? " " + r[2] : ""); if (b.className !== c) b.className = c;
+    } };
+  }
+  var LEN = 2 * Math.PI * 40, ARC = LEN * .75;
+  function speed(t) {   // Tempo groß, daneben Boost-Vorrat als Bogen
+    var row = el("div", "spd"), x = val(), sub = el("div", "sub");
+    var at = { cx: 52, cy: 46, r: 40, transform: "rotate(135 52 46)", "stroke-dasharray": ARC + " " + LEN };
+    var g = svg("svg", { "class": "gauge", viewBox: "0 0 104 92" });
+    at["class"] = "trk"; g.appendChild(svg("circle", at));
+    at["class"] = "val"; var arc = svg("circle", at); g.appendChild(arc);
+    var n = svg("text", { x: 52, y: 52 }), cap = svg("text", { x: 52, y: 88, "class": "s" }); cap.textContent = "BOOST";
+    g.appendChild(n); g.appendChild(cap);
+    var left = el("div"); left.appendChild(x.el); left.appendChild(sub);
+    row.appendChild(left); row.appendChild(g); t.appendChild(row);
+    return function (v) {
+      var s = v["flight.speed"], c = s > 1e5, b = v["flight.boost"];
+      x.up([s == null ? "–" : c ? F.num(s / 299792458, 2) : F.num(s), c ? "c" : "m/s"], " huge");
+      var dash = (ARC * (b || 0)).toFixed(1) + " " + LEN;
+      if (arc.getAttribute("stroke-dasharray") !== dash) arc.setAttribute("stroke-dasharray", dash);
+      var gc = "gauge" + (v["flight.boosting"] ? " burn" : ""); if (g.getAttribute("class") !== gc) g.setAttribute("class", gc);
+      txt(n, F.pct(b));
+      txt(sub, [MODE[v["ship.mode"]], v["ifcs.coupled"] === false ? "entkoppelt" : "", v["flight.boosting"] ? "Boost zündet" : ""]
+        .filter(Boolean).join(" · "));
+    };
+  }
+  function tile(d) {
+    var t = el("div", "ins cham"), l = el("span", "lbl");
+    if (d.w) t.style.gridColumn = "span " + d.w;
+    t.appendChild(l);
+    var up = d.kind === "speed" ? speed(t) : null;
+    if (!up) {
+      var x = val(), sub = d.sub ? el("div", "sub") : null, tp = d.kind === "tape" ? tape() : null, s = d.bar ? U.seg(14) : null;
+      t.appendChild(x.el);
+      [sub, tp && tp.el, s].forEach(function (e) { if (e) t.appendChild(e); });
+      up = function (v) {
+        x.up(d.val(v), d.t ? " t" : "");
+        if (sub) txt(sub, d.sub(v));
+        if (tp) tp.up(v["flight.heading"]);
+        if (s) U.setSeg(s, v[d.bar], lvl(v[d.bar], .3, .15));
+      };
+    }
+    return { el: t, up: function (v) { txt(l, typeof d.l === "function" ? d.l(v) : d.l); up(v); } };
+  }
+
+  var page = null, tiles = [];
+  window.SCStrip = {
+    render: function (box, ctx, v) {
+      if (!PAGES[ctx]) return false;
+      if (page !== ctx || !tiles.length || tiles[0].el.parentNode !== box) {   // auch nach Standby oder Handy neu bauen
+        page = ctx; tiles = PAGES[ctx].map(tile);
+        box.className = "inst";
+        box.replaceChildren.apply(box, tiles.map(function (t) { return t.el; }));
+      }
+      tiles.forEach(function (t) { t.up(v); });
+      return true;
+    }
+  };
+})();

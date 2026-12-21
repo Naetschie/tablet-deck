@@ -11,6 +11,8 @@
 - **Cockpit Live, neuer Aufbau:** Warnleiste unter dem Auftrag (Zustand, Warnlampen, Fehlerspeicher als Fenster) und
   feste Spalte links mit Schildring, Rumpf, Schild, Ködern und eigenen Werten, zu Fuß mit der eigenen Figur und
   „Schiff rufen“. Fußleiste und große Einblendung entfallen am Tablet. ESP steht nur noch auf der Handy-Seite.
+- **Cockpit Live, Instrumente:** Tempo mit Boost-Bogen, Höhe, Kursband, Steigrate und G-Last je Seite. Schildverteilung
+  als Quadrat mit vier Dreiecken, daneben „Gleich verteilen“ und Schilde an/aus.
 - Cockpit Live am Handy: auf schmalen Displays (360 px) ist rechts nichts mehr abgeschnitten.
 
 ### Farbschemas

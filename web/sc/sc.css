@@ -151,7 +151,7 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 40px 
 .last .k { min-height: 52px; justify-content: center; }
 
 /* Seite rechts: Messleiste oben, Einblendung darüber, Tasten darunter */
-.page { position: relative; display: grid; grid-template-rows: 80px 1fr; gap: var(--gap); min-height: 0; }
+.page { position: relative; display: grid; grid-template-rows: 116px minmax(0, 1fr); gap: var(--gap); min-height: 0; min-width: 0; }
 .strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--s1); }
 .ro { display: grid; align-content: center; gap: 6px; padding: 0 18px; border-left: 1px solid var(--line); min-width: 0; }
 .ro:first-child { border-left: 0; }
@@ -160,6 +160,29 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 40px 
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ro b small { font-size: var(--fs-md); color: var(--dim); margin-left: 4px; }
 .ro.warn b { color: var(--warn); } .ro.bad b { color: var(--bad); }
+/* Instrumentenleiste am Tablet (strip.js) */
+.inst { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gap); min-width: 0; }
+.ins { display: flex; flex-direction: column; min-width: 0; padding: 12px 14px; background: var(--s1); }
+.ins .lbl { padding-top: 3px; margin-top: -3px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins .val { margin-top: 8px; font: 600 28px/1.1 var(--fh); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins .val.huge { font-size: 46px; line-height: 1; }
+.ins .val.t { font-size: 20px; letter-spacing: -.01em; line-height: 31px; }
+.ins .val small { margin-left: 5px; color: var(--dim); font: 500 15px/1 var(--fb); }
+.ins .val.warn { color: var(--warn); } .ins .val.bad { color: var(--bad); }
+.ins .sub { margin-top: 6px; min-height: 15px; color: var(--dim); font: 500 var(--fs-sm)/15px var(--fb); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ins .seg, .ins .tape { margin-top: auto; }
+.spd { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; flex: 1; min-height: 0; }
+.gauge { width: 88px; height: 78px; }
+.gauge circle { fill: none; stroke-width: 9; }
+.gauge .trk { stroke: var(--s3); } .gauge .val { stroke: var(--ac); }
+.gauge.burn .val { stroke: var(--warn); }
+.gauge text { fill: var(--tx); font: 600 18px/1 var(--fh); text-anchor: middle; }
+.gauge text.s { fill: var(--dim); font-size: 11px; letter-spacing: .1em; }
+.tape { width: 100%; height: 30px; }
+.tape line { stroke: var(--dim); stroke-width: 1.5; } .tape line.m { stroke: var(--tx); }
+.tape text { fill: var(--dim); font: 600 11px/1 var(--fh); text-anchor: middle; } .tape text.c { fill: var(--ac); }
+.tape .ptr { fill: var(--ac); }
+
 .standby { grid-row: 1 / -1; display: grid; place-content: center; gap: 10px; text-align: center; background: var(--s1); }
 .standby b { font: 600 var(--fs-2xl)/1.2 var(--fh); } .standby p { color: var(--dim); max-width: 46ch; line-height: 1.5; }
 
@@ -175,7 +198,7 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 40px 
 .note.bad.on { animation: n-alarm .8s steps(2) 4; }
 @keyframes n-alarm { 50% { background: var(--s3); border-color: var(--bad); } }
 
-.keys { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: 1.2fr 1.2fr 1fr; gap: var(--gap); min-height: 0; }
+.keys { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.02fr); gap: var(--gap); min-height: 0; }
 
 /* Gruppe = beschriftetes Feld einer Schalttafel */
 .grp { --cut: 10px; display: grid; grid-template-rows: auto 1fr; gap: 8px; padding: 10px 10px 10px; background: var(--s1); min-height: 0; min-width: 0; }
@@ -237,7 +260,25 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 40px 
 .k.reset { min-height: 40px; justify-content: center; align-items: center; }
 .k.reset .n { font-size: var(--fs-sm); }
 
-/* Schildverteilung: Kreuz um das Diagramm */
+/* Schildverteilung am Tablet: Quadrat aus vier Dreiecken */
+.square h3 .tot { margin-left: auto; order: 2; color: var(--tx); letter-spacing: .04em; }
+.square h3 .tot.warn { color: var(--warn); } .square h3 .tot.bad { color: var(--bad); }
+.square .body { grid-template-columns: minmax(0, 1fr) 104px; gap: 12px; }
+.sq { width: 100%; height: 100%; min-height: 0; }
+.fz { cursor: pointer; } .fz.dis { cursor: default; }
+.fz polygon { fill: var(--s2); stroke: var(--ac); stroke-width: 1.5; }
+.fz:not(.dis):active polygon { fill: var(--s3); }
+.fz.dis polygon { stroke: var(--line); }
+.fz.warn polygon { stroke: var(--warn); fill: var(--warnSoft); } .fz.bad polygon { stroke: var(--bad); fill: var(--badSoft); }
+.fz text { text-anchor: middle; pointer-events: none; }
+.fz .fn { fill: var(--dim); font: 600 10px/1 var(--fh); letter-spacing: .06em; text-transform: uppercase; }
+.fz .fv { fill: var(--tx); font: 600 19px/1 var(--fh); }
+.fz.warn .fv { fill: var(--warn); } .fz.bad .fv { fill: var(--bad); }
+.sq .dead { fill: var(--s1); stroke: var(--line); }
+.sq .shp { fill: var(--acSoft); stroke: var(--ac); stroke-width: 6; stroke-linejoin: round; pointer-events: none; }
+.sqs { display: grid; grid-template-rows: 1fr 1fr; gap: 6px; min-height: 0; }
+
+/* Schildverteilung am Handy: Kreuz um das Diagramm */
 .shields .body { grid-template-columns: 1fr 1.15fr 1fr; grid-template-rows: auto 1fr 1.5fr 1fr;
   grid-template-areas: "t t t" ". f ." "l m r" ". b ."; }
 .shields .body.single { grid-template-columns: 1fr; grid-template-rows: auto 1fr; grid-template-areas: "t" "o"; }

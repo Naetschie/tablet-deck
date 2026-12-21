@@ -29,6 +29,9 @@ Fehlerspeicher (Warnungen mit Uhrzeit). Kurze Meldungen wie „Quantum bereit“
 kritische Warnung geht vor. Zu Fuß stehen dort Sauerstoff, Strahlung, Atemluft und CrimeStat statt der Schiffslampen.
 Die Spalte links bleibt auf allen Seiten gleich (`web/sc/column.js`): im Schiff Name, Schildring je Seite, Rumpf,
 Schild, Köder, Störsender und die eigenen Werte, zu Fuß die eigene Figur, das letzte Schiff und „Schiff rufen“.
+Darüber hinaus hat jede Seite eine Instrumentenleiste (`web/sc/strip.js`), z. B. Tempo mit Boost-Vorrat, Höhe, Kursband,
+Steigrate und G-Last. Die Schildverteilung ist am Tablet ein Quadrat aus vier Dreiecken: Tipp auf eine Seite verstärkt
+sie, die Mitte nimmt keinen Tipp an; daneben „Gleich verteilen“ und der Strom der Schilde. Am Handy bleibt das Kreuz.
 - Die Panel-Datei hat nur eine Seite mit allen Aktionen (`"view": "sc-live"`); die Anordnung macht die Ansicht.
   Der Panel-Client (`web/app.js`) springt bei diesem Feld nach `/sc/`. Tasten kommen wie bei allen
   mitgelieferten Panels aus der Belegung des Spielers (`sc`, siehe unten); unbelegte meldet die Ansicht beim Tipp

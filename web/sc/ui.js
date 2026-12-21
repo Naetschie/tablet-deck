@@ -13,6 +13,16 @@
     for (var k in attrs) e.setAttribute(k, attrs[k]);
     return e;
   }
+  // Werte nur schreiben, wenn sie sich ändern; Segmentbalken
+  function txt(n, t) { if (n.textContent !== t) n.textContent = t; }
+  function cls(n, c) { if (n.getAttribute("class") !== c) n.setAttribute("class", c); }
+  function lvl(f, w, b) { return f == null ? "" : f < b ? "bad" : f < w ? "warn" : ""; }
+  function seg(n) { var s = el("div", "seg"); for (var i = 0; i < n; i++) s.appendChild(el("i")); return s; }
+  function setSeg(s, f, c) {
+    var on = f == null ? 0 : Math.round(Math.max(0, Math.min(1, f)) * s.children.length);
+    for (var i = 0; i < s.children.length; i++) cls(s.children[i], i < on ? "on" : "");
+    cls(s, "seg " + (c || ""));
+  }
   var fmt = {
     pct: function (x) { return x == null ? "–" : Math.round(x * 100) + " %"; },
     num: function (x, d) { return x == null ? "–" : Number(x).toLocaleString("de-DE", { maximumFractionDigits: d || 0 }); },
@@ -114,5 +124,5 @@
     document.body.appendChild(btn);
   }
 
-  window.SCUI = { SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, demoMenu: demoMenu };
+  window.SCUI = { txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, demoMenu: demoMenu };
 })();
