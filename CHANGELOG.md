@@ -1,6 +1,9 @@
 # Änderungen
 
-## Unveröffentlicht
+## 5.5 – 21.12.2026
+
+Star-Citizen-Panel **Cockpit Live** im HUD-Look, mit Schiffs-Hologramm, Industrie- und Handy-Seite; die Einrichtung
+übernimmt jetzt auch die Tastenbelegung.
 
 ### Star Citizen
 - **Cockpit Live am Handy:** Im Hochformat zeigt die Ansicht eine feste Seite für ein Handy neben dem HOTAS, mit
@@ -34,6 +37,12 @@
 
 ### Farbschemas
 - Neue Fläche **HUD**: dunkles Blaugrün wie eine Cockpit-Anzeige, passt zum Akzent Cyan.
+
+### Aktualisieren
+- `.\install.ps1 -StarCitizen` ausführen (mit `-BindKeys` fehlende Tasten belegen, mit `-Hud` HUD-Look; oder
+  `einrichten.bat` mit Fragen), Star Citizen dabei beenden. Danach den Hub neu starten.
+- Im Spiel unter Options › Comms, FOIP, VR & Head Tracking zusätzlich **Game Telemetry Actions** einschalten.
+- Die Launcher-App ist bis auf die Versionsnummer gleich.
 
 ## 5.4 – 19.12.2026
 
