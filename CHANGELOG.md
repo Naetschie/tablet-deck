@@ -6,6 +6,7 @@
 - **Ab Android 8:** Die App läuft jetzt auch unter Android 8 und 9 (bisher ab 10), getestet mit einem Huawei MediaPad
   M5 Lite 10. `scripts/check_android_api.py` meldet Aufrufe, die für das älteste unterstützte Android zu neu sind.
 - Geräte mit PIN oder Muster: Die PIN-Abfrage legt sich nicht mehr über das Panel.
+- Im Akkubetrieb bleibt der Bildschirm auch bei gesperrtem Gerät und beim Wechsel von USB auf WLAN an.
 
 ### Sprache
 - **Oberfläche auf Englisch und Deutsch, Standard ist Englisch.** Betrifft Tablet-Seiten, Launcher-App, Panel-Editor,

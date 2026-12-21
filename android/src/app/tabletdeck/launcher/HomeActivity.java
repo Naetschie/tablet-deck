@@ -932,6 +932,17 @@ public class HomeActivity extends Activity {
         if (mode != null) reportState(mode);
     }
 
+    /** Nach dem Trennen noch so lange anlassen: Der Wechsel USB -> WLAN dauert gut 10 s, ein gesperrtes Gerät
+     *  schaltet den Bildschirm aber schon nach 10 s ab. */
+    static final long KEEP_ON_MS = 30_000;
+    boolean releasePending;
+    final Runnable releaseScreen = () -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    /** Android 8 beachtet FLAG_KEEP_SCREEN_ON nach dem Aufwecken vor dem Sperrbildschirm erst beim nächsten
+     *  Fenster-Layout; ohne Anstoß ging der Bildschirm nach 10 s wieder aus. */
+    final Runnable renewKeepOn = () -> {
+        if (connected) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    };
+
     void setStatus(boolean ok) {
         connected = ok;
         // Bildschirm an, solange der PC verbunden ist (unabhängig von stayon/Ladezustand); ohne PC
@@ -964,8 +975,14 @@ public class HomeActivity extends Activity {
         updateNoHub();
         // Steuerkanal weg: Der Hub hat die Kamera beendet, ein neuer Start braucht wieder einen Tipp
         if (!ok && camState != CAM_OFF) cameraOff(Txt.t("Kamera aus: Verbindung zum PC getrennt"));
-        if (ok) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (ok) {
+            ui.removeCallbacks(releaseScreen);
+            releasePending = false;
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else if (!releasePending) {   // "getrennt" kommt jede Sekunde: Frist nicht jedes Mal neu beginnen
+            releasePending = true;
+            ui.postDelayed(releaseScreen, KEEP_ON_MS);
+        }
         if (statusDot == null) return;
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
@@ -1496,6 +1513,7 @@ public class HomeActivity extends Activity {
         hideSystemBars();
         holdRotation();
         paused = false;
+        for (int ms : new int[]{1000, 4000}) ui.postDelayed(renewKeepOn, ms);
         if (maps != null && maps.getVisibility() == View.VISIBLE) {
             maps.watch(false);   // neu beginnen: die Zeit im Hintergrund ist kein Hänger
             maps.watch(true);
