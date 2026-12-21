@@ -1,19 +1,24 @@
 # Tablet Deck
 
-Lenovo Tab M10 HD (TB-X505F) als USB-Erweiterung für den Windows-PC: Bedienpanel (Star Citizen u. a.),
-Touchpad, Medien und Lautstärke, Zweitbildschirm (spacedesk).
-Tablet-Einrichtung: [docs/tablet-setup.md](docs/tablet-setup.md).
+Android-Tablet als Erweiterung für den Windows-PC, per USB oder WLAN: Bedienpanel (Star Citizen u. a.), Touchpad,
+Medien und Lautstärke, PC-Werte, Karten, Zweitbildschirm (spacedesk) und auf Wunsch Headtracking über die Tablet-Kamera.
+Entwickelt auf einem Lenovo Tab M10 HD (TB-X505F, gerootet als Startbildschirm); andere Tablets und Handys ab Android 10
+laufen ohne Root im [Begleit-Modus](docs/install.md#begleit-modus-ohne-root). Einrichtung des Lenovo: [docs/tablet-setup.md](docs/tablet-setup.md).
 
 **Bedienung mit Bildern: [docs/guide.md](docs/guide.md)**
 
 Änderungen je Version: [CHANGELOG.md](CHANGELOG.md)
 
-![Star-Citizen-Panel Cockpit Live (Beispieldaten)](docs/bilder/tablet-panel-flug.png)
+![Rundgang: die Seiten von Cockpit Live für Star Citizen, dazu die Panels für DayZ und S.T.A.L.K.E.R. 2 (Beispieldaten)](docs/bilder/rundgang.gif)
+
+Cockpit Live nimmt die Farben des Schiffsherstellers an ([alle Hersteller](docs/star-citizen.md#farben-des-schiffsherstellers)):
+
+![Cockpit Live in den Farben der Hersteller (Beispieldaten)](docs/bilder/herstellerfarben.gif)
 
 ```
-Tablet: LineageOS-GSI + Magisk ── Launcher-App "Tablet Deck" (Startbildschirm)
+Tablet: Launcher-App "Tablet Deck" (Startbildschirm mit Root oder normale App)
           │  WebViews: Panel /, Touchpad /touchpad/, Ton /ton/  ·  Steuerseite /ctl.html
-          │  USB-Kabel: adb reverse tcp:8765 → PC (kein WLAN nötig)
+          │  USB-Kabel: adb reverse tcp:8765 → PC · ohne Kabel: WLAN mit TLS, Port 8767
 PC:     Hub (python -m bridge)  ── SendInput: Tasten, Maus, Text, Medientasten · Lautstärke (pycaw)
                                 ── Taskleisten-Symbol · Automatik nach laufenden Programmen
 ```
@@ -43,7 +48,7 @@ Hubs (Origin-Prüfung, CSP) dürfen Eingaben senden.
 
 | Feld | Bedeutung |
 |---|---|
-| `host` / `port` | `127.0.0.1:8765` = nur USB (WLAN kommt später mit Kopplung) |
+| `host` / `port` | `127.0.0.1:8765` = nur USB; das WLAN hat einen eigenen Zugang (`wlan`, siehe [docs/install.md](docs/install.md#wlan-betrieb-ohne-kabel)) |
 | `output` | `keyboard` (Panel-Tasten per SendInput) |
 | `tablet_autostart` | beim Anstecken den Launcher in den Vordergrund holen |
 | `tablet_mode` | `home` (Standard: Launcher ist der Startbildschirm, Root) oder `companion` (normale App ohne Root, `install.ps1 -Companion`; siehe [docs/install.md](docs/install.md#begleit-modus-ohne-root)) |
@@ -52,6 +57,8 @@ Hubs (Origin-Prüfung, CSP) dürfen Eingaben senden.
 | `tablet_timezone` | Zeitzone für das Tablet (z. B. `Europe/Berlin`) |
 | `tray` | Taskleisten-Symbol an/aus |
 | `auto_modes` / `auto_default` | z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
+| `headtracking` | Feineinstellung des Headtrackings, siehe [docs/headtracking.md](docs/headtracking.md#feineinstellung) |
+| `holo`, `starbreaker` | Star Citizen: Hologramme (Ablage, aus) und Pfad zu StarBreaker, falls nicht in `tools/`; siehe [docs/star-citizen.md](docs/star-citizen.md) |
 | `tablet_rotation`, `spacedesk_usb`, `spacedesk_silence`, `audio_output`, `web`, `web_proxy_port`, `tablet_sleep_with_pc` | siehe [docs/install.md](docs/install.md#einstellungen-configjson) |
 
 `launcher.json`: Kacheln des Launchers. `web` mit `path` (optional `port` für einen anderen Dienst am PC,
@@ -91,6 +98,10 @@ dieser PC); sie muss im Spiel eingeschaltet sein (`install.ps1 -StarCitizen` ric
 - Fragen, Fehler und Datenschutz: [GitHub-Issues](https://github.com/Naetschie/tablet-deck/issues). Dort bitte
   keine Passphrasen, Logs mit Heimnetz-Daten oder andere vertrauliche Angaben posten.
 
+### Headtracking über die Tablet-Kamera (optional)
+`install.ps1 -HeadTracking`, dann der Kamera-Knopf am Tablet: Kopf drehen, in Star Citizen umschauen. Bilder gehen nur per
+USB an den eigenen PC und werden nicht gespeichert. Einzelheiten: [docs/headtracking.md](docs/headtracking.md).
+
 `panels/<spiel>/<name>.json`: **mitgelieferte** Panels (im Git und im Zip, schreibgeschützt). Sie erscheinen
 im Editor und am Tablet mit Schloss neben den eigenen (`profiles/`), nichts wird verdeckt; intern heißen sie
 `<spiel>/std--<name>`. Bearbeiten geht nur über „Kopie bearbeiten“ (landet als `<name>-eigen` in `profiles/`),
@@ -119,7 +130,8 @@ stellt die Standard-Ausgabe um. Nachrichten (`/ws`, Details in `bridge/pcinput.p
 - Werkzeuge (JDK, Android-SDK, platform-tools, Firmware) liegen in `tools/` und sind nicht im Git.
 
 ## Tests
-`python tests/smoke_bridge.py` gegen einen laufenden Hub. Er sendet nur Tasten ohne Belegung.
+`python -m unittest discover -s tests -q`, dazu `python tests/smoke_bridge.py` gegen einen laufenden Hub (sendet nur
+Tasten ohne Belegung). Bilder der Doku neu erzeugen: `python scripts/screenshots.py`.
 
 ## Lizenz
 GNU General Public License v3.0, siehe `LICENSE`, mit einer zusätzlichen Erlaubnis für die

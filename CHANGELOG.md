@@ -1,17 +1,23 @@
 # Änderungen
 
-## Unveröffentlicht
+## 5.6 – 21.12.2026
+
+Star Citizen in den Farben des Schiffsherstellers und Headtracking über die Kamera des Tablets.
 
 ### Star Citizen
 - **Cockpit Live in den Farben des Schiffsherstellers:** Rahmen, Überschriften, Hologramm und Hintergrund wechseln mit
   dem Schiff. Der Hub liest die Farben aus der eigenen Spielinstallation (ohne StarBreaker: Ersatzfarben für sieben
   Hersteller). Zustandsfarben und aktive Tasten bleiben gleich. Je Gerät abschaltbar (Editor → Einstellungen → Geräte).
 - **Headtracking über die Tablet-Kamera (optional):** Kopf drehen, umschauen. Einrichten mit `install.ps1 -HeadTracking`
-  (auch Frage in `einrichten.bat`, Vorgabe Nein), einschalten nur per Kamera-Knopf am Tablet. Zu Fuß
+  (auch Frage in `einrichten.bat`, Vorgabe Nein; neu und noch wenig erprobt), einschalten nur per Kamera-Knopf am Tablet. Zu Fuß
   pausiert es von selbst, im Sitz läuft es weiter. Bilder gehen nur per USB an
   den eigenen PC und werden nicht gespeichert. Einzelheiten: `docs/headtracking.md`.
 - **Cockpit Live, „Gimbal-Ziel“:** schaltet entriegelte Waffen zwischen Blick und Zeiger um, auch für Tobii und TrackIR.
   Dazu „Blick mittig“ zum Zentrieren.
+
+### Doku
+- Neue Bilder aller Seiten von Cockpit Live, ein Rundgang und alle Herstellerfarben als GIF (`scripts/screenshots.py`
+  erzeugt sie neu, mit einem erfundenen Schiff). README und Anleitungen durchgesehen und berichtigt.
 
 ## 5.5 – 21.12.2026
 

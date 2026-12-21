@@ -4,7 +4,7 @@
 immer an derselben Stelle, damit man sie neben dem HOTAS ohne Hinschauen trifft. Kein Seitenwechsel, kein Auftrag und
 kein Fehlerspeicher (das zeigt das Tablet), oben nur Schild, Rumpf und Quantum; Einblendungen bleiben. Drauf sind nur
 Cockpit-Funktionen, die am HOTAS (hier X-56) fehlen oder ungünstig liegen: Schildverteilung, Energie (+/− je System,
-gleich verteilen), Abwehr (Köder-Panik, Köder-Salve, Störsender), Entkoppeln, G-Schutz, ESP, Scan-Modus, Gimbal,
+gleich verteilen), Abwehr (Köder-Panik, Köder-Salve, Störsender), Entkoppeln, G-Schutz, ESP, Scan-Modus, Gimbal, Gimbal-Ziel,
 Vorhalt, Quantum-Modus, Landeerlaubnis, Flight Ready, Autolandung, Andocken, Lichter, Nachtsicht, Türen,
 Verriegelung. Fahrwerk, VTOL, Ping und Master-Mode bleiben am HOTAS. Ausgewählt nach der eigenen `actionmaps.xml`
 (Joystick-Belegungen `js1_`/`js2_`); wer ein anderes HOTAS hat, ändert `PAGES.handy` in `web/sc/sc.js`.
@@ -66,6 +66,8 @@ sie, die Mitte nimmt keinen Tipp an; daneben „Gleich verteilen“ und der Stro
   Ansicht die Belegung neu.
 - Schiffe mit nur einer Schildfläche (`shield.faces` hat einen Wert, z. B. Cutlass Black) zeigen statt der
   Schildverteilung einen Rundumschild ohne Seitentasten.
+- **Gimbal-Ziel** (Kampf und Handy) schaltet entriegelte Waffen zwischen Blick und Zeiger um, **Blick mittig** zentriert das
+  Headtracking; beides geht auch mit Tobii und TrackIR ([headtracking.md](headtracking.md)).
 - Strom für Waffen, Antrieb, Schilde und gesamt: Tipp schaltet ein, zum Ausschalten eine Sekunde halten.
 - Energiestufen und Reaktorleistung meldet das Spiel nicht: Die Energieverteilung hat Tasten und Strom-Lampen,
   aber keine Balken.
@@ -194,7 +196,7 @@ der Hub die neue beim nächsten Versuch (spätestens nach 10 s), sobald das Spie
 `python -m bridge.sctelemetry --actions` die Aktionen, die das Spiel annimmt.
 
 **Ablauf im Hub** (`bridge/sctelemetry/client.py`): Verbindung nur, solange Star Citizen läuft und eine Panel-Seite
-mit `{"t":"sc_sub"}` angemeldet ist. Das Spiel sendet etwa 20 Frames je Sekunde; der Hub verdichtet sie und schickt
+mit `{"t":"sc_sub"}` angemeldet oder das [Headtracking](headtracking.md) an ist (es pausiert zu Fuß). Das Spiel sendet etwa 20 Frames je Sekunde; der Hub verdichtet sie und schickt
 höchstens 5 Nachrichten je Sekunde, nur bei Änderung: `{"t":"sc","status":…,"v":{…},"ev":[…]}`.
 
 | status | Bedeutung |
@@ -237,6 +239,22 @@ beschädigtem Rumpf weiter orange bzw. rot; bei Drake sieht man das eher am Flac
 Abschalten je Gerät: Editor → **⚙ Einstellungen → Geräte → „Star Citizen: Herstellerfarben“** (`"maker": false` in
 `devices.json`). Ein Browser ohne Kopplung (z. B. am PC) zeigt die Herstellerfarben immer.
 
+![Alle Herstellerfarben nacheinander](bilder/herstellerfarben.gif)
+
+<details><summary>Alle Hersteller einzeln (Beispieldaten, erfundenes Schiff, Farbschema HUD/Cyan)</summary>
+
+| | | |
+|---|---|---|
+| ![Roberts Space Industries](bilder/hersteller/rsi.png) Roberts Space Industries | ![Drake Interplanetary](bilder/hersteller/drak.png) Drake Interplanetary | ![Aegis Dynamics](bilder/hersteller/aegs.png) Aegis Dynamics |
+| ![Anvil Aerospace](bilder/hersteller/anvl.png) Anvil Aerospace | ![Origin Jumpworks](bilder/hersteller/orig.png) Origin Jumpworks | ![Crusader Industries](bilder/hersteller/crus.png) Crusader Industries |
+| ![MISC](bilder/hersteller/misc.png) MISC | ![Argo Astronautics](bilder/hersteller/argo.png) Argo Astronautics | ![Banu](bilder/hersteller/banu.png) Banu |
+| ![Consolidated Outland](bilder/hersteller/cnou.png) Consolidated Outland | ![Esperia](bilder/hersteller/espr.png) Esperia | ![Gatac Manufacture](bilder/hersteller/gama.png) Gatac Manufacture |
+| ![Grey's Market](bilder/hersteller/grey.png) Grey's Market | ![Greycat Industrial](bilder/hersteller/grin.png) Greycat Industrial | ![Kruger Intergalaktik](bilder/hersteller/krig.png) Kruger Intergalaktik |
+| ![Mirai](bilder/hersteller/mrai.png) Mirai | ![Tumbril](bilder/hersteller/tmbl.png) Tumbril | ![Vanduul](bilder/hersteller/vncl.png) Vanduul |
+| ![Aopoa](bilder/hersteller/xnaa.png) Aopoa | | |
+
+</details>
+
 - **Quelle:** die HUD-Stile im Spiel (DataCore, `BuildingBlocks_Style.S_<Kürzel>_HUD`, bei mehreren Fassungen die neueste):
   Grundfarbe (`Base`) und Hintergrund (`Background`). Der Hub liest sie mit StarBreaker bei der Einrichtung und nach jedem
   Spiel-Patch neu und legt sie in `tools/sc/makers.json` ab; klappt das nicht, bleiben die bisherigen und der nächste Versuch kommt mit dem
@@ -275,7 +293,7 @@ Täuschkörper abfeuern - die bleiben Tastenkürzel.
 - In der Liste stehen auch (5.0.205, noch nicht ausgelöst): `v_set_mining_mode`, `v_set_salvage_mode`, `v_set_scan_mode`,
   `v_toggle_mining_laser_type`, `v_inc/dec_scan_focus_level`, `v_salvage_toggle_beam_spacing_axis`,
   `v_salvage_cycle_modifiers_focused`, `v_salvage_focus_disintegrate`. Nicht in der Liste, also nur als Tastenkürzel:
-  `v_salvage_toggle_fire_left`, `v_toggle_refuel_mode`, `v_ui_prev_contact`, `foip_pushtotalk_proximity`,
+  `v_weapon_gimbals_unlocked_cycle_source` (Gimbal-Ziel Blick/Zeiger), `v_salvage_toggle_fire_left`, `v_toggle_refuel_mode`, `v_ui_prev_contact`, `foip_pushtotalk_proximity`,
   `ui_notification_accept/decline`, `ship_recall`, `downedRevivalRequest`, `force_respawn`.
 
 Bewusst nicht geändert (Review 12860c3): Ganzzahlig gerundete Werte bleiben Fließkommazahlen (`1234.0`) - für

@@ -98,7 +98,7 @@ Partitionen `persist`, `modemst1/2`, `fsg` (Kalibrierung, MACs). Vor einem QFIL-
 - Läuft: LineageOS 23.2 (Android 16, userdebug), SELinux Permissive, Start etwa 60 s,
   etwa 760 MB RAM frei.
 
-## Phase 1b: Root und Akku (geplant)
+## Phase 1b: Root und Akku (Plan, umgesetzt; Ergebnis unten. SELinux blieb permissive)
 1. Rooted debugging an → `adb root` → Sicherungen von `persist`, `modemst1/2`, `fsg`, `boot`,
    `recovery`, `vbmeta` nach `tools/firmware/backup/`.
 2. Magisk: **`boot_permissive.img`** patchen (magiskboot erhält die cmdline und ersetzt bei Legacy-SAR

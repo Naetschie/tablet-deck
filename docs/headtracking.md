@@ -2,6 +2,7 @@
 
 Die Frontkamera des Tablets verfolgt den Kopf, der PC rechnet daraus den Blick und gibt ihn über
 [opentrack](https://github.com/opentrack/opentrack) als TrackIR an Star Citizen. Optional, ab Werk nicht installiert.
+Neu in 5.6 und noch wenig erprobt; Rückmeldungen gern als [GitHub-Issue](https://github.com/Naetschie/tablet-deck/issues).
 
 ## Einrichten
 ```powershell

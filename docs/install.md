@@ -25,7 +25,7 @@ einer Version ohne Release (z. B. ein Zip vom aktuellen Stand) oder wenn die Git
 Einrichtung erklärt jeden Schritt, prüft die Verbindung zum Tablet (Entwickleroptionen, USB-Debugging,
 Freigabe-Dialog), liest das Tablet aus (Android, RAM, Grafik, Root) und schlägt danach Begleit- oder
 Startbildschirm-Modus und den [Light-Modus](#light-modus-schwache-tablets) vor. Sie fragt, ob Zweitbildschirm und
-alle PC-Werte eingerichtet werden sollen, und prüft am Ende, ob sich das Tablet beim PC meldet. Dasselbe in
+alle PC-Werte, Star Citizen und das Headtracking eingerichtet werden sollen, und prüft am Ende, ob sich das Tablet beim PC meldet. Dasselbe in
 PowerShell: `.\install.ps1 -Interactive`.
 
 Ohne Fragen, im Projektordner (bzw. im entpackten Zip, siehe [Weitergabe als Zip](#weitergabe-als-zip)):
@@ -78,6 +78,9 @@ Danach: Taskleisten-Symbol am PC, die App „Tablet Deck“ am Tablet. Weiter mi
    von `adb.exe` wird geprüft.
 3. spacedesk-Treiber per `winget` installieren und „USB Cable Android“ einschalten. Windows fragt dabei
    nach Administratorrechten.
+   Mit `-StarCitizen` bzw. `-HeadTracking` (oder wenn schon eingerichtet) folgen StarBreaker und Tastenbelegung
+   ([star-citizen.md](star-citizen.md#tastenbelegung-automatisch-aktuell)) bzw. opentrack und die Kopferkennung
+   ([headtracking.md](headtracking.md)).
 4. Autostart einrichten: geplante Aufgabe „Tablet Deck Bridge“ beim Anmelden, mit Wächter, der nach einem
    Absturz neu startet. Danach die Bridge starten. Sie legt beim ersten Start `secret.key` an (Kopplung).
 5. Sensor-Helfer für die PC-Werte (ohne `-SkipSensors`, Einzelheiten unten):
@@ -90,8 +93,9 @@ Danach: Taskleisten-Symbol am PC, die App „Tablet Deck“ am Tablet. Weiter mi
 
 **Tablet** (nur wenn es per USB verbunden und USB-Debugging erlaubt ist)
 6. Launcher-App: die mit `-Apk` angegebene Datei, sonst bauen (falls JDK und Android-SDK in `tools\` liegen),
-   sonst eine vorhandene `android\build\tablet-deck.apk`, sonst die APK aus dem GitHub-Release der passenden
-   Version laden (Prüfsumme aus der GitHub-API). Fehlt sie danach noch, nennt das Skript den Release-Link und
+   sonst die schon geladene Release-APK, wenn ihre Version passt, sonst die APK aus dem GitHub-Release der passenden
+   Version laden (Prüfsumme aus der GitHub-API), sonst (offline) eine vorhandene `android\build\tablet-deck.apk` mit
+   Warnung. Fehlt sie danach noch, nennt das Skript den Release-Link und
    `-Apk`. War vorher eine anders signierte App installiert (selbst gebaut gegenüber Release), meldet es das
    mit dem Befehl zum Entfernen. Danach installieren, als Startbildschirm setzen, Overlay-Recht
    geben, Sperrbildschirm aus, Querformat fest, mit dem PC koppeln (`tablet\setup-launcher.ps1`).
@@ -314,6 +318,8 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 | `auto_modes` / `auto_default` | `[]` / `null` | Tablet-Modus nach laufenden Programmen wechseln, z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | Beim Herunterfahren oder Abmelden von Windows den Tablet-Bildschirm ausschalten. Beim nächsten Verbinden wird es wieder geweckt |
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | Macht spacedesk seinen virtuellen Lautsprecher zum Standard, stellt die Bridge auf `prefer` zurück (ohne `prefer` bleibt es, wie es ist), z. B. `"Lautsprecher (Realtek USB Audio)"`. Den Gerätenamen findest du unter Windows-Einstellungen → Sound. Wechselst du selbst auf ein anderes Gerät, bleibt das unberührt |
+
+| `headtracking` | – | Feineinstellung, siehe [headtracking.md](headtracking.md#feineinstellung) |
 
 Weitere Felder stehen in der [README](../README.md#konfiguration).
 
