@@ -96,6 +96,7 @@ Einmal `install.ps1 -StarCitizen` (oder die Frage in `einrichten.bat`), danach h
 |---|---|
 | `install.ps1`, auch jeder spätere Lauf | StarBreaker in der festgelegten Version laden (SHA-256 geprüft), Belegung prüfen |
 | Hub-Start, Spielstart, nach Spielende | Neue Spielversion? Dann die Standardbelegung neu aus dem Spiel lesen |
+| wie oben | Neue Spielversion? Dann auch die Farben der Schiffshersteller neu lesen |
 | Belegung im Spiel geändert | Panels übernehmen sie innerhalb von Sekunden |
 | Nach Spielende (nur mit `-BindKeys`) | Aktionen von Cockpit Live ganz ohne Taste bekommen eine freie Kombination |
 
@@ -228,10 +229,21 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 | Umgebung | `env.temp`, `env.rad`, `env.air` |
 | Auftrag | `contract.title`, `contract.goal`, `contract.done`, `contract.total`, `contract.ends` (UTC ms) |
 
-Hersteller-Look: `/lib/theme.css?maker=<Kürzel>` liefert eigene Flächenfarben je Hersteller (`bridge/themes.py`,
-`MAKERS`: RSI, DRAK, AEGS, ANVL, ORIG, CRUS, MISC; unbekannte Kürzel bekommen das normale Farbschema). Grün, Gelb und
-Rot bleiben bei allen Herstellern für Zustände reserviert (Test `test_hersteller`). Weitere Parameter in der Adresse
-stören nicht (`?maker=DRAK&v=3`). Cockpit Live nutzt das vorerst nicht (`data-maker="off"`, für später vorgemerkt).
+### Farben des Schiffsherstellers
+Cockpit Live färbt Rahmen, Überschriften, Hologramm und Hintergrund wie der Hersteller des Schiffs, in dem man sitzt; zu Fuß
+gilt das Farbschema des Geräts. Aktive Tasten behalten den Akzent des Geräts, Warnung, Gefahr und OK ihre festen Farben.
+Rahmen und Überschriften zeigen nie einen Zustand (Drakes Orange liegt nah an der Warnfarbe). Das Hologramm wird bei
+beschädigtem Rumpf weiter orange bzw. rot; bei Drake sieht man das eher am Flackern und am Balken „Rumpf“.
+Abschalten je Gerät: Editor → **⚙ Einstellungen → Geräte → „Star Citizen: Herstellerfarben“** (`"maker": false` in
+`devices.json`).
+
+- **Quelle:** die HUD-Stile im Spiel (DataCore, `BuildingBlocks_Style.S_<Kürzel>_HUD`, bei mehreren Fassungen die neueste):
+  Grundfarbe (`Base`) und Hintergrund (`Background`). Der Hub liest sie mit StarBreaker bei der Einrichtung und nach jedem
+  Spiel-Patch neu und legt sie in `tools/sc/makers.json` ab. Sie stammen aus den Spieldateien und liegen nicht im Repo.
+- **Ohne StarBreaker** gelten nachempfundene Ersatzfarben (`bridge/themes.py`, `MAKERS`: RSI, DRAK, AEGS, ANVL, ORIG, CRUS,
+  MISC); unbekannte Kürzel bekommen das normale Farbschema.
+- **Technik:** `/lib/theme.css?maker=<Kürzel>` tönt die Flächen des Geräteschemas bei gleicher Helligkeit (alle Kontraste
+  bleiben, Test `test_hersteller`) und liefert zusätzlich `--mk`. Zu dunkle Herstellerfarben werden aufgehellt.
 
 `ev`: Ereignisse seit der letzten Nachricht (`spawn`, `dead`, `enter_seat`, `leave_seat`, `respawn`, `downed`).
 

@@ -75,7 +75,7 @@
         if (isDirty()) changed(); else status("Gespeichert – Tablet aktualisiert sich", "ok");
       } else if (m.t === "devices") {
         devicesShow(m.devices || [], m.themes);
-      } else if (m.t === "error" && (m.req === "device_light" || m.req === "device_theme")) {
+      } else if (m.t === "error" && (m.req === "device_light" || m.req === "device_theme" || m.req === "device_maker")) {
         status(m.msg, "err"); send({ t: "devices" });   // Auswahl wieder auf den echten Stand
       } else if (m.t === "ai_key") {
         aiKeyShow(m);
@@ -323,7 +323,7 @@
     var row = el("div", { cls: "theme" }), th = d.theme || {};
     function set(k, v) {
       var t = { surface: th.surface, accent: th.accent }; t[k] = v;
-      themeFocus = { id: d.id, sel: k === "surface" ? "select" : "input:checked" };
+      themeFocus = { id: d.id, sel: k === "surface" ? "select" : ".accents input:checked" };
       row.querySelectorAll("select, input").forEach(function (x) { x.disabled = true; });
       send({ t: "device_theme", id: d.id, theme: t });
     }
@@ -347,6 +347,12 @@
       lab.appendChild(r); lab.appendChild(dot); dots.appendChild(lab);
     });
     row.appendChild(dots);
+    var mk = document.createElement("input"), ml = document.createElement("label");
+    mk.type = "checkbox"; mk.checked = d.maker !== false; ml.className = "inline";
+    ml.title = "Cockpit Live färbt Rahmen, Überschriften und Hologramm wie der Hersteller des Schiffs";
+    mk.onchange = function () { mk.disabled = true; send({ t: "device_maker", id: d.id, on: mk.checked }); };
+    ml.appendChild(mk); ml.appendChild(document.createTextNode(" Star Citizen: Herstellerfarben"));
+    row.appendChild(ml);
     return row;
   }
 

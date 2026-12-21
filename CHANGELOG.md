@@ -1,5 +1,12 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Star Citizen
+- **Cockpit Live in den Farben des Schiffsherstellers:** Rahmen, Überschriften, Hologramm und Hintergrund wechseln mit
+  dem Schiff. Der Hub liest die Farben aus der eigenen Spielinstallation (ohne StarBreaker: Ersatzfarben für sieben
+  Hersteller). Zustandsfarben und aktive Tasten bleiben gleich. Je Gerät abschaltbar (Editor → Einstellungen → Geräte).
+
 ## 5.5 – 21.12.2026
 
 Star-Citizen-Panel **Cockpit Live** im HUD-Look, mit Schiffs-Hologramm, Industrie- und Handy-Seite; die Einrichtung

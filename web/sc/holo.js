@@ -31,8 +31,9 @@
     var t = 1 / Math.tan(fov / 2);
     return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]);
   }
-  function rgb(name) {
-    var m = /#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(getComputedStyle(document.documentElement).getPropertyValue(name));
+  function rgb(name) {   // Herstellerfarbe nur mit Hersteller-Look, sonst Akzent
+    var css = getComputedStyle(document.documentElement);
+    var m = /#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(css.getPropertyValue(name) || name === "--mk" && css.getPropertyValue("--ac"));
     return m ? [1, 2, 3].map(function (i) { return parseInt(m[i], 16) / 255; }) : [1, 1, 1];
   }
 

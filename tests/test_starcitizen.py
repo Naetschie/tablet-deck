@@ -44,6 +44,7 @@ class Base(unittest.TestCase):
         (self.channel / "Data.p4k").write_bytes(b"x")
         self.version("5.0.1")
         self.put(sc.PROFILE, profile())
+        self.addCleanup(sc.themes.set_game_makers, {})
         self.put(sc.PANEL, json.dumps({"pages": [{"buttons": [
             {"sc": a} for a in ("gear", "light", "shield", "locked", "gone", "other", "both")] + [{"sc": "door", "api": True}]}]}))
 
@@ -105,14 +106,57 @@ class BindTest(Base):
         self.assertEqual(self.user.read_text(encoding="utf-8"), "<ActionMaps/>")
 
 
+def style(name, base, back, n=17):
+    slot = lambda h: {"_Type_": "BuildingBlocks_ColorSolid", "color": dict(zip("rgb", bytes.fromhex(h)), a=255)}
+    slots = [slot(base)] + [None] * 8 + [slot(back)] + [None] * (n - 10)
+    return f"--- BuildingBlocks_Style.{name}\n" + json.dumps({"_RecordValue_": {"colorStyles": slots}}, indent=1) + "\n"
+
+
+DUMP = "9 record(s) matched.\n" + "".join([
+    style("S_RSI_HUD_2025", "AAAAE0", "060C0C"), style("S_RSI_HUD", "9090D0", "101414"), style("S_DRAK_HUD", "FFA040", "281C0C"),
+    style("S_DRAK_HUD_G", "40FF40", "281C0C"), style("S_AEGS_HUD", "70C0D0", "1C1C1C"), style("S_ANVL_HUD", "40FFD0", "0A1420"),
+    style("S_CRUS_HUD", "0080E0", "000860"), style("S_MISC_HUD", "C0A050", "1C1C18", 16), "--- BuildingBlocks_Style.S_ORIG_HUD\nkaputt\n"])
+
+
+class MakerTest(unittest.TestCase):
+    def test_lesen(self):
+        self.assertEqual(sc.parse_makers(DUMP), {   # neueste Fassung; _G, geänderter Aufbau und Kaputtes fallen weg
+            "AEGS": ["#70C0D0", "#1C1C1C"], "ANVL": ["#40FFD0", "#0A1420"], "CRUS": ["#0080E0", "#000860"],
+            "DRAK": ["#FFA040", "#281C0C"], "RSI": ["#AAAAE0", "#060C0C"]})
+        self.assertEqual(sc.parse_makers(DUMP.replace("\n", "\r\n"))["RSI"], ["#AAAAE0", "#060C0C"])
+        self.assertEqual(sc.parse_makers("0 record(s) matched."), {})
+
+
 class KeeperTest(Base):
+    dump = DUMP
+
+    def test_herstellerfarben(self):
+        k = self.keeper(profile(), is_running=True)
+        sc.write_atomic(self.root / "tools/sc/version.json", b'{"version": "5.0.1"}')
+        asyncio.run(k.check())
+        asyncio.run(k.check())
+        self.assertEqual(self.styles, 1)                                 # gleiche Version: nicht noch einmal
+        self.assertEqual(sc.themes.maker_colors("DRAK")["mk"], "#FFA040")
+        self.version("5.0.2")
+        sc.write_atomic(self.root / "tools/sc/version.json", b'{"version": "5.0.2"}')
+        self.dump = ""
+        with self.assertLogs("starcitizen", "WARNING"):
+            asyncio.run(k.check())
+        self.assertEqual(sc.themes.maker_colors("DRAK")["mk"], "#FFA040")   # alte Farben bleiben
+        sc.themes.set_game_makers({})
+        self.keeper(profile())                                           # Hub-Neustart: aus der Datei
+        self.assertEqual(sc.themes.maker_colors("DRAK")["mk"], "#FFA040")
+
     def keeper(self, new, is_running=False, auto=True):
         exe = self.root / "tools/starbreaker/starbreaker.exe"
         exe.parent.mkdir(parents=True, exist_ok=True)
         exe.write_bytes(b"")
-        self.calls = 0
+        self.calls = self.styles = 0
 
         async def runner(args, timeout, cwd=None):
+            if "dcb" in args:
+                self.styles += 1
+                return self.dump
             self.calls += 1
             if "convert" in args:
                 Path(args[-1]).write_text(new, encoding="utf-8")

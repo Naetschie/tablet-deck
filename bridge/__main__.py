@@ -544,6 +544,12 @@ class Bridge:
                             raise ValueError("Gerät oder Farbschema unbekannt oder Datei devices.json fehlerhaft")
                         await self.send_theme(dev)
                         await ws.send(json.dumps(self.devices_info(), ensure_ascii=False))
+                    elif t == "device_maker":
+                        dev = msg.get("id")
+                        if not (valid_id(dev) and self.devices.set_maker(dev, msg.get("on"))):
+                            raise ValueError("Gerät unbekannt oder Datei devices.json fehlerhaft")
+                        await self.broadcast({"t": "sc_look"})   # offene Cockpit-Live-Seiten laden theme.css neu
+                        await ws.send(json.dumps(self.devices_info(), ensure_ascii=False))
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
                     elif isinstance(t, str) and t.startswith("dash_"):
@@ -705,12 +711,18 @@ class Bridge:
         dev = cookie_value(request.headers.get("Cookie", ""), "deckdev")
         return device_theme(self.cfg, dev, self.devices) if valid_id(dev) else themes.DEFAULT
 
+    def request_maker(self, request):
+        """Hersteller-Look für diese Anfrage? Ohne Kennung (Browser am PC) an."""
+        dev = cookie_value(request.headers.get("Cookie", ""), "deckdev")
+        return self.devices.maker(dev) if valid_id(dev) else True
+
     def devices_info(self):
         """Editor, Einstellungen → Geräte: gekoppelte Geräte mit Light-Modus, Farbschema und Verbindung."""
         online = set(self.ctl_device.values())
         return {"t": "devices", "themes": themes.choices(), "devices": [
             {"id": d, "name": self.devices.name(d), "model": v.get("model") or "", "main": bool(v.get("main")),
              "light": device_light(self.cfg, d, self.devices), "theme": device_theme(self.cfg, d, self.devices),
+             "maker": self.devices.maker(d),
              "connected": d in online}
             for d, v in self.devices.data.items()]}
 
@@ -1138,7 +1150,7 @@ class Bridge:
             ctype = "application/json"
         elif path == "/lib/theme.css":
             # ?maker=DRAK: Hersteller-Look fürs SC-Panel (bridge/themes.py MAKERS), sonst das Schema des Geräts
-            body = themes.css_for(request.path, self.request_theme(request)).encode()
+            body = themes.css_for(request.path, self.request_theme(request), self.request_maker(request)).encode()
             ctype = "text/css; charset=utf-8"
         else:
             rel = "index.html" if path in ("", "/") else path.lstrip("/")

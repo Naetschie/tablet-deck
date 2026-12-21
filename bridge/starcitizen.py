@@ -7,6 +7,7 @@
 Die Belegung eines Spielers besteht aus zwei Teilen: der Standardbelegung (steckt in Data.p4k) und seinen Änderungen
 (actionmaps.xml). Dieses Modul
 - hält unsere Kopie der Standardbelegung (tools/sc) auf dem Stand der Spielversion; Änderungen des Spielers gehen vor,
+- liest die HUD-Farben der Schiffshersteller aus dem Spiel (tools/sc/makers.json, Hersteller-Look in themes.py),
 - trägt für Aktionen von Cockpit Live, die gar keine Tastaturtaste haben, eine freie Kombination in actionmaps.xml ein.
   Nur mit config.json "star_citizen": {"auto_bind": true}, nur bei beendetem Spiel (es überschreibt die Datei sonst),
   immer mit Sicherung daneben, nie über eine vorhandene Belegung. Entfernt der Spieler eine solche Taste wieder,
@@ -18,6 +19,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import time
@@ -26,6 +28,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from . import themes
 from .bindings.cryengine import FREE_POOL, effective_bindings, key_to_sc, sc_to_key
 from .holo import game_version, run
 
@@ -40,6 +43,7 @@ SB_SHA256 = "67f299cd9a5155cc085994bcd22e0a5106f09b7456b5bdccc2e32b9bf2779a5f"
 SB_MAX = 60_000_000
 PROFILE = Path("tools/sc/Data/Libs/Config/defaultProfile.plain.xml")
 IN_P4K = "Data/Libs/Config/defaultProfile.xml"
+MAKERS = Path("tools/sc/makers.json")
 PANEL = Path("panels/star-citizen/live.json")
 USER_FILE = Path("user/client/0/Profiles/default/actionmaps.xml")
 MIN_ACTIONS = 300           # weniger: Datei unvollständig, nicht übernehmen
@@ -154,6 +158,55 @@ async def refresh_profile(root, exe, channel, version, runner=run):
         shutil.rmtree(work, ignore_errors=True)
 
 
+# ---------------- Farben der Hersteller ----------------
+STYLES = "BuildingBlocks_Style.S_*_HUD*"
+BASE, BACKGROUND, SLOTS = 0, 9, 17      # Plätze in colorStyles (Enum BB_ColorStyle des Spiels: Base, …, Background, …)
+MIN_MAKERS = 5
+
+
+def parse_makers(text):
+    """Ausgabe von "dcb query" -> {"DRAK": ["#FFA040", "#281C0C"]} (Grundfarbe, Hintergrund des HUD-Stils).
+    Gibt es mehrere Fassungen (S_RSI_HUD, S_RSI_HUD_2025), gilt die neueste."""
+    found = {}
+    parts = re.split(r"^--- (\S+)[ \t]*\r?\n", text, flags=re.M)
+    for name, body in zip(parts[1::2], parts[2::2]):
+        m = re.fullmatch(r"BuildingBlocks_Style\.S_([A-Z]{2,5})_HUD(?:_(\d{4}))?", name)
+        if not m:
+            continue
+        try:
+            slots = json.JSONDecoder().raw_decode(body.lstrip())[0]["_RecordValue_"]["colorStyles"]
+            if len(slots) != SLOTS:
+                continue                    # Aufbau geändert: Plätze nicht raten
+            pair = ["#%02X%02X%02X" % tuple(slots[i]["color"][k] for k in "rgb") for i in (BASE, BACKGROUND)]
+        except (ValueError, KeyError, TypeError, IndexError):
+            continue
+        year = int(m.group(2) or 0)
+        if year >= found.get(m.group(1), (-1,))[0]:
+            found[m.group(1)] = (year, pair)
+    return {code: pair for code, (_, pair) in sorted(found.items())}
+
+
+def makers_current(root, version):
+    return read_json(Path(root) / MAKERS).get("version") == version
+
+
+def load_makers(root):
+    """Gelesene Farben für den Hersteller-Look übernehmen; ohne Datei gelten die Ersatzfarben."""
+    return themes.set_game_makers(read_json(Path(root) / MAKERS).get("makers"))
+
+
+async def refresh_makers(root, exe, channel, version, runner=run):
+    out = await runner([str(exe), "dcb", "query", "--p4k", str(channel / "Data.p4k"), "--filter", STYLES,
+                        "BuildingBlocks_Style"], 120)
+    makers = parse_makers(out or "")
+    if len(makers) < MIN_MAKERS:
+        raise ValueError(f"nur {len(makers)} Hersteller gefunden, bisherige Farben bleiben")
+    (Path(root) / MAKERS).parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(Path(root) / MAKERS, json.dumps({"version": version, "makers": makers}, indent=1).encode())
+    load_makers(root)
+    return len(makers)
+
+
 # ---------------- Fehlende Tasten ----------------
 def panel_actions(root):
     """Aktionen von Cockpit Live, die eine Taste brauchen (ohne die, die das Spiel über seine Schnittstelle annimmt)."""
@@ -260,6 +313,7 @@ class Keeper:
         self.channel, self.is_running, self.settle = channel, is_running, settle
         self.auto = (cfg.get("star_citizen") or {}).get("auto_bind") is True
         self.task = None
+        load_makers(self.root)
 
     def info(self):
         """Für die Seite: gibt es die Standardbelegung, und trägt der Hub fehlende Tasten selbst ein?"""
@@ -298,6 +352,12 @@ class Keeper:
                 log.info("Standardbelegung aus Star Citizen %s übernommen (%d Aktionen)", version, n)
             except Exception as e:  # noqa: BLE001 - alte Kopie weiter benutzen
                 log.warning("Standardbelegung nicht aktualisiert: %s", e or e.__class__.__name__)
+        if exe and version and not makers_current(self.root, version):
+            try:
+                n = await refresh_makers(self.root, exe, channel, version, self.runner)
+                log.info("Farben von %d Schiffsherstellern aus Star Citizen %s übernommen", n, version)
+            except Exception as e:  # noqa: BLE001 - nur Farben: bisherige bleiben
+                log.warning("Herstellerfarben nicht aktualisiert: %s", e or e.__class__.__name__)
         if not self.auto or not (self.root / PROFILE).is_file() or await loop.run_in_executor(None, self.is_running):
             return
         done = await loop.run_in_executor(None, bind_missing, self.root, channel, self.is_running)
@@ -382,6 +442,11 @@ def main(argv):
         except Exception as e:  # noqa: BLE001
             print(f"Standardbelegung nicht erzeugt: {e}")
             ok = False
+    if a.setup and exe and version and not makers_current(root, version):
+        try:
+            print(f"Farben von {asyncio.run(refresh_makers(root, exe, channel, version))} Schiffsherstellern übernommen")
+        except Exception as e:  # noqa: BLE001 - nur Farben: kein Fehler der Einrichtung
+            print(f"Herstellerfarben nicht gelesen, es gelten die Ersatzfarben: {e}")
     if not (root / PROFILE).is_file():
         print("Standardbelegung fehlt - die Tasten in Cockpit Live haben keine Belegung")
         return 1

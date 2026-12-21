@@ -1,4 +1,5 @@
-/* SC-Live-Ansicht (web/sc/). Farben nur aus den Tokens (/lib/theme.css). */
+/* SC-Live-Ansicht (web/sc/). Farben nur aus den Tokens (/lib/theme.css).
+   --mk = Herstellerfarbe, gibt es nur mit Hersteller-Look: Rahmen, Überschriften, Hologramm. Nie für Zustände. */
 html, body { touch-action: manipulation; }
 body { font-variant-numeric: tabular-nums; }
 ::selection { background: var(--acSoft); color: var(--tx); }
@@ -46,12 +47,12 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .lbl { color: var(--dim); font: 600 var(--fs-xs)/1 var(--fh); letter-spacing: .12em; text-transform: uppercase; }
 
 /* Kopf: feste Reiter. Die Reihenfolge ändert sich nie; die Telemetrie wählt nur, welcher leuchtet. */
-.top { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 16px; border-bottom: 1px solid var(--line); }
+.top { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 16px; border-bottom: 1px solid var(--mk, var(--line)); }
 .tabs { display: flex; align-items: stretch; }
 .tab { position: relative; min-width: 128px; padding: 0 18px; border: 0; background: transparent; color: var(--dim);
   font: 600 var(--fs-md)/1 var(--fh); letter-spacing: .04em; text-transform: uppercase; }
 .tab.on { color: var(--tx); background: var(--s1); }
-.tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ac); }
+.tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--mk, var(--ac)); }
 .tab:disabled { opacity: .4; }
 .tab small { display: block; margin-top: 5px; font: 600 10px/1 var(--fh); letter-spacing: .12em; color: var(--ac); }
 .tab:disabled small { color: var(--dim); }
@@ -126,11 +127,11 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .stale .wls, .stale .col, .stale .inst { opacity: .45; }
 
 /* Feste Spalte links (column.js) */
-.col { padding: 14px 16px; background: var(--s1); min-height: 0; overflow: hidden; }
+.col { padding: 14px 16px; background: var(--s1); border-top: 2px solid var(--mk, transparent); min-height: 0; overflow: hidden; }
 .cship, .cme { display: flex; flex-direction: column; height: 100%; }
 .col.me .cship, .col:not(.me) .cme { display: none; }
 .cname { margin-top: 8px; font: 600 21px/1.1 var(--fh); overflow-wrap: anywhere; }
-.csub { margin-top: 3px; min-height: 16px; color: var(--dim); font-size: var(--fs-sm); }
+.csub { margin-top: 3px; min-height: 16px; color: var(--mk, var(--dim)); font-size: var(--fs-sm); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { padding: 4px 8px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap;
   font: 600 var(--fs-xs)/1 var(--fh); letter-spacing: .08em; text-transform: uppercase; }
@@ -141,7 +142,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .holo canvas { position: absolute; left: 22px; top: 18px; width: calc(100% - 44px); height: calc(100% - 36px); visibility: hidden; }
 .holo.m3 canvas { visibility: visible; } .holo.m3 .sil { display: none; }
 .hnote { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; color: var(--dim); font-size: var(--fs-xs); }
-.holo .sil path { fill: var(--acSoft); stroke: var(--ac); stroke-width: 3; stroke-linejoin: round; }
+.holo .sil path { fill: var(--acSoft); stroke: var(--mk, var(--ac)); stroke-width: 3; stroke-linejoin: round; }
 .ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ring .trk { fill: none; stroke: var(--s3); stroke-width: 6; }
 .ring .val { fill: none; stroke: var(--ac); stroke-width: 6; transition: stroke-dashoffset 300ms ease-out; }
@@ -215,8 +216,8 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 
 /* Gruppe = beschriftetes Feld einer Schalttafel */
 .grp { --cut: 10px; display: grid; grid-template-rows: auto 1fr; gap: 8px; padding: 10px 10px 10px; background: var(--s1); min-height: 0; min-width: 0; }
-.grp h3 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 2px; }
-.grp h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.grp h3 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 2px; color: var(--mk, var(--dim)); }
+.grp h3::after { content: ""; flex: 1; height: 1px; background: var(--mk, var(--line)); }
 .grp h3 .hint { order: 2; color: var(--dim); font: 500 10px/1 var(--fb); letter-spacing: 0; text-transform: none; }
 .grp .body { display: grid; gap: 6px; min-height: 0; }
 

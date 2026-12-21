@@ -56,24 +56,41 @@ class ContrastTest(unittest.TestCase):
                     self.assertGreaterEqual(contrast(s, c["s2"]), 3, n)
 
     def test_hersteller(self):
-        """Hersteller-Looks (SC-Panel): gleiche Kontrastregeln, Akzent fern von den Zustandsfarben."""
+        """Hersteller-Look: Kontrast wie das Schema des Geräts, Akzent bleibt, mk lesbar - auch mit grellen Spielfarben."""
+        self.addCleanup(themes.set_game_makers, {})
         self.assertIsNone(themes.maker_colors("XYZ"))
-        for code in themes.MAKERS:
-            c = themes.maker_colors(code)
-            with self.subTest(code):
-                self.assertEqual(set(c), set(themes.colors(themes.DEFAULT)))
-                for f in ("bg", "s1", "s2", "s3"):
-                    self.assertGreaterEqual(contrast(c["tx"], c[f]), 7, f)
-                for f in ("bg", "s1", "s2"):
-                    self.assertGreaterEqual(contrast(c["dim"], c[f]), 4.5, f)
-                self.assertGreaterEqual(contrast(c["acTx"], c["ac"]), 4.5)
-                self.assertGreaterEqual(contrast(c["ac"], c["s3"]), 3)
-                self.assertGreaterEqual(contrast(c["tx"], themes.mix(c["ac"], c["s3"], .3)), 4.5)
-                for n, col in STATES.items():
-                    self.assertGreaterEqual(contrast(col, c["s2"]), 3, n)
-                    d = sum((x - y) ** 2 for x, y in zip(lab(c["ac"]), lab(col))) ** .5
-                    self.assertGreaterEqual(d, 30, f"{code} zu nah an {n}")
-                self.assertTrue(themes.maker_css(code).startswith(":root {"))
+        grell = {"CRUS": ["#0080E0", "#000860"], "DRAK": ["#FFA040", "#281C0C"], "ESPR": ["#F81030", "#101018"],
+                 "GREY": ["#102010", "#000000"], "ORIG": ["#A0D0FF", "#FFFFFF"], "BANU": ["#FF4000", "#FFFF00"]}
+        for game in ({}, grell):
+            themes.set_game_makers(game)
+            for code in set(themes.MAKERS) | set(game):
+                for t in ALL:
+                    c, base = themes.maker_colors(code, t), themes.colors(t)
+                    with self.subTest(code=code, t=t, game=bool(game)):
+                        self.assertEqual(set(c), set(base) | {"mk"})
+                        for k in ("tx", "dim", "ac", "acTx", "acSoft"):
+                            self.assertEqual(c[k], base[k])
+                        for f in ("bg", "s1", "s2", "s3"):
+                            self.assertAlmostEqual(lum(c[f]), lum(base[f]), delta=.003)
+                            self.assertGreaterEqual(contrast(c["tx"], c[f]), 7, f)
+                        self.assertGreaterEqual(contrast(c["dim"], c["s2"]), 4.5)
+                        self.assertGreaterEqual(contrast(c["ac"], c["s3"]), 3)
+                        self.assertGreaterEqual(contrast(c["mk"], c["s2"]), 4.5)
+                        for n, col in STATES.items():
+                            self.assertGreaterEqual(contrast(col, c["s2"]), 3, n)
+
+    def test_spielfarben_gepruefte_werte(self):
+        self.addCleanup(themes.set_game_makers, {})
+        self.assertEqual(themes.set_game_makers({"DRAK": ["#FFA040", "#281C0C"], "x": ["#000000", "#000000"],
+                                                 "RSI": ["red;}", "#000000"], "AEGS": ["#70C0D0"], "ANVL": None}), 1)
+        self.assertEqual(themes.maker_colors("DRAK")["mk"], "#FFA040")
+        self.assertEqual(themes.maker_colors("RSI")["mk"], themes.MAKERS["RSI"][0])   # Ersatzfarbe
+        self.assertEqual(themes.set_game_makers(None), 0)
+
+    def test_hersteller_abgeschaltet(self):
+        t = {"surface": "schwarz", "accent": "pink"}
+        self.assertEqual(themes.css_for("/lib/theme.css?maker=DRAK", t, False), themes.css(t))
+        self.assertIn("--ac: #F28BCB;", themes.css_for("/lib/theme.css?maker=DRAK", t))   # Akzent des Geräts bleibt
 
     def test_hersteller_route(self):
         """/lib/theme.css?maker=: bekanntes Kürzel -> Hersteller-Look, sonst Gerätethema (auch bei Unsinn)."""
@@ -194,6 +211,17 @@ class DeviceTest(unittest.TestCase):
         self.d.data["TAB1"]["theme"] = {"surface": 3}
         self.assertEqual(device_theme({}, "TAB1", self.d), themes.DEFAULT)
         self.assertEqual(device_theme({}, None, self.d), themes.DEFAULT)
+
+    def test_hersteller_schalter(self):
+        self.assertTrue(self.d.maker("TAB1"))
+        self.assertTrue(self.d.set_maker("TAB1", False))
+        self.assertFalse(Devices(self.path).maker("TAB1"))
+        self.assertFalse(self.d.set_maker("TAB1", "nein"))
+        self.assertFalse(self.d.set_maker("FREMD", True))
+        req = lambda c: SimpleNamespace(headers={"Cookie": c})
+        b = SimpleNamespace(devices=self.d)
+        self.assertFalse(Bridge.request_maker(b, req("deckdev=TAB1")))
+        self.assertTrue(Bridge.request_maker(b, req("")))
 
     def test_nachricht(self):
         self.d.set_theme("TAB1", {"surface": "schwarz", "accent": "pink"})

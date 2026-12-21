@@ -3,7 +3,8 @@
 Nichts ist fest verdrahtet: Der Hub trägt ein Gerät beim ersten Koppeln selbst ein (Seriennummer + Modell),
 das erste wird Hauptgerät. Das Hauptgerät bekommt „An Tablet senden“; umstellen per set_main (Taskleiste).
 Pro Gerät optional: name, mode (home/companion), rotation (0-3 oder null), panel ("spiel/panel"),
-light (true/false: Light-Modus für schwache Geräte), theme (Farbschema, siehe themes.py). Fehlt ein Feld, gilt der Wert aus config.json
+light (true/false: Light-Modus für schwache Geräte), theme (Farbschema, siehe themes.py),
+maker (false: Cockpit Live ohne Farben des Schiffsherstellers). Fehlt ein Feld, gilt der Wert aus config.json
 (tablet_modes/tablet_mode, tablet_rotation, tablet_lights, tablet_theme).
 
 Die Kennung (Seriennummer) schickt der Hub per ADB an den Launcher; der setzt sie als Cookie "deckdev",
@@ -130,6 +131,10 @@ class Devices:
         themes.warn_once(f"devices.json {dev}", d["theme"])
         return default
 
+    def maker(self, dev):
+        """Hersteller-Look in Cockpit Live: an, außer das Gerät hat ihn abgeschaltet."""
+        return (self.get(dev) or {}).get("maker") is not False
+
     def tiles(self, dev):
         """Kachel-IDs, die dieses Gerät zeigt (Reihenfolge aus launcher.json), oder None = alle."""
         t = (self.get(dev) or {}).get("tiles")
@@ -174,6 +179,16 @@ class Devices:
             self.data[dev]["theme"] = dict(theme)
             self.save()
             log.info("Farbschema %s: %s/%s", self.name(dev), theme["surface"], theme["accent"])
+        return True
+
+    def set_maker(self, dev, on):
+        """Hersteller-Look eines bekannten Geräts an/aus (Editor). True bei Erfolg."""
+        if dev not in self.data or not isinstance(on, bool) or self.broken:
+            return False
+        if self.maker(dev) is not on:
+            self.data[dev]["maker"] = on
+            self.save()
+            log.info("Hersteller-Look %s: %s", self.name(dev), "an" if on else "aus")
         return True
 
     def set_main(self, dev):

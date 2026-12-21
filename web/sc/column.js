@@ -69,11 +69,11 @@
         .catch(function () { if (model === want) { model = ""; retry = ++fails < 3 ? Date.now() + 10000 : Infinity; } });   // Silhouette bleibt, später noch einmal
     }
     txt(S.note, v["ship.holo_busy"] ? "Hologramm wird erstellt" : "");
-    if (!want) { hull = null; if (S.holo) S.holo.set("--ac", 0); return; }   // auch das Flackern beenden
+    if (!want) { hull = null; if (S.holo) S.holo.set("--mk", 0); return; }   // auch das Flackern beenden
     var h = v["ship.health"];
     if (h != null && hullOf === c && hull != null && h < hull - .002) S.holo.hit();   // Treffer am Rumpf
     if (h != null) { hull = h; hullOf = c; }
-    S.holo.set(h != null && h < .25 ? "--bad" : h != null && h < .5 ? "--warn" : "--ac", h != null && h < .25 ? 2 : h != null && h < .5 ? 1 : 0);
+    S.holo.set(h != null && h < .25 ? "--bad" : h != null && h < .5 ? "--warn" : "--mk", h != null && h < .25 ? 2 : h != null && h < .5 ? 1 : 0);
   }
   function renderShip(v) {
     hologram(v);

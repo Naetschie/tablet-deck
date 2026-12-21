@@ -94,14 +94,28 @@
   var subs = [], lastLive = 0;
 
   // Hersteller-Look: Farben kommen vom Hub (bridge/themes.py MAKERS) über /lib/theme.css?maker=…
-  var maker = null;
+  var maker = null, look = 0;
+  function loadTheme() {
+    var link = document.getElementById("theme"), q = [];
+    if (!link) return;
+    if (maker) q.push("maker=" + maker);
+    if (look) q.push("v=" + look);
+    link.onload = emit;   // Hologramm liest die Farbe erst nach dem Laden
+    link.href = "/lib/theme.css" + (q.length ? "?" + q.join("&") : "");
+  }
+  // Der Launcher setzt ein neues Farbschema direkt am Wurzelelement; das ginge dem Hersteller-Look vor.
+  window.deckTheme = function () {
+    var s = document.documentElement.style;
+    ["bg", "s1", "s2", "s3", "line", "tx", "dim", "ac", "acTx", "acSoft", "s1Veil", "bgVeil"].forEach(function (k) { s.removeProperty("--" + k); });
+    look++;
+    loadTheme();
+  };
   function applyMaker(code) {
     if (document.documentElement.getAttribute("data-maker") === "off") return;   // Seite ohne Hersteller-Look
     code = /^[A-Z]{2,5}$/.test(code || "") ? code : null;
     if (code === maker) return;
     maker = code;
-    var link = document.getElementById("theme");
-    if (link) link.href = "/lib/theme.css" + (code ? "?maker=" + code : "");
+    loadTheme();
   }
   var SHIPS = {   // nur fürs Demo: Hersteller zum Durchschalten
     RSI: ["RSI Constellation Mk V Centaurus", "Roberts Space Industries"], DRAK: ["Drake Cutlass Black", "Drake Interplanetary"],
@@ -219,6 +233,7 @@
       var m = JSON.parse(ev.data);
       if (m.t === "released") { dropSubs.forEach(function (fn) { fn(); }); return; }
       if (m.t === "profiles") { openSubs.forEach(function (fn) { fn(); }); return; }   // Belegung im Spiel geändert
+      if (m.t === "sc_look") { look++; loadTheme(); return; }   // Hersteller-Look im Editor umgeschaltet
       if (m.t === "sc_act") { actSubs.forEach(function (fn) { fn(m.id, m.status); }); return; }
       if (m.t === "hello") {   // Web-Dateien geändert (Update, Hub neu gestartet): neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
