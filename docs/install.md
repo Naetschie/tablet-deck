@@ -137,7 +137,7 @@ zuerst ein Python unter `%ProgramFiles%`, dann das im PATH, zuletzt eines im Ben
 
 Von Hand (PowerShell als Administrator):
 ```
-.\scripts\install-sensors.ps1 -Python C:\Python313\python.exe -Repo P:\…\touchtabletexpansion_PC
+.\scripts\install-sensors.ps1 -Python C:\Python313\python.exe -Repo C:\TabletDeck
 .\scripts\install-sensors.ps1 -Remove        # Aufgabe und Programmordner entfernen
 ```
 PawnIO wieder entfernen: `winget uninstall namazso.PawnIO`. Zuordnung der Sensoren für andere Mainboards:
@@ -318,7 +318,6 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 | `auto_modes` / `auto_default` | `[]` / `null` | Tablet-Modus nach laufenden Programmen wechseln, z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | Beim Herunterfahren oder Abmelden von Windows den Tablet-Bildschirm ausschalten. Beim nächsten Verbinden wird es wieder geweckt |
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | Macht spacedesk seinen virtuellen Lautsprecher zum Standard, stellt die Bridge auf `prefer` zurück (ohne `prefer` bleibt es, wie es ist), z. B. `"Lautsprecher (Realtek USB Audio)"`. Den Gerätenamen findest du unter Windows-Einstellungen → Sound. Wechselst du selbst auf ein anderes Gerät, bleibt das unberührt |
-
 | `headtracking` | – | Feineinstellung, siehe [headtracking.md](headtracking.md#feineinstellung) |
 
 Weitere Felder stehen in der [README](../README.md#konfiguration).

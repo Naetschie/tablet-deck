@@ -58,7 +58,7 @@ Hubs (Origin-Prüfung, CSP) dürfen Eingaben senden.
 | `tray` | Taskleisten-Symbol an/aus |
 | `auto_modes` / `auto_default` | z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `headtracking` | Feineinstellung des Headtrackings, siehe [docs/headtracking.md](docs/headtracking.md#feineinstellung) |
-| `holo`, `starbreaker` | Star Citizen: Hologramme (Ablage, aus) und Pfad zu StarBreaker, falls nicht in `tools/`; siehe [docs/star-citizen.md](docs/star-citizen.md) |
+| `holo`, `star_citizen` | Star Citizen: Hologramme (Ablage, aus) und Einrichtung, z. B. `{"starbreaker": "<Pfad>"}`, falls nicht in `tools/`; siehe [docs/star-citizen.md](docs/star-citizen.md) |
 | `tablet_rotation`, `spacedesk_usb`, `spacedesk_silence`, `audio_output`, `web`, `web_proxy_port`, `tablet_sleep_with_pc` | siehe [docs/install.md](docs/install.md#einstellungen-configjson) |
 
 `launcher.json`: Kacheln des Launchers. `web` mit `path` (optional `port` für einen anderen Dienst am PC,

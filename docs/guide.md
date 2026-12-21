@@ -74,7 +74,6 @@ Zum Vergleich zwei Panels für andere Spiele, im normalen Farbschema:
 |---|---|
 | ![DayZ](bilder/panel-dayz.png) **DayZ** | ![S.T.A.L.K.E.R. 2](bilder/panel-stalker2.png) **S.T.A.L.K.E.R. 2** |
 
-
 Manche Spiele werten eine Taste erst nach einer Mindest-Haltezeit (Star Citizen z. B. Autolandung); das
 Panel hält sie dann von selbst lange genug. Mehr zur Star-Citizen-Belegung: [star-citizen.md](star-citizen.md).
 
