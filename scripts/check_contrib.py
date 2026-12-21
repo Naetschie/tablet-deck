@@ -115,14 +115,14 @@ def _macro_rules(where, steps):
     return errs
 
 
-def community_rules(data):
-    """Fehlerliste für die strengeren Regeln (leer = in Ordnung)."""
+def community_rules(data, api_ok=False):
+    """Fehlerliste für die strengeren Regeln (leer = in Ordnung). api_ok: nur für das mitgelieferte Cockpit Live."""
     errs = []
     for where, k, v in _walk(data):
         here = f"{where}.{k}" if where else k
         if k == "open":
             errs.append(f"{here}: 'open' ist in beigetragenen Panels nicht erlaubt")
-        elif k == "api" and data.get("view") != "sc-live":   # der Hub lässt es ohnehin nur dort zu (API_PANELS)
+        elif k == "api" and not api_ok:   # der Hub lässt es ohnehin nur dort zu (API_PANELS)
             errs.append(f"{here}: 'api' (Aktion über die Schnittstelle des Spiels) ist nur in Cockpit Live erlaubt")
         elif k in ("key", "up", "down") and isinstance(v, str):
             why = system_shortcut(v)
@@ -172,7 +172,7 @@ def check_file(path):
             layout.validate_layout(data)
             for w in community_warnings(data):
                 print(f"{path}: Hinweis: {w}")
-            return community_rules(data)
+            return community_rules(data, api_ok=rel == "panels/star-citizen/live.json")
         if rel == "games.json":
             profiles.validate_games(data)   # exe nur als Programmname, Ordner/Karten geprüft
             return []

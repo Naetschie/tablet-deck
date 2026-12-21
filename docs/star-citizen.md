@@ -220,7 +220,7 @@ Täuschkörper abfeuern - die bleiben Tastenkürzel.
   Spieler keine Taste belegt, löst der Hub sie über `TriggerGameAction` aus (`api_action`, `_trigger` in
   `bridge/__main__.py`). Eine Tastaturbelegung geht vor (nur Joystick/Gamepad oder eine
   nicht lesbare Belegung zählt nicht als Taste). Nur Cockpit Live darf das (`API_PANELS`); eigene und beigesteuerte
-  Panels nicht. Alle Aktionen mit `api` stehen in der Liste des Spiels (5.0.205), ausgelöst sind davon bisher nur
+  Panels nicht. Alle Aktionen mit `api` stehen in der Liste des Spiels (5.0.205, mit `--actions` abgeglichen), ausgelöst sind davon bisher nur
   NAV/SCM. ESP hat das Feld bewusst nicht (siehe oben, ohne Wirkung).
   Lehnt das Spiel ab (`map_inactive`, `filtered` …), zeigt die Seite den Grund.
 - In der Liste stehen auch (5.0.205, noch nicht ausgelöst): `v_set_mining_mode`, `v_set_salvage_mode`, `v_set_scan_mode`,

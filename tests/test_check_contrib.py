@@ -21,6 +21,8 @@ class CommunityRulesTest(unittest.TestCase):
         errs = cc.community_rules(panel({"id": "a", "label": "A", "open": "C:\\Windows\\System32\\cmd.exe"}))
         self.assertTrue(any("open" in e for e in errs))
         self.assertTrue(cc.community_rules(panel({"id": "a", "label": "A", "sc": "v_eject", "api": True})))
+        self.assertTrue(cc.community_rules(dict(panel({"id": "a", "label": "A", "api": True}), view="sc-live")))
+        self.assertEqual(cc.check_file(cc.ROOT / "panels" / "star-citizen" / "live.json"), [])
         errs = cc.community_rules(panel({"id": "a", "label": "A", "open": "https://example.org"}))
         self.assertTrue(any("open" in e for e in errs))
 
