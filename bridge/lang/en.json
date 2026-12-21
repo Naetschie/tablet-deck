@@ -1052,6 +1052,12 @@
   " · ohne Belegung": " · no key bindings"
  },
  "hub": {
+  "Pause laut Community-Liste": "Pause according to the community list",
+  "Steuerungstabelle (Standardbelegung)": "controls table (default bindings)",
+  "Spieldateien": "game files",
+  "Aktionsnamen aus defaultProfile.xml": "action names from defaultProfile.xml",
+  "Aktionsnamen aus defaultProfile.xml; Tasten aus deiner Belegung": "action names from defaultProfile.xml; keys from your bindings",
+  "veröffentlichte Hotkey-Liste": "published hotkey list",
   "Fehler": "error",
   "nicht erreichbar": "not reachable",
   "ungültige Antwort": "invalid response",
@@ -1554,7 +1560,7 @@
   "Ziel": "Target",
   "Energienetz": "Power grid",
   "Komm": "Comms",
-  "Diagnose": "Diagnostics",
+  "Diagnose": "Diagnos­tics",
   "Zurück": "Previous",
   "Weiter": "Next",
   "Abwehr": "Defense",

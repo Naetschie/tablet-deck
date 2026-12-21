@@ -359,7 +359,7 @@ class Bridge:
                     elif t == "templates":
                         g = msg.get("game")
                         gi = self.profiles.game(g)
-                        await ws.send(json.dumps({"t": "templates", "game": g, "templates": i18n.labels(list_templates(ROOT, g)),
+                        await ws.send(json.dumps({"t": "templates", "game": g, "templates": i18n.fields(i18n.labels(list_templates(ROOT, g)), "site", "note"),
                                                   "bindings": bool(gi and gi.get("bindings"))}))
                     elif t == "actions":
                         gi = self.profiles.game(msg.get("game"))

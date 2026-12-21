@@ -215,8 +215,8 @@ window.StatsView = (function () {
         }
         return gen.sort(function (a, b) { return Number(a.slice(10)) - Number(b.slice(10)); });
       }
-      function short(name, id) {      // "P-Kern 3" -> "P3", "E-Kern 8" -> "E8", "Kern 0" -> "K0"
-        var m = /^([PE])-Kern (\d+)$/.exec(name || "") || /^(K)ern (\d+)$/.exec(name || "");
+      function short(name, id) {      // "P-Kern 3" -> "P3", "E-Kern 8" -> "E8", "Kern 0" -> "K0"; englisch "P-core 3", "Core 0" -> "C0"
+        var m = /^([PE])-(?:Kern|core) (\d+)$/.exec(name || "") || /^([KC])(?:ern|ore) (\d+)$/.exec(name || "");
         if (m) return m[1] + m[2];
         var f = /^cpu\.clock\.([pe])(\d+)$/.exec(id);              // feste ID: p0 -> P0, e8 -> E8
         return f ? f[1].toUpperCase() + f[2] : (name || id.slice(10));
