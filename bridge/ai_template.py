@@ -231,7 +231,7 @@ def clean(data):
 
 def fixed_prompt():
     """Fester Teil; Beschriftungen entstehen in der Sprache der Oberfläche."""
-    return FIXED_PROMPT.replace("{sprache}", {"de": "Deutsch", "en": "Englisch"}[i18n.lang()])
+    return FIXED_PROMPT.replace("{sprache}", {"de": "Deutsch", "en": "Englisch"}.get(i18n.lang(), i18n.LANGS[i18n.lang()]))
 
 
 def prompt_parts():
