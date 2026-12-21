@@ -72,6 +72,10 @@ class BindTest(Base):
         self.assertEqual([p.read_text(encoding="utf-8") for p in saved], [USER])
         self.assertEqual(sc.missing(self.root, self.user)[0], [])
 
+    def test_nur_maus_bekommt_taste(self):
+        self.put(sc.PROFILE, profile().replace('name="shield" keyboard=" "', 'name="shield" keyboard="mouse1"'))
+        self.assertIn("shield", [a for a, _ in sc.bind_missing(self.root, self.channel, lambda: False)])
+
     def test_mehrere_bereiche(self):
         # "both" ist zu Fuß gelöscht, im Schiff gilt weiter die Standardtaste: die darf nicht ersetzt werden
         self.put(sc.PROFILE, profile().replace('name="both" keyboard=""', 'name="both" keyboard="lalt+x"'))

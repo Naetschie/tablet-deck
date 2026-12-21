@@ -186,7 +186,7 @@ def bind(user, profile, pairs, is_running=running):
     maps = {}
     for am in ET.parse(profile).getroot().iter("actionmap"):
         for a in am.iter("action"):
-            maps.setdefault(a.get("name"), []).append((am.get("name"), (a.get("keyboard") or "").strip()))
+            maps.setdefault(a.get("name"), []).append((am.get("name"), sc_to_key(a.get("keyboard") or "")))   # nur Maus = keine Taste
     done = []
     for act, key in pairs:
         wrote = False
