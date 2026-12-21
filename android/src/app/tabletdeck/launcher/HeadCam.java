@@ -51,6 +51,7 @@ class HeadCam {
     private final String token;
     private final Object lock = new Object();
     private volatile boolean running;
+    private volatile boolean opening;   // openCamera läuft: Der Thread muss den Rückruf noch annehmen können
     private HandlerThread thread;
     private Handler handler;
     private CameraDevice camera;
@@ -108,28 +109,28 @@ class HeadCam {
             iso = isoMax;
             reader = ImageReader.newInstance(W, H, ImageFormat.YUV_420_888, 3);
             reader.setOnImageAvailableListener(this::frame, handler);
+            opening = true;
             m.openCamera(id, new CameraDevice.StateCallback() {
                 @Override
                 public void onOpened(CameraDevice d) {
-                    if (!running) {
-                        d.close();
-                        return;
-                    }
+                    opening = false;
                     camera = d;
-                    open(d, manual);
+                    if (running) open(d, manual);
+                    else release();      // währenddessen ausgeschaltet
                 }
 
                 @Override
                 public void onDisconnected(CameraDevice d) {
-                    end("Kamera von einer anderen App belegt");
+                    lost(d, "Kamera von einer anderen App belegt");
                 }
 
                 @Override
                 public void onError(CameraDevice d, int error) {
-                    end("Kamerafehler " + error);
+                    lost(d, "Kamerafehler " + error);
                 }
             }, handler);
         } catch (Exception e) {
+            opening = false;
             end("Kamera nicht verfügbar (" + e.getClass().getSimpleName() + ")");
         }
     }
@@ -304,10 +305,21 @@ class HeadCam {
             // schon zu
         }
         // Kamera auf ihrem eigenen Thread schließen: kein Bild und kein Rückruf läuft dann noch
-        handler.post(() -> {
-            if (camera != null) camera.close();
-            if (reader != null) reader.close();
-            thread.quitSafely();
-        });
+        handler.post(this::release);
+    }
+
+    private void lost(CameraDevice d, String why) {
+        opening = false;
+        camera = d;
+        if (running) end(why);
+        else release();
+    }
+
+    /** Auf dem Kamera-Thread. Wird die Kamera gerade erst geöffnet, räumt der Rückruf auf - sonst bliebe sie offen. */
+    private void release() {
+        if (opening) return;
+        if (camera != null) camera.close();
+        if (reader != null) reader.close();
+        thread.quitSafely();
     }
 }

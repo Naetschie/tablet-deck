@@ -466,8 +466,9 @@ if ($PSBoundParameters.ContainsKey("HeadTracking") -and -not $HeadTracking) {
     Step "Headtracking entfernen"
     $r = Run $python -m bridge.headtrack.setup --remove
     $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0) { Ok $_ } else { Warn $_ } }
-    Get-AdbDevices | Where-Object { $_.Launcher -eq "ja" } | ForEach-Object {
-        Run $adb -s $_.Seriennummer shell pm revoke app.tabletdeck.launcher android.permission.CAMERA | Out-Null }
+    # beendet den Launcher kurz, im Startbildschirm-Modus startet Android ihn sofort neu
+    if ($r.Code -eq 0) { Get-AdbDevices | Where-Object { $_.Launcher -eq "ja" } | ForEach-Object {
+        Run $adb -s $_.Seriennummer shell pm revoke app.tabletdeck.launcher android.permission.CAMERA | Out-Null } }
 } elseif ($HeadTracking -or $headBefore) {
     Step "Headtracking (Tablet-Kamera)"
     $findOt = { (Run $python -c "import sys; from bridge.headtrack import find_opentrack; sys.exit(not find_opentrack())").Code -eq 0 }

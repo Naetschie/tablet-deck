@@ -17,7 +17,9 @@ Oder in `einrichten.bat` die Frage „Headtracking einrichten?“ mit Ja beantwo
 
 Im Spiel unter Optionen → Comms, FOIP, VR & Head Tracking die Quelle **TrackIR** wählen.
 
-Entfernen: `.\install.ps1 -HeadTracking:$false`. opentrack selbst bleibt (`winget uninstall opentrack.opentrack`).
+Entfernen (Kamera vorher ausschalten): `.\install.ps1 -HeadTracking:$false`. Das löscht `tools\headtrack`, das Profil
+`tablet-deck.ini` (auch mit eigenen Änderungen) und den Spiel-Eintrag und nimmt der App die Kamera-Berechtigung; sie
+beendet sich dabei kurz, im Begleit-Modus die App neu öffnen. opentrack selbst bleibt (`winget uninstall opentrack.opentrack`).
 
 ## Benutzen
 1. Star Citizen starten. Der Hub startet opentrack mit; es beginnt von selbst, sobald das Spiel läuft.

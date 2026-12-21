@@ -202,6 +202,10 @@ def main():
             except (OSError, ValueError) as e:     # getrennt, Zeitüberschreitung, unlesbare Daten
                 sender.release()
                 say("gone", why=e.__class__.__name__)
+            except Exception:              # Fehler in MediaPipe/OpenCV: beenden, aber nie mit schiefem Blick
+                sender.release()
+                time.sleep(Blend.HOME_S + 0.2)
+                raise
 
 
 if __name__ == "__main__":

@@ -205,6 +205,18 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(self.reg, {"executable-list": other, "executable-detector-enabled": "true"})
         self.assertFalse((self.dir / setup.PROFILE).exists())
 
+    def test_remove_restores_detector(self):
+        for before in ("false", "true", None):
+            self.reg.clear()
+            if before:
+                self.reg["executable-detector-enabled"] = before
+            old, state = dict(self.reg), self.dir / "opentrack.json"
+            setup.configure_opentrack(self.dir, state)
+            setup.configure_opentrack(self.dir, state)            # zweiter Lauf überschreibt das Gemerkte nicht
+            self.assertEqual(self.reg["executable-detector-enabled"], "true")
+            setup.unconfigure_opentrack(self.dir, state)
+            self.assertEqual(self.reg, old)
+
     def test_own_star_citizen_profile_stays(self):
         self.reg["executable-list"] = setup.format_list({"StarCitizen.exe": "meins.ini"})
         before = dict(self.reg)
@@ -330,6 +342,31 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(.01)
         self.assertFalse(h.active)
         self.assertIn("ausgefallen", self.sent[-1][1]["msg"])
+
+    async def test_quick_on_off_keeps_order(self):
+        h = self.head()
+        seen = []
+
+        async def message(ws, msg, allowed):
+            await asyncio.sleep(.02 if msg["on"] else 0)
+            seen.append(msg["on"])
+        h.message = message
+        await asyncio.gather(*[h.submit("tablet", {"on": on}, True) for on in (True, False, True)])
+        self.assertEqual(seen, [True, False, True])
+
+    async def test_only_one_opentrack(self):
+        h = self.head()
+        del h.ensure_opentrack                          # die echte Funktion
+        started = []
+        proc = mock.Mock(poll=lambda: None)
+        with mock.patch.object(headtrack, "find_opentrack", lambda cfg: Path("opentrack.exe")), \
+                mock.patch.object(headtrack, "opentrack_running", lambda: bool(started)), \
+                mock.patch.object(headtrack.subprocess, "Popen", lambda *a, **k: (started.append(1), proc)[1]):
+            await asyncio.gather(h.ensure_opentrack(), h.ensure_opentrack())
+            self.assertEqual(len(started), 1)
+            await self.start(h)
+            await h.stop("ohne Spiel")
+        proc.terminate.assert_called_once()
 
     async def test_launcher_gone(self):
         h = self.head()

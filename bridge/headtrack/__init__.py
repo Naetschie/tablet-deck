@@ -54,7 +54,8 @@ class Headtrack:
         self.playing = False
         self.on_foot = False        # zu Fuß/EVA laut Telemetrie: Blick geradeaus, die Kamera läuft weiter
         self.opentrack = None       # nur ein selbst gestartetes opentrack wird wieder beendet
-        self.lock = asyncio.Lock()
+        self.lock, self.order, self.ot_lock = asyncio.Lock(), asyncio.Lock(), asyncio.Lock()
+        self.jobs = set()
 
     @property
     def available(self):
@@ -69,6 +70,17 @@ class Headtrack:
         return [self.port] if self.available else []
 
     # ---------------------------------------------------------------- Kamera
+    def submit(self, ws, msg, allowed):
+        """message() im Hintergrund, der Reihe nach: Starten und Beenden dauern Sekunden, der Steuerkanal soll
+        währenddessen weiter antworten."""
+        async def job():
+            async with self.order:
+                await self.message(ws, msg, allowed)
+        t = asyncio.create_task(job())
+        self.jobs.add(t)
+        t.add_done_callback(self.jobs.discard)
+        return t
+
     async def message(self, ws, msg, allowed):
         """Vom Launcher: Knopf in der Leiste. allowed: Hauptgerät per USB."""
         if not isinstance(msg.get("on"), bool):
@@ -189,6 +201,8 @@ class Headtrack:
         self.need(False)
         await self._tell("off", tell)
         self.ws = None
+        if not self.playing:
+            self.close()                       # ohne Spiel braucht opentrack niemand mehr
         try:
             proc.stdin.close()                 # Ende der Eingabe: führt den Blick zur Mitte und beendet sich
             await asyncio.wait_for(proc.wait(), 4)
@@ -229,9 +243,10 @@ class Headtrack:
             log.warning("opentrack fehlt - install.ps1 -HeadTracking ausführen")
             return
         try:
-            if not await asyncio.get_running_loop().run_in_executor(None, opentrack_running):
-                self.opentrack = subprocess.Popen([str(exe)], cwd=exe.parent)
-                log.info("opentrack gestartet")
+            async with self.ot_lock:           # Spielstart und Kamera-Knopf gleichzeitig: nur ein opentrack
+                if not await asyncio.get_running_loop().run_in_executor(None, opentrack_running):
+                    self.opentrack = subprocess.Popen([str(exe)], cwd=exe.parent)
+                    log.info("opentrack gestartet")
         except Exception as e:  # noqa: BLE001 - Kamera trotzdem weiter
             log.warning("opentrack startet nicht: %s", e)
 

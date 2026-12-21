@@ -828,7 +828,7 @@ class Bridge:
                         log.warning("Light-Modus: Gerät unbekannt (nicht per USB gekoppelt) - nicht gespeichert")
                         await ws.send(json.dumps(self.light_msg(dev)))
                 elif msg.get("t") == "camera":
-                    await self.head.message(ws, msg, self.camera_allowed(ws, dev))
+                    self.head.submit(ws, msg, self.camera_allowed(ws, dev))
                 elif msg.get("t") == "visited":
                     # Web-Kachel hat eine Seite geladen -> Verlauf (am PC, auf der Startseite löschbar)
                     if self.web.add_history(msg.get("url"), msg.get("title")):

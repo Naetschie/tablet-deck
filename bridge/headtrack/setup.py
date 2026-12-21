@@ -131,30 +131,36 @@ def _set(name, value):
             winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
 
 
-def configure_opentrack(ini_dir=None):
+def configure_opentrack(ini_dir=None, state=None):
     """Eigenes Profil und Eintrag für Star Citizen in der Spieleliste. Andere Profile und Spiele bleiben, ebenso ein
     eigener Eintrag für Star Citizen (dann False)."""
     ini_dir = Path(ini_dir) if ini_dir else documents() / "opentrack-2.3"
     ini_dir.mkdir(parents=True, exist_ok=True)
     if not (ini_dir / PROFILE).is_file():        # vom Nutzer angepasst: behalten
         write_atomic(ini_dir / PROFILE, PROFILE_TEXT.encode())
-    games = parse_list(_values().get("executable-list"))
+    old = _values()
+    games = parse_list(old.get("executable-list"))
     if games.get(GAME_EXE, PROFILE) != PROFILE:
         return False
+    if state and GAME_EXE not in games:          # wie es vor uns war, für --remove
+        write_atomic(state, json.dumps({"detector": old.get("executable-detector-enabled")}).encode())
     games[GAME_EXE] = PROFILE
     _set("executable-list", format_list(games))
     _set("executable-detector-enabled", "true")
     return True
 
 
-def unconfigure_opentrack(ini_dir=None):
+def unconfigure_opentrack(ini_dir=None, state=None):
     ini_dir = Path(ini_dir) if ini_dir else documents() / "opentrack-2.3"
     games = parse_list(_values().get("executable-list"))
     if games.get(GAME_EXE) == PROFILE:
         del games[GAME_EXE]
         _set("executable-list", format_list(games) or None)
-        if not games:
-            _set("executable-detector-enabled", None)
+        try:
+            before = json.loads(state.read_text("utf-8")).get("detector")
+        except (OSError, ValueError, AttributeError):    # nicht gemerkt: mit anderen Spielen an lassen
+            before = "true" if games else None
+        _set("executable-detector-enabled", before if isinstance(before, str) else None)
     (ini_dir / PROFILE).unlink(missing_ok=True)
 
 
@@ -166,7 +172,7 @@ def main(argv):
         if not d.exists():
             return 0
         (d / "version.json").unlink(missing_ok=True)      # ab jetzt gibt es Knopf und Weiterleitung nicht mehr
-        unconfigure_opentrack()
+        unconfigure_opentrack(state=d / "opentrack.json")
         shutil.rmtree(d, ignore_errors=True)
         print("Headtracking entfernt" + ("" if not d.exists() else f" (Rest in {d}: Kamera ausschalten, erneut ausführen)"))
         if find_opentrack():
@@ -178,7 +184,7 @@ def main(argv):
         print("Gesichtsmodell " + ("geladen" if install_model(d) else "vorhanden"))
         if find_opentrack() and opentrack_running():
             print("Hinweis: opentrack läuft gerade und übernimmt das Profil erst nach einem Neustart von opentrack")
-        if not configure_opentrack():
+        if not configure_opentrack(state=d / "opentrack.json"):
             print("Hinweis: opentrack hat für Star Citizen schon ein eigenes Profil - es bleibt unverändert")
         write_atomic(d / "version.json", json.dumps({"model": MODEL_SHA256[:12]}).encode())
     except (OSError, ValueError, RuntimeError) as e:
