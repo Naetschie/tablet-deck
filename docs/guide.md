@@ -35,6 +35,7 @@ Darunter sitzen kleine Symbole (langes Drücken zeigt den Namen):
 | **Touchpad** | Maus, Text und Tastatur-Kürzel |
 | **Lautsprecher** | öffnet das [Ton-Feld](#ton-feld) |
 | **Zahnrad** | Android-Einstellungen |
+| **Kamera** | Headtracking an/aus; nur nach der Einrichtung mit `-HeadTracking`, siehe [headtracking.md](headtracking.md) |
 
 Welche Kacheln klein sind, legt `"small": true` in `launcher.json` fest. Der Punkt unten zeigt die Verbindung (**USB** oder **WLAN**). Läuft ein bekanntes Spiel, wechselt das
 Tablet von selbst auf dessen Panel (Spiele und Programmnamen in `games.json`).

@@ -16,6 +16,9 @@
 #                                 hält jeder weitere Lauf (Update) alles aktuell, auch ohne den Schalter
 #   .\install.ps1 -StarCitizen -BindKeys  zusätzlich fehlende Tasten im Spiel automatisch belegen (mit Sicherung)
 #   .\install.ps1 -StarCitizen -Hud       zusätzlich HUD-Look für alle Geräte ohne eigenes Farbschema
+#   .\install.ps1 -HeadTracking   Headtracking über die Tablet-Kamera (Star Citizen): opentrack (winget, UAC-Abfrage) und
+#                                 eigene Python-Umgebung (400 MB, tools\headtrack). Spätere Läufe halten es aktuell
+#   .\install.ps1 -HeadTracking:$false  Headtracking wieder entfernen (opentrack selbst bleibt)
 #   .\install.ps1 -ListDevices    angesteckte Android-Geräte mit Seriennummer und Modell anzeigen (ändert nichts)
 #   .\install.ps1 -Serial <Nr>    nur dieses Gerät einrichten (weiteres Gerät, mehrere angesteckt). Sind mehrere
 #                                 angesteckt und fehlt -Serial, fragt das Skript, welches. Mit -Companion gilt der
@@ -45,7 +48,8 @@
 #   7. Smoke-Test gegen die laufende Bridge
 param([switch]$SkipTablet, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
-      [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud)
+      [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud,
+      [switch]$HeadTracking)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 . (Join-Path $root "scripts\install-helpers.ps1")
@@ -151,6 +155,12 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
             $Hud = Ask-YesNo "HUD-Look verwenden?" $true
         }
     }
+    if (-not (Test-Path (Join-Path $root "tools\headtrack\version.json")) -and -not $PSBoundParameters.ContainsKey("HeadTracking")) {
+        Note "Headtracking: Die Frontkamera des Tablets verfolgt den Kopf, in Star Citizen schaut man sich damit um."
+        Note "Installiert opentrack (Windows fragt nach Administratorrechten) und 400 MB Python-Pakete. Die Kamera geht"
+        Note "nur per Knopf am Tablet an, Bilder bleiben auf diesem PC und werden nicht gespeichert."
+        $HeadTracking = Ask-YesNo "Headtracking einrichten?" $false
+    }
 }
 
 # Sensor-Helfer abfragen (Token aus secrets\sensors.key, nie ausgeben). Ergebnis: Quellen-Status oder $null
@@ -218,6 +228,9 @@ if ($Check) {
         $lines | Where-Object { $_ -like "Im Spiel noch*" } | ForEach-Object { Warn "Star Citizen: $_" }
         $rest = @($lines | Where-Object { $_ -notlike "Im Spiel noch*" }) -join "; "
         Need ($r -and $r.Code -eq 0) "Star Citizen: $rest" "Star Citizen: $rest - install.ps1 ausführen"
+    }
+    if (Test-Path (Join-Path $root "tools\headtrack\version.json")) {
+        Need ($py -and (Run $py -c "import sys; from bridge.headtrack import find_opentrack; sys.exit(not find_opentrack())").Code -eq 0) "Headtracking mit opentrack" "Headtracking: opentrack fehlt - install.ps1 ausführen"
     }
     if (-not $SkipTablet) {
         $adbExe = Join-Path $root "tools\platform-tools\adb.exe"
@@ -444,12 +457,48 @@ if ($StarCitizen -or (Test-Path (Join-Path $root "tools\starbreaker\starbreaker.
     $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0 -and $_ -notlike "Im Spiel noch*") { Ok $_ } else { Warn $_ } }
 }
 
+# ---------------------------------------------------------------- 3c. Headtracking (Tablet-Kamera)
+# Eingerichtet = tools\headtrack\version.json. Der Hub liest das laufend; Knopf und Weiterleitung kommen, sobald sich
+# der Launcher neu verbindet (dafür unten der Neustart).
+$headMark = Join-Path $root "tools\headtrack\version.json"
+$headBefore = Test-Path $headMark
+if ($PSBoundParameters.ContainsKey("HeadTracking") -and -not $HeadTracking) {
+    Step "Headtracking entfernen"
+    $r = Run $python -m bridge.headtrack.setup --remove
+    $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0) { Ok $_ } else { Warn $_ } }
+    Get-AdbDevices | Where-Object { $_.Launcher -eq "ja" } | ForEach-Object {
+        Run $adb -s $_.Seriennummer shell pm revoke app.tabletdeck.launcher android.permission.CAMERA | Out-Null }
+} elseif ($HeadTracking -or $headBefore) {
+    Step "Headtracking (Tablet-Kamera)"
+    $findOt = { (Run $python -c "import sys; from bridge.headtrack import find_opentrack; sys.exit(not find_opentrack())").Code -eq 0 }
+    if (-not (& $findOt)) {
+        if (Get-Command winget -ErrorAction SilentlyContinue) {
+            Write-Host "   opentrack per winget (Windows fragt nach Administratorrechten) ..."
+            Run winget install -e --id opentrack.opentrack --silent --accept-package-agreements --accept-source-agreements | Out-Null
+        }
+        if (& $findOt) { Ok "opentrack installiert" }
+        else { Warn "opentrack nicht installiert - von https://github.com/opentrack/opentrack/releases laden, sonst geht Headtracking nicht" }
+    } else { Ok "opentrack vorhanden" }
+    if (-not $headBefore) { Write-Host "   Python-Pakete und Gesichtsmodell laden (400 MB, dauert einige Minuten) ..." }
+    $r = Run $python -m bridge.headtrack.setup
+    $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0 -and $_ -notlike "Hinweis:*") { Ok $_ } else { Warn $_ } }
+}
+$headChanged = $headBefore -ne (Test-Path $headMark)
+
 # ---------------------------------------------------------------- 4. Autostart + Bridge
 Step "Bridge"
 $bridgeRunning = { @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge( |$)').Count -gt 0 }
 if (-not $SkipAutostart) {
     & (Join-Path $root "scripts\install-autostart.ps1") -Python $python | ForEach-Object { "   $_" }
     if (-not (& $bridgeRunning)) { Start-ScheduledTask -TaskName "Tablet Deck Bridge" }
+    elseif ($headChanged) {
+        # Aufgabe beenden/starten: Hub liest den neuen Stand, das Tablet verbindet sich neu (Kamera-Knopf)
+        Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
+        @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge(\.supervise)?\s*$') |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        for ($i = 0; $i -lt 10 -and (& $bridgeRunning); $i++) { Start-Sleep 1 }
+        Start-ScheduledTask -TaskName "Tablet Deck Bridge"
+    }
 } elseif (-not (& $bridgeRunning)) {
     Start-Process (Join-Path (Split-Path $python) "pythonw.exe") -ArgumentList "-m", "bridge.supervise" -WorkingDirectory $root
 }

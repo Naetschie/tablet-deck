@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -76,6 +77,13 @@ public class HomeActivity extends Activity {
     int volume = -1;       // Lautstärke des PCs in Prozent (-1 = unbekannt)
     boolean muted;
     boolean soundHub;      // der Hub kennt /ton/ (meldet volume oder theme); bei einem älteren bleibt der Knopf weg
+    HeadCam cam;           // läuft nur nach einem Tipp auf den Kamera-Knopf (Headtracking, optional)
+    boolean camHub;        // Hub bietet Headtracking an (eingerichtet, Hauptgerät, USB); sonst kein Knopf
+    int camState = CAM_OFF;
+    static final int CAM_OFF = 0, CAM_WAIT = 1, CAM_ON = 2, CAM_NOFACE = 3;
+    static final int CAM_REQUEST = 7;
+    android.widget.ImageView camIcon;
+    View camButton;
     long soundGone;        // letzter Renderer-Absturz der Ton-Seite
     String mapsData;   // letzte Karten-Daten vom Hub (für eine später erzeugte MapPane)
     View statusDot;
@@ -737,6 +745,113 @@ public class HomeActivity extends Activity {
         soundButton.setBackground(open ? activeBg(true) : null);
     }
 
+    // ------------------------------------------------------------------ Kamera (Headtracking)
+
+    /** Tipp auf den Knopf - der einzige Weg, die Kamera einzuschalten. */
+    void toggleCamera() {
+        if (camState != CAM_OFF) {
+            tellCamera(false);
+            cameraOff(null);
+        } else if (!connected || link == null || link.isWlan()) {
+            toast("Kamera geht nur mit dem PC per USB");
+        } else if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAM_REQUEST);
+        } else {
+            cameraWanted();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code != CAM_REQUEST) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) cameraWanted();
+        else toast("Ohne Kamera-Berechtigung kein Headtracking");
+    }
+
+    void cameraWanted() {
+        camState = CAM_WAIT;
+        updateCamera();
+        tellCamera(true);
+        ui.removeCallbacks(camTimeout);
+        ui.postDelayed(camTimeout, 60_000);
+    }
+
+    final Runnable camTimeout = () -> {
+        if (camState != CAM_WAIT) return;
+        tellCamera(false);
+        cameraOff("Headtracking am PC antwortet nicht");
+    };
+
+    void tellCamera(boolean on) {
+        if (ctlView != null) ctlView.evaluateJavascript("window.deckCamera&&deckCamera(" + on + ")", null);
+    }
+
+    /** Vom Hub: anbieten (off/none), Ziel für die Bilder (go), Gesicht da/weg, ausschalten. Ohne Tipp startet nichts. */
+    void setCamera(String state, int port, String token, String msg) {
+        boolean offer = !"none".equals(state);
+        if (offer != camHub) {
+            camHub = offer;
+            if (railTiles != null) buildBar();
+        }
+        switch (state) {
+            case "go":
+                if (camState != CAM_WAIT || cam != null || paused || link == null || link.isWlan()
+                        || port < 1024 || port > 65535) return;
+                ui.removeCallbacks(camTimeout);
+                camState = CAM_ON;
+                HeadCam[] own = new HeadCam[1];
+                own[0] = cam = new HeadCam(getApplicationContext(), port, token, why -> ui.post(() -> {
+                    if (cam != own[0]) return;
+                    tellCamera(false);
+                    cameraOff(why);
+                }));
+                cam.start(getWindowManager().getDefaultDisplay().getRotation());
+                break;
+            case "face":
+                if (cam != null) camState = CAM_ON;
+                break;
+            case "noface":
+                if (cam != null) camState = CAM_NOFACE;
+                break;
+            default:   // off, none
+                cameraOff(msg == null || msg.isEmpty() ? null : msg);
+        }
+        updateCamera();
+    }
+
+    void cameraOff(String why) {
+        ui.removeCallbacks(camTimeout);
+        if (cam != null) cam.stop();
+        cam = null;
+        camState = CAM_OFF;
+        updateCamera();
+        if (why != null) toast(why);
+    }
+
+    void toast(String s) {
+        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    View buildCameraButton() {
+        FrameLayout b = smallButton("Kamera", v -> toggleCamera());
+        camIcon = (android.widget.ImageView) b.getChildAt(0);
+        camIcon.setImageResource(R.drawable.ic_camera);
+        camButton = b;
+        updateCamera();
+        return b;
+    }
+
+    /** grau = aus, Akzent = startet, grün = Gesicht erkannt, rot = kein Gesicht. */
+    void updateCamera() {
+        if (camButton == null) return;
+        int c = camState == CAM_ON ? OK : camState == CAM_NOFACE ? BAD : camState == CAM_WAIT ? ACCENT : DIM;
+        camIcon.setImageTintList(android.content.res.ColorStateList.valueOf(c));
+        camButton.setBackground(camState == CAM_OFF ? null : activeBg(true));
+        camButton.setContentDescription("Kamera" + (camState == CAM_OFF ? ", aus" : camState == CAM_WAIT ? ", startet"
+                : camState == CAM_NOFACE ? ", an, kein Gesicht" : ", an"));
+    }
+
     void removeWebView(String id) {
         WebView w = webViews.remove(id);
         if (w == null) return;
@@ -810,6 +925,8 @@ public class HomeActivity extends Activity {
             updateSound();
         }
         updateNoHub();
+        // Steuerkanal weg: Der Hub hat die Kamera beendet, ein neuer Start braucht wieder einen Tipp
+        if (!ok && camState != CAM_OFF) cameraOff("Kamera aus: Verbindung zum PC getrennt");
         if (ok) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (statusDot == null) return;
@@ -877,6 +994,8 @@ public class HomeActivity extends Activity {
         // Ton gehört neben das erste Symbol (Touchpad): beides bedient den PC
         soundButton = null;
         if (soundHub) tools.add(Math.min(1, tools.size()), buildSoundButton());
+        camButton = null;
+        if (camHub) tools.add(buildCameraButton());
         View status = buildStatus();
         int tileH = 68;
         if (bottomBar) {
@@ -1359,6 +1478,10 @@ public class HomeActivity extends Activity {
         android.webkit.CookieManager.getInstance().flush();
         if (maps != null) maps.watch(false);
         closeSound();
+        if (camState != CAM_OFF) {   // andere App vorn oder Bildschirm aus: nie unbemerkt weiterfilmen
+            tellCamera(false);
+            cameraOff("Kamera aus");
+        }
         // Andere App im Vordergrund - über die Kachel ODER von selbst (z. B. spacedesk beim Anstecken
         // per USB-Zubehör): Rücksprung-Griff einblenden und dem Hub melden, damit er gehaltene Tasten
         // freigibt. Die WebViews laufen bewusst weiter (WebSocket bleibt verbunden).
@@ -1479,6 +1602,7 @@ public class HomeActivity extends Activity {
     protected void onDestroy() {
         if (current == this) current = null;
         if (link != null) link.stop();
+        if (cam != null) cam.stop();
         ui.removeCallbacksAndMessages(null);
         if (screenOnReceiver != null) unregisterReceiver(screenOnReceiver);
         for (String id : new ArrayList<>(webViews.keySet())) removeWebView(id);

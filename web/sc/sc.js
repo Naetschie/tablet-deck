@@ -26,6 +26,8 @@
   // Gruppe: g = Titel, at = [Spalte, Breite, Zeile, Höhe] im 12x3-Raster, cols/rows = Raster innen, items.
   // Taste: n, a (Aktion), st(v) -> [Klasse, Zustandstext], big(v) = Wert, c/r = Spalten/Zeilen, hold = Notfall (halten).
   var MODE = { mode: true, c: 2 };
+  // Entriegelte Gimbals folgen dem Blick (Headtracking, Tobii, TrackIR) oder dem Zeiger; den Stand meldet das Spiel nicht
+  var AIM = { n: "Gimbal-Ziel", a: "v_weapon_gimbals_unlocked_cycle_source" };
   function GEARST(v) {
     var g = v["flight.gear"]; if (!g) return null;
     return [g === "deploying" || g === "retracting" ? "busy" : g === "deployed" ? "on" : "", GEAR[g]];
@@ -65,11 +67,12 @@
         { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
         { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
         { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] },
-      { g: "Modus & Zielen", at: [8, 5, 3, 1], cols: 3, rows: 2, items: [
+      { g: "Modus & Zielen", at: [8, 5, 3, 1], cols: 4, rows: 2, items: [
         MODE, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" },
         { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", st: function (v) {
           return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } },
-        { n: "Gimbal", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") } ] }
+        { n: "Gimbal", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") }, AIM,
+        { n: "Blick mittig", a: "headtrack_recenter_device" } ] }
     ],
     flug: [   // Energie an derselben Stelle wie bei Kampf
       { g: "Energieverteilung", at: [1, 7, 1, 2], kind: "energy" },
@@ -187,10 +190,10 @@
       { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
       { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
       { n: "Scan-Modus", a: "v_toggle_scan_mode" },
-      { n: "Gimbal", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") },
+      { n: "Gimbal", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") }, AIM,
       { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", st: function (v) {
         return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } },
-      { n: "Quantum-Modus", a: "v_toggle_quantum_mode", c: 2, st: function (v) {
+      { n: "Quantum", a: "v_toggle_quantum_mode", st: function (v) {
         return v["me.op"] == null ? null : v["me.op"] === "quantum_navigation" ? ["on", "an"] : ["", "aus"]; } } ] },
     { g: "Landung & Schiff", at: [1, 4, 5, 1], cols: 4, rows: 2, items: [
       { n: "Lande­erlaubnis", a: "v_atc_request" }, { n: "Flight Ready", a: "v_flightready" },

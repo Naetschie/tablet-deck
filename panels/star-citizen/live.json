@@ -522,6 +522,17 @@
      "sc": "v_weapon_gimbals_state_toggle"
     },
     {
+     "id": "v_weapon_gimbals_unlocked_cycle_source",
+     "label": "Gimbal-Ziel: Blick / Zeiger",
+     "sc": "v_weapon_gimbals_unlocked_cycle_source"
+    },
+    {
+     "id": "headtrack_recenter_device",
+     "label": "Headtracking zentrieren",
+     "sc": "headtrack_recenter_device",
+     "api": true
+    },
+    {
      "id": "v_weapon_pip_toggle_lead_lag",
      "label": "Vorhalt",
      "sc": "v_weapon_pip_toggle_lead_lag",

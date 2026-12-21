@@ -12,6 +12,9 @@
   // vom Launcher: Web-Kachel hat eine Seite geladen (Verlauf am PC)
   window.deckVisited = function (url, title) { send({ t: "visited", url: String(url), title: String(title || "") }); };
 
+  // vom Launcher: Kamera-Knopf in der Leiste (Headtracking)
+  window.deckCamera = function (on) { send({ t: "camera", on: !!on }); };
+
   function connect() {
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ctl");
     ws.onopen = function () { lastPong = Date.now(); Deck.setStatus(true); send({ t: "state", mode: Deck.getMode() }); };
@@ -31,6 +34,7 @@
       else if (m.t === "light" && typeof m.on === "boolean" && Deck.setLight) Deck.setLight(m.on);
       else if (m.t === "volume" && typeof m.v === "number" && Deck.setVolume) Deck.setVolume(m.v, !!m.mute);
       else if (m.t === "theme" && m.colors && Deck.setTheme) Deck.setTheme(JSON.stringify(m.colors));
+      else if (m.t === "camera" && typeof m.state === "string" && Deck.setCamera) Deck.setCamera(JSON.stringify(m));
       else if (m.t === "reload") Deck.reload();
       else if (m.t === "home") Deck.home();
     };

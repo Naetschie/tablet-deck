@@ -70,6 +70,19 @@ public class DeckJs {
         a.ui.post(() -> a.setVolume(v, mute));
     }
 
+    /** Headtracking (Kamera): Zustand und Ziel vom Hub. Einschalten kann nur ein Tipp am Tablet (HomeActivity). */
+    @JavascriptInterface
+    public void setCamera(String json) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json);
+            String token = o.optString("token");
+            if (!token.isEmpty() && !token.matches("[A-Za-z0-9_-]{16,64}")) return;
+            a.ui.post(() -> a.setCamera(o.optString("state"), o.optInt("port"), token, o.optString("msg")));
+        } catch (org.json.JSONException e) {
+            android.util.Log.w(HomeActivity.TAG, "Kamera-Nachricht ungültig: " + e);
+        }
+    }
+
     /** Farbschema des Geräts (bridge/themes.py): {"bg": "#0E1114", …}. */
     @JavascriptInterface
     public void setTheme(String json) {

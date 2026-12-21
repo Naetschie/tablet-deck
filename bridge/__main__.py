@@ -40,6 +40,7 @@ from .layout import button_for_press, needed_keys
 from .webhome import WebHome
 from .pcinput import PcInput
 from .stats import Stats
+from .headtrack import Headtrack
 from .holo import Holo
 from .starcitizen import Keeper, starbreaker_exe
 from .sctelemetry.client import SCTelemetry, find_roots
@@ -173,6 +174,8 @@ class Bridge:
         self.sc_keys.on_makers = self.sc_look
         self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
+        self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(m)), self.sc.hold)   # Tablet-Kamera (optional)
+        self.sc.watch = self.head.on_move
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
         self._audio_pending = {}   # Schlüssel -> wartender Befehl (siehe run_audio)
@@ -795,6 +798,7 @@ class Bridge:
             # Light-Modus für schwache Geräte (Standard aus)
             await ws.send(json.dumps(self.light_msg(dev)))
             await ws.send(json.dumps(self.theme_msg(dev)))
+            await ws.send(json.dumps({"t": "camera", "state": "off" if self.camera_allowed(ws, dev) else "none"}))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
             # WLAN-Adressen für den Launcher (nur über USB/loopback mitteilen - dort ist die Kopplung physisch)
@@ -823,6 +827,8 @@ class Bridge:
                     else:
                         log.warning("Light-Modus: Gerät unbekannt (nicht per USB gekoppelt) - nicht gespeichert")
                         await ws.send(json.dumps(self.light_msg(dev)))
+                elif msg.get("t") == "camera":
+                    await self.head.message(ws, msg, self.camera_allowed(ws, dev))
                 elif msg.get("t") == "visited":
                     # Web-Kachel hat eine Seite geladen -> Verlauf (am PC, auf der Startseite löschbar)
                     if self.web.add_history(msg.get("url"), msg.get("title")):
@@ -847,6 +853,11 @@ class Bridge:
         finally:
             self.ctl_clients.pop(ws, None)
             self.ctl_device.pop(ws, None)
+            await self.head.launcher_gone(ws)
+
+    def camera_allowed(self, ws, dev):
+        """Kamera-Knopf: nur wenn eingerichtet, nur am Hauptgerät und nur per USB (Bilder gehen nie ins Netz)."""
+        return bool(self.head.available and dev and dev == self.devices.main() and is_loopback(ws.remote_address))
 
     # ---------------- Aktionen über die Schnittstelle des Spiels ----------------
     def api_action(self, btn, panel):
@@ -1262,6 +1273,9 @@ class Bridge:
                         # Snapshot: Loslassen nutzt die Belegung vom Drücken, auch nach Profil-Reload
                         snap = button_for_press(prof["buttons"][bid], msg)
                         if snap is None:
+                            continue
+                        # „Zentrieren“: läuft unsere Kamera, wird dort genullt; sonst (TrackIR, Tobii) im Spiel
+                        if snap.get("sc") == "headtrack_recenter_device" and self.head.center():
                             continue
                         held[hk] = [dict(snap, _panel=pk), 1]
                         self.fire(held[hk][0], True, owner=ws)
@@ -1754,7 +1768,7 @@ async def adb_watch(cfg, port, bridge):
                 if rc != 0:
                     continue  # adb hakt gerade - nächste Runde erneut prüfen
                 have = [ln.split()[1:] for ln in lst.splitlines()]   # Zeilen wie "UsbFfs tcp:8765 tcp:8765"
-                if any([f"tcp:{p}", f"tcp:{p}"] not in have for p in ports + tile_ports(bridge)):
+                if any([f"tcp:{p}", f"tcp:{p}"] not in have for p in ports + bridge.head.ports() + tile_ports(bridge)):
                     log.warning("Tablet %s: Weiterleitung verloren, richte neu ein", serial)
                     ready.discard(serial)
             for serial in now - ready:
@@ -1770,7 +1784,7 @@ async def adb_watch(cfg, port, bridge):
                         await run(adb, "-s", serial, "shell", "svc", "usb", "setFunctions", "mtp")
                         continue   # nach der Neuanmeldung (nächste Runde) weiter
                 rc, o = 0, ""
-                for p in ports + tile_ports(bridge):   # Hub, Web-Proxy, Dienste der Kacheln
+                for p in ports + bridge.head.ports() + tile_ports(bridge):   # Hub, Web-Proxy, Dienste der Kacheln
                     rc, o = await run(adb, "-s", serial, "reverse", f"tcp:{p}", f"tcp:{p}")
                     if rc != 0:
                         break
@@ -2017,6 +2031,7 @@ async def main():
         bridge.flush_late_releases()
         if tray:
             tray.close()
+        bridge.head.close()
         bridge.out.close()
 
 

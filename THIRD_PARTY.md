@@ -27,6 +27,10 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | numpy (nur Hologramme) | pip | BSD-3-Clause |
 | fast-simplification (nur Hologramme) | pip | MIT |
 | StarBreaker (nur mit `-StarCitizen`) | GitHub-Release von diogotr7 (`bridge/starcitizen.py`) | MIT |
+| MediaPipe (nur mit `-HeadTracking`) | pip | Apache-2.0 |
+| opencv-contrib-python (nur mit `-HeadTracking`) | pip | Apache-2.0 (enthält FFmpeg: LGPL-2.1) |
+| Gesichtsmodell `face_landmarker.task` (nur mit `-HeadTracking`) | Google (`bridge/headtrack/setup.py`, SHA-256 geprüft) | Apache-2.0 |
+| opentrack (nur mit `-HeadTracking`) | winget (`opentrack.opentrack`) | ISC |
 | HardwareMonitor (bringt LibreHardwareMonitorLib mit) | pip | BSD-3-Clause; LibreHardwareMonitor: MPL-2.0 |
 | PresentMon | GitHub-Release von Intel (`scripts/install-sensors.ps1`) | MIT |
 | Android platform-tools (adb) | Google (`install.ps1`) | Android SDK-Lizenz |

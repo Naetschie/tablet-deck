@@ -1,0 +1,4 @@
+# Nur fürs Headtracking über die Tablet-Kamera (docs/headtracking.md), eigene Umgebung in tools/headtrack/venv
+mediapipe==1.5.0
+opencv-contrib-python==5.1.0.95
+numpy==2.5.5

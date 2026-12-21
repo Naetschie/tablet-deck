@@ -335,6 +335,8 @@ class SCTelemetry:
         self.state, self.events, self.ver = {}, [], 0
         self.contract, self.contract_rev = {}, None
         self.status, self.last_frame = "off", 0.0
+        self.watch = None               # Funktion(me.move) je Frame (Headtracking) ...
+        self.held = False               # ... das den Strom auch ohne offenes Panel braucht
         self._wake = asyncio.Event()
         self._logged = None
         self._good = None               # zuletzt angenommene Passphrase (nur im Speicher)
@@ -358,7 +360,11 @@ class SCTelemetry:
         self._wake.set()
 
     def wanted(self):
-        return self.game == GAME_ID and bool(self.subs)
+        return self.game == GAME_ID and (bool(self.subs) or self.held)
+
+    def hold(self, on):
+        self.held = on
+        self._wake.set()
 
     # ---- Zustand ----
     def _set_status(self, status, why=None):
@@ -383,6 +389,8 @@ class SCTelemetry:
         if self.holo:
             state.update(self.holo.look(state.get("ship.class")))
         self.last_frame = self.clock()
+        if self.watch:
+            self.watch(state.get("me.move"))
         if self.status != "live":
             self._set_status("live")
         if state != self.state or events:
