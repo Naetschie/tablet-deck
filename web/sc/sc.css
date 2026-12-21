@@ -39,7 +39,7 @@ button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 /* Aufbau: eckig und technisch. Feste Reiter, feste Statusspalte links, Tasten rechts.
    Ecken: abgeschrägt über clip-path; der Rahmen ist die äußere Fläche, die innere liegt 1px darüber. */
 :root { --cut: 12px; --gap: 10px; }
-body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 40px 48px minmax(0, 1fr); gap: var(--gap);
+body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px 40px 48px minmax(0, 1fr); gap: var(--gap);
   height: var(--fit-h, 100vh); width: var(--fit-w, auto); padding: 0 12px 12px; overflow: hidden; }
 
 .cham { clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); }
@@ -158,7 +158,6 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 40px 
 .strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--s1); }
 .ro { display: grid; align-content: center; gap: 6px; padding: 0 18px; border-left: 1px solid var(--line); min-width: 0; }
 .ro:first-child { border-left: 0; }
-.ro.w2 { grid-column: span 2; }
 .ro b { font: 600 var(--fs-2xl)/1 var(--fh); font-variant-numeric: tabular-nums; letter-spacing: -.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ro b small { font-size: var(--fs-md); color: var(--dim); margin-left: 4px; }

@@ -15,18 +15,20 @@ Das ältere Panel **Handy (hochkant)** (`panels/star-citizen/handy.json`, ohne T
 „Schilde“ mit großem Schildfeld, Energieverteilung und Abwehr, Seite „Komfort“ mit Systemen, Schiff und Pilot.
 
 **Cockpit Live** (`panels/star-citizen/live.json`, Ansicht `web/sc/`) zeigt den Zustand aus dem Spiel
-(Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Flug, Start & Landung, Zu Fuß (Industrie folgt).
+(Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Flug, Start & Landung, Industrie, Zu Fuß.
 - **Start & Landung:** gelandet, Fahrwerk nicht eingefahren oder (in NAV, ohne Kampf-Meldung) weniger als 300 m über
   Grund; zurück zu Flug erst über 600 m. **Kampf:** nicht gelandet, Fahrwerk eingefahren und SCM oder `me.op` =
   `combat`/`missile` (in SCM meldet das Spiel `combat` auch am Boden).
 - **Flug** zeigt beim Quantumsprung (Quantum-Modus, Ausrichten, Sprung) die Sprungschritte statt der Fluginstrumente.
 
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
-Modi ohne eigene Seite (Scannen, Mining, Salvage, Betanken) lassen die Seite stehen - Scannen im Kampf bleibt
+**Industrie:** `me.op` = `mining` oder `salvage` (geht vor allen anderen Regeln, am Spiel noch nicht geprüft); der Reiter
+ohne aktiven Modus zeigt die Auswahl. Werte zu Gestein oder Wrack liefert die Telemetrie nicht.
+Modi ohne eigene Seite (Scannen, Betanken) lassen die Seite stehen - Scannen im Kampf bleibt
 auf Kampf.
 Oben steht der verfolgte Auftrag, darunter die Warnleiste: Zustand in Worten, zehn Warnlampen und „Fehler n“ für den
 Fehlerspeicher (Warnungen mit Uhrzeit). Kurze Meldungen wie „Quantum bereit“ erscheinen in derselben Leiste, eine
-kritische Warnung geht vor. Zu Fuß stehen dort Sauerstoff, Strahlung, Atemluft und CrimeStat statt der Schiffslampen.
+kritische Warnung geht vor. Ohne Verbindung oder frische Daten steht das dort, und die alten Werte sind gedämpft. Zu Fuß stehen dort Sauerstoff, Strahlung, Atemluft und CrimeStat statt der Schiffslampen.
 Die Spalte links bleibt auf allen Seiten gleich (`web/sc/column.js`): im Schiff Name, Schildring je Seite, Rumpf,
 Schild, Köder, Störsender und die eigenen Werte, zu Fuß die eigene Figur, das letzte Schiff und „Schiff rufen“.
 Darüber hinaus hat jede Seite eine Instrumentenleiste (`web/sc/strip.js`), z. B. Tempo mit Boost-Vorrat, Höhe, Kursband,
@@ -214,6 +216,10 @@ Täuschkörper abfeuern - die bleiben Tastenkürzel.
   ignoriert, obwohl das Spiel `ok` antwortet - `ok` heißt nur „angenommen“, die Wirkung zeigt die Telemetrie.
 - `v_ifcs_toggle_esp`: `ok`, aber ESP blieb an (in der Belegung `smart_toggle`); Ursache ungeklärt.
 - Zwei verschiedene Aktionen im Abstand von 0,3 s: beide `ok` (keine Ratenbegrenzung bemerkt).
+- **Aktionen ohne Taste:** Trägt eine Taste in `panels/star-citizen/live.json` das Feld `"api": true` und hat der
+  Spieler keine Taste belegt, löst der Hub sie über `TriggerGameAction` aus (`api_action`, `_trigger` in
+  `bridge/__main__.py`). Eine vorhandene Belegung geht vor. Nur aus mitgelieferten Star-Citizen-Panels; eigene und
+  fremde Panels können das nicht. Lehnt das Spiel ab (`map_inactive`, `filtered` …), zeigt die Seite den Grund.
 - In der Liste stehen auch (5.0.205, noch nicht ausgelöst): `v_set_mining_mode`, `v_set_salvage_mode`, `v_set_scan_mode`,
   `v_toggle_mining_laser_type`, `v_inc/dec_scan_focus_level`, `v_salvage_toggle_beam_spacing_axis`,
   `v_salvage_cycle_modifiers_focused`, `v_salvage_focus_disintegrate`. Nicht in der Liste, also nur als Tastenkürzel:

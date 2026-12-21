@@ -6,17 +6,17 @@
   var U = SCUI, F = U.fmt, el = U.el;
   var $ = function (id) { return document.getElementById(id); };
 
-  // Feste Reiter. id = Kontext aus live.js; "quantum" ist die Ansicht des Reiters Flug beim Quantumsprung.
-  // Industrie ist vorgemerkt.
+  // Feste Reiter. id = Kontext aus live.js; "quantum" ist die Ansicht des Reiters Flug beim Quantumsprung,
+  // "mining" und "salvage" sind die des Reiters Industrie.
   var TABS = [
     { id: "kampf", label: "Kampf" },
     { id: "flug", label: "Flug" },
     { id: "landung", label: "Start & Landung" },
-    { id: "industrie", label: "Industrie", later: true },
+    { id: "industrie", label: "Industrie" },
     { id: "fuss", label: "Zu Fuß" }
   ];
   var TABNAME = {}; TABS.forEach(function (t) { TABNAME[t.id] = t.label; });
-  function tabOf(ctx) { return ctx === "quantum" ? "flug" : ctx; }
+  function tabOf(ctx) { return ctx === "quantum" ? "flug" : ctx === "mining" || ctx === "salvage" ? "industrie" : ctx; }
 
   var GEAR = { retracted: "eingefahren", deployed: "ausgefahren", deploying: "fährt aus", retracting: "fährt ein" };
   function onOff(k, on, off) {
@@ -38,6 +38,17 @@
   function sos(at) { return { g: "Notfall", at: at, cols: 2, rows: 2, items: [
     { n: "Notausstieg", a: "v_emergency_exit", hold: true }, { n: "Schleuder­sitz", a: "v_eject", hold: true },
     { n: "Selbstzerstörung", a: "v_self_destruct", hold: true, c: 2 } ] }; }
+  // Industrie: die v_set-Aktionen schalten nur ein, zurück geht es mit v_set_flight_mode. Energie, Scannen und Laderaum liegen in allen drei Ansichten an derselben Stelle
+  function opMode(op, name, act) { return { n: name, a: act, c: 2, st: function (v) {
+    return v["me.op"] == null ? null : v["me.op"] === op ? ["on", "an"] : ["", "aus"]; } }; }
+  var MINING = opMode("mining", "Mining-Modus", "v_set_mining_mode"), SALVAGE = opMode("salvage", "Salvage-Modus", "v_set_salvage_mode");
+  var ENERGY = { g: "Energieverteilung", at: [1, 7, 1, 2], kind: "energy" };
+  var SCAN = { g: "Scannen", at: [1, 7, 3, 1], cols: 3, rows: 2, items: [
+    { n: "Ping", a: "v_invoke_ping" }, { n: "Fokus eng", a: "v_inc_scan_focus_level" }, { n: "Kontakt zurück", a: "v_ui_prev_contact" },
+    { n: "Scan-Modus", a: "v_toggle_scan_mode", st: function (v) { return v["me.op"] == null ? null : v["me.op"] === "scanning" ? ["on", "an"] : ["", "aus"]; } },
+    { n: "Fokus weit", a: "v_dec_scan_focus_level" }, { n: "Kontakt vor", a: "v_ui_next_contact" } ] };
+  var CARGO = [{ n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
+    { n: "Verriegelung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", "verriegelt", "offen") }];
   function at(g, pos) { var o = {}, k; for (k in g) o[k] = g[k]; o.at = pos; return o; }
 
   var PAGES = {
@@ -105,6 +116,37 @@
       { g: "Planung", at: [8, 5, 3, 1], cols: 1, rows: 2, items: [
         { n: "Sternkarte · Route", a: "v_starmap" }, { n: "mobiGlas", a: "mobiglas" } ] }
     ],
+    industrie: [
+      ENERGY,
+      { g: "Modus wählen", at: [8, 5, 1, 2], cols: 2, rows: 3, items: [ MINING, SALVAGE,
+        { n: "Betanken", a: "v_toggle_refuel_mode" }, { n: "Andock­klammern", a: "v_toggle_all_portlocks" } ] },
+      SCAN,
+      { g: "Laderaum", at: [8, 5, 3, 1], cols: 2, rows: 1, items: CARGO }
+    ],
+    mining: [
+      ENERGY,
+      { g: "Mining", at: [8, 5, 1, 2], cols: 6, rows: 4, items: [ { n: "Zurück zum Flug", a: "v_set_flight_mode", c: 6 },
+        { n: "Fraktur / Extraktion", a: "v_toggle_mining_laser_type", c: 6 },
+        { n: "Modul 1", a: "v_mining_use_consumable1", c: 2 }, { n: "Modul 2", a: "v_mining_use_consumable2", c: 2 },
+        { n: "Modul 3", a: "v_mining_use_consumable3", c: 2 }, { n: "Dauer-Modul", a: "v_mining_use_permanent_modifier", c: 6 } ] },
+      SCAN,
+      { g: "Laderaum", at: [8, 5, 3, 1], cols: 2, rows: 2, items: [
+        { n: "Ladung abwerfen", a: "v_jettison_volatile_cargo", hold: true, c: 2 }].concat(CARGO) }
+    ],
+    salvage: [
+      ENERGY,
+      { g: "Salvage", at: [8, 5, 1, 2], cols: 2, rows: 4, items: [ { n: "Zurück zum Flug", a: "v_set_flight_mode", c: 2 },
+        { n: "Gimbal", a: "v_salvage_toggle_gimbal_mode" }, { n: "Gimbal zurück", a: "v_salvage_reset_gimbal" },
+        { n: "Abstand-Achse", a: "v_salvage_toggle_beam_spacing_axis" }, { n: "Modifikator", a: "v_salvage_cycle_modifiers_focused" },
+        { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" } ] },
+      { g: "Köpfe an/aus", at: [1, 7, 3, 1], cols: 2, rows: 2, items: [
+        { n: "Links", a: "v_salvage_toggle_fire_left" }, { n: "Rechts", a: "v_salvage_toggle_fire_right" },
+        { n: "Fraktur", a: "v_salvage_toggle_fire_fracture" }, { n: "Zerlegen", a: "v_salvage_toggle_fire_disintegrate" } ] },
+      { g: "Fokus", at: [8, 5, 3, 1], cols: 6, rows: 2, items: [
+        { n: "Links", a: "v_salvage_focus_left", c: 2 }, { n: "Rechts", a: "v_salvage_focus_right", c: 2 },
+        { n: "Fraktur", a: "v_salvage_focus_fracture", c: 2 }, { n: "Alle", a: "v_salvage_focus_all_heads", c: 3 },
+        { n: "Zerlegen", a: "v_salvage_focus_disintegrate", c: 3 } ] }
+    ],
     fuss: [
       { g: "Körper & Umgebung", at: [1, 7, 1, 2], kind: "body" },
       { g: "Helm & Visier", at: [8, 5, 1, 1], cols: 2, rows: 2, items: [
@@ -171,7 +213,7 @@
   }
   // Tasten: Aktion -> Tasten-id im Panel live.json; unbelegte meldet der Hub in "unmapped"
   var GAME = "star-citizen", PANEL = "std--live", PKEY = GAME + "/" + PANEL;
-  var ACT = {}, HELD = {}, UNMAPPED = {}, layoutOk = false, loading = false, again = 0;
+  var ACT = {}, LABEL = {}, HELD = {}, UNMAPPED = {}, layoutOk = false, loading = false, again = 0;
   function loadLayout() {   // eine einzige Abruf-Kette, auch bei mehreren Neuverbindungen
     clearTimeout(again);
     if (loading) return;
@@ -184,7 +226,7 @@
       l.pages.forEach(function (p) {
         p.buttons.forEach(function (b) {
           if (!b.sc) return;
-          ACT[b.sc] = b.id;
+          ACT[b.sc] = b.id; LABEL[b.id] = b.label;
           if (b.hold && !b.press_ms) HELD[b.id] = 1;   // Spiel wertet Halten: kurz gedrückt lassen
         });
       });
@@ -193,6 +235,12 @@
       loading = false;
     }).catch(function () { loading = false; again = setTimeout(loadLayout, 3000); });
   }
+  // Antwort des Spiels auf Aktionen ohne Taste: nur Ablehnungen zeigen
+  var WHY = { map_inactive: "hier nicht möglich", unknown_action: "kennt das Spiel nicht", filtered: "gerade gesperrt", rate_limited: "zu schnell", unavailable: "Spiel nicht erreichbar",
+    nopass: "Telemetrie im Spiel aus", unauthenticated: "Telemetrie abgelehnt", deadline_exceeded: "keine Antwort vom Spiel" };
+  SCLive.onAct(function (id, status) {
+    if (status !== "ok") for (var a in ACT) if (ACT[a] === id) { U.sent(LABEL[id] || a, WHY[status] || "vom Spiel abgelehnt (" + status + ")"); return; }
+  });
   SCLive.panel(GAME, PANEL);
   SCLive.onOpen(loadLayout);   // bei jeder (Wieder-)Verbindung: Belegung und unbelegte Tasten frisch
   function fire(label, action) {
@@ -644,13 +692,14 @@
     B.log.addEventListener("click", function () { logOpen = !logOpen; renderLog(); });
     [B.nom, B.lamps, B.chips, B.log].forEach(function (x) { w.appendChild(x); });
     // Tipp daneben schließt nur das Fenster: Drücken und Klick kommen bei keiner Taste an
-    var eat = false;
+    // (verfällt nach 600 ms, falls auf das Drücken kein Klick folgt)
+    var eat = 0;
     document.addEventListener("pointerdown", function (e) {
-      eat = logOpen && !$("log").contains(e.target) && e.target !== B.log;
-      if (eat) { e.stopPropagation(); logOpen = false; renderLog(); }
+      if (!logOpen || $("log").contains(e.target) || e.target === B.log) return;
+      eat = performance.now() + 600; e.stopPropagation(); logOpen = false; renderLog();
     }, true);
     document.addEventListener("click", function (e) {
-      if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); }
+      if (performance.now() < eat) { eat = 0; e.stopPropagation(); e.preventDefault(); }
     }, true);
   }
   function setBand(cls, text) {
@@ -796,8 +845,7 @@
     else TABS.forEach(function (t) {
       var b = el("button", "tab" + (t.id === tabOf(page) ? " on" : ""), t.label);
       b.type = "button";
-      if (t.later) { b.disabled = true; b.appendChild(el("small", null, "kommt")); }
-      else if (t.id === tabOf(info.auto)) b.appendChild(el("small", null, "erkannt"));
+      if (t.id === tabOf(info.auto)) b.appendChild(el("small", null, "erkannt"));
       // Reiter Flug im Quantumsprung: die Quantum-Ansicht, nicht die Fluginstrumente
       b.addEventListener("click", function () { SCLive.pin(t.id === tabOf(info.auto) ? info.auto : t.id); });
       nav.appendChild(b);
@@ -831,6 +879,7 @@
     document.body.classList.toggle("handy", handy);
     var W = handy ? 360 : 1152, H = handy ? 640 : 800;
     var z = Math.min(1, innerWidth / W, innerHeight / H), r = document.documentElement;
+    if (handy) logOpen = false;   // das Fenster gibt es nur am Tablet
     if (was !== handy && lastState) { keysSig = ""; pending = lastState; schedule(); }   // gedreht: neu aufbauen
     r.style.zoom = z < 1 ? z : "";
     r.style.setProperty("--fit-w", z < 1 ? innerWidth / z + "px" : "auto");

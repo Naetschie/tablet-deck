@@ -13,6 +13,10 @@
   „Schiff rufen“. Fußleiste und große Einblendung entfallen am Tablet. ESP steht nur noch auf der Handy-Seite.
 - **Cockpit Live, Instrumente:** Tempo mit Boost-Bogen, Höhe, Kursband, Steigrate und G-Last je Seite. Schildverteilung
   als Quadrat mit vier Dreiecken, daneben „Gleich verteilen“ und Schilde an/aus.
+- **Cockpit Live, Seite Industrie:** Auswahl, Mining (Fraktur/Extraktion, Module, Scan-Fokus, Ladung abwerfen mit
+  Halten) und Salvage (Köpfe, Fokus, Gimbal). Mining und Salvage erscheinen von selbst.
+- Aktionen ohne Taste im Spiel (Türen, NAV/SCM, G-Schutz, Mining-Modus …) funktionieren in Cockpit Live jetzt ohne
+  eigene Belegung: Der Hub löst sie über die Schnittstelle des Spiels aus, nur auf Tipp.
 - Cockpit Live am Handy: auf schmalen Displays (360 px) ist rechts nichts mehr abgeschnitten.
 
 ### Farbschemas

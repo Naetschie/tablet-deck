@@ -81,8 +81,9 @@ dieser PC); sie muss im Spiel eingeschaltet sein (Einrichtung in `docs/star-citi
   Körperwerte. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Die Werte liegen nur im
   Arbeitsspeicher des Hubs; nichts wird gespeichert, nichts verlässt PC und Tablet. Das Log enthält nur
   Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
-- **Aktionen:** Das Panel schickt nur Tastendrücke an den PC, und nur, wenn du tippst - nie automatisch aus der
-  Telemetrie. Befehle über die Schnittstelle des Spiels sendet Tablet Deck derzeit nicht.
+- **Aktionen:** Das Panel löst nur etwas aus, wenn du tippst - nie automatisch aus der Telemetrie. Normalerweise ist
+  das ein Tastendruck nach deiner Belegung. Hat eine Aktion keine Taste (z. B. Mining-Modus, Türen), löst der Hub sie
+  über dieselbe Schnittstelle des Spiels aus; das geht nur aus dem mitgelieferten Panel Cockpit Live.
 - **Grenzen:** Energiestufen, Munition, eigene Raketen, Ladung und Koordinaten meldet das Spiel nicht.
 - Die Anbindung nutzt Dateien aus dem Star Citizen SDK von RSI; für sie gelten die Star Citizen Developer Terms
   (nur kostenlos, nicht kommerziell, nur für Star Citizen), siehe `LICENSE-EXCEPTION.md`.

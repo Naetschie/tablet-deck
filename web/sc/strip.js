@@ -25,6 +25,7 @@
   var HDG = { l: "Kurs", kind: "tape", val: function (v) {
     var h = v["flight.heading"]; return h == null ? ["–"] : [("00" + Math.round(h) % 360).slice(-3), "°"]; } };
   function fuel(l, k) { return { l: l, bar: k, val: function (v) { return pct(v[k], .3, .15); } }; }
+  function MODUS(name, note) { return { l: "Modus", t: true, w: 2, val: function () { return [name]; }, sub: function () { return note; } }; }
   function flying(v) { return v["qt.state"] === "traveling"; }
 
   var PAGES = {
@@ -35,13 +36,16 @@
       }, sub: function (v) { return v["wpn.gimbals_locked"] == null ? "" : v["wpn.gimbals_locked"] ? "Gimbal fest" : "Gimbal frei"; } },
       fuel("Wasserstoff", "flight.h2")],
     flug: [SPEED, ALT, HDG, VS, G],
+    industrie: [SPEED, ALT, fuel("Wasserstoff", "flight.h2"), MODUS("keiner", "Mining oder Salvage wählen")],
+    mining: [SPEED, ALT, fuel("Wasserstoff", "flight.h2"), MODUS("Mining", "Gestein zeigt nur das Spiel")],
+    salvage: [SPEED, ALT, fuel("Wasserstoff", "flight.h2"), MODUS("Salvage", "Wrack zeigt nur das Spiel")],
     landung: [
       { l: "Fahrwerk", t: true, val: function (v) { var g = v["flight.gear"]; return [GEAR[g] || "–", "", moving(g) ? "warn" : ""]; },
         sub: function (v) { return v["flight.landed"] ? "gelandet" : ""; } },
       { l: "Über Grund", val: function (v) {
         var r = v["flight.ralt"], x = m(r); x[2] = r != null && r < 50 && v["flight.gear"] !== "deployed" ? "warn" : ""; return x; },
         sub: function (v) { return v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? "Fahrwerk ist oben" : ""; } },
-      VS, { l: "Tempo", val: function (v) { return [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
+      VS, { l: "Tempo", val: function (v) { return v["flight.speed"] == null ? ["–"] : [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
     quantum: [
       { l: "Ziel", t: true, w: 2, val: function (v) { return [v["qt.dest"] || "kein Ziel"]; } },
       { l: function (v) { return flying(v) ? "Ankunft in" : "Status"; }, val: function (v) {
@@ -90,7 +94,7 @@
     var left = el("div"); left.appendChild(x.el); left.appendChild(sub);
     row.appendChild(left); row.appendChild(g); t.appendChild(row);
     return function (v) {
-      var s = v["flight.speed"], c = s > 1e5, b = v["flight.boost"];
+      var s = v["flight.speed"], c = s > 3e6, b = v["flight.boost"];
       x.up([s == null ? "–" : c ? F.num(s / 299792458, 2) : F.num(s), c ? "c" : "m/s"], " huge");
       var dash = (ARC * (b || 0)).toFixed(1) + " " + LEN;
       if (arc.getAttribute("stroke-dasharray") !== dash) arc.setAttribute("stroke-dasharray", dash);

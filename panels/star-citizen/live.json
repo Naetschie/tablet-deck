@@ -2,13 +2,13 @@
  "title": "Cockpit Live",
  "view": "sc-live",
  "holdMs": 1000,
- "_hinweis": "Aktionen der Live-Ansicht web/sc/. Die Ansicht ordnet die Tasten selbst an; der Hub setzt die Belegung ein.",
+ "_hinweis": "Aktionen der Live-Ansicht web/sc/. Die Ansicht ordnet die Tasten selbst an; der Hub setzt die Belegung ein. \"api\": ohne Taste im Spiel über dessen Schnittstelle auslösen (nur Aktionen, die das Spiel dort annimmt).",
  "pages": [
   {
    "id": "aktionen",
    "title": "Aktionen",
    "cols": 12,
-   "rows": 8,
+   "rows": 9,
    "buttons": [
     {
      "id": "downedRevivalRequest",
@@ -18,17 +18,20 @@
     {
      "id": "emote_agree",
      "label": "Ja",
-     "sc": "emote_agree"
+     "sc": "emote_agree",
+     "api": true
     },
     {
      "id": "emote_cheer",
      "label": "Jubeln",
-     "sc": "emote_cheer"
+     "sc": "emote_cheer",
+     "api": true
     },
     {
      "id": "emote_come",
      "label": "Komm her",
-     "sc": "emote_come"
+     "sc": "emote_come",
+     "api": true
     },
     {
      "id": "emote_cs_stop",
@@ -38,22 +41,26 @@
     {
      "id": "emote_disagree",
      "label": "Nein",
-     "sc": "emote_disagree"
+     "sc": "emote_disagree",
+     "api": true
     },
     {
      "id": "emote_greet",
      "label": "Gruß",
-     "sc": "emote_greet"
+     "sc": "emote_greet",
+     "api": true
     },
     {
      "id": "emote_point",
      "label": "Zeigen",
-     "sc": "emote_point"
+     "sc": "emote_point",
+     "api": true
     },
     {
      "id": "emote_salute",
      "label": "Salut",
-     "sc": "emote_salute"
+     "sc": "emote_salute",
+     "api": true
     },
     {
      "id": "force_respawn",
@@ -106,6 +113,12 @@
      "id": "v_autoland",
      "label": "Autolandung",
      "sc": "v_autoland"
+    },
+    {
+     "id": "v_dec_scan_focus_level",
+     "label": "Fokus weit",
+     "sc": "v_dec_scan_focus_level",
+     "api": true
     },
     {
      "id": "v_dock_toggle_view",
@@ -199,12 +212,14 @@
     {
      "id": "v_ifcs_toggle_esp",
      "label": "ESP",
-     "sc": "v_ifcs_toggle_esp"
+     "sc": "v_ifcs_toggle_esp",
+     "api": true
     },
     {
      "id": "v_ifcs_toggle_gforce_safety",
      "label": "G-Schutz",
-     "sc": "v_ifcs_toggle_gforce_safety"
+     "sc": "v_ifcs_toggle_gforce_safety",
+     "api": true
     },
     {
      "id": "v_ifcs_vector_decoupling_toggle",
@@ -212,9 +227,22 @@
      "sc": "v_ifcs_vector_decoupling_toggle"
     },
     {
+     "id": "v_inc_scan_focus_level",
+     "label": "Fokus eng",
+     "sc": "v_inc_scan_focus_level",
+     "api": true
+    },
+    {
      "id": "v_invoke_ping",
      "label": "Ping",
      "sc": "v_invoke_ping"
+    },
+    {
+     "id": "v_jettison_volatile_cargo",
+     "label": "Ladung abwerfen",
+     "sc": "v_jettison_volatile_cargo",
+     "mode": "hold-confirm",
+     "style": "danger"
     },
     {
      "id": "v_light_amplification_toggle",
@@ -229,12 +257,34 @@
     {
      "id": "v_master_mode_set_nav",
      "label": "Master NAV",
-     "sc": "v_master_mode_set_nav"
+     "sc": "v_master_mode_set_nav",
+     "api": true
     },
     {
      "id": "v_master_mode_set_scm",
      "label": "Master SCM",
-     "sc": "v_master_mode_set_scm"
+     "sc": "v_master_mode_set_scm",
+     "api": true
+    },
+    {
+     "id": "v_mining_use_consumable1",
+     "label": "Modul 1",
+     "sc": "v_mining_use_consumable1"
+    },
+    {
+     "id": "v_mining_use_consumable2",
+     "label": "Modul 2",
+     "sc": "v_mining_use_consumable2"
+    },
+    {
+     "id": "v_mining_use_consumable3",
+     "label": "Modul 3",
+     "sc": "v_mining_use_consumable3"
+    },
+    {
+     "id": "v_mining_use_permanent_modifier",
+     "label": "Dauer-Modul",
+     "sc": "v_mining_use_permanent_modifier"
     },
     {
      "id": "v_power_toggle",
@@ -257,11 +307,97 @@
      "sc": "v_power_toggle_weapons"
     },
     {
+     "id": "v_salvage_cycle_modifiers_focused",
+     "label": "Modifikator",
+     "sc": "v_salvage_cycle_modifiers_focused",
+     "api": true
+    },
+    {
+     "id": "v_salvage_focus_all_heads",
+     "label": "Fokus alle",
+     "sc": "v_salvage_focus_all_heads"
+    },
+    {
+     "id": "v_salvage_focus_disintegrate",
+     "label": "Fokus Zerlegen",
+     "sc": "v_salvage_focus_disintegrate",
+     "api": true
+    },
+    {
+     "id": "v_salvage_focus_fracture",
+     "label": "Fokus Fraktur",
+     "sc": "v_salvage_focus_fracture"
+    },
+    {
+     "id": "v_salvage_focus_left",
+     "label": "Fokus links",
+     "sc": "v_salvage_focus_left"
+    },
+    {
+     "id": "v_salvage_focus_right",
+     "label": "Fokus rechts",
+     "sc": "v_salvage_focus_right"
+    },
+    {
+     "id": "v_salvage_reset_gimbal",
+     "label": "Gimbal zurück",
+     "sc": "v_salvage_reset_gimbal"
+    },
+    {
+     "id": "v_salvage_toggle_beam_spacing_axis",
+     "label": "Abstand-Achse",
+     "sc": "v_salvage_toggle_beam_spacing_axis",
+     "api": true
+    },
+    {
+     "id": "v_salvage_toggle_fire_disintegrate",
+     "label": "Zerlegen",
+     "sc": "v_salvage_toggle_fire_disintegrate"
+    },
+    {
+     "id": "v_salvage_toggle_fire_fracture",
+     "label": "Fraktur",
+     "sc": "v_salvage_toggle_fire_fracture"
+    },
+    {
+     "id": "v_salvage_toggle_fire_left",
+     "label": "Kopf links",
+     "sc": "v_salvage_toggle_fire_left"
+    },
+    {
+     "id": "v_salvage_toggle_fire_right",
+     "label": "Kopf rechts",
+     "sc": "v_salvage_toggle_fire_right"
+    },
+    {
+     "id": "v_salvage_toggle_gimbal_mode",
+     "label": "Gimbal",
+     "sc": "v_salvage_toggle_gimbal_mode"
+    },
+    {
      "id": "v_self_destruct",
      "label": "Selbstzerstörung",
      "sc": "v_self_destruct",
      "mode": "hold-confirm",
      "style": "danger"
+    },
+    {
+     "id": "v_set_flight_mode",
+     "label": "Zurück zum Flug",
+     "sc": "v_set_flight_mode",
+     "api": true
+    },
+    {
+     "id": "v_set_mining_mode",
+     "label": "Mining-Modus",
+     "sc": "v_set_mining_mode",
+     "api": true
+    },
+    {
+     "id": "v_set_salvage_mode",
+     "label": "Salvage-Modus",
+     "sc": "v_set_salvage_mode",
+     "api": true
     },
     {
      "id": "v_shield_raise_level_back",
@@ -296,12 +432,14 @@
     {
      "id": "v_toggle_all_doorlocks",
      "label": "Verriegelung",
-     "sc": "v_toggle_all_doorlocks"
+     "sc": "v_toggle_all_doorlocks",
+     "api": true
     },
     {
      "id": "v_toggle_all_doors",
      "label": "Türen",
-     "sc": "v_toggle_all_doors"
+     "sc": "v_toggle_all_doors",
+     "api": true
     },
     {
      "id": "v_toggle_all_portlocks",
@@ -324,6 +462,12 @@
      "sc": "v_toggle_landing_system"
     },
     {
+     "id": "v_toggle_mining_laser_type",
+     "label": "Fraktur/Extraktion",
+     "sc": "v_toggle_mining_laser_type",
+     "api": true
+    },
+    {
      "id": "v_toggle_quantum_mode",
      "label": "Quantum-Modus",
      "sc": "v_toggle_quantum_mode"
@@ -342,6 +486,16 @@
      "id": "v_toggle_scan_mode",
      "label": "Scan-Modus",
      "sc": "v_toggle_scan_mode"
+    },
+    {
+     "id": "v_ui_next_contact",
+     "label": "Kontakt vor",
+     "sc": "v_ui_next_contact"
+    },
+    {
+     "id": "v_ui_prev_contact",
+     "label": "Kontakt zurück",
+     "sc": "v_ui_prev_contact"
     },
     {
      "id": "v_vtol_toggle",
@@ -371,7 +525,8 @@
     {
      "id": "v_weapon_pip_toggle_lead_lag",
      "label": "Vorhalt",
-     "sc": "v_weapon_pip_toggle_lead_lag"
+     "sc": "v_weapon_pip_toggle_lead_lag",
+     "api": true
     },
     {
      "id": "visor_wipe",

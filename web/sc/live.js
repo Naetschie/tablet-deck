@@ -10,11 +10,14 @@
     { id: "flug", label: "Flug" },
     { id: "landung", label: "Start & Landung" },
     { id: "kampf", label: "Kampf" },
-    { id: "quantum", label: "Quantum" }
+    { id: "quantum", label: "Quantum" },
+    { id: "industrie", label: "Industrie" },
+    { id: "mining", label: "Mining" },
+    { id: "salvage", label: "Salvage" }
   ];
   // vorgemerkt, noch ohne eigene Seite. null = Seite bleibt, wie sie ist (Scannen im Kampf soll nicht
   // auf eine andere Seite springen); sonst die nächstliegende Seite.
-  var LATER = { mining: null, salvage: null, scanning: null, refuel: null, turret: "kampf", ground: "landung" };
+  var LATER = { scanning: null, refuel: null, turret: "kampf", ground: "landung" };
   // Start & Landung in Bodennähe: rein unter LOW_IN, raus erst über LOW_OUT Meter über Grund (sonst springt die
   // Seite an der Grenze hin und her).
   var LOW_IN = 300, LOW_OUT = 600;
@@ -25,9 +28,10 @@
     if (v["me.move"] === "on_foot" || v["me.move"] === "eva") return "fuss";
     if (v["me.move"] !== "seated") return "standby";
     var op = v["me.op"];
+    if (op === "mining" || op === "salvage") return op;   // auch am Boden und am Bedienersitz
     if (v["me.role"] === "gunner") return LATER.turret;
     if (v["ship.type"] === "ground") return LATER.ground;
-    if (op === "mining" || op === "salvage" || op === "scanning" || op === "refuel") return LATER[op];
+    if (op === "scanning" || op === "refuel") return LATER[op];
     var qs = v["qt.state"];
     if (op === "quantum_navigation" || qs === "aligning" || qs === "traveling") return "quantum";
     // Gelandet oder Fahrwerk nicht eingefahren: Start & Landung, auch in SCM (das Spiel meldet dort immer "combat")
@@ -70,6 +74,9 @@
       "me.pulse": 92, "me.temp": 36.8, "env.temp": 19, "env.rad": 0.04, "me.drugs": 0 }) },
     flug: { label: "Reiseflug", v: mix({ "ship.mode": "navigation", "flight.speed": 642, "flight.alt": 4210,
       "flight.ralt": 3870, "flight.vs": 2.4, "flight.heading": 212, "flight.g": 1 }) },
+    mining: { label: "Mining", v: mix({ "ship.mode": "scm", "me.op": "mining", "flight.speed": 12, "flight.alt": 1240,
+      "flight.ralt": 38, "flight.vs": 0.2, "flight.heading": 128, "flight.g": 1 }) },
+    salvage: { label: "Salvage", v: mix({ "ship.mode": "scm", "me.op": "salvage", "flight.speed": 4, "flight.g": 0 }) },
     landung: { label: "Landeanflug", v: mix({ "ship.mode": "navigation", "flight.gear": "deploying", "flight.speed": 34.2,
       "flight.alt": 1420, "flight.ralt": 182, "flight.vs": -6.4, "ship.lights": true, "me.op": "flight" }) },
     kampf: { label: "Gefecht", v: mix({ "me.op": "combat", "shield.level": 0.41, "shield.faces": [0.12, 0.66, 0.38, 0.51],
@@ -143,6 +150,9 @@
 
   // Antippen im Demo: so tun, als käme die Rückmeldung aus dem Spiel (mit echter Verzögerung)
   var EFFECTS = {
+    v_set_mining_mode: function () { state["me.op"] = "mining"; },
+    v_set_salvage_mode: function () { state["me.op"] = "salvage"; },
+    v_set_flight_mode: function () { state["me.op"] = "flight"; },
     v_lights: function () { state["ship.lights"] = !state["ship.lights"]; },
     v_power_toggle_shields: function () { state["pwr.shields"] = !state["pwr.shields"]; },
     v_power_toggle_weapons: function () { state["pwr.weapons"] = !state["pwr.weapons"]; },
@@ -189,7 +199,7 @@
     ws.send(JSON.stringify(o));
     return true;
   }
-  var openSubs = [];
+  var openSubs = [], actSubs = [];
   function otherGame(g) {   // anderes Spiel mit Panels läuft: dessen Panel im Panel-Client zeigen
     if (!g || g.id === "star-citizen" || !g.panels || !g.panels.length) return;
     try { localStorage.setItem("game", g.id); } catch (e) {}
@@ -206,6 +216,7 @@
     };
     ws.onmessage = function (ev) {
       var m = JSON.parse(ev.data);
+      if (m.t === "sc_act") { actSubs.forEach(function (fn) { fn(m.id, m.status); }); return; }
       if (m.t === "hello") {   // Web-Dateien geändert (Update, Hub neu gestartet): neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
@@ -225,6 +236,7 @@
     };
     ws.onclose = function () {
       info.connected = false; info.live = false;
+      if (!DEMO) info.status = "off";   // nach dem Neuverbinden gilt der alte Stand erst wieder mit neuen Daten
       if (DEMO) demo(info.scenario); else emit();
       setTimeout(connect, 2000);
     };
@@ -236,6 +248,7 @@
     on: function (fn) { subs.push(fn); fn(state, info); },
     pin: function (ctx) { info.pinned = ctx === info.auto ? null : { ctx: ctx, from: info.auto }; emit(); },
     demo: demo, press: press, detect: detect, makers: SHIPS, send: send, isDemo: !!DEMO,
+    onAct: function (fn) { actSubs.push(fn); },   // Ergebnis einer Aktion über die Schnittstelle des Spiels
     onOpen: function (fn) { openSubs.push(fn); },
     panel: function (game, panel) { panelMsg = { t: "panel", game: game, panel: panel }; send(panelMsg); },
     demoMaker: function (code) { demoMaker = code; if (!info.live) demo(info.scenario); },

@@ -161,6 +161,7 @@ class Bridge:
         self.audio = Audio()
         self.stats = Stats(ROOT, cfg, self.profiles)   # PC-Werte für /stats/ (Sensor-Helfer bzw. psutil)
         self.stats.raw_filter = self.dashboards.raw_ids   # Rohwerte ans Tablet nur, wenn ein Dashboard sie nutzt
+        self.api_running, self.api_tasks = set(), set()   # laufende Spielaktionen (_trigger)
         self.sc = SCTelemetry()        # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
@@ -820,6 +821,33 @@ class Bridge:
             self.ctl_clients.pop(ws, None)
             self.ctl_device.pop(ws, None)
 
+    # ---------------- Aktionen über die Schnittstelle des Spiels ----------------
+    def api_action(self, btn, panel):
+        """Spielaktion einer Taste ohne Belegung ("api": true, bridge/sctelemetry), sonst None. Nur aus mitgelieferten
+        Star-Citizen-Panels: eigene und fremde Panels lösen darüber nichts aus."""
+        if btn.get("api") is not True or btn.get("key") or not isinstance(btn.get("sc"), str):
+            return None
+        prof = self.profiles.get(panel) if panel.startswith("star-citizen/") else None
+        return btn["sc"] if prof and prof.get("origin") == "bundled" else None
+
+    async def _trigger(self, action, bid, ws):
+        """Aktion einmal auslösen und der Seite das Ergebnis melden. Läuft dieselbe Aktion noch, verfällt der Tipp."""
+        if action in self.api_running:
+            return
+        self.api_running.add(action)
+        try:
+            status = await self.sc.trigger(action)
+        except Exception as e:  # noqa: BLE001 - Spiel weg, grpc fehlt: melden statt abstürzen
+            status = e.__class__.__name__.lower()
+        finally:
+            self.api_running.discard(action)
+        log.info("SPIEL %-21s -> %s", action, status)
+        if ws is not None:
+            try:
+                await ws.send(json.dumps({"t": "sc_act", "id": bid, "status": status}))
+            except Exception:  # noqa: BLE001 - Seite inzwischen weg
+                pass
+
     # ---------------- Profile ----------------
     def unmapped(self, key):
         prof = self.profiles.get(key)
@@ -829,7 +857,7 @@ class Bridge:
             need = needed_keys(b)
             if need is not None:
                 return all(k and self.out.can({"key": k}) for k in need)
-            return self.out.can(b) or "macro" in b or "open" in b or "page" in b
+            return self.out.can(b) or "macro" in b or "open" in b or "page" in b or self.api_action(b, key)
         return [i for i, b in prof["buttons"].items() if not mapped(b)]
 
     def maps_msg(self):
@@ -1261,6 +1289,13 @@ class Bridge:
                 task = asyncio.get_running_loop().create_task(self.pc.run_macro(btn["macro"]))
                 self.macros[mk] = (task, owner)
                 task.add_done_callback(lambda t, i=mk: self._macro_done(i, t))
+            return
+        act = self.api_action(btn, btn.get("_panel", ""))
+        if act:   # nur beim Drücken, also nur auf Tipp
+            if down:
+                task = asyncio.get_running_loop().create_task(self._trigger(act, btn["id"], owner))
+                self.api_tasks.add(task)
+                task.add_done_callback(self.api_tasks.discard)
             return
         target = f"key {btn.get('key')}" if self.out.name == "keyboard" else f"joy {btn.get('joy')}"
         if not self.out.can(btn):
