@@ -216,7 +216,7 @@ above), for `text` `text`.
 | `date` | date | `format` (default `DD-MM-YYYY`), otherwise like `clock` |
 | `rect` | rectangle (card) | `fill`, `stroke`, `stroke_width`, `radius` |
 | `hline` | horizontal line (centered in `h`) | `color`, `thickness` |
-| `cores` | grid of all available `cpu.clock.<n>`: label (`P0`, `E8`, `K0`), clock, bar - as many cells as the hub reports. Without `sensor` | `columns` (default 6; more for many cores, at most 16), `row_h` (52), `gap` (10), `size` (15), `label_size` (12), `scale`, `decimals`, `unit` (default empty), `min`/`max` of the bars (0 / 5500), `color` (bar), `color_e` (bar of the E-cores), `track`, `label_color`, `text_color`, `weight` |
+| `cores` | grid of all available `cpu.clock.<n>`: label (`P0`, `E8`, `C0`), clock, bar - as many cells as the hub reports. Without `sensor` | `columns` (default 6; more for many cores, at most 16), `row_h` (52), `gap` (10), `size` (15), `label_size` (12), `scale`, `decimals`, `unit` (default empty), `min`/`max` of the bars (0 / 5500), `color` (bar), `color_e` (bar of the E-cores), `track`, `label_color`, `text_color`, `weight` |
 | `fans` | list of all available `fan.*` with name (from the helper) and speed, separator line between the rows. Without `sensor` | `row_h` (48; if they do not all fit in `h`, the rows move closer together), `size` (18), `label_size` (13), `unit` (`U/min`, "rpm" in the English interface), `decimals`, `color`, `label_color`, `separator`, `weight` |
 
 - **Displayed value:** `value × scale` (default 1), `decimals` decimal places (if not given: 0 from 100 up, otherwise

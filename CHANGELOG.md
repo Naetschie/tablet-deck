@@ -30,7 +30,8 @@ Tablet Deck auf Englisch und Deutsch, mit Anleitungen und Bildern in beiden Spra
   noch Cockpit Live.
 
 ### Panels und PC-Werte
-- Beispiel-Panels für Gears of War: E-Day und Hogwarts Legacy.
+- Beispiel-Panels für Gears of War: E-Day (Tasten laut Magic Game World) und Hogwarts Legacy. Beide nicht im Spiel geprüft,
+  bitte mit der eigenen Belegung vergleichen.
 - Englische Oberfläche: kurze Kernnamen (`P3`) in den Kerntakten, Quelle der Vorlagen im Dialog „Automatisch“ übersetzt.
 
 ## 5.6 – 21.12.2026

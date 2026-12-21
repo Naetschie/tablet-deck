@@ -3,7 +3,8 @@
     python scripts/screenshots.py [--lang de|en] [Name ...]     ohne Angabe alle Bilder in allen Sprachen
 
 Braucht Chrome oder Edge (unsichtbar, eigenes Profil), aber keinen laufenden Hub: Das Skript startet einen eigenen in einem
-Temp-Ordner auf Port 8799 (ohne Tablet, ohne eigene Panels und Einstellungen).
+Temp-Ordner auf Port 8799 (ohne Tablet, ohne eigene Panels und Einstellungen). Name „tablet“: nur tablet-*.png (nicht für Deutsch). Die Editor-Bilder
+zeigen die Tasten aus der Star-Citizen-Installation dieses PCs, falls vorhanden.
 
 Das Hologramm ist ein hier berechnetes, frei erfundenes Schiff: Modelle aus dem Spiel gehören nie ins Repo. Die
 Herstellerfarben kommen aus der eigenen Einrichtung (tools/sc/makers.json, nie im Repo), ohne sie gelten Ersatzfarben.
@@ -405,7 +406,7 @@ async def run(names, langs):
             root.mkdir()
             bridge = make_hub(root, lang)
             async with ws_serve(bridge.handler, "127.0.0.1", HUB_PORT, process_request=bridge.http, compression=None):
-                await shoot({n: SHOTS[n] for n in names or SHOTS}, lang, out, bridge)
+                await shoot({n: SHOTS[n] for n in names or SHOTS if n in SHOTS}, lang, out, bridge)
                 if lang != i18n.SOURCE and (not names or "tablet" in names):
                     await shoot(PARTS, lang, Path(tmp) / "parts", bridge)
                     tablets(lang, out, Path(tmp) / "parts")
@@ -420,9 +421,9 @@ def main(args):
         if not i18n.valid(langs[0]):
             sys.exit(f"unbekannte Sprache, möglich: {', '.join(i18n.LANGS)}")
     names = args
-    unknown = set(names) - set(SHOTS)
+    unknown = set(names) - set(SHOTS) - {"tablet"}
     if unknown:
-        sys.exit(f"unbekannt: {', '.join(sorted(unknown))} - möglich: {', '.join(SHOTS)}")
+        sys.exit(f"unbekannt: {', '.join(sorted(unknown))} - möglich: tablet, {', '.join(SHOTS)}")
     exe = next((p for p in (Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
                             Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")) if p.is_file()), None)
     if exe is None:

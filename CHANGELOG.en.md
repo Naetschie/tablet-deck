@@ -32,5 +32,6 @@ Tablet Deck in English and German, with guides and pictures in both languages, a
   Cockpit Live.
 
 ### Panels and PC stats
-- Example panels for Gears of War: E-Day and Hogwarts Legacy (labelled in German).
+- Example panels for Gears of War: E-Day (keys according to Magic Game World) and Hogwarts Legacy (labelled in German). Neither
+  has been checked in the game, please compare them with your own bindings.
 - English interface: short core names (`P3`) in the core clocks, source of the templates translated in the "Automatic" dialog.
