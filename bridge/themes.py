@@ -21,6 +21,9 @@ SURFACES = {
                             "tx": "#E8ECF0", "dim": "#9AA6B2"}),
     "kontrast": ("Hoher Kontrast", {"bg": "#000000", "s1": "#0A0C0F", "s2": "#14181D", "s3": "#20272F",
                                     "line": "#566473", "tx": "#FFFFFF", "dim": "#C9D2DB"}),
+    # Blaugrün getönt wie eine Anzeige im Cockpit, gedacht mit Akzent Cyan
+    "hud": ("HUD", {"bg": "#070D12", "s1": "#0C161E", "s2": "#112029", "s3": "#183038", "line": "#1E3A44",
+                    "tx": "#DDF3F6", "dim": "#86A9B1"}),
 }
 ACCENTS = {
     "blau": ("Blau", "#4FB3FF"),

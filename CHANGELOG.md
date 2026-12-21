@@ -7,6 +7,9 @@
   Schildverteilung, Energie, Abwehr, Flug- und Waffensystemen, Quantum-Modus, Landung, Licht und Türen. Sie enthält
   nur Funktionen, die am HOTAS fehlen oder ungünstig liegen. Start-Panel des Handys: `star-citizen/std--live`.
 
+### Farbschemas
+- Neue Fläche **HUD**: dunkles Blaugrün wie eine Cockpit-Anzeige, passt zum Akzent Cyan.
+
 ## 5.4 – 19.12.2026
 
 Neues Star-Citizen-Panel **Cockpit Live** mit dem Live-Zustand aus dem Spiel (offizielle Telemetrie ab Star Citizen 5.0).
