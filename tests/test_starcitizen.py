@@ -26,10 +26,10 @@ USER = """<ActionMaps>
 
 
 def profile(extra=""):
-    acts = {"gear": "n", "light": "t", "shield": " ", "gone": "h", "other": "", "both": ""}
+    acts = {"gear": "n", "light": "t", "shield": " ", "gone": "h", "other": " ", "both": " ", "locked": ""}
     body = "".join(f'<action name="{a}" keyboard="{k}" activationMode="press"/>' for a, k in acts.items())
     return (f'<profile><actionmap name="ship">{body}{extra}</actionmap>'
-            '<actionmap name="foot"><action name="both" keyboard=""/></actionmap></profile>')
+            '<actionmap name="foot"><action name="both" keyboard=" "/></actionmap></profile>')
 
 
 class Base(unittest.TestCase):
@@ -45,7 +45,7 @@ class Base(unittest.TestCase):
         self.version("5.0.1")
         self.put(sc.PROFILE, profile())
         self.put(sc.PANEL, json.dumps({"pages": [{"buttons": [
-            {"sc": a} for a in ("gear", "light", "shield", "gone", "other", "both")] + [{"sc": "door", "api": True}]}]}))
+            {"sc": a} for a in ("gear", "light", "shield", "gone", "other", "both", "locked")] + [{"sc": "door", "api": True}]}]}))
 
     def put(self, rel, text):
         (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -70,7 +70,7 @@ class BindTest(Base):
             ("ship", "both"): ["kb1_rctrl+np_4"], ("foot", "both"): ["kb1_rctrl+np_4"]})
         saved = list(self.user.parent.glob("actionmaps.backup-*.xml"))
         self.assertEqual([p.read_text(encoding="utf-8") for p in saved], [USER])
-        self.assertEqual(sc.missing(self.root, self.user)[0], [])
+        self.assertEqual(sc.missing(self.root, self.user)[0], ["locked"])   # vom Spiel gesperrt: nie eingetragen
 
     def test_nur_maus_bekommt_taste(self):
         self.put(sc.PROFILE, profile().replace('name="shield" keyboard=" "', 'name="shield" keyboard="mouse1"'))
@@ -78,7 +78,7 @@ class BindTest(Base):
 
     def test_mehrere_bereiche(self):
         # "both" ist zu Fuß gelöscht, im Schiff gilt weiter die Standardtaste: die darf nicht ersetzt werden
-        self.put(sc.PROFILE, profile().replace('name="both" keyboard=""', 'name="both" keyboard="lalt+x"'))
+        self.put(sc.PROFILE, profile().replace('name="both" keyboard=" "', 'name="both" keyboard="lalt+x"'))
         self.user.write_text(USER.replace(' </ActionProfiles>', '<actionmap name="foot"><action name="both">'
                              '<rebind input="kb1_ "/></action></actionmap></ActionProfiles>'), encoding="utf-8")
         self.assertIn("both", [a for a, _ in sc.bind_missing(self.root, self.channel, lambda: False)])
@@ -122,7 +122,7 @@ class KeeperTest(Base):
         many = "".join(f'<action name="a{i}" keyboard=""/>' for i in range(sc.MIN_ACTIONS))
         k = self.keeper(profile(many), is_running=True)
         asyncio.run(k.check())
-        self.assertEqual(sc.count_actions(self.root / sc.PROFILE), sc.MIN_ACTIONS + 7)
+        self.assertEqual(sc.count_actions(self.root / sc.PROFILE), sc.MIN_ACTIONS + 8)
         self.assertEqual(self.user.read_text(encoding="utf-8"), USER)    # Spiel läuft: nur gelesen
         asyncio.run(k.check())
         self.assertEqual(self.calls, 2)                                  # gleiche Version: nichts zu tun

@@ -152,7 +152,7 @@
     fuss: [
       { g: "Körper & Umgebung", at: [1, 7, 1, 2], kind: "body" },
       { g: "Helm & Visier", at: [8, 5, 1, 1], cols: 2, rows: 2, items: [
-        HELMET, { n: "Lampe", a: "toggle_flashlight" }, { n: "Visier wischen", a: "visor_wipe" }, { n: "AR-Markie­rungen", a: "toggle_ar_mode" } ] },
+        HELMET, { n: "Lampe", a: "toggle_flashlight" }, { n: "Visier wischen", a: "visor_wipe", c: 2 } ] },
       { g: "Wege", at: [8, 5, 2, 1], cols: 2, rows: 2, items: [   // „Schiff rufen“ steht in der Ich-Spalte
         { n: "Sternkarte", a: "v_starmap", c: 2 },
         { n: "mobiGlas", a: "mobiglas" }, { n: "Inventar", a: "pc_pit_inventory" } ] },

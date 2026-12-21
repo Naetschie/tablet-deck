@@ -186,6 +186,8 @@ def bind(user, profile, pairs, is_running=running):
     maps = {}
     for am in ET.parse(profile).getroot().iter("actionmap"):
         for a in am.iter("action"):
+            if a.get("keyboard") == "":
+                continue                    # nicht belegbar: Das Spiel wirft den Eintrag beim Start weg (belegbar ist " ")
             maps.setdefault(a.get("name"), []).append((am.get("name"), sc_to_key(a.get("keyboard") or "")))   # nur Maus = keine Taste
     done = []
     for act, key in pairs:

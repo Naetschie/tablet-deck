@@ -109,6 +109,9 @@ beendetem Spiel, mit Sicherung `actionmaps.backup-<zeit>.xml` daneben, nie über
 Joystick liegt), bekommt so eine freie Kombination; die gelöschte Taste bleibt gelöscht. Wer eine so
 belegte Taste im Spiel wieder entfernt, bekommt sie nicht zurück (`sc_keys.json`). Aktionen, die das Spiel über seine
 Schnittstelle annimmt, brauchen keine Taste und werden nicht belegt.
+Aktionen mit `keyboard=""` in der Standardbelegung sind gesperrt: Das Spiel wirft einen Eintrag beim Start wieder weg
+(am 21.12.2026 mit `toggle_ar_mode` beobachtet; belegbare Aktionen ohne Taste haben dort `" "`). Der Hub lässt sie aus,
+in Panels gehören sie nicht.
 Fehlt trotzdem etwas, ist die Taste auf dem Tablet grau („keine Taste“) und oben steht „1 Taste fehlt“ mit Liste.
 Der Hub sieht nur, ob eine Taste belegt ist, nicht ob das Spiel darauf reagiert. Prüfen am PC:
 `python -m bridge.starcitizen --check`.
@@ -255,7 +258,7 @@ Täuschkörper abfeuern - die bleiben Tastenkürzel.
   `v_toggle_mining_laser_type`, `v_inc/dec_scan_focus_level`, `v_salvage_toggle_beam_spacing_axis`,
   `v_salvage_cycle_modifiers_focused`, `v_salvage_focus_disintegrate`. Nicht in der Liste, also nur als Tastenkürzel:
   `v_salvage_toggle_fire_left`, `v_toggle_refuel_mode`, `v_ui_prev_contact`, `foip_pushtotalk_proximity`,
-  `ui_notification_accept/decline`, `ship_recall`, `toggle_ar_mode`, `downedRevivalRequest`, `force_respawn`.
+  `ui_notification_accept/decline`, `ship_recall`, `downedRevivalRequest`, `force_respawn`.
 
 Bewusst nicht geändert (Review 12860c3): Ganzzahlig gerundete Werte bleiben Fließkommazahlen (`1234.0`) - für
 JSON und die Anzeige gleich. Ein NaN aus dem Spiel wird in `shield.faces` zu `null` statt die Liste zu kürzen,

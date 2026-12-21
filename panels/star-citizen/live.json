@@ -95,11 +95,6 @@
      "sc": "toggleEquipHelmet"
     },
     {
-     "id": "toggle_ar_mode",
-     "label": "AR-Markierungen",
-     "sc": "toggle_ar_mode"
-    },
-    {
      "id": "toggle_flashlight",
      "label": "Lampe",
      "sc": "toggle_flashlight"
