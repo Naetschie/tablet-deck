@@ -32,10 +32,21 @@ Fehlerspeicher (Warnungen mit Uhrzeit). Kurze Meldungen wie „Quantum bereit“
 kritische Warnung geht vor. Ohne Verbindung oder frische Daten steht das dort, und die alten Werte sind gedämpft. Zu Fuß stehen dort Sauerstoff, Strahlung, Atemluft und CrimeStat statt der Schiffslampen.
 Die Spalte links bleibt auf allen Seiten gleich (`web/sc/column.js`): im Schiff Name, Schildring je Seite, Rumpf,
 Schild, Köder, Störsender und die eigenen Werte, zu Fuß die eigene Figur, das letzte Schiff und „Schiff rufen“.
+**Hologramm (optional):** In der Schiffsspalte steht statt der Silhouette das eigene Schiff und neigt sich mit dem
+Steigwinkel der Flugbahn (die Lage im Raum meldet das Spiel nicht). Unter 50 % Rumpf wird es orange, unter 25 % rot.
+Das Modell erzeugt der Hub selbst: Sitzt man in einem neuen Schiff, liest [StarBreaker](https://github.com/diogotr7/StarBreaker)
+(MIT) es aus der eigenen Spielinstallation, `bridge/holo/convert.py` verkleinert es auf rund 700 KB. Das läuft einmal je
+Schiff im Hintergrund mit niedriger Priorität, bei laufendem Spiel etwa anderthalb Minuten, und braucht kurzzeitig gut
+1 GB Arbeitsspeicher und 100 MB Platte. Nach einem Spiel-Update wird ein Modell neu erzeugt, sobald man wieder in dem
+Schiff sitzt; klappt das nicht, bleibt das alte.
+Einrichten: `pip install -r requirements-holo.txt`, dazu die CLI von StarBreaker (Release „windows-x86_64“) nach
+`tools/starbreaker/starbreaker.exe` entpacken oder ihren Pfad in `config.json` eintragen:
+`"holo": {"starbreaker": "D:\\Tools\\starbreaker.exe", "cache": "D:\\holo", "enabled": true}` (alles optional), dann den
+Hub neu starten. Die Modelle gehören dem Spielhersteller: nur für den eigenen Gebrauch, nicht weitergeben.
 **VoIP (zu Fuß):** rastet ein - ein Tipp hält `foip_pushtotalk_proximity` gedrückt, der nächste lässt los. Solange es
 offen ist, steht „VoIP offen“ rot in der Warnleiste jeder Seite (Tipp schaltet aus). Der Hub lässt von selbst los, wenn
 die Seite oder das Tablet wegfällt, die Ansicht am Tablet wechselt, das Spiel endet oder der Hub stoppt. Die Aktion
-braucht im Spiel eine einzelne Taste: Die Standardbelegung `LALT+Num+` geht nicht, weil dauerhaft gedrücktes Alt alle
+braucht im Spiel eine einzelne Taste auf „Halten“: Die Standardbelegung `LALT+Num+` geht nicht, weil dauerhaft gedrücktes Alt alle
 anderen Tasten verändert (aus `N` Fahrwerk würde `LALT+N` Landeerlaubnis). Gesten stehen zu Fuß am Handy.
 Darüber hinaus hat jede Seite eine Instrumentenleiste (`web/sc/strip.js`), z. B. Tempo mit Boost-Vorrat, Höhe, Kursband,
 Steigrate und G-Last. Die Schildverteilung ist am Tablet ein Quadrat aus vier Dreiecken: Tipp auf eine Seite verstärkt

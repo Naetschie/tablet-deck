@@ -39,11 +39,13 @@
     var ch = el("div", "chips");
     ["mode", "door", "gear"].forEach(function (k) { S[k] = el("span", "chip"); ch.appendChild(S[k]); });
     c.appendChild(ch);
-    var h = el("div", "holo");
+    var h = S.box = el("div", "holo"), cv = el("canvas");
+    h.appendChild(cv); S.holo = SCHolo.create(cv);
     var pic = svg("svg", { "class": "sil", viewBox: "195 80 210 230", "aria-hidden": "true" });
     pic.appendChild(svg("path", { d: U.SHIP }));
     h.appendChild(pic);
     ring(h);
+    S.note = el("div", "hnote"); h.appendChild(S.note);
     c.appendChild(h);
     S.hull = bar(c, "Rumpf", .5, .25, true); S.shield = bar(c, "Schild", .5, .25);
     var cm = el("div", "cm");
@@ -54,7 +56,25 @@
     c.appendChild(el("hr"));
     S.me = bar(c, "Ich", .6, .3, true); S.hunger = bar(c, "Hunger", .3, .15); S.thirst = bar(c, "Durst", .3, .15);
   }
+  // Hologramm: der Hub meldet mit ship.holo die Spielversion des Modells, sobald es eines gibt. Bis dahin Silhouette.
+  var model = "";
+  function hologram(v) {
+    var c = v["ship.class"], want = S.holo && c && v["ship.holo"] ? "/holo/" + c + ".bin?v=" + v["ship.holo"] : "";
+    if (want !== model) {
+      model = want; S.box.classList.remove("m3");
+      if (want) S.holo.load(want).then(function () { if (model === want) S.box.classList.add("m3"); })
+        .catch(function () { if (model === want) txt(S.note, "Modell nicht geladen"); });
+    }
+    txt(S.note, v["ship.holo_busy"] ? "Hologramm wird erstellt" : "");
+    if (!want) return;
+    // Steigwinkel der Flugbahn, nicht die Nase: die Lage im Raum meldet das Spiel nicht
+    var sp = v["flight.speed"], vs = v["flight.vs"], a = 0;
+    if (!v["flight.landed"] && sp > 3 && sp < 1e5 && vs != null) a = Math.asin(Math.max(-1, Math.min(1, vs / sp)));
+    var h = v["ship.health"];
+    S.holo.set(Math.max(-.6, Math.min(.6, a)), h != null && h < .25 ? "--bad" : h != null && h < .5 ? "--warn" : "--ac");
+  }
   function renderShip(v) {
+    hologram(v);
     txt(S.name, v["ship.name"] || "Kein Schiff"); txt(S.maker, v["ship.maker_name"] || "");
     txt(S.mode, MODE[v["ship.mode"]] || "–"); cls(S.mode, "chip" + (v["ship.mode"] === "scm" ? " on" : ""));
     txt(S.door, v["ship.doors_open"] == null ? "" : v["ship.doors_locked"] ? "Verriegelt" : v["ship.doors_open"] ? "Türen offen" : "Türen zu");

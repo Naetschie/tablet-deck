@@ -40,7 +40,8 @@ from .layout import button_for_press, needed_keys
 from .webhome import WebHome
 from .pcinput import PcInput
 from .stats import Stats
-from .sctelemetry.client import SCTelemetry
+from .holo import Holo
+from .sctelemetry.client import SCTelemetry, find_roots
 from . import dashboard
 from . import themes
 from .tray import Tray
@@ -167,7 +168,8 @@ class Bridge:
         self.stats = Stats(ROOT, cfg, self.profiles)   # PC-Werte für /stats/ (Sensor-Helfer bzw. psutil)
         self.stats.raw_filter = self.dashboards.raw_ids   # Rohwerte ans Tablet nur, wenn ein Dashboard sie nutzt
         self.api_running, self.api_tasks = set(), set()   # laufende Spielaktionen (_trigger)
-        self.sc = SCTelemetry()        # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
+        self.holo = Holo(ROOT, cfg.get("holo"), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
+        self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
         self._audio_pending = {}   # Schlüssel -> wartender Befehl (siehe run_audio)
@@ -1072,6 +1074,23 @@ class Bridge:
             headers = Headers([("Content-Type", cov[1]), ("Content-Length", str(len(body))),
                                ("Cache-Control", "private, max-age=86400"), ("Content-Security-Policy", CSP),
                                ("X-Content-Type-Options", "nosniff")])
+            return Response(200, "OK", headers, body)
+        m = re.fullmatch(r"/holo/([A-Za-z0-9_]{3,80})\.bin", path)
+        if m:
+            # Schiffsmodell: nur Klassen aus dem Zwischenspeicher; über WLAN nur gekoppelt
+            if not is_loopback(connection.remote_address) and not hmac.compare_digest(
+                    cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode()):
+                return connection.respond(401, "unauthorized\n")
+            f = self.holo.file(m.group(1))
+            try:
+                body = f.read_bytes() if f else None
+            except OSError:
+                body = None
+            if body is None:
+                return connection.respond(404, "not found\n")
+            headers = Headers([("Content-Type", "application/octet-stream"), ("Content-Length", str(len(body))),
+                               ("Cache-Control", "private, max-age=604800"),   # ?v=<Spielversion> an der Adresse
+                               ("Content-Security-Policy", CSP), ("X-Content-Type-Options", "nosniff")])
             return Response(200, "OK", headers, body)
         if path == "/api/dashboards" or path.startswith("/api/dashboards/"):
             # nur Anzeigedaten (Positionen, Sensor-IDs); über WLAN nur gekoppelt wie die Profile

@@ -1,0 +1,3 @@
+# Nur für die Schiffs-Hologramme in Cockpit Live (docs/star-citizen.md), sonst nicht nötig
+numpy>=2
+fast-simplification>=0.1.9

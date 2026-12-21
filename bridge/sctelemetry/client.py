@@ -325,10 +325,11 @@ class SCTelemetry:
     """Hält den Datenstrom, solange Star Citizen läuft und ein Panel abonniert hat."""
 
     def __init__(self, target=TARGET, roots=None, clock=time.monotonic, push=PUSH_S, retry=RETRY_S,
-                 auth_retry=AUTH_RETRY_S, stale=STALE_S):
+                 auth_retry=AUTH_RETRY_S, stale=STALE_S, holo=None):
         self.target = target
         self._roots = roots or find_roots          # () -> Kanalordner (Tests: feste Liste)
         self.clock, self.push, self.retry, self.auth_retry, self.stale = clock, push, retry, auth_retry, stale
+        self.holo = holo                # Schiffsmodelle (bridge/holo) oder None
         self.subs = {}                  # ws -> zuletzt gesendete Fassung (None = noch nichts)
         self.game = None
         self.state, self.events, self.ver = {}, [], 0
@@ -352,6 +353,8 @@ class SCTelemetry:
         if gid != GAME_ID:
             self._rejected.clear()      # Spiel beendet: beim nächsten Start alle Quellen wieder versuchen
         self.game = gid
+        if self.holo:
+            self.holo.set_game(gid == GAME_ID)
         self._wake.set()
 
     def wanted(self):
@@ -377,6 +380,8 @@ class SCTelemetry:
         elif resp.HasField("actor"):
             self.contract, self.contract_rev = {}, None       # kein verfolgter Auftrag mehr
         state.update(self.contract)
+        if self.holo:
+            state.update(self.holo.look(state.get("ship.class")))
         self.last_frame = self.clock()
         if self.status != "live":
             self._set_status("live")

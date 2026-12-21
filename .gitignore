@@ -70,3 +70,6 @@ devices.json
 # Design-Werkzeug (lokal)
 PRODUCT.md
 .impeccable/
+
+# Schiffsmodelle aus der eigenen Spielinstallation (Eigentum des Herstellers)
+holo_cache/

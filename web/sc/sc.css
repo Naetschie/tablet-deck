@@ -133,6 +133,9 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .chip.on { border-color: var(--ac); color: var(--ac); }
 .holo { position: relative; flex: 1; min-height: 130px; max-height: 210px; margin: 8px -8px 4px; }
 .holo .sil { position: absolute; left: 25%; top: 22%; width: 50%; height: 56%; }
+.holo canvas { position: absolute; left: 22px; top: 18px; width: calc(100% - 44px); height: calc(100% - 36px); visibility: hidden; }
+.holo.m3 canvas { visibility: visible; } .holo.m3 .sil { display: none; }
+.hnote { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; color: var(--dim); font-size: var(--fs-xs); }
 .holo .sil path { fill: var(--acSoft); stroke: var(--ac); stroke-width: 3; stroke-linejoin: round; }
 .ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ring .trk { fill: none; stroke: var(--s3); stroke-width: 6; }
