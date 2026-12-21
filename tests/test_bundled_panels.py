@@ -47,10 +47,10 @@ class BundledPanelsTest(unittest.TestCase):
                             self.assertIn(b["sc"], known)
 
     def test_sc_live_view_actions_in_panel(self):
-        # Die Live-Ansicht (web/sc/sc.js) sendet Aktionsnamen; jede braucht eine Taste in live.json
+        # Die Live-Ansicht (web/sc/) sendet Aktionsnamen; jede braucht eine Taste in live.json
         import re
-        js = (ROOT / "web" / "sc" / "sc.js").read_text(encoding="utf-8")
-        used = set(re.findall(r'\ba: "([A-Za-z_0-9]+)"', js)) | set(re.findall(r'"(v_[a-z_]+[a-z])"', js))
+        js = "\n".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "web" / "sc").glob("*.js")))
+        used = set(re.findall(r'\ba: "([A-Za-z_0-9]+)"', js)) | set(re.findall(r'\bfire\("[^"]*", "([A-Za-z_0-9]+)"', js)) | set(re.findall(r'"(v_[a-z_]+[a-z])"', js))
         used = {a for a in used if not a.endswith("_")}
         lay = json.loads((ROOT / "panels" / "star-citizen" / "live.json").read_text(encoding="utf-8"))
         self.assertEqual(lay.get("view"), "sc-live")

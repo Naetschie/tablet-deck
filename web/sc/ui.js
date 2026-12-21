@@ -114,5 +114,5 @@
     document.body.appendChild(btn);
   }
 
-  window.SCUI = { el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, demoMenu: demoMenu };
+  window.SCUI = { SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, demoMenu: demoMenu };
 })();

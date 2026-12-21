@@ -8,6 +8,10 @@
   nur Funktionen, die am HOTAS fehlen oder ungünstig liegen. Start-Panel des Handys: `star-citizen/std--live`.
 - **Cockpit Live:** neue Seite **Flug** für den Reiseflug (Instrumente, Energie, Schalter, Treibstoff); die bisherige
   Seite „Reise“ ist darin aufgegangen. Start & Landung erscheint gelandet, mit ausgefahrenem Fahrwerk oder tief über Grund.
+- **Cockpit Live, neuer Aufbau:** Warnleiste unter dem Auftrag (Zustand, Warnlampen, Fehlerspeicher als Fenster) und
+  feste Spalte links mit Schildring, Rumpf, Schild, Ködern und eigenen Werten, zu Fuß mit der eigenen Figur und
+  „Schiff rufen“. Fußleiste und große Einblendung entfallen am Tablet. ESP steht nur noch auf der Handy-Seite.
+- Cockpit Live am Handy: auf schmalen Displays (360 px) ist rechts nichts mehr abgeschnitten.
 
 ### Farbschemas
 - Neue Fläche **HUD**: dunkles Blaugrün wie eine Cockpit-Anzeige, passt zum Akzent Cyan.

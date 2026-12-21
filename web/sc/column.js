@@ -1,0 +1,127 @@
+"use strict";
+/* Feste linke Spalte von Cockpit Live: im Schiff das Schiff (Schildring, Rumpf, Schild, Köder), zu Fuß die eigene Figur.
+   Die Elemente bleiben stehen, nur Werte ändern sich. SCCol.build(ziel, fire), SCCol.render(v, zuFuss). */
+(function () {
+  var U = SCUI, F = U.fmt, el = U.el, svg = U.svg;
+  var MODE = { navigation: "NAV", scm: "SCM", stealth: "Stealth" };
+  var S = {}, M = {}, box = null;
+
+  function txt(n, t) { if (n.textContent !== t) n.textContent = t; }
+  function cls(n, c) { if (n.getAttribute("class") !== c) n.setAttribute("class", c); }
+  function lvl(f, w, b) { return f == null ? "" : f < b ? "bad" : f < w ? "warn" : ""; }
+  function seg(n) { var s = el("div", "seg"); for (var i = 0; i < n; i++) s.appendChild(el("i")); return s; }
+  function setSeg(s, f, c) {
+    var on = f == null ? 0 : Math.round(Math.max(0, Math.min(1, f)) * s.children.length);
+    for (var i = 0; i < s.children.length; i++) cls(s.children[i], i < on ? "on" : "");
+    cls(s, "seg " + (c || ""));
+  }
+  // Zeile mit Wert und Segmentbalken; ok = Grün, solange der Wert in Ordnung ist
+  function bar(parent, label, warn, bad, ok) {
+    var row = el("div", "crowv"), v = el("b"), s = seg(16);
+    row.appendChild(el("span", "lbl", label)); row.appendChild(v);
+    parent.appendChild(row); parent.appendChild(s);
+    return function (x, off) {
+      txt(v, off ? "aus" : F.pct(x));
+      setSeg(s, off ? 0 : x, lvl(x, warn, bad) || (ok ? "ok" : ""));
+    };
+  }
+
+  // Schildring: Bögen vorn, hinten, links, rechts (Reihenfolge wie shield.faces)
+  var ARCS = [[-38, 38, 136, 14], [142, 218, 136, 206], [222, 318, 14, 110], [42, 138, 258, 110]];
+  function ring(parent) {
+    var r = svg("svg", { "class": "ring", viewBox: "0 0 272 210", preserveAspectRatio: "none" });
+    S.faces = ARCS.map(function (d) {
+      var p = function (a) { var t = (a - 90) * Math.PI / 180; return (136 + 118 * Math.cos(t)).toFixed(1) + "," + (105 + 92 * Math.sin(t)).toFixed(1); };
+      var path = "M" + p(d[0]) + " A118,92 0 0 1 " + p(d[1]);
+      r.appendChild(svg("path", { d: path, "class": "trk" }));
+      var v = svg("path", { d: path, "class": "val", pathLength: 100, "stroke-dasharray": "100 100" }); r.appendChild(v);
+      var t = svg("text", { x: d[2], y: d[3] + 4 }); r.appendChild(t);
+      return { v: v, t: t };
+    });
+    parent.appendChild(r);
+  }
+
+  function buildShip(c) {
+    c.appendChild(el("span", "lbl", "Aktives Schiff"));
+    S.name = el("div", "cname"); S.maker = el("div", "csub"); c.appendChild(S.name); c.appendChild(S.maker);
+    var ch = el("div", "chips");
+    ["mode", "door", "gear"].forEach(function (k) { S[k] = el("span", "chip"); ch.appendChild(S[k]); });
+    c.appendChild(ch);
+    var h = el("div", "holo");
+    var pic = svg("svg", { "class": "sil", viewBox: "195 80 210 230", "aria-hidden": "true" });
+    pic.appendChild(svg("path", { d: U.SHIP }));
+    h.appendChild(pic);
+    ring(h);
+    c.appendChild(h);
+    S.hull = bar(c, "Rumpf", .5, .25, true); S.shield = bar(c, "Schild", .5, .25);
+    var cm = el("div", "cm");
+    [["Köder", "decoy"], ["Störsender", "noise"]].forEach(function (x) {
+      var d = el("div"); d.appendChild(el("span", "lbl", x[0])); S[x[1]] = el("b"); d.appendChild(S[x[1]]); cm.appendChild(d);
+    });
+    c.appendChild(cm);
+    c.appendChild(el("hr"));
+    S.me = bar(c, "Ich", .6, .3, true); S.hunger = bar(c, "Hunger", .3, .15); S.thirst = bar(c, "Durst", .3, .15);
+  }
+  function renderShip(v) {
+    txt(S.name, v["ship.name"] || "Kein Schiff"); txt(S.maker, v["ship.maker_name"] || "");
+    txt(S.mode, MODE[v["ship.mode"]] || "–"); cls(S.mode, "chip" + (v["ship.mode"] === "scm" ? " on" : ""));
+    txt(S.door, v["ship.doors_open"] == null ? "" : v["ship.doors_locked"] ? "Verriegelt" : v["ship.doors_open"] ? "Türen offen" : "Türen zu");
+    var g = v["flight.gear"];
+    txt(S.gear, v["flight.landed"] ? "Gelandet" : g === "deployed" ? "Fahrwerk unten" : g === "deploying" || g === "retracting" ? "Fahrwerk fährt" : "");
+    // 1 Wert = Rundumschild (alle Bögen gleich, Zahl nur vorn), 2 = vorn und hinten
+    var f = v["shield.faces"] || [], off = v["pwr.shields"] === false;
+    S.faces.forEach(function (x, i) {
+      var val = f.length === 1 ? f[0] : f[i];
+      if (val == null) val = null;
+      x.v.setAttribute("stroke-dashoffset", String(100 - Math.round((off || val == null ? 0 : val) * 100)));
+      cls(x.v, "val " + lvl(val, .5, .25));
+      var t = val == null || f.length === 1 && i ? "" : off ? "aus" : String(Math.round(val * 100));
+      txt(x.t, t);
+    });
+    S.hull(v["ship.health"]); S.shield(v["shield.level"], off);
+    txt(S.decoy, F.num(v["cm.decoy"])); cls(S.decoy, v["cm.decoy"] < 10 ? "warn" : "");
+    txt(S.noise, F.num(v["cm.noise"])); cls(S.noise, v["cm.noise"] < 2 ? "warn" : "");
+    S.me(v["me.health"]); S.hunger(v["me.hunger"]); S.thirst(v["me.thirst"]);
+  }
+
+  function buildMe(c, fire) {
+    c.appendChild(el("span", "lbl", "Ich"));
+    M.name = el("div", "cname"); M.sub = el("div", "csub"); c.appendChild(M.name); c.appendChild(M.sub);
+    M.health = bar(c, "Gesundheit", .6, .3, true); M.oxygen = bar(c, "Sauerstoff", .5, .2, true);
+    M.hunger = bar(c, "Hunger", .3, .15); M.thirst = bar(c, "Durst", .3, .15);
+    var last = el("div", "last"), b = el("button", "k");
+    last.appendChild(el("span", "lbl", "Letztes Schiff")); M.ship = el("b"); last.appendChild(M.ship);
+    b.type = "button"; b.appendChild(el("span", "n", "Schiff rufen"));
+    b.addEventListener("click", function () { fire("Schiff rufen", "ship_recall"); });
+    last.appendChild(b); c.appendChild(last);
+  }
+  // Zu Fuß meldet das Spiel kein Schiff: das zuletzt gesehene merken
+  var KEY = "sc:ship", ship = null;
+  function lastShip(v) {
+    if (v["ship.name"] && v["ship.name"] !== ship) {
+      ship = v["ship.name"];
+      if (!SCLive.isDemo) try { localStorage.setItem(KEY, ship); } catch (e) {}
+    }
+    if (ship === null) { try { ship = localStorage.getItem(KEY) || ""; } catch (e) { ship = ""; } }
+    return ship;
+  }
+  function renderMe(v) {
+    var where = v["me.move"] === "eva" ? "Im All (EVA)" : "Zu Fuß";
+    txt(M.name, v["me.name"] || where); txt(M.sub, v["me.name"] ? where : "");
+    M.health(v["me.health"]); M.oxygen(v["me.oxygen"]); M.hunger(v["me.hunger"]); M.thirst(v["me.thirst"]);
+  }
+
+  window.SCCol = {
+    build: function (target, fire) {
+      box = target;
+      var a = el("div", "cship"), b = el("div", "cme");
+      buildShip(a); buildMe(b, fire);
+      box.appendChild(a); box.appendChild(b);
+    },
+    render: function (v, foot) {
+      var name = lastShip(v);
+      box.classList.toggle("me", foot);
+      if (foot) { renderMe(v); txt(M.ship, name || "–"); } else renderShip(v);
+    }
+  };
+})();

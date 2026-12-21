@@ -16,15 +16,19 @@ Das ältere Panel **Handy (hochkant)** (`panels/star-citizen/handy.json`, ohne T
 
 **Cockpit Live** (`panels/star-citizen/live.json`, Ansicht `web/sc/`) zeigt den Zustand aus dem Spiel
 (Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Flug, Start & Landung, Zu Fuß (Industrie folgt).
-- **Start & Landung:** gelandet, Fahrwerk nicht eingefahren oder (nur in NAV) weniger als 300 m über Grund; zurück zu
-  Flug erst über 600 m. **Kampf:** SCM mit eingefahrenem Fahrwerk (das Spiel meldet in SCM immer `combat`).
+- **Start & Landung:** gelandet, Fahrwerk nicht eingefahren oder (in NAV, ohne Kampf-Meldung) weniger als 300 m über
+  Grund; zurück zu Flug erst über 600 m. **Kampf:** nicht gelandet, Fahrwerk eingefahren und SCM oder `me.op` =
+  `combat`/`missile` (in SCM meldet das Spiel `combat` auch am Boden).
 - **Flug** zeigt beim Quantumsprung (Quantum-Modus, Ausrichten, Sprung) die Sprungschritte statt der Fluginstrumente.
 
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
 Modi ohne eigene Seite (Scannen, Mining, Salvage, Betanken) lassen die Seite stehen - Scannen im Kampf bleibt
 auf Kampf.
-Oben steht der verfolgte Auftrag, unten links der Fehlerspeicher (Warnungen mit Uhrzeit, nicht zu Fuß), unten
-rechts Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantum bereit“ oder kritische Treffer.
+Oben steht der verfolgte Auftrag, darunter die Warnleiste: Zustand in Worten, zehn Warnlampen und „Fehler n“ für den
+Fehlerspeicher (Warnungen mit Uhrzeit). Kurze Meldungen wie „Quantum bereit“ erscheinen in derselben Leiste, eine
+kritische Warnung geht vor. Zu Fuß stehen dort Sauerstoff, Strahlung, Atemluft und CrimeStat statt der Schiffslampen.
+Die Spalte links bleibt auf allen Seiten gleich (`web/sc/column.js`): im Schiff Name, Schildring je Seite, Rumpf,
+Schild, Köder, Störsender und die eigenen Werte, zu Fuß die eigene Figur, das letzte Schiff und „Schiff rufen“.
 - Die Panel-Datei hat nur eine Seite mit allen Aktionen (`"view": "sc-live"`); die Anordnung macht die Ansicht.
   Der Panel-Client (`web/app.js`) springt bei diesem Feld nach `/sc/`. Tasten kommen wie bei allen
   mitgelieferten Panels aus der Belegung des Spielers (`sc`, siehe unten); unbelegte meldet die Ansicht beim Tipp

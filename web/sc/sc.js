@@ -1,6 +1,6 @@
 "use strict";
-/* SC-Live-Ansicht: feste Reiter (die Telemetrie wählt, die Reihenfolge bleibt), Auftrag oben, Schalttafel,
-   Fehlerspeicher unten links, Lebenspunkte unten rechts, Einblendungen. Tasten: Aktionen aus
+/* SC-Live-Ansicht: feste Reiter (die Telemetrie wählt, die Reihenfolge bleibt), Auftrag und Warnleiste oben,
+   links die feste Spalte (column.js), rechts Messleiste und Schalttafel. Tasten: Aktionen aus
    panels/star-citizen/live.json; der Hub setzt die Belegung des Spielers ein (bindings.apply_sc). */
 (function () {
   var U = SCUI, F = U.fmt, el = U.el;
@@ -23,7 +23,7 @@
     return function (v) { return v[k] == null ? null : v[k] ? ["on", on || "an"] : ["", off || "aus"]; };
   }
   // Tastenbereich: beschriftete Gruppen wie auf einer Schalttafel (Aufteilung nach panels/star-citizen/cockpit.json).
-  // Gruppe: g = Titel, at = [Spalte, Breite, Zeile, Höhe] im 6x3-Raster, cols/rows = Raster innen, items.
+  // Gruppe: g = Titel, at = [Spalte, Breite, Zeile, Höhe] im 12x3-Raster, cols/rows = Raster innen, items.
   // Taste: n, a (Aktion), st(v) -> [Klasse, Zustandstext], big(v) = Wert, c/r = Spalten/Zeilen, hold = Notfall (halten).
   var MODE = { mode: true, c: 2 };
   function GEARST(v) {
@@ -42,27 +42,25 @@
 
   var PAGES = {
     kampf: [
-      { g: "Energieverteilung", at: [1, 4, 1, 2], kind: "energy" },
-      { g: "Schildverteilung", at: [5, 2, 1, 2], kind: "shields" },
-      { g: "Systeme", at: [1, 2, 3, 1], cols: 3, rows: 2, items: [
-        { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
-        { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
-        { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
-        { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") },
-        { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", c: 2, st: function (v) {
-          return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } } ] },
-      { g: "Abwehr", at: [3, 2, 3, 1], cols: 2, rows: 2, items: [
-        { n: "Köder · Panik", a: "v_weapon_countermeasure_decoy_launch_panic", r: 2, big: function (v) { return F.num(v["cm.decoy"]); },
-          st: function (v) { return v["cm.decoy"] != null && v["cm.decoy"] < 10 ? ["hot", "fast leer"] : ["", "Decoy"]; } },
+      { g: "Energieverteilung", at: [1, 7, 1, 2], kind: "energy" },
+      { g: "Schildverteilung", at: [8, 5, 1, 2], kind: "shields" },
+      { g: "Abwehr & Systeme", at: [1, 7, 3, 1], cols: 4, rows: 2, items: [
+        { n: "Köder · Panik", a: "v_weapon_countermeasure_decoy_launch_panic", c: 2, big: function (v) { return F.num(v["cm.decoy"]); },
+          st: function (v) { return v["cm.decoy"] != null && v["cm.decoy"] < 10 ? ["hot", "fast leer"] : null; } },
+        { n: "Störsender", a: "v_weapon_countermeasure_noise_launch", c: 2, big: function (v) { return F.num(v["cm.noise"]); } },
         { n: "Köder · Salve", a: "v_weapon_countermeasure_decoy_launch" },
-        { n: "Störsender", a: "v_weapon_countermeasure_noise_launch", big: function (v) { return F.num(v["cm.noise"]); } } ] },
-      { g: "Flug & Sensoren", at: [5, 2, 3, 1], cols: 3, rows: 2, items: [
-        { mode: true, c: 3 }, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" },
+        { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
+        { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
+        { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") } ] },
+      { g: "Flug & Sensoren", at: [8, 5, 3, 1], cols: 3, rows: 2, items: [
+        MODE, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" },
+        { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", st: function (v) {
+          return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } },
         { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] }
     ],
     flug: [   // Energie an derselben Stelle wie bei Kampf
-      { g: "Energieverteilung", at: [1, 4, 1, 2], kind: "energy" },
-      { g: "Schalter", at: [5, 2, 1, 2], cols: 2, rows: 4, items: [
+      { g: "Energieverteilung", at: [1, 7, 1, 2], kind: "energy" },
+      { g: "Schalter", at: [8, 5, 1, 2], cols: 2, rows: 4, items: [
         { n: "Lichter", a: "v_lights", st: onOff("ship.lights") },
         { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
         { n: "Fahrwerk", a: "v_toggle_landing_system", st: GEARST }, { n: "VTOL", a: "v_vtol_toggle", st: VTOLST },
@@ -70,54 +68,54 @@
         { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
         { n: "Quantum-Modus", a: "v_toggle_quantum_mode", c: 2, st: function (v) {
           return v["me.op"] == null ? null : v["me.op"] === "quantum_navigation" ? ["on", "an"] : ["", "aus"]; } } ] },
-      { g: "Treibstoff", at: [1, 4, 3, 1], kind: "fuel" },
-      { g: "Flug", at: [5, 2, 3, 1], cols: 2, rows: 2, items: [
+      { g: "Treibstoff", at: [1, 7, 3, 1], kind: "fuel" },
+      { g: "Flug", at: [8, 5, 3, 1], cols: 2, rows: 2, items: [
         MODE, { n: "Sternkarte", a: "v_starmap" }, { n: "Lande­erlaubnis", a: "v_atc_request" } ] }
     ],
     landung: [
-      { g: "Startbereit", at: [1, 2, 1, 2], kind: "check" },
-      { g: "Landung", at: [3, 4, 1, 1], cols: 4, rows: 2, items: [
+      { g: "Startbereit", at: [1, 5, 1, 2], kind: "check" },
+      { g: "Landung", at: [6, 7, 1, 1], cols: 4, rows: 2, items: [
         { n: "Fahrwerk", a: "v_toggle_landing_system", c: 2, r: 2, st: GEARST },
         { n: "Lande­erlaubnis", a: "v_atc_request" }, { n: "Autolandung", a: "v_autoland" },
         { n: "VTOL", a: "v_vtol_toggle", st: VTOLST }, { n: "Ladebereich anfragen", a: "v_atc_loading_area_request" } ] },
-      { g: "Andocken & Service", at: [3, 4, 2, 1], cols: 4, rows: 1, items: [
+      { g: "Andocken & Service", at: [6, 7, 2, 1], cols: 4, rows: 1, items: [
         { n: "Andocken", a: "v_toggle_docking_request" }, { n: "Andock­ansicht", a: "v_dock_toggle_view" },
         { n: "Andock­klammern", a: "v_toggle_all_portlocks" }, { n: "Betanken", a: "v_toggle_refuel_mode" } ] },
-      { g: "Licht & Sicht", at: [1, 2, 3, 1], cols: 2, rows: 2, items: [
+      { g: "Licht & Sicht", at: [1, 5, 3, 1], cols: 2, rows: 2, items: [
         { n: "Lichter", a: "v_lights", st: onOff("ship.lights") },
         { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
         { n: "Kabine", a: "v_toggle_cabin_lights" }, { n: "Positions­lichter", a: "v_toggle_running_lights" } ] },
-      at(DOORS, [3, 2, 3, 1]),
-      sos([5, 2, 3, 1])
+      at(DOORS, [6, 3, 3, 1]),
+      sos([9, 4, 3, 1])
     ],
     quantum: [
-      { g: "Quantumsprung", at: [1, 4, 1, 2], kind: "qt" },
-      { g: "Treibstoff", at: [5, 2, 1, 1], kind: "fuel" },
-      { g: "Flug", at: [5, 2, 2, 1], cols: 2, rows: 2, items: [
+      { g: "Quantumsprung", at: [1, 7, 1, 2], kind: "qt" },
+      { g: "Treibstoff", at: [8, 5, 1, 1], kind: "fuel" },
+      { g: "Flug", at: [8, 5, 2, 1], cols: 2, rows: 2, items: [
         MODE, { n: "Lichter", a: "v_lights", st: onOff("ship.lights") },
         { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] },
-      { g: "Ankunft vorbereiten", at: [1, 4, 3, 1], cols: 4, rows: 2, items: [
+      { g: "Ankunft vorbereiten", at: [1, 7, 3, 1], cols: 4, rows: 2, items: [
         { n: "Lande­erlaubnis", a: "v_atc_request" }, { n: "Andocken", a: "v_toggle_docking_request" },
         { n: "Fahrwerk", a: "v_toggle_landing_system", st: GEARST },
         { n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
         { n: "Autolandung", a: "v_autoland" }, { n: "Ladebereich anfragen", a: "v_atc_loading_area_request" },
         { n: "VTOL", a: "v_vtol_toggle", st: VTOLST },
         { n: "Verriegelung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", "verriegelt", "offen") } ] },
-      { g: "Planung", at: [5, 2, 3, 1], cols: 1, rows: 2, items: [
+      { g: "Planung", at: [8, 5, 3, 1], cols: 1, rows: 2, items: [
         { n: "Sternkarte · Route", a: "v_starmap" }, { n: "mobiGlas", a: "mobiglas" } ] }
     ],
     fuss: [
-      { g: "Körper & Umgebung", at: [1, 4, 1, 2], kind: "body" },
-      { g: "Helm & Visier", at: [5, 2, 1, 1], cols: 2, rows: 2, items: [
+      { g: "Körper & Umgebung", at: [1, 7, 1, 2], kind: "body" },
+      { g: "Helm & Visier", at: [8, 5, 1, 1], cols: 2, rows: 2, items: [
         { n: "Helm", a: "toggleEquipHelmet", st: function (v) { return v["env.air"] === false ? ["hot", "aufsetzen!"] : ["", "nicht nötig"]; } },
         { n: "Lampe", a: "toggle_flashlight" }, { n: "Visier wischen", a: "visor_wipe" }, { n: "AR-Markie­rungen", a: "toggle_ar_mode" } ] },
-      { g: "Schiff & Wege", at: [5, 2, 2, 1], cols: 2, rows: 2, items: [
-        { n: "Schiff rufen", a: "ship_recall" }, { n: "Sternkarte", a: "v_starmap" },
+      { g: "Wege", at: [8, 5, 2, 1], cols: 2, rows: 2, items: [   // „Schiff rufen“ steht in der Ich-Spalte
+        { n: "Sternkarte", a: "v_starmap", c: 2 },
         { n: "mobiGlas", a: "mobiglas" }, { n: "Inventar", a: "pc_pit_inventory" } ] },
-      { g: "Gesten", at: [1, 4, 3, 1], cols: 4, rows: 2, items: [
+      { g: "Gesten", at: [1, 7, 3, 1], cols: 4, rows: 2, items: [
         { n: "Gruß", a: "emote_greet" }, { n: "Salut", a: "emote_salute" }, { n: "Ja", a: "emote_agree" }, { n: "Nein", a: "emote_disagree" },
         { n: "Komm her", a: "emote_come" }, { n: "Stopp", a: "emote_cs_stop" }, { n: "Zeigen", a: "emote_point" }, { n: "Jubeln", a: "emote_cheer" } ] },
-      { g: "Notfall", at: [5, 2, 3, 1], cols: 1, rows: 2, items: [
+      { g: "Notfall", at: [8, 5, 3, 1], cols: 1, rows: 2, items: [
         { n: "Wiederbelebung anfordern", a: "downedRevivalRequest" }, { n: "Respawn", a: "force_respawn", hold: true } ] }
     ]
   };
@@ -535,7 +533,7 @@
     } else if (ctx === "flug") {
       s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
       s.appendChild(ro("Höhe", v["flight.alt"] == null ? "–" : F.num(v["flight.alt"]), v["flight.alt"] == null ? null : "m"));
-      s.appendChild(ro("Kurs", v["flight.heading"] == null ? "–" : ("00" + v["flight.heading"]).slice(-3), "°"));
+      s.appendChild(ro("Kurs", v["flight.heading"] == null ? "–" : ("00" + v["flight.heading"]).slice(-3), v["flight.heading"] == null ? null : "°"));
       s.appendChild(ro("Steigrate", v["flight.vs"] == null ? "–" : F.num(v["flight.vs"], 1), "m/s"));
     } else if (ctx === "landung") {
       var low = v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] !== "deployed";
@@ -562,7 +560,7 @@
     }
   }
 
-  // ---------- Auftrag (Leiste oben) und Lebenspunkte (unten rechts) ----------
+  // ---------- Auftrag (Leiste oben) ----------
   function meter(label, x, warn, bad) {
     var m = el("div", "meter"), h = el("div", "h"), c = pctCls(x, warn, bad);
     h.appendChild(el("span", "lbl", label));
@@ -604,26 +602,6 @@
     all.addEventListener("click", function () { fire("Alle Aufträge (mobiGlas)", "mobiglas"); });
     q.appendChild(all);
   }
-  function renderVitals(v, ctx) {
-    var b = $("vitals");
-    b.innerHTML = "";
-    var seated = v["ship.name"] && ctx !== "fuss" && ctx !== "standby";
-    b.className = "vitals cham " + (seated ? "ship" : "me");
-    if (seated) {
-      var d = el("div", "dia");
-      d.appendChild(U.shield(v["shield.faces"], { off: v["pwr.shields"] === false, shipScale: .8 }));
-      b.appendChild(d);
-      b.appendChild(meter("Schild", v["pwr.shields"] === false ? 0 : v["shield.level"]));
-      b.appendChild(meter("Rumpf", v["ship.health"], .6, .3));
-      b.appendChild(meter("Ich", v["me.health"], .6, .3));
-    } else {
-      b.appendChild(meter("Gesundheit", v["me.health"], .6, .3));
-      b.appendChild(meter("Sauerstoff", v["me.oxygen"], .5, .2));
-      b.appendChild(meter("Hunger", v["me.hunger"], .3, .15));
-      b.appendChild(meter("Durst", v["me.thirst"], .3, .15));
-    }
-  }
-
   // ---------- Fehlerspeicher: jede Warnung mit Uhrzeit; bleibt stehen, bis man ihn leert ----------
   var WARN = { pwr: ["PWR", "Energie"], wpn: ["WPN", "Waffen"], thr: ["THR", "Triebwerke"], shld: ["SHLD", "Schilde"],
     cool: ["COOL", "Kühlung"], qdrv: ["QDRV", "Quantum-Antrieb"], radr: ["RADR", "Radar"], prox: ["PROX", "Annäherung"],
@@ -647,15 +625,80 @@
     }
     faults = faults.slice(0, 30);
   }
+  // Warnleiste: Zustand in Worten, zehn Lampen, Knopf für den Fehlerspeicher (öffnet als Fenster)
+  var B = null, logOpen = false, logSig = "";
+  function buildBand() {
+    var w = $("band");
+    B = { nom: el("div", "nom"), lamps: el("div", "wls"), chips: el("div", "wls"), log: el("button", "logbtn"), wl: {} };
+    B.nom.setAttribute("role", "status");
+    Object.keys(WARN).forEach(function (k) {
+      var l = el("span", "wl", WARN[k][0]); l.title = WARN[k][1]; B.lamps.appendChild(l); B.wl[k] = l;
+    });
+    B.log.type = "button";
+    B.log.addEventListener("click", function () { logOpen = !logOpen; renderLog(); });
+    [B.nom, B.lamps, B.chips, B.log].forEach(function (x) { w.appendChild(x); });
+    document.addEventListener("click", function (e) {   // Tipp daneben schließt das Fenster
+      if (logOpen && !$("log").contains(e.target) && e.target !== B.log) { logOpen = false; renderLog(); }
+    });
+  }
+  function setBand(cls, text) {
+    if (B.nom.className !== cls) B.nom.className = cls;
+    if (B.nom.textContent !== text) B.nom.textContent = text;
+  }
+  // Zu Fuß: Körper und Umgebung statt Schiffslampen, das Wichtigste zuerst
+  function footWarn(v) {
+    var w = [], air = v["env.air"] === false, eva = v["me.move"] === "eva";
+    if (v["me.oxygen"] < .3) w.push(["major", "Sauerstoff " + F.pct(v["me.oxygen"]) + (eva ? " – zurück ins Schiff" : "")]);
+    if (v["env.rad"] > 1) w.push(["major", "Strahlung – Bereich verlassen"]);
+    if (air && !eva) w.push(["minor", "Keine Atemluft – Helm auf"]);
+    if (v["env.rad"] > .2 && !(v["env.rad"] > 1)) w.push(["minor", "Strahlung erhöht"]);
+    if (v["me.crime"] > 0) w.push(["minor", "CrimeStat " + v["me.crime"]]);
+    return w;
+  }
+  function renderBand(v, info) {
+    var foot = info.ctx === "fuss", known = false, major = [], minor = [];
+    Object.keys(WARN).forEach(function (k) {
+      var raw = v["warn." + k], s = sev(raw);
+      if (raw) known = true;
+      if (s === "major") major.push(WARN[k][1]); else if (s) minor.push(WARN[k][1]);
+      var c = "wl " + (s || (raw === "nominal" ? "ok" : "")) + (/flashing/.test(raw || "") ? " flash" : "");
+      if (B.wl[k].className !== c) B.wl[k].className = c;
+    });
+    B.lamps.hidden = foot; B.chips.hidden = !foot;
+    var fw = foot ? footWarn(v) : [];
+    if (foot) {
+      B.chips.innerHTML = "";
+      fw.slice(1).forEach(function (x) { B.chips.appendChild(el("span", "wl " + x[0], x[1])); });
+    }
+    // Reihenfolge: kritische Warnung, kurze Meldung (z. B. „Quantum bereit“), Warnung, normal
+    if (!foot && major.length) setBand("nom major", major.join(" · ") + " kritisch");
+    else if (foot && fw[0] && fw[0][0] === "major") setBand("nom major", fw[0][1]);
+    else if (msg) setBand("nom " + (msg.cls === "bad" ? "major" : "info"), msg.text);
+    else if (foot && fw[0]) setBand("nom minor", fw[0][1]);
+    else if (foot) setBand("nom ok", (v["me.armistice"] ? "Waffenruhe · " : "") + (v["env.air"] === false ? "keine Atemluft" : "Luft atembar"));
+    else if (minor.length) setBand("nom minor", "Warnung: " + minor.join(" · "));
+    else if (known) setBand("nom ok", "Alle Systeme normal");
+    else setBand("nom", info.status === "live" ? "Im Menü" : "Keine Schiffsdaten");
+    var n = faults.filter(function (f) { return f.active; }).length;
+    B.log.textContent = "Fehler " + faults.length;
+    B.log.className = "logbtn" + (n ? " has" : "");
+  }
   function renderLog() {
     var b = $("log");
+    b.hidden = !logOpen;
+    if (!logOpen) { logSig = ""; return; }
+    var sig = JSON.stringify(faults);
+    if (sig === logSig) return;   // offen und unverändert: Liste bleibt gescrollt
+    logSig = sig;
     b.innerHTML = "";
-    b.className = "log cham";
     var h = el("div", "lh");
-    h.appendChild(el("span", "lbl", "Fehler"));
+    h.appendChild(el("span", "lbl", "Fehlerspeicher"));
     if (faults.length) {
-      var c = el("button", "clear", "Leeren"); c.type = "button";
-      c.addEventListener("click", function () { faults = faults.filter(function (f) { return f.active; }); renderLog(); });
+      var c = el("button", "mini", "Leeren"); c.type = "button";
+      c.addEventListener("click", function (e) {
+        e.stopPropagation();   // der Knopf wird gleich neu gebaut und läge sonst "außerhalb" des Fensters
+        faults = faults.filter(function (f) { return f.active; }); renderLog(); redraw();
+      });
       h.appendChild(c);
     }
     b.appendChild(h);
@@ -671,9 +714,16 @@
     b.appendChild(ol);
   }
 
-  // ---------- Einblendungen ----------
-  var noteT = 0;
+  // ---------- Kurze Meldungen: am Tablet in der Warnleiste, am Handy als Einblendung ----------
+  var noteT = 0, msg = null, msgT = 0;
+  function redraw() { if (lastState) renderBand(lastState[0], lastState[1]); }
   function notify(title, sub, cls) {
+    if (!handy) {
+      msg = { text: title + (sub && cls !== "bad" ? " · " + sub : ""), cls: cls };
+      clearTimeout(msgT);
+      msgT = setTimeout(function () { msg = null; redraw(); }, cls === "bad" ? 5000 : 3500);
+      return;
+    }
     var n = $("note");
     n.innerHTML = "";
     n.className = "note cham " + (cls || "");
@@ -800,6 +850,8 @@
   document.addEventListener("visibilitychange", forget);
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });   // langes Halten: kein Menü
 
+  buildBand();
+  SCCol.build($("col"), fire);
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
   SCLive.on(function (v, info) {   // immer der neueste Stand; gezeigt wird, sobald niemand tippt
     pending = lastState = [v, info];
@@ -815,9 +867,7 @@
     events(v);
     renderTop(v, info, page);
     renderQuest(v);
-    renderVitals(v, info.ctx);
-    document.body.classList.toggle("onfoot", info.ctx === "fuss");
-    renderLog();
+    if (!handy) { SCCol.render(v, info.ctx === "fuss"); renderBand(v, info); renderLog(); }
     renderStrip(info.ctx, v, info);
     renderKeys(handy ? "handy" : page, v);
     prev = JSON.parse(JSON.stringify(v));

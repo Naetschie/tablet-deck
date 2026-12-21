@@ -14,17 +14,19 @@
   <div class="link" id="link"></div>
 </header>
 <section class="questbar cham" id="quest" aria-label="Auftrag"></section>
-<main class="page">
-  <div class="strip" id="strip"></div>
-  <div class="note" id="note" role="status" aria-live="polite"></div>
-  <div class="keys" id="keys"></div>
+<section class="band" id="band" aria-label="Warnungen"></section>
+<main class="deck">
+  <aside class="col cham" id="col" aria-label="Schiff und Figur"></aside>
+  <section class="page">
+    <div class="strip" id="strip"></div>
+    <div class="note" id="note" role="status" aria-live="polite"></div>
+    <div class="keys" id="keys"></div>
+  </section>
 </main>
-<footer class="foot">
-  <section class="log cham" id="log" aria-label="Fehlerspeicher"></section>
-  <section class="vitals cham" id="vitals" aria-label="Zustand"></section>
-</footer>
+<section class="log" id="log" aria-label="Fehlerspeicher" hidden></section>
 <script src="live.js"></script>
 <script src="ui.js"></script>
+<script src="column.js"></script>
 <script src="sc.js"></script>
 </body>
 </html>
