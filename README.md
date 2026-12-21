@@ -1,6 +1,6 @@
 # Tablet Deck
 
-**English** · [Deutsch](README.de.md)
+<img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> **English** · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> [Deutsch](README.de.md)
 
 An Android tablet as an extension for your Windows PC, via USB or Wi-Fi: control panels (Star Citizen and others),
 touchpad, media and volume, PC stats, maps, second screen (spacedesk) and, if you like, head tracking with the tablet camera.
@@ -8,28 +8,28 @@ Developed on a Lenovo Tab M10 HD (TB-X505F, rooted, as home screen); other table
 without root in [companion mode](docs/install.en.md#companion-mode-without-root).
 
 The interface is available in **English (default) and German**: Editor → Settings → Language.
-More languages can be added with one file, see [CONTRIBUTING.md](CONTRIBUTING.md#sprachen--languages).
+More languages can be added with one file, see [CONTRIBUTING.en.md](CONTRIBUTING.en.md#languages).
 
 **Installation: [docs/install.en.md](docs/install.en.md)**
 
-The other guides are in German: [user guide with pictures](docs/guide.md), [Star Citizen](docs/star-citizen.md),
-[head tracking](docs/headtracking.md), [sensors](docs/sensors.md), [preparing the Lenovo](docs/tablet-setup.md),
-[changelog](CHANGELOG.md). The pictures show the German interface.
+Guides: [user guide with pictures](docs/guide.en.md), [Star Citizen](docs/star-citizen.en.md),
+[head tracking](docs/headtracking.en.md), [sensors](docs/sensors.en.md), [preparing the Lenovo](docs/tablet-setup.en.md),
+[changelog](CHANGELOG.en.md).
 
-![Tablet Deck: the bar on the left, the Star Citizen panel on the right (montage with sample data)](docs/bilder/tablet-gesamt.png)
+![Tablet Deck: the bar on the left, the Star Citizen panel on the right (montage with sample data)](docs/bilder/en/tablet-gesamt.png)
 
 | | |
 |---|---|
-| ![Web tile](docs/bilder/tablet-web.png) **Web** | ![Maps tile with a map from Map Genie](docs/bilder/tablet-karten.png) **Maps** (here: Map Genie) |
-| ![PC stats](docs/bilder/tablet-pc-werte.png) **PC stats** | ![Panel for DayZ](docs/bilder/panel-dayz.png) **Panels for other games** (here: DayZ) |
+| ![Web tile](docs/bilder/en/tablet-web.png) **Web** | ![Maps tile with a map from Map Genie](docs/bilder/en/tablet-karten.png) **Maps** (here: Map Genie) |
+| ![PC stats](docs/bilder/en/tablet-pc-werte.png) **PC stats** | ![Panel for DayZ](docs/bilder/en/panel-dayz.png) **Panels for other games** (here: DayZ) |
 
 For Star Citizen there is Cockpit Live with live data from the game:
 
-![Tour of the Cockpit Live pages (sample data)](docs/bilder/rundgang.gif)
+![Tour of the Cockpit Live pages (sample data)](docs/bilder/en/rundgang.gif)
 
-Cockpit Live takes on the colors of the ship manufacturer ([all manufacturers](docs/star-citizen.md#farben-des-schiffsherstellers)):
+Cockpit Live takes on the colors of the ship manufacturer ([all manufacturers](docs/star-citizen.en.md#ship-manufacturer-colors)):
 
-![Cockpit Live in the manufacturers' colors (sample data)](docs/bilder/herstellerfarben.gif)
+![Cockpit Live in the manufacturers' colors (sample data)](docs/bilder/en/herstellerfarben.gif)
 
 ```
 Tablet: launcher app "Tablet Deck" (home screen with root, or a normal app)
@@ -74,8 +74,8 @@ may send input.
 | `tablet_timezone` | time zone for the tablet (e.g. `Europe/Berlin`) |
 | `tray` | tray icon on/off |
 | `auto_modes` / `auto_default` | e.g. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
-| `headtracking` | fine-tuning of head tracking, see [docs/headtracking.md](docs/headtracking.md#feineinstellung) |
-| `holo`, `star_citizen` | Star Citizen: holograms (storage, off) and setup, e.g. `{"starbreaker": "<path>"}` if it is not in `tools/`; see [docs/star-citizen.md](docs/star-citizen.md) |
+| `headtracking` | fine-tuning of head tracking, see [docs/headtracking.en.md](docs/headtracking.en.md#fine-tuning) |
+| `holo`, `star_citizen` | Star Citizen: holograms (storage, off) and setup, e.g. `{"starbreaker": "<path>"}` if it is not in `tools/`; see [docs/star-citizen.en.md](docs/star-citizen.en.md) |
 | `tablet_rotation`, `spacedesk_usb`, `spacedesk_silence`, `audio_output`, `web`, `web_proxy_port`, `tablet_sleep_with_pc` | see [docs/install.en.md](docs/install.en.md#settings-configjson) |
 
 `launcher.json`: tiles of the launcher. `web` with `path` (optionally `port` for another service on the PC, e.g. a
@@ -93,7 +93,7 @@ request per game and month).
 `profiles/<game>/<panel>.json`: a panel (title, pages, buttons), reloaded live. `key` = key combination (e.g.
 `"LALT+F"`), `mode: "hold-confirm"` only fires after holding for `holdMs`. Buttons without a key are dashed. An old
 `layout.json` (early versions) is imported as `profiles/star-citizen/main.json` on first start; otherwise the bundled
-panel **Cockpit Live** is the default for Star Citizen (see `docs/star-citizen.md`). Your own panels are never
+panel **Cockpit Live** is the default for Star Citizen (see `docs/star-citizen.en.md`). Your own panels are never
 translated; the examples in `profiles/` are labelled in German.
 
 `panels/<game>/<name>.json`: **bundled** panels (in Git and in the zip, read-only). They appear with a lock in the
@@ -105,7 +105,7 @@ only the fallback. Buttons with `sc` get the real Star Citizen key binding when 
 ### Star Citizen telemetry (from Star Citizen 5.0)
 The panel **Cockpit Live** shows the live state of the game (ship, shields, power, flight, quantum, pilot, tracked
 contract). The hub reads it through the game's official local interface (`127.0.0.1:2942`, this PC only); it has to be
-turned on in the game (`install.ps1 -StarCitizen` sets up the rest, details in `docs/star-citizen.md`).
+turned on in the game (`install.ps1 -StarCitizen` sets up the rest, details in `docs/star-citizen.en.md`).
 - **Data:** only for display in the panel - including player name, location, tracked contract, balance (aUEC),
   CrimeStat and body values. The only recipient is your tablet (USB, or encrypted via Wi-Fi). The values only live in
   the hub's memory; nothing is stored, nothing leaves the PC and tablet. The log only contains changes of state, no
@@ -122,7 +122,7 @@ turned on in the game (`install.ps1 -StarCitizen` sets up the rest, details in `
 
 ### Head tracking with the tablet camera (optional)
 `install.ps1 -HeadTracking`, then the camera button on the tablet: turn your head to look around in Star Citizen.
-Images only go to your own PC via USB and are not stored. Details: [docs/headtracking.md](docs/headtracking.md).
+Images only go to your own PC via USB and are not stored. Details: [docs/headtracking.en.md](docs/headtracking.en.md).
 
 ## Sound: volume, mixer, playback
 The small speaker button in the bar opens the page `/ton/` on top of the current view (no change of mode, held keys
@@ -142,7 +142,7 @@ Messages (`/ws`, details in `bridge/pcinput.py`):
 - Magisk modules: `tablet\install-module.ps1 tablet\<module>\module -Reboot`
   - `chargectl`: keep the battery between 45 and 55 %
   - `hardening`: factory test services off, firewall against incoming connections
-  - `selinux-fix`: prepared SELinux rules (the tablet still runs permissive, see docs/tablet-setup.md)
+  - `selinux-fix`: prepared SELinux rules (the tablet still runs permissive, see docs/tablet-setup.en.md)
 - Tools (JDK, Android SDK, platform-tools, firmware) live in `tools/` and are not in Git.
 
 ## Tests

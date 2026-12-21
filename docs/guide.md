@@ -1,5 +1,7 @@
 # Guide: Tablet Deck benutzen
 
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> [English](guide.en.md) · <img src="bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
+
 Tablet Deck macht aus einem Android-Tablet eine Erweiterung für den Windows-PC: Spiel-Panels mit großen
 Tasten, Touchpad, Ton und Mixer, PC-Messwerte, Karten und Webseiten. Dieser Guide zeigt den
 Alltag; Einrichtung und Fehlersuche stehen in [install.md](install.md).

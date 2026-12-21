@@ -1,6 +1,6 @@
 # Installation
 
-[English](install.en.md) · **Deutsch**
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> [English](install.en.md) · <img src="bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
 Zwei Wege, je nach Tablet:
 
@@ -47,6 +47,13 @@ spacedesk-Kachel. Das WLAN-Zertifikat schickt der Hub bei jedem Anstecken per US
 Danach: Taskleisten-Symbol am PC, die App „Tablet Deck“ am Tablet. Weiter mit
 [Begleit-Modus](#begleit-modus-ohne-root) (was anders ist als im Startbildschirm-Modus), WLAN ohne Kabel
 ([WLAN-Betrieb](#wlan-betrieb-ohne-kabel)) und den [Einstellungen](#einstellungen-configjson).
+
+## Sprache
+Die Oberfläche ist ab Werk englisch. Auf Deutsch umstellen: Editor → **⚙ Settings** → Language, oder
+`install.ps1 -Language de`. Der Editor übernimmt das sofort; nach `-Language` die Bridge neu starten, falls sie schon lief.
+Die Einstellung (`language` in `config.json`) gilt für Einrichtung, Editor, Tablet und Taskleisten-Menü; die
+Browser-Erweiterung folgt der Sprache des Browsers. Mitgelieferte Panels und Dashboards werden übersetzt, eigene behalten
+ihre Beschriftung. Die Launcher-App bekommt die Sprache vom Hub (englisch bis zur ersten Verbindung). Die Logs sind deutsch.
 
 ## Schalter von `install.ps1`
 | Schalter | Wirkung |

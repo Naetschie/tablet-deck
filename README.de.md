@@ -1,6 +1,6 @@
 # Tablet Deck
 
-[English](README.md) · **Deutsch**
+<img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](README.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
 Android-Tablet als Erweiterung für den Windows-PC, per USB oder WLAN: Bedienpanel (Star Citizen u. a.), Touchpad,
 Medien und Lautstärke, PC-Werte, Karten, Zweitbildschirm (spacedesk) und auf Wunsch Headtracking über die Tablet-Kamera.

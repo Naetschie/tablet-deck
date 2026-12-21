@@ -1,5 +1,7 @@
 # Star-Citizen-Belegung für das Panel
 
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> [English](star-citizen.en.md) · <img src="bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
+
 **Handy am Throttle:** Cockpit Live hat im Hochformat eine eigene, feste Seite („Cockpit“): Jede Taste bleibt
 immer an derselben Stelle, damit man sie neben dem HOTAS ohne Hinschauen trifft. Kein Seitenwechsel, kein Auftrag und
 kein Fehlerspeicher (das zeigt das Tablet), oben nur Schild, Rumpf und Quantum; Einblendungen bleiben. Drauf sind nur

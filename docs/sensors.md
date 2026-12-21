@@ -1,5 +1,7 @@
 # Sensor-Helfer (PC-Messwerte)
 
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> [English](sensors.en.md) · <img src="bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
+
 Eigener Prozess neben dem Hub. Er sammelt Messwerte aus freien Quellen (kein HWiNFO, kein MoBro) und stellt
 sie dem Hub lokal bereit. Der Hub selbst bleibt ohne Adminrechte.
 

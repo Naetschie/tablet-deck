@@ -1,5 +1,7 @@
 # Tablet-Setup: Lenovo Tab M10 HD (TB-X505F) → LineageOS-GSI
 
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> [English](tablet-setup.en.md) · <img src="bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
+
 Protokoll aller Schritte am Tablet, damit sie sich wiederholen lassen.
 Downloads liegen in `tools/firmware/` (nicht im Git).
 

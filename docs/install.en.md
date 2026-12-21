@@ -1,6 +1,6 @@
 # Installation
 
-**English** · [Deutsch](install.md)
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> **English** · <img src="bilder/flaggen/de.svg" alt="" width="20"> [Deutsch](install.md)
 
 Two ways, depending on the tablet:
 
@@ -68,10 +68,10 @@ files are in German.
 | `-Companion` | companion mode without root: no home screen. Applies to the device being set up (`tablet_modes`); for the very first device also as the default for all (`tablet_mode`), with `-SkipTablet` only as the default (see below) |
 | `-Interactive` | guided setup with explanations and connection test (like `einrichten.bat`); switches you pass (`-Companion`, `-Light`, `-SkipSpacedesk`, `-SkipSensors`) count as already answered |
 | `-Light` | [light mode](#light-mode-slow-tablets) for the connected device (slow tablets); restarts the bridge |
-| `-StarCitizen` | set up Star Citizen: download StarBreaker, read key bindings from the game, packages for the holograms; later runs keep it up to date without the switch ([details](star-citizen.md#tastenbelegung-automatisch-aktuell), German) |
+| `-StarCitizen` | set up Star Citizen: download StarBreaker, read key bindings from the game, packages for the holograms; later runs keep it up to date without the switch ([details](star-citizen.en.md#key-bindings-automatically-up-to-date)) |
 | `-BindKeys` | also bind missing keys in the game automatically (with a backup, never over existing ones) |
 | `-Hud` | also the HUD look (surface HUD, accent cyan) for all devices without their own color scheme |
-| `-HeadTracking` | [head tracking with the tablet camera](headtracking.md) (German): opentrack (UAC prompt) and its own Python environment in `tools\headtrack` (400 MB); later runs keep it up to date. `-HeadTracking:$false` removes it |
+| `-HeadTracking` | [head tracking with the tablet camera](headtracking.en.md): opentrack (UAC prompt) and its own Python environment in `tools\headtrack` (400 MB); later runs keep it up to date. `-HeadTracking:$false` removes it |
 | `-ListDevices` | show connected Android devices with serial number and model, change nothing |
 | `-Serial <no.>` | only set up this device (additional device, several connected; without the switch the script asks) |
 | `-Modules` | also the Magisk modules `chargectl` (battery 45–55 %) and `hardening`, then restart the tablet |
@@ -88,8 +88,8 @@ files are in German.
    checked.
 3. Install the spacedesk driver via `winget` and turn on "USB Cable Android". Windows asks for administrator rights.
    With `-StarCitizen` or `-HeadTracking` (or if already set up), StarBreaker and key bindings
-   ([star-citizen.md](star-citizen.md#tastenbelegung-automatisch-aktuell)) or opentrack and head detection
-   ([headtracking.md](headtracking.md)) follow.
+   ([star-citizen.en.md](star-citizen.en.md#key-bindings-automatically-up-to-date)) or opentrack and head detection
+   ([headtracking.en.md](headtracking.en.md)) follow.
 4. Set up autostart: scheduled task "Tablet Deck Bridge" at logon, with a supervisor that restarts it after a crash.
    Then start the bridge. On first start it creates `secret.key` (pairing).
 5. Sensor helper for the PC stats (without `-SkipSensors`, details below):
@@ -150,7 +150,7 @@ Manually (PowerShell as administrator):
 .\scripts\install-sensors.ps1 -Remove        # remove task and program folder
 ```
 Remove PawnIO: `winget uninstall namazso.PawnIO`. Mapping of the sensors for other mainboards:
-[sensors.md](sensors.md) (German; `python -m bridge.sensors --list`, end the task first:
+[sensors.en.md](sensors.en.md) (`python -m bridge.sensors --list`, end the task first:
 `Stop-ScheduledTask -TaskName "Tablet Deck Sensors"` as administrator).
 
 ## Companion mode (without root)
@@ -267,7 +267,7 @@ LineageOS as a GSI with Magisk; the firewall and battery modules (`install.ps1 -
 
 ### Preparing the tablet once
 These steps erase the tablet and are not done automatically; the exact sequence is in
-[tablet-setup.md](tablet-setup.md) (German): unlock the bootloader, vbmeta, flash the GSI, Magisk boot image,
+[tablet-setup.en.md](tablet-setup.en.md): unlock the bootloader, vbmeta, flash the GSI, Magisk boot image,
 `fastboot oem off-mode-charge 0`. Then turn on USB debugging in the developer options and confirm the PC once on the
 tablet.
 
@@ -284,7 +284,7 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 
 ### Building the launcher yourself
 `android\build.py` needs JDK 17 in `tools\jdk\jdk-17*` and the Android SDK in `tools\android-sdk` (platform
-`android-36`, build-tools `36.0.0`). Neither is in Git. The sources are listed in [tablet-setup.md](tablet-setup.md).
+`android-36`, build-tools `36.0.0`). Neither is in Git. The sources are listed in [tablet-setup.en.md](tablet-setup.en.md).
 
 ## The tablet sleeps with the PC
 - **Shutdown, restart, sign-out:** the supervisor (or the bridge if there is none) puts the tablet to sleep (screen
@@ -331,7 +331,7 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 | `auto_modes` / `auto_default` | `[]` / `null` | switch the tablet mode based on running programs, e.g. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | turn off the tablet's screen when Windows shuts down or you sign out. It is woken on the next connection |
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | if spacedesk makes its virtual speaker the default, the bridge switches back to `prefer` (without `prefer` it stays as it is), e.g. `"Speakers (Realtek USB Audio)"`. You find the device name in Windows Settings → Sound. If you switch to another device yourself, that is left alone |
-| `headtracking` | – | fine-tuning, see [headtracking.md](headtracking.md#feineinstellung) (German) |
+| `headtracking` | – | fine-tuning, see [headtracking.en.md](headtracking.en.md#fine-tuning) |
 
 Further fields are in the [README](../README.md#configuration).
 
@@ -440,5 +440,5 @@ the recipient's PC.
   to be `allow`, otherwise run `tablet\setup-launcher.ps1` again).
 - **`config.json`/`launcher.json` are missing:** `python -m bridge.firstrun` creates them from the examples (the bridge
   does this at start as well). Broken files: delete them and have them created again.
-- **Sensor values are missing:** `.\install.ps1 -Check`, section "Sensor helper"; mapping: [sensors.md](sensors.md).
+- **Sensor values are missing:** `.\install.ps1 -Check`, section "Sensor helper"; mapping: [sensors.en.md](sensors.en.md).
 - **Logs:** `bridge.log`, `supervise.log` in the project folder.

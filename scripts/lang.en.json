@@ -177,7 +177,7 @@
  "Bridge neu starten (geplante Aufgabe 'Tablet Deck Bridge' beenden und starten), Gerät angesteckt lassen": "Restart the bridge (end and start the scheduled task 'Tablet Deck Bridge'), keep the device connected",
  "Light-Modus für {0} eingeschaltet, Bridge neu gestartet": "Light mode turned on for {0}, bridge restarted",
  "Light-Modus eingetragen, aber die Bridge antwortet nach 30 s nicht - siehe bridge.log / supervise.log": "Light mode saved, but the bridge does not respond after 30 s - see bridge.log / supervise.log",
- "spacedesk-App fehlt auf dem Tablet - siehe docs\\install.md (Abschnitt spacedesk)": "spacedesk app missing on the tablet - see docs\\install.md (section spacedesk)",
+ "spacedesk-App fehlt auf dem Tablet - siehe docs\\install.md (Abschnitt spacedesk)": "spacedesk app missing on the tablet - see docs\\install.en.md (section spacedesk)",
  "spacedesk-App vorhanden": "spacedesk app present",
  "-Modules im Begleit-Modus übersprungen: Die Magisk-Module (hardening, chargectl) brauchen Root.": "-Modules skipped in companion mode: the Magisk modules (hardening, chargectl) need root.",
  "Tablet startet neu (Module werden aktiv) ...": "Tablet restarts (modules become active) ...",

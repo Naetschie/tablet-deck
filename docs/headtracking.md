@@ -1,5 +1,7 @@
 # Headtracking über die Tablet-Kamera (Star Citizen)
 
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> [English](headtracking.en.md) · <img src="bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
+
 Die Frontkamera des Tablets verfolgt den Kopf, der PC rechnet daraus den Blick und gibt ihn über
 [opentrack](https://github.com/opentrack/opentrack) als TrackIR an Star Citizen. Optional, ab Werk nicht installiert.
 Neu in 5.6 und noch wenig erprobt; Rückmeldungen gern als [GitHub-Issue](https://github.com/Naetschie/tablet-deck/issues).

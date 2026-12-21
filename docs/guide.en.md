@@ -1,0 +1,197 @@
+# Guide: using Tablet Deck
+
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> **English** · <img src="bilder/flaggen/de.svg" alt="" width="20"> [Deutsch](guide.md)
+
+Tablet Deck turns an Android tablet into an extension for your Windows PC: game panels with large buttons, touchpad,
+sound and mixer, PC stats, maps and web pages. This guide covers everyday use; setup and troubleshooting are in
+[install.en.md](install.en.md).
+
+## Contents
+1. [The bar on the tablet](#1-the-bar-on-the-tablet)
+2. [Game panels](#2-game-panels)
+3. [Touchpad and sound](#3-touchpad-and-sound)
+4. [PC stats](#4-pc-stats)
+5. [Editing panels (editor)](#5-editing-panels-editor)
+6. [Generating a panel automatically](#6-generating-a-panel-automatically)
+7. [AI (optional)](#7-ai-optional)
+8. [Sharing your own panels](#8-sharing-your-own-panels)
+9. [Maps](#9-maps)
+
+---
+
+## 1. The bar on the tablet
+![Tablet Deck at a glance (montage with sample data)](bilder/en/tablet-gesamt.png)
+
+1. **Tiles:** what is shown on the right
+2. **Small icons:** touchpad, sound, settings, camera
+3. **Connection** to the PC
+4. **Content** of the selected tile, here the Star Citizen panel
+
+The bar with the tiles is on the left of the tablet (configurable in `launcher.json`, created from `launcher.example.json` on first start):
+
+| Tile | What for |
+|---|---|
+| **Screen** | tablet as a second screen (spacedesk via USB) |
+| **Web** | web pages in the tablet browser; pages can be sent from the PC to the tablet |
+| **Panel** | panel of the running game |
+| **Maps** | game maps (Map Genie first, where available), see [Maps](#9-maps) |
+| **PC stats** | CPU, GPU, memory, fans, FPS, see [PC stats](#4-pc-stats) |
+
+Below are small icons (long press shows the name):
+
+| Icon | What for |
+|---|---|
+| **Touchpad** | mouse, text and keyboard shortcuts |
+| **Speaker** | opens the [sound panel](#sound-panel) |
+| **Gear** | Android settings |
+| **Camera** | head tracking on/off; only after setup with `-HeadTracking`, see [headtracking.en.md](headtracking.en.md) |
+
+`"small": true` in `launcher.json` decides which tiles are small. The dot at the bottom shows the connection (**USB** or
+**Wi-Fi**). When a known game is running, the tablet switches to its panel by itself (games and program names in `games.json`).
+
+### Web
+![Web tile with bookmarks, sent pages and history (examples)](bilder/en/tablet-web.png)
+
+The start page shows bookmarks, pages sent from the PC and the history. A tap on ☆ turns an entry into a bookmark,
+**Clear all** empties the history after holding for 1 second. You can enter an address at the top.
+
+## 2. Game panels
+![Star Citizen panel Cockpit Live, Combat page (sample data)](bilder/en/panel-kampf.png)
+
+- At the top is the game (tap the name = another game, if several have panels), next to it the panels of the game (if
+  there are several) and below that the pages as tabs.
+- Every button shows its function. A tap sends the **real key** from your bindings in the game to the PC; the game
+  cannot tell it from the keyboard. The key combination is shown in the editor; on the tablet it only appears below the
+  buttons if you want it: panel tile in `launcher.json` with `"path": "/?keys=1"` (remembered, `?keys=0` = off).
+- **Areas** (Power, Systems, Weapons …) group buttons that belong together.
+- Arrow buttons (▲ ▼ ◀ ▶) are pairs for more/less or forward/back.
+- **Striped buttons** are guarded (e.g. self-destruct) and only fire after holding or a double tap.
+- **Shields** in the Star Citizen panel: tap the side of the ship that should get more shield, "Balance" = evenly.
+  Power buttons switch on with a tap and off by holding for 1 second.
+- Dashed buttons have no key binding in the game; you can add the missing keys there.
+
+**Star Citizen, Cockpit Live:** the page changes by itself with what you are doing in the game. The hologram in the
+pictures is an invented ship; in use you see your own.
+
+| | |
+|---|---|
+| ![Flight](bilder/en/panel-flug.png) **Flight** | ![Takeoff & landing](bilder/en/panel-start.png) **Takeoff & landing** |
+| ![Industry](bilder/en/panel-industrie.png) **Industry** | ![On foot](bilder/en/panel-fuss.png) **On foot** |
+
+In portrait on a phone, Cockpit Live shows a page of its own, meant to sit next to the HOTAS:
+
+<img src="bilder/en/panel-handy.png" alt="Cockpit Live on a phone" width="280">
+
+**Other games:** panels are not just for Star Citizen. For any game you can
+[build one yourself](#5-editing-panels-editor) or [generate one automatically](#6-generating-a-panel-automatically).
+Examples in the normal color scheme (the panels in `profiles/` are labelled in German; translated here for the pictures):
+
+| | |
+|---|---|
+| ![DayZ, Combat page](bilder/en/panel-dayz.png) **DayZ**, combat | ![DayZ, Vehicle & menus page](bilder/en/panel-dayz-fahrzeug.png) **DayZ**, vehicle & menus |
+| ![S.T.A.L.K.E.R. 2](bilder/en/panel-stalker2.png) **S.T.A.L.K.E.R. 2** | |
+
+Some games only register a key after a minimum hold time (e.g. autoland in Star Citizen); the panel then holds it long
+enough by itself. More about the Star Citizen bindings: [star-citizen.en.md](star-citizen.en.md).
+
+## 3. Touchpad and sound
+![Touchpad](bilder/en/tablet-touchpad.png)
+
+- **Surface:** 1 finger moves, tap = click; 2-finger tap = right click, drag = scroll; 3 fingers = middle click;
+  double tap and hold = drag. The hints disappear after the first touch.
+- **Text field:** types text on the PC; below it are common shortcuts and arrow keys.
+
+### Sound panel
+![Sound panel on top of the game panel](bilder/en/tablet-ton.png)
+
+The **speaker** at the bottom of the bar opens the sound panel on top of the current view (panel, map, web …). Tap it
+again or tap outside to close it; that tap triggers nothing, and held keys stay held. The button is not available in the
+full-screen map and on top of other apps (spacedesk).
+
+- **Volume** of the PC and **mixer** per program, each with a mute button. If the PC is muted, the speaker in the bar is
+  crossed out in red.
+- **Output:** choose the playback device.
+- **Playback:** quieter / previous / play or pause / next / louder.
+
+### Color scheme
+On the PC, in the editor under **⚙ Settings → Devices**, you choose the **surface** (Default, Black, High contrast, HUD)
+and the **accent** (Blue, Cyan, Violet, Pink, White) for each device. It takes effect immediately: bar, panel, touchpad,
+sound panel, start page and the bundled PC stats dashboard. Warning, danger and OK colors stay the same in every scheme;
+your own dashboards keep their colors. In Star Citizen the colors of the ship manufacturer are added; the checkbox
+"Star Citizen: manufacturer colors" turns that off per device. An open map shows the new colors after the next change of tile.
+
+## 4. PC stats
+![PC stats: CPU, GPU, memory, motherboard](bilder/en/tablet-pc-werte.png)
+
+Live values from the PC: load, temperatures, clocks, power, memory, network, fans and voltages, and FPS while gaming. All
+sensors need the sensor helper with admin rights ([install.en.md](install.en.md#sensor-helper-pc-stats-with-admin-rights)).
+You build your own dashboards in the editor under **Dashboards** ([sensors.en.md](sensors.en.md)).
+
+## 5. Editing panels (editor)
+The editor runs in the browser on the PC: tray icon of the hub → **Open panel editor**.
+
+![Panel editor](bilder/en/editor.png)
+
+- **Top:** choose game and panel, new panel (**+ Panel**), title, save.
+- **Bundled panels** (with a lock) are read-only: **Edit a copy** creates a copy of your own. Updates only change the
+  original, your copy stays.
+- **Left, building blocks:** button, multi-state switch, slider, page link, macro, area, label; click to insert.
+- **Left, game actions:** all actions of the game with their key from your bindings, searchable; "in panel" shows what is
+  already there.
+- **Center, preview:** drag buttons, resize them with the handles, double-click a free cell = new button. Select several
+  with a frame or Shift/Ctrl+click, then align and distribute them.
+- **Right:** properties of the selected button (label, action, key, look, guard) or of the page (tab, grid).
+  **Rearrange** arranges a page by its areas.
+- Buttons marked yellow share a key combination. This is only a hint, saving still works.
+
+Panels are saved in `profiles/<game>/<panel>.json`; the tablet applies changes immediately.
+
+## 6. Generating a panel automatically
+**Automatic …** in the editor builds a panel from a template and your real key bindings.
+
+![Dialog for generating a panel automatically](bilder/en/editor-automatisch.png)
+
+1. **Bindings:** the hub finds the controls file of the game itself (game folder, Documents, AppData, Steam Cloud) and
+   reports how many actions it has read. If it finds nothing, **Find bindings file (learning mode)** helps: change a key
+   in the game and the hub recognizes the changed file. If the file is encrypted, the hub says so; then the keys of the
+   template apply.
+2. **Template:** choose a game template (which areas and actions) and select or deselect areas. Every template names its
+   source.
+3. **Get default keys from the web:** if there is no template, the hub looks for a controls page (e.g. Magic Game World,
+   All Things How) or reads an address you paste and turns it into a template.
+4. **Layout:** *Areas in a grid* (like the cockpit) or *Tiles* (simple, by group).
+5. **Leave out joystick/HOTAS/gamepad** (optional): actions that are already on an input device do not go on the panel.
+6. **Generate** shows a preview with a report, **Use as new panel** saves it.
+
+Keys are never guessed: they come from your bindings, otherwise from the stated source of the template.
+
+## 7. AI (optional)
+Under **⚙ Settings** you can store an API key for **Anthropic (Claude)** or **OpenAI**. It stays on the PC (`secrets/`),
+is never shown and costs a little credit with the provider per use.
+
+- **Search with AI** (under "Get default keys from the web"): the AI looks for controls pages on the web. The hub then
+  checks every reported key on the page itself; only what is confirmed goes into the template.
+- **Create with AI:** the AI designs pages and areas for games without a template. You can adjust the editable part of the
+  prompt; the keys still come from your bindings.
+
+Everything else works just the same without a key.
+
+## 8. Sharing your own panels
+Your own panels are JSON files in `profiles/<game>/`. If you want to contribute one: rules and check in
+[CONTRIBUTING.en.md](../CONTRIBUTING.en.md) (`python scripts/check_contrib.py <file>`).
+
+## 9. Maps
+![Maps tile with a S.T.A.L.K.E.R. 2 map from Map Genie](bilder/en/tablet-karten.png)
+
+The **Maps** tile shows in-game maps from other providers. Choose game and map at the top left; reload and full screen are
+at the top right (touching the map hides both). When a game is running, the tile jumps to its map.
+
+- **Where the maps come from:** bundled games from `games.json`; for all other installed games (Steam, Epic, GOG …) the
+  hub searches Map Genie in the background and offers every map directly.
+- **Your own list:** in the editor under **Maps**, choose a game, add, rename and delete maps and sort them with ↑/↓ (the
+  first one is shown first). **Search Map Genie** looks the game up again, **Show** opens a saved map on the tablet
+  immediately, **Default** restores the bundled or found list. The list is saved in `maps.json` on the PC; `games.json`
+  stays unchanged and may be overwritten by an update.
+- **Heavy:** marks demanding 3D maps (e.g. the Ark Starmap). Devices in
+  [light mode](install.en.md#light-mode-slow-tablets) do not choose them by themselves.
+- The maps tile does not load ads and tracking services.
