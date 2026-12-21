@@ -3,6 +3,8 @@
 Aufruf: python scripts/check_android_api.py     (nach python android/build.py)
 Vergleicht jeden Verweis im Bytecode mit api-versions.xml aus dem SDK. Aufrufe, die im Quelltext hinter einer
 SDK_INT-Abfrage stehen, sind in GUARDED eingetragen; alles andere ist ein Absturz auf alten Geräten.
+Nicht erkannt: Konstanten (javac setzt die Zahl ein), Manifest-Attribute, geändertes Verhalten, und ob die Abfrage
+zu einem GUARDED-Eintrag im Quelltext noch steht.
 """
 import re
 import subprocess
@@ -26,8 +28,12 @@ GUARDED = {
     ("HomeActivity", "hideSystemBars", "systemBars"),
     ("HomeActivity", "hideSystemBars", "hide"),
     ("HomeActivity", "hideSystemBars", "setSystemBarsBehavior"),
+    ("HubTrust", "certOf", "getX509Certificate"),
     ("OverlayService", "onCreate", "startForeground"),
 }
+
+
+UNKNOWN = set()   # android-Verweise, die api-versions.xml nicht kennt
 
 
 def min_sdk():
@@ -59,10 +65,10 @@ def check():
     api, limit = load_api(), min_sdk()
     javap = next((ROOT / "tools/jdk").glob("jdk-17*")) / "bin/javap.exe"
     files = sorted(CLASSES.rglob("*.class"))
-    out = subprocess.run([str(javap), "-c", "-p", *map(str, files)], capture_output=True, text=True,
+    out = subprocess.run([str(javap), "-c", "-p", "-v", *map(str, files)], capture_output=True, text=True,
                          errors="replace", check=True).stdout
     supers = {}
-    for m in re.finditer(r"^(?:[\w ]*?)(?:class|interface) ([\w.$]+)([^{\n]*)\{", out, re.M):
+    for m in re.finditer(r"^(?:[\w ]*?)\b(?:class|interface) ([\w.$]+)([^{\n]*)", out, re.M):
         supers[m[1].replace(".", "/")] = [p.replace(".", "/") for p in re.findall(r"[\w.$]+", m[2])
                                           if p not in ("extends", "implements")]
 
@@ -74,7 +80,7 @@ def check():
 
     hits, cls, method = set(), "", ""
     for line in out.splitlines():
-        m = re.match(r"(?:[\w ]*?)(?:class|interface) ([\w.$]+)[^{]*\{$", line)
+        m = re.match(r"(?:[\w ]*?)\b(?:class|interface) ([\w.$]+)", line)
         if m:
             cls = m[1].replace(".", "/")
             continue
@@ -83,9 +89,12 @@ def check():
             method = m[1]
             continue
         m = re.search(r"// (?:InterfaceMethod|Method|Field|class) (\S+)", line)
+        handle = re.search(r"REF_\w+ (\S+:\(\S+)", line)   # Methodenreferenz (Foo::bar)
+        if handle:
+            m = handle
         if not m:
             continue
-        kind = line.split("// ")[1].split()[0]
+        kind = "Method" if handle else line.split("// ")[1].split()[0]
         ref = m[1].replace('"<init>"', "<init>").replace('"', "")
         if kind == "class":
             level, name = api.get(ref, (0,))[0], ref
@@ -93,6 +102,8 @@ def check():
             head, desc = ref.split(":", 1)
             owner, name = head.rsplit(".", 1) if "." in head else (cls, head)
             level = resolve(owner, name if kind == "Field" else name + desc)
+            if level is None and owner.startswith("android/"):
+                UNKNOWN.add(f"{owner}.{name}")
         short = cls.rsplit("/", 1)[-1]
         if level and level > limit and (short, method, name) not in GUARDED:
             hits.add((short, method, name, level))
@@ -102,7 +113,12 @@ def check():
 if __name__ == "__main__":
     if not API_XML.exists() or not CLASSES.exists():
         sys.exit("Android-SDK oder android/build/classes fehlt (erst python android/build.py)")
+    src = max(p.stat().st_mtime for p in [MANIFEST, *(ROOT / "android/src").rglob("*.java")])
+    if min((p.stat().st_mtime for p in CLASSES.rglob("*.class")), default=0) < src:
+        sys.exit("android/build/classes ist älter als der Quelltext - erst python android/build.py")
     bad = check()
+    for u in sorted(UNKNOWN):
+        print(f"Warnung: {u} steht nicht in api-versions.xml, bitte von Hand prüfen")
     for c, m, n, v in bad:
         print(f"{c}.{m}: {n} gibt es erst ab API {v} (minSdkVersion {min_sdk()})")
     sys.exit(1 if bad else print(f"OK: keine ungeschützten Aufrufe über API {min_sdk()}"))

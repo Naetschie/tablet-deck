@@ -5,6 +5,7 @@ Benötigt tools/jdk/*, tools/android-sdk/{platforms/android-36,build-tools/36.0.
 Signatur: lokaler Schlüssel android/debug.keystore (wird beim ersten Lauf erzeugt, nicht im Git).
 Die APK enthält nichts PC-Eigenes: die WLAN-CA schickt der Hub beim Anstecken per ADB (HubTrust.java).
 """
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,11 @@ def run(*cmd):
     if r.returncode:
         sys.exit(f"FEHLER ({r.returncode}):\n{r.stdout}\n{r.stderr}")
     return r.stdout
+
+
+def min_sdk():
+    """minSdkVersion aus dem Manifest (eine Quelle für d8 und scripts/check_android_api.py)."""
+    return re.search(r'minSdkVersion="(\d+)"', (HERE / "AndroidManifest.xml").read_text(encoding="utf-8"))[1]
 
 
 def main():
@@ -54,7 +60,7 @@ def main():
 
     # 3) class -> dex
     classes = [str(p) for p in (OUT / "classes").rglob("*.class")]
-    run(BT / "d8.bat", "--release", "--min-api", "26", "--lib", ANDROID_JAR, "--output", OUT / "dex", *classes)
+    run(BT / "d8.bat", "--release", "--min-api", min_sdk(), "--lib", ANDROID_JAR, "--output", OUT / "dex", *classes)
 
     # 4) dex ins APK
     with zipfile.ZipFile(OUT / "base.apk", "a", zipfile.ZIP_DEFLATED) as z:

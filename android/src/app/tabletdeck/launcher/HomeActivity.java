@@ -103,6 +103,7 @@ public class HomeActivity extends Activity {
     int ctlReloads, ctlKills;   // Neuladeversuche / Renderer-Beendigungen seit der letzten Verbindung
 
     void checkCtl() {
+        ctlWatchdogOn = false;   // erst wieder an, wenn neu aufgezogen (auch falls hier etwas wirft)
         if (!connected && ctlView != null && !isDestroyed()) {
             // Hub antwortet, Steuerseite bleibt trotzdem getrennt: WebView-Renderer hängt (z. B. nach Tagen
             // Laufzeit mit vollem Speicher) - Neuladen hilft dann nicht, Renderer beenden; onRenderProcessGone
@@ -121,6 +122,7 @@ public class HomeActivity extends Activity {
                 if (rp.terminate()) {
                     // onRenderProcessGone -> createCtlView() zieht den Watchdog neu auf; falls der Rückruf
                     // ausbleibt, läuft die Kette trotzdem weiter
+                    ctlWatchdogOn = true;
                     ui.postDelayed(ctlWatchdog, 20000);
                     return;
                 }
@@ -129,9 +131,8 @@ public class HomeActivity extends Activity {
                     + (ctlKills >= 2 ? ", Beendigungen ausgeschöpft" : ", Versuch " + ctlReloads)
                     + ", Renderer " + (rp != null) + ")");
             ctlView.reload();
+            ctlWatchdogOn = true;
             ui.postDelayed(ctlWatchdog, 20000);
-        } else {
-            ctlWatchdogOn = false;
         }
     }
     TextView statusText;

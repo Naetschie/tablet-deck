@@ -1535,7 +1535,7 @@ async def sync_time(adb, serial, cfg):
     rc2, o2 = await run(adb, "-s", serial, "shell", "cmd", "alarm", "set-time", str(ms))
     if "No shell command implementation" in o1 + o2:
         # Android 8 kennt "cmd alarm" nicht; Wiederholen hilft nicht (True: nächster Versuch erst in einer Stunde)
-        log.info("Tablet %s: Uhrzeit nicht vom PC stellbar (altes Android) - kommt per WLAN", serial)
+        log.info("Tablet %s: Uhrzeit nicht vom PC stellbar (altes Android)", serial)
         return True
     if rc1 or rc2 or o1.strip() or o2.strip():
         log.warning("Tablet %s: Uhrzeit setzen fehlgeschlagen: %s %s", serial, o1.strip(), o2.strip())

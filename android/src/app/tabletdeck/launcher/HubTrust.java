@@ -156,7 +156,9 @@ final class HubTrust {
 
     /** SslCertificate.getX509Certificate gibt es erst ab Android 10; der gespeicherte Zustand enthält es schon vorher. */
     private static X509Certificate certOf(SslCertificate sc) throws Exception {
-        android.os.Bundle b = sc == null ? null : SslCertificate.saveState(sc);
+        if (sc == null) return null;
+        if (android.os.Build.VERSION.SDK_INT >= 29) return sc.getX509Certificate();
+        android.os.Bundle b = SslCertificate.saveState(sc);
         byte[] der = b == null ? null : b.getByteArray("x509-certificate");
         if (der == null) return null;
         return (X509Certificate) CertificateFactory.getInstance("X.509")
