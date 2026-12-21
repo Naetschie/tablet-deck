@@ -18,6 +18,13 @@ Alltag; Einrichtung und Fehlersuche stehen in [install.md](install.md).
 ---
 
 ## 1. Die Leiste am Tablet
+![Tablet Deck im Überblick (Montage mit Beispieldaten)](bilder/tablet-gesamt.png)
+
+1. **Kacheln:** was rechts angezeigt wird
+2. **Kleine Symbole:** Touchpad, Ton, Einstellungen, Kamera
+3. **Verbindung** zum PC
+4. **Inhalt** der gewählten Kachel, hier das Star-Citizen-Panel
+
 Links am Tablet sitzt die Leiste mit den Kacheln (einstellbar in `launcher.json`, beim ersten Start aus `launcher.example.json` angelegt):
 
 | Kachel | Wozu |
@@ -26,7 +33,7 @@ Links am Tablet sitzt die Leiste mit den Kacheln (einstellbar in `launcher.json`
 | **Web** | Webseiten im Tablet-Browser; Seiten lassen sich vom PC ans Tablet schicken |
 | **Panel** | Spiel-Panel des laufenden Spiels |
 | **Karten** | Spielkarten (Map Genie zuerst, wo vorhanden), siehe [Karten](#9-karten) |
-| **PC-Werte** | CPU, GPU, Speicher, Lüfter, FPS |
+| **PC-Werte** | CPU, GPU, Speicher, Lüfter, FPS, siehe [PC-Werte](#4-pc-werte) |
 
 Darunter sitzen kleine Symbole (langes Drücken zeigt den Namen):
 
@@ -39,6 +46,12 @@ Darunter sitzen kleine Symbole (langes Drücken zeigt den Namen):
 
 Welche Kacheln klein sind, legt `"small": true` in `launcher.json` fest. Der Punkt unten zeigt die Verbindung (**USB** oder **WLAN**). Läuft ein bekanntes Spiel, wechselt das
 Tablet von selbst auf dessen Panel (Spiele und Programmnamen in `games.json`).
+
+### Web
+![Web-Kachel mit Lesezeichen, gesendeten Seiten und Verlauf (Beispiele)](bilder/tablet-web.png)
+
+Die Startseite zeigt Lesezeichen, vom PC gesendete Seiten und den Verlauf. Ein Tipp auf ☆ macht einen Eintrag zum
+Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben lässt sich eine Adresse eingeben.
 
 ## 2. Spiel-Panels
 ![Star-Citizen-Panel Cockpit Live, Seite Kampf (Beispieldaten)](bilder/panel-kampf.png)
@@ -68,11 +81,14 @@ Hochkant am Handy zeigt Cockpit Live eine eigene Seite, gedacht neben dem HOTAS:
 
 <img src="bilder/panel-handy.png" alt="Cockpit Live am Handy" width="280">
 
-Zum Vergleich zwei Panels für andere Spiele, im normalen Farbschema:
+**Andere Spiele:** Panels gibt es nicht nur für Star Citizen. Für jedes Spiel lässt sich eins
+[selbst bauen](#5-panels-bearbeiten-editor) oder [automatisch erzeugen](#6-panel-automatisch-erzeugen). Beispiele im
+normalen Farbschema:
 
 | | |
 |---|---|
-| ![DayZ](bilder/panel-dayz.png) **DayZ** | ![S.T.A.L.K.E.R. 2](bilder/panel-stalker2.png) **S.T.A.L.K.E.R. 2** |
+| ![DayZ, Seite Kampf](bilder/panel-dayz.png) **DayZ**, Kampf | ![DayZ, Seite Fahrzeug & Menüs](bilder/panel-dayz-fahrzeug.png) **DayZ**, Fahrzeug & Menüs |
+| ![S.T.A.L.K.E.R. 2](bilder/panel-stalker2.png) **S.T.A.L.K.E.R. 2** | |
 
 Manche Spiele werten eine Taste erst nach einer Mindest-Haltezeit (Star Citizen z. B. Autolandung); das
 Panel hält sie dann von selbst lange genug. Mehr zur Star-Citizen-Belegung: [star-citizen.md](star-citizen.md).
@@ -168,8 +184,10 @@ Eigene Panels sind JSON-Dateien in `profiles/<spiel>/`. Wer eins beisteuern möc
 [CONTRIBUTING.md](../CONTRIBUTING.md) (`python scripts/check_contrib.py <datei>`).
 
 ## 9. Karten
+![Karten-Kachel mit einer S.T.A.L.K.E.R.-2-Karte von Map Genie](bilder/tablet-karten.png)
+
 Die Kachel **Karten** zeigt Ingame-Karten fremder Anbieter. Oben links wählst du Spiel und Karte, oben rechts
-geht es zu Neu laden und Vollbild. Läuft ein Spiel, springt die Kachel auf dessen Karte.
+geht es zu Neu laden und Vollbild (ein Tipp auf die Karte blendet beides ein). Läuft ein Spiel, springt die Kachel auf dessen Karte.
 
 - **Woher die Karten kommen:** mitgelieferte Spiele aus `games.json`; für alle anderen installierten Spiele
   (Steam, Epic, GOG …) sucht der Hub im Hintergrund bei Map Genie und bietet jede Karte direkt an.

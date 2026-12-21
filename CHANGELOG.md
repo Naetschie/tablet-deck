@@ -1,5 +1,11 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Doku
+- Übersicht des Tablets mit Leiste, Bilder von Web, Karten und PC-Werten, zweite DayZ-Seite; der Rundgang zeigt nur
+  noch Cockpit Live.
+
 ## 5.6 – 21.12.2026
 
 Star Citizen in den Farben des Schiffsherstellers und Headtracking über die Kamera des Tablets.

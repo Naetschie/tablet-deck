@@ -9,7 +9,16 @@ laufen ohne Root im [Begleit-Modus](docs/install.md#begleit-modus-ohne-root). Ei
 
 Änderungen je Version: [CHANGELOG.md](CHANGELOG.md)
 
-![Rundgang: die Seiten von Cockpit Live für Star Citizen, dazu die Panels für DayZ und S.T.A.L.K.E.R. 2 (Beispieldaten)](docs/bilder/rundgang.gif)
+![Tablet Deck: links die Leiste, rechts das Star-Citizen-Panel (Montage mit Beispieldaten)](docs/bilder/tablet-gesamt.png)
+
+| | |
+|---|---|
+| ![Web-Kachel](docs/bilder/tablet-web.png) **Web** | ![Karten-Kachel mit einer Karte von Map Genie](docs/bilder/tablet-karten.png) **Karten** (hier: Map Genie) |
+| ![PC-Werte](docs/bilder/tablet-pc-werte.png) **PC-Werte** | ![Panel für DayZ](docs/bilder/panel-dayz.png) **Panels für andere Spiele** (hier: DayZ) |
+
+Für Star Citizen gibt es Cockpit Live mit Live-Daten aus dem Spiel:
+
+![Rundgang durch die Seiten von Cockpit Live (Beispieldaten)](docs/bilder/rundgang.gif)
 
 Cockpit Live nimmt die Farben des Schiffsherstellers an ([alle Hersteller](docs/star-citizen.md#farben-des-schiffsherstellers)):
 

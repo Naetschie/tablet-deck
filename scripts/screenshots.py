@@ -5,6 +5,7 @@ und Beispiel-Panels.
 
 Das Hologramm ist ein hier berechnetes, frei erfundenes Schiff: Modelle aus dem Spiel gehören nie ins Repo. Die
 Herstellerfarben kommen aus der eigenen Einrichtung (tools/sc/makers.json, nie im Repo), ohne sie gelten Ersatzfarben.
+docs/bilder/tablet-*.png entstehen von Hand: Bildschirmfotos vom Tablet, Panel- und Web-Inhalt durch Beispiele ersetzt.
 """
 import asyncio
 import base64
@@ -15,6 +16,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -31,7 +33,7 @@ PORT = 9333
 NO_COVER = "text/plain", b""      # Spiele-Cover sind fremde Bilder: Initialen zeigen
 HUD = {"surface": "hud", "accent": "cyan"}
 TABLET, PHONE = (1152, 800, 1), (412, 860, 1.5)
-# Name -> (Adresse, Größe, Spiel im Panel-Client, sonst Demo-Ansicht)
+# Name -> (Adresse, Größe, Spiel im Panel-Client, Nummer der Seite dort)
 SHOTS = {
     "panel-kampf": ("/sc/?demo=kampf", TABLET),
     "panel-flug": ("/sc/?demo=flug", TABLET),
@@ -39,9 +41,18 @@ SHOTS = {
     "panel-industrie": ("/sc/?demo=mining", TABLET),
     "panel-fuss": ("/sc/?demo=fuss", TABLET),
     "panel-handy": ("/sc/?demo=kampf", PHONE),
-    "panel-dayz": ("/", TABLET, "dayz"),
-    "panel-stalker2": ("/", TABLET, "stalker2"),
+    "panel-dayz": ("/", TABLET, "dayz", 0),
+    "panel-dayz-fahrzeug": ("/", TABLET, "dayz", 2),
+    "panel-stalker2": ("/", TABLET, "stalker2", 0),
+    "web-start": ("/start/", (1152, 737, 1)),       # Vorlage für tablet-web.png, nicht im Repo
 }
+NOW = int(time.time())
+WEB = {"bookmarks": [{"url": "https://github.com/Naetschie/tablet-deck", "title": "Tablet Deck auf GitHub"},
+                     {"url": "https://de.wikipedia.org/", "title": "Wikipedia"},
+                     {"url": "https://www.openstreetmap.org/", "title": "OpenStreetMap"}],
+       "sent": [{"url": "https://github.com/opentrack/opentrack", "title": "opentrack", "time": NOW - 600}],
+       "history": [{"url": "https://de.wikipedia.org/wiki/Head-up-Display", "title": "Head-up-Display – Wikipedia", "time": NOW - 1500},
+                   {"url": "https://lucide.dev/", "title": "Lucide Icons", "time": NOW - 7300}]}   # nie der echte Verlauf
 MAKERS = {
     "RSI": "Roberts Space Industries", "DRAK": "Drake Interplanetary", "AEGS": "Aegis Dynamics", "ANVL": "Anvil Aerospace",
     "ORIG": "Origin Jumpworks", "CRUS": "Crusader Industries", "MISC": "MISC", "ARGO": "Argo Astronautics", "BANU": "Banu",
@@ -116,6 +127,9 @@ INJECT = """(() => {
 })();"""
 
 
+TAB = "document.querySelectorAll('#tabs button, #tabs .tab')[%d].click()"
+
+
 class Page:
     """Kleine DevTools-Verbindung. serve: Funktion(Pfad) -> (Typ, Daten) oder None (dann antwortet der Hub)."""
 
@@ -165,6 +179,8 @@ async def shoot(names):
     def serve(path):
         if path.startswith("/holo/"):
             return "application/octet-stream", model
+        if path == "/api/web":
+            return "application/json", json.dumps(WEB).encode()
         if path.startswith("/lib/theme.css"):      # Ersatzfarben aus dem Repo, nicht die aus dem Spiel
             return "text/css", themes.css_for(path, HUD).encode()
         return None
@@ -174,9 +190,9 @@ async def shoot(names):
         req = urllib.request.Request(f"http://127.0.0.1:{PORT}/json/new?about:blank", method="PUT")
         tab = json.load(urllib.request.urlopen(req, timeout=5))
         async with websockets.connect(tab["webSocketDebuggerUrl"], max_size=None) as ws:
-            page = Page(ws, serve if path.startswith("/sc/") else lambda path: NO_COVER if path.endswith("/cover") else None)
+            page = Page(ws, serve if path.startswith(("/sc/", "/start/")) else lambda path: NO_COVER if path.endswith("/cover") else None)
             await page("Page.enable")
-            await page("Fetch.enable", patterns=[{"urlPattern": "*/holo/*"}, {"urlPattern": "*/lib/theme.css*"},
+            await page("Fetch.enable", patterns=[{"urlPattern": "*/holo/*"}, {"urlPattern": "*/api/web"}, {"urlPattern": "*/lib/theme.css*"},
                                                 {"urlPattern": "*/games/*/cover"}])
             await page("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=scale, mobile=False)
             await page("Page.addScriptToEvaluateOnNewDocument", source=INJECT % (
@@ -184,6 +200,9 @@ async def shoot(names):
                 json.dumps(game[0] if game else None)))
             await page.send("Page.navigate", url=HUB + path)
             await page.wait(2.5)
+            if len(game) > 1 and game[1]:
+                await page("Runtime.evaluate", expression=TAB % game[1])
+                await page.wait(.6)
             png = await page("Page.captureScreenshot", format="png")
             out = OUT / f"{name}.png"
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -194,9 +213,9 @@ async def shoot(names):
 
 
 def gifs():
-    """Aus den fertigen Bildern: Rundgang durch die Panels und alle Herstellerfarben."""
+    """Aus den fertigen Bildern: Rundgang durch Cockpit Live und alle Herstellerfarben."""
     for name, shots, seconds in (
-            ("rundgang", [s for s in SHOTS if s.startswith("panel-") and s != "panel-handy"], 6),
+            ("rundgang", [s for s, v in SHOTS.items() if v[0].startswith("/sc/") and s.startswith("panel-") and s != "panel-handy"], 6),
             ("herstellerfarben", [s for s in SHOTS if s.startswith("hersteller/")], 4)):
         frames = [Image.open(OUT / f"{s}.png").convert("RGB").quantize(256, dither=Image.Dither.NONE) for s in shots]
         frames[0].save(OUT / f"{name}.gif", save_all=True, append_images=frames[1:], duration=seconds * 1000, loop=0)
