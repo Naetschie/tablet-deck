@@ -260,7 +260,7 @@ window.StatsView = (function () {
     fans: function (w, g) {
       var grp = el("g", {}, g), key = null, rows = [];
       var size = num(w.size) ? w.size : 18, lsize = num(w.label_size) ? w.label_size : 13;
-      var vh = size + 8, base = num(w.row_h) ? w.row_h : 48, unit = w.unit == null ? "U/min" : w.unit;
+      var vh = size + 8, base = num(w.row_h) ? w.row_h : 48, unit = w.unit == null ? T("U/min") : w.unit;
       function ids(values) {
         return Object.keys(values || {}).filter(function (k) { return /^fan\.[a-z0-9_]+$/.test(k); });
       }

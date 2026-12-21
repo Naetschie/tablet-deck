@@ -15,6 +15,7 @@ from bridge import dashboard, i18n
 from bridge.__main__ import Bridge
 from bridge.layout import validate_layout
 from bridge.profiles import Profiles
+from bridge.sensors import mapping
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -78,6 +79,22 @@ class Files(unittest.TestCase):
             missing = sorted({f"{f.relative_to(WEB).as_posix()}: {k}" for f, k in web_keys() if k not in table})
             self.assertEqual(missing, [], code)
 
+    def test_cockpit_has_no_plain_german(self):
+        """Umlaut oder weiches Trennzeichen in einem Text ohne T(). Nur grob: "…" je Zeile."""
+        plain = []
+        for f in tracked("web/sc/*.js"):
+            for line in f.read_text(encoding="utf-8").splitlines():
+                code = STR.sub("", re.split(r"\s//\s", line)[0])
+                plain += [f"{f.name}: {x}" for x in re.findall(r'"([^"]*[äöüßÄÖÜ\u00ad][^"]*)"', code)]
+        self.assertEqual(plain, [])
+
+    def test_sensor_sources(self):
+        i18n.set_lang("en")
+        self.addCleanup(i18n.set_lang, i18n.SOURCE)
+        for text in ("nicht erreichbar", "ungültige Antwort", "Token abgelehnt", "kein Token (secrets/sensors.key)",
+                     "ok (Rückfall)", "Fehler"):
+            self.assertNotEqual(i18n.tr(text), text)
+
     def test_no_unused_web_texts(self):
         source = "\n".join(f.read_text(encoding="utf-8") for f in WEB.rglob("*.js"))
         for code in OTHER:
@@ -112,6 +129,17 @@ class Files(unittest.TestCase):
                 for key, text in table.items():
                     self.assertEqual(set(re.findall(r"\{\d+\}", key)), set(re.findall(r"\{\d+\}", text)), (code, section, key))
                     self.assertTrue(text, (code, section, key))
+                    self.assertEqual((key[:1] == " ", key[-1:] == " "), (text[:1] == " ", text[-1:] == " "),
+                                     ("Leerzeichen am Rand", code, section, key))
+
+    def test_sensor_names_have_a_translation(self):
+        same = {"GPU Hot Spot", "GPU Video Engine", "PCIe Rx", "PCIe Tx", "DRAM", "Frametime", "+12 V", "+5 V", "CPU-Package",
+                "Download", "Upload"}
+        for code in OTHER:
+            i18n.set_lang(code)
+            self.addCleanup(i18n.set_lang, i18n.SOURCE)
+            missing = {e["label"] for e in mapping.DEFAULTS.values() if i18n.tr(e["label"]) == e["label"]}
+            self.assertEqual(sorted(missing - same), [], code)
 
     def test_bundled_labels_have_a_translation(self):
         """Umlaut oder typisch deutsches Wort in mitgelieferten Dateien ohne Eintrag: Übersetzung vergessen."""

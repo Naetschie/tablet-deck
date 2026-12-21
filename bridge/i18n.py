@@ -3,6 +3,7 @@
 Der deutsche Text im Quelltext ist der Schlüssel, bridge/lang/<sprache>.json enthält die Übersetzungen; was dort fehlt,
 bleibt deutsch. Übersetzt wird erst am Ausgang (Seite, Editor, Launcher, Taskleiste). Logs, Quelltext und gespeicherte
 Dateien bleiben deutsch bzw. so, wie der Nutzer sie geschrieben hat. Eigene Panels und Dashboards werden nie übersetzt.
+Ausnahme: Ein Name aus sensors.json, der genau wie ein mitgelieferter Sensorname lautet, wird mit übersetzt.
 
 Abschnitte der Datei:
   web     T("…") in web/**/*.js, geht als /lib/lang.js an die Seiten ({0} = Platzhalter, "##…" unterscheidet gleiche Wörter)

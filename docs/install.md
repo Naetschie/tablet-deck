@@ -318,7 +318,7 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 
 | Feld | Standard | Bedeutung |
 |---|---|---|
-| `language` | `"en"` | Sprache von Editor, Tablet und Taskleiste, `en` oder `de`. Setzen: Editor → ⚙ Einstellungen → Sprache oder `install.ps1 -Language de` |
+| `language` | `"en"` | Sprache von Editor, Tablet und Taskleiste, `en` oder `de`. Setzen: Editor → ⚙ Einstellungen → Sprache (wirkt sofort) oder `install.ps1 -Language de` (läuft die Bridge schon: danach neu starten) |
 | `tablet_modes` | – | Betriebsart pro Seriennummer, z. B. `{"ABC123": "companion"}`; überschreibt `tablet_mode` für dieses Gerät (siehe Begleit-Modus, mehrere Tablets) |
 | `tablet_mode` | `"home"` | `"home"` = Startbildschirm-Modus (gerootetes Tablet, Launcher ersetzt den Android-Startbildschirm), `"companion"` = Begleit-Modus ohne Root, siehe unten. Ungültige Werte gelten als `home` (mit Logeintrag). Setzen: `install.ps1 -Companion` oder von Hand |
 | `tablet_rotation` | `1` | feste Ausrichtung (0–3 wie Android `user_rotation`). spacedesk schaltet beim Start die automatische Drehung mit Hochformat ein: Der Launcher stellt die Ausrichtung wieder her, sobald er vorn ist (braucht `appops … WRITE_SETTINGS allow`, setzt `setup-launcher.ps1`), die Bridge prüft zusätzlich alle 30 s. `null` = nicht anfassen |

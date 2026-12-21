@@ -95,12 +95,12 @@
         { n: T("Lande­erlaubnis"), a: "v_atc_request" }, { n: T("Autolandung"), a: "v_autoland" },
         { n: "VTOL", a: "v_vtol_toggle", st: VTOLST }, { n: T("Ladebereich anfragen"), a: "v_atc_loading_area_request" } ] },
       { g: T("Andocken & Service"), at: [6, 7, 2, 1], cols: 4, rows: 1, items: [
-        { n: T("Andocken"), a: "v_toggle_docking_request" }, { n: "Andock­ansicht", a: "v_dock_toggle_view" },
-        { n: "Andock­klammern", a: "v_toggle_all_portlocks" }, { n: T("Betanken"), a: "v_toggle_refuel_mode" } ] },
+        { n: T("Andocken"), a: "v_toggle_docking_request" }, { n: T("Andock­ansicht"), a: "v_dock_toggle_view" },
+        { n: T("Andock­klammern"), a: "v_toggle_all_portlocks" }, { n: T("Betanken"), a: "v_toggle_refuel_mode" } ] },
       { g: T("Licht & Sicht"), at: [1, 5, 3, 1], cols: 2, rows: 2, items: [
         { n: T("Lichter"), a: "v_lights", st: onOff("ship.lights") },
         { n: T("Nachtsicht"), a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
-        { n: T("Kabine"), a: "v_toggle_cabin_lights" }, { n: "Positions­lichter", a: "v_toggle_running_lights" } ] },
+        { n: T("Kabine"), a: "v_toggle_cabin_lights" }, { n: T("Positions­lichter"), a: "v_toggle_running_lights" } ] },
       at(DOORS, [6, 3, 3, 1]),
       sos([9, 4, 3, 1])
     ],
@@ -124,7 +124,7 @@
     industrie: [
       ENERGY,
       { g: T("Modus wählen"), at: [8, 5, 1, 2], cols: 2, rows: 3, items: [ MINING, SALVAGE,
-        { n: T("Betanken"), a: "v_toggle_refuel_mode" }, { n: "Andock­klammern", a: "v_toggle_all_portlocks" } ] },
+        { n: T("Betanken"), a: "v_toggle_refuel_mode" }, { n: T("Andock­klammern"), a: "v_toggle_all_portlocks" } ] },
       SCAN,
       { g: T("Laderaum"), at: [8, 5, 3, 1], cols: 2, rows: 1, items: CARGO }
     ],
@@ -186,7 +186,7 @@
       { n: T("Köder · Salve"), a: "v_weapon_countermeasure_decoy_launch" },
       { n: T("Störsender"), a: "v_weapon_countermeasure_noise_launch", big: function (v) { return F.num(v["cm.noise"]); } } ] },
     { g: T("Flug & Waffen"), at: [1, 4, 4, 1], cols: 4, rows: 2, items: [
-      { n: "Entkop­peln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
+      { n: T("Entkop­peln"), a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
       { n: T("G-Schutz"), a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
       { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
       { n: T("Scan-Modus"), a: "v_toggle_scan_mode" },
@@ -197,11 +197,11 @@
         return v["me.op"] == null ? null : v["me.op"] === "quantum_navigation" ? ["on", T("an")] : ["", T("aus")]; } } ] },
     { g: T("Landung & Schiff"), at: [1, 4, 5, 1], cols: 4, rows: 2, items: [
       { n: T("Lande­erlaubnis"), a: "v_atc_request" }, { n: "Flight Ready", a: "v_flightready" },
-      { n: "Auto­landung", a: "v_autoland" }, { n: T("Andocken"), a: "v_toggle_docking_request" },
+      { n: T("Auto­landung"), a: "v_autoland" }, { n: T("Andocken"), a: "v_toggle_docking_request" },
       { n: T("Lichter"), a: "v_lights", st: onOff("ship.lights") },
-      { n: "Nacht­sicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
+      { n: T("Nacht­sicht"), a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
       { n: T("Türen"), a: "v_toggle_all_doors", st: onOff("ship.doors_open", T("offen"), T("zu")) },
-      { n: "Verriege­lung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", T("zu"), T("offen")) } ] }
+      { n: T("Verriege­lung"), a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", T("zu"), T("offen")) } ] }
   ];
   // Handy zu Fuß: Gesten und Kleinkram, den das Tablet nicht (Gesten) oder nur abseits zeigt
   PAGES.handyfuss = [
@@ -213,7 +213,7 @@
     { g: T("Wege"), at: [1, 4, 4, 1], cols: 3, rows: 1, items: [
       { n: T("Sternkarte"), a: "v_starmap" }, { n: "mobiGlas", a: "mobiglas" }, { n: T("Inventar"), a: "pc_pit_inventory" } ] },
     { g: T("Notfall"), at: [1, 4, 5, 1], cols: 2, rows: 1, items: [
-      { n: "Wieder­belebung", a: "downedRevivalRequest" }, { n: "Respawn", a: "force_respawn", hold: true } ] }
+      { n: T("Wieder­belebung"), a: "downedRevivalRequest" }, { n: "Respawn", a: "force_respawn", hold: true } ] }
   ];
   // Hochformat = Handy-Seite (gilt fürs Gerät, nicht für ein gedrehtes Tablet im Querformat)
   function isHandy() { return innerWidth < innerHeight; }
@@ -233,10 +233,11 @@
     clearTimeout(again);
     if (loading) { stale = true; return; }   // Belegung hat sich während des Abrufs geändert: danach noch einmal
     loading = true; stale = false;
-    fetch("/profiles/" + PKEY + ".json", { cache: "no-store" }).then(function (r) {
+    var limit, late = new Promise(function (_, no) { limit = setTimeout(no, 8000); });   // hängender Abruf (Hub-Neustart)
+    Promise.race([late, fetch("/profiles/" + PKEY + ".json", { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
-    }).then(function (l) {
+    })]).then(function (l) {
       ACT = {}; HELD = {}; UNMAPPED = {};
       l.pages.forEach(function (p) {
         p.buttons.forEach(function (b) {
@@ -247,11 +248,12 @@
       });
       (l.unmapped || []).forEach(function (id) { UNMAPPED[id] = 1; });
       setNoKey(l.bindings || {});
+      clearTimeout(limit);
       layoutOk = true;
       loading = false;
       countPanels();
       if (stale) loadLayout();
-    }).catch(function () { loading = false; again = setTimeout(loadLayout, 3000); });
+    }).catch(function () { clearTimeout(limit); loading = false; again = setTimeout(loadLayout, 3000); });
   }
   // Schalter „Panels“ nur, wenn es für das Spiel noch andere gibt (selbst gebaute)
   var morePanels = false;

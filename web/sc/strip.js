@@ -54,7 +54,7 @@
     fuss: [
       { l: function (v) { return (v["me.where"] || []).slice(0, -1).join(" › ") || T("Ort"); }, t: true, w: 2,
         val: function (v) { return [(v["me.where"] || []).slice(-1)[0] || "–"]; } },
-      { l: "Zone", t: true, val: function (v) { return [v["me.armistice"] ? T("Waffenruhe") : T("frei")]; } },
+      { l: "Zone", t: true, val: function (v) { return [v["me.armistice"] ? T("Waffenruhe") : T("frei##zone")]; } },
       { l: "CrimeStat", val: function (v) { return [String(v["me.crime"] || 0), "", v["me.crime"] ? "warn" : ""]; } }]
   };
 
