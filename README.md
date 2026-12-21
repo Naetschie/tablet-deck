@@ -2,7 +2,7 @@
 
 Android-Tablet als Erweiterung für den Windows-PC, per USB oder WLAN: Bedienpanel (Star Citizen u. a.), Touchpad,
 Medien und Lautstärke, PC-Werte, Karten, Zweitbildschirm (spacedesk) und auf Wunsch Headtracking über die Tablet-Kamera.
-Entwickelt auf einem Lenovo Tab M10 HD (TB-X505F, gerootet als Startbildschirm); andere Tablets und Handys ab Android 10
+Entwickelt auf einem Lenovo Tab M10 HD (TB-X505F, gerootet als Startbildschirm); andere Tablets und Handys ab Android 8
 laufen ohne Root im [Begleit-Modus](docs/install.md#begleit-modus-ohne-root). Einrichtung des Lenovo: [docs/tablet-setup.md](docs/tablet-setup.md).
 
 **Bedienung mit Bildern: [docs/guide.md](docs/guide.md)**

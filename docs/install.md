@@ -199,11 +199,18 @@ Hochkant steht die Leiste des Launchers unten statt links.
 Die Seriennummer bekommt der Launcher beim Anstecken per USB und meldet sich damit auch im WLAN; ein neues Gerät
 oder eine neue App-Version also einmal per USB anstecken.
 
-**Android 10 und Huawei/EMUI:** Die App läuft ab Android 10 (im Begleit-Modus). EMUI stellt Nachrichten des
+**Android 8 bis 10 und Huawei/EMUI:** Die App läuft ab Android 8 (im Begleit-Modus; getestet mit Android 8.0 auf
+einem Huawei MediaPad M5 Lite 10 und Android 10). EMUI stellt Nachrichten des
 PCs an die App (Kopplung, WLAN-Zertifikat, Betriebsart) erst zu, wenn sie freigegeben ist - sonst bricht
 `setup-launcher.ps1` mit „Kopplung fehlgeschlagen … result=0“ ab. Vorher am Gerät: Einstellungen → Akku →
 **App-Start** → Tablet Deck auf „manuell verwalten“, alle drei Schalter an. Ist der eingebaute WebView alt
-(Android 10: oft Version 83), „Android System WebView“ im Play Store aktualisieren.
+(Android 10: oft Version 83), „Android System WebView“ im Play Store aktualisieren
+(Android 8/9: Chrome, das stellt dort den WebView).
+Unter Android 8 kann der PC die Uhrzeit nicht stellen (kommt per WLAN), unter 8 und 9 beendet die App einen
+hängenden WebView nicht selbst, sondern lädt nur neu.
+
+**PIN oder Muster am Gerät:** Die App liegt vor dem Sperrbildschirm und ist ohne Entsperren bedienbar, auch Touchpad
+und Web-Verlauf. Alles andere am Gerät bleibt gesperrt.
 
 **Was anders ist:**
 - Die App ist kein Startbildschirm: kein `set-home-activity`, keine Prüfung des Startbildschirms, kein

@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+### Tablet
+- **Ab Android 8:** Die App läuft jetzt auch unter Android 8 und 9 (bisher ab 10), getestet mit einem Huawei MediaPad
+  M5 Lite 10. `scripts/check_android_api.py` meldet Aufrufe, die für das älteste unterstützte Android zu neu sind.
+- Geräte mit PIN oder Muster: Die PIN-Abfrage legt sich nicht mehr über das Panel.
+
 ### Doku
 - Übersicht des Tablets mit Leiste, Bilder von Web, Karten und PC-Werten, zweite DayZ-Seite; der Rundgang zeigt nur
   noch Cockpit Live.

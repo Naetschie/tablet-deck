@@ -195,7 +195,10 @@ public class HomeActivity extends Activity {
         // Kein setTurnScreenOn: Die Bridge legt das Tablet beim Herunterfahren des PCs schlafen - ein
         // turnScreenOn-Fenster würde es beim nächsten Sichtbarwerden sofort wieder wecken. Aufwecken
         // übernimmt die Bridge beim Verbinden (KEYCODE_WAKEUP).
-        getSystemService(KeyguardManager.class).requestDismissKeyguard(this, null);
+        // Mit PIN/Muster nicht wegfordern: Android legte sonst die PIN-Abfrage über das Panel. Die App liegt dann
+        // vor dem Sperrbildschirm, alles andere am Gerät bleibt gesperrt.
+        KeyguardManager km = getSystemService(KeyguardManager.class);
+        if (!km.isKeyguardSecure()) km.requestDismissKeyguard(this, null);
 
         // Handys mit Notch: Inhalt bis in den Kamera-Ausschnitt (sonst bleibt dort ein schwarzer Balken)
         if (android.os.Build.VERSION.SDK_INT >= 28) {
