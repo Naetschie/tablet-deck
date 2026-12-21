@@ -108,8 +108,8 @@ public class MapPane extends FrameLayout {
         // oben rechts: Neu laden, Vollbild
         right = new LinearLayout(a);
         right.setOrientation(LinearLayout.HORIZONTAL);
-        right.addView(iconButton(R.drawable.ic_refresh, "Neu laden", v -> browser.reload(mapUrl)));
-        right.addView(iconButton(R.drawable.ic_fullscreen, "Vollbild", v -> setFull(!full)));
+        right.addView(iconButton(R.drawable.ic_refresh, Txt.t("Neu laden"), v -> browser.reload(mapUrl)));
+        right.addView(iconButton(R.drawable.ic_fullscreen, Txt.t("Vollbild"), v -> setFull(!full)));
         LayoutParams rp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         rp.setMargins(0, a.dp(16), a.dp(16), 0);
         addView(right, rp);
@@ -140,21 +140,21 @@ public class MapPane extends FrameLayout {
         hint.setClickable(true);   // Berührungen nicht an die Karte durchreichen
         TextView ht = text(15, HomeActivity.TEXT, true);
         ht.setSingleLine(false);
-        ht.setText("Die Karte bremst dieses Gerät.");
+        ht.setText(Txt.t("Die Karte bremst dieses Gerät."));
         hint.addView(ht);
         TextView hs = text(13, HomeActivity.DIM, false);
         hs.setSingleLine(false);
-        hs.setText("Der Light-Modus zeichnet Karten in geringerer Auflösung und gibt verdeckte Seiten frei.");
+        hs.setText(Txt.t("Der Light-Modus zeichnet Karten in geringerer Auflösung und gibt verdeckte Seiten frei."));
         hs.setPadding(0, a.dp(4), 0, a.dp(10));
         hint.addView(hs);
         LinearLayout hb = new LinearLayout(a);
         hb.setGravity(Gravity.END);
         TextView no = text(14, HomeActivity.DIM, true);
-        no.setText("Nicht jetzt");
+        no.setText(Txt.t("Nicht jetzt"));
         no.setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10));
         no.setOnClickListener(v -> hint.setVisibility(GONE));
         TextView yes = text(14, HomeActivity.ACCENT, true);
-        yes.setText("Light-Modus einschalten");
+        yes.setText(Txt.t("Light-Modus einschalten"));
         yes.setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10));
         yes.setOnClickListener(v -> {
             hint.setVisibility(GONE);
@@ -254,10 +254,10 @@ public class MapPane extends FrameLayout {
 
     void render() {
         Game g = find(gameId);
-        String name = "Keine Karte";
+        String name = Txt.t("Keine Karte");
         if (g != null) for (String[] m : g.maps) if (m[1].equals(mapUrl)) name = m[0];
         pillTitle.setText(name);
-        pillSub.setText(g != null ? g.name : games.isEmpty() ? "Warte auf den PC …" : "Spiel wählen");
+        pillSub.setText(g != null ? g.name : games.isEmpty() ? Txt.t("Warte auf den PC …") : Txt.t("Spiel wählen"));
         pillCover.setText(initials(g != null ? g.name : "?"));
         if (drawer.getVisibility() == VISIBLE) renderMenu();
     }
@@ -285,9 +285,9 @@ public class MapPane extends FrameLayout {
         drawerBox.removeAllViews();
         LinearLayout head = new LinearLayout(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView h = label("SPIEL");
+        TextView h = label(Txt.t("SPIEL"));
         head.addView(h, new LinearLayout.LayoutParams(0, -2, 1f));
-        head.addView(iconButton(R.drawable.ic_close, "Schließen", v -> closeMenu()));
+        head.addView(iconButton(R.drawable.ic_close, Txt.t("Schließen"), v -> closeMenu()));
         drawerBox.addView(head);
         for (Game g : games) {
             if (g.maps.isEmpty()) continue;   // z. B. Strategiespiele: keine Karten, nicht anbieten
@@ -297,20 +297,20 @@ public class MapPane extends FrameLayout {
             c.setText(initials(g.name));
             row.addView(c, new LinearLayout.LayoutParams(a.dp(32), a.dp(32)));
             TextView n = text(14, on ? HomeActivity.TEXT : HomeActivity.DIM, true);
-            n.setText(g.name + (g.id.equals(current) ? "  · läuft" : ""));
+            n.setText(g.name + (g.id.equals(current) ? Txt.t("  · läuft") : ""));
             n.setPadding(a.dp(10), 0, 0, 0);
             row.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
             row.setOnClickListener(v -> { pickGame = g.id; renderMenu(); });
             drawerBox.addView(row, gap(new LinearLayout.LayoutParams(-1, a.dp(52))));
         }
-        TextView ph = label("ANBIETER");
+        TextView ph = label(Txt.t("ANBIETER"));
         ph.setPadding(0, a.dp(14), 0, a.dp(6));
         drawerBox.addView(ph);
         Game g = find(pickGame);
         if (g == null || g.maps.isEmpty()) {
             TextView e = text(13, HomeActivity.DIM, false);
-            e.setText(g == null ? "Noch kein Spiel mit Karten - Kartenanbieter stehen in games.json am PC (Feld maps)."
-                    : "Für dieses Spiel ist noch kein Kartenanbieter hinterlegt (games.json am PC, Feld maps).");
+            e.setText(g == null ? Txt.t("Noch kein Spiel mit Karten - Kartenanbieter stehen in games.json am PC (Feld maps).")
+                    : Txt.t("Für dieses Spiel ist noch kein Kartenanbieter hinterlegt (games.json am PC, Feld maps)."));
             e.setPadding(a.dp(14), a.dp(14), a.dp(14), a.dp(14));
             e.setBackground(box(HomeActivity.BG, true));
             drawerBox.addView(e);

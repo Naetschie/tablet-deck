@@ -107,7 +107,7 @@ class AiTemplateTest(unittest.TestCase):
         self.assertEqual(kw["output_config"]["effort"], "medium")
         self.assertNotIn("thinking", kw)
         self.assertNotIn("temperature", kw)
-        self.assertTrue(kw["system"].startswith(ai_template.FIXED_PROMPT))      # fester Teil immer
+        self.assertTrue(kw["system"].startswith(ai_template.fixed_prompt()))      # fester Teil immer
         self.assertIn("Nur große Tasten.", kw["system"])
         self.assertNotIn(ai_template.DEFAULT_STYLE_PROMPT, kw["system"])     # änderbarer Teil ersetzt
         c2 = FakeClient(reply([sec("P", ("B", item("X", "v_lights")))]))

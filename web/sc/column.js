@@ -13,7 +13,7 @@
     row.appendChild(el("span", "lbl", label)); row.appendChild(v);
     parent.appendChild(row); parent.appendChild(s);
     return function (x, off) {
-      txt(v, off ? "aus" : F.pct(x));
+      txt(v, off ? T("aus") : F.pct(x));
       setSeg(s, off ? 0 : x, lvl(x, warn, bad) || (ok ? "ok" : ""));
     };
   }
@@ -34,7 +34,7 @@
   }
 
   function buildShip(c) {
-    c.appendChild(el("span", "lbl", "Aktives Schiff"));
+    c.appendChild(el("span", "lbl", T("Aktives Schiff")));
     S.name = el("div", "cname"); S.maker = el("div", "csub"); c.appendChild(S.name); c.appendChild(S.maker);
     var ch = el("div", "chips");
     ["mode", "door", "gear"].forEach(function (k) { S[k] = el("span", "chip"); ch.appendChild(S[k]); });
@@ -47,14 +47,14 @@
     ring(h);
     S.note = el("div", "hnote"); h.appendChild(S.note);
     c.appendChild(h);
-    S.hull = bar(c, "Rumpf", .5, .25, true); S.shield = bar(c, "Schild", .5, .25);
+    S.hull = bar(c, T("Rumpf"), .5, .25, true); S.shield = bar(c, T("Schild"), .5, .25);
     var cm = el("div", "cm");
-    [["Köder", "decoy"], ["Störsender", "noise"]].forEach(function (x) {
+    [[T("Köder"), "decoy"], [T("Störsender"), "noise"]].forEach(function (x) {
       var d = el("div"); d.appendChild(el("span", "lbl", x[0])); S[x[1]] = el("b"); d.appendChild(S[x[1]]); cm.appendChild(d);
     });
     c.appendChild(cm);
     c.appendChild(el("hr"));
-    S.me = bar(c, "Ich", .6, .3, true); S.hunger = bar(c, "Hunger", .3, .15); S.thirst = bar(c, "Durst", .3, .15);
+    S.me = bar(c, T("Ich"), .6, .3, true); S.hunger = bar(c, "Hunger", .3, .15); S.thirst = bar(c, T("Durst"), .3, .15);
   }
   // Hologramm: der Hub meldet mit ship.holo die Spielversion des Modells, sobald es eines gibt. Bis dahin Silhouette.
   var model = "", retry = 0, fails = 0, ship3 = "", hull = null, hullOf = "";   // nach drei Ladefehlern bis zum nächsten Schiff nicht mehr versuchen
@@ -68,7 +68,7 @@
       if (want) S.holo.load(want).then(function () { if (model === want) S.box.classList.add("m3"); })
         .catch(function () { if (model === want) { model = ""; retry = ++fails < 3 ? Date.now() + 10000 : Infinity; } });   // Silhouette bleibt, später noch einmal
     }
-    txt(S.note, v["ship.holo_busy"] ? "Hologramm wird erstellt" : "");
+    txt(S.note, v["ship.holo_busy"] ? T("Hologramm wird erstellt") : "");
     if (!want) { hull = null; if (S.holo) S.holo.set("--mk", 0); return; }   // auch das Flackern beenden
     var h = v["ship.health"];
     if (h != null && hullOf === c && hull != null && h < hull - .002) S.holo.hit();   // Treffer am Rumpf
@@ -77,11 +77,11 @@
   }
   function renderShip(v) {
     hologram(v);
-    txt(S.name, v["ship.name"] || "Kein Schiff"); txt(S.maker, v["ship.maker_name"] || "");
+    txt(S.name, v["ship.name"] || T("Kein Schiff")); txt(S.maker, v["ship.maker_name"] || "");
     txt(S.mode, MODE[v["ship.mode"]] || "–"); cls(S.mode, "chip" + (v["ship.mode"] === "scm" ? " on" : ""));
-    txt(S.door, v["ship.doors_open"] == null ? "" : v["ship.doors_locked"] ? "Verriegelt" : v["ship.doors_open"] ? "Türen offen" : "Türen zu");
+    txt(S.door, v["ship.doors_open"] == null ? "" : v["ship.doors_locked"] ? T("Verriegelt") : v["ship.doors_open"] ? T("Türen offen") : T("Türen zu"));
     var g = v["flight.gear"];
-    txt(S.gear, v["flight.landed"] ? "Gelandet" : g === "deployed" ? "Fahrwerk unten" : g === "deploying" || g === "retracting" ? "Fahrwerk fährt" : "");
+    txt(S.gear, v["flight.landed"] ? T("Gelandet") : g === "deployed" ? T("Fahrwerk unten") : g === "deploying" || g === "retracting" ? T("Fahrwerk fährt") : "");
     // 1 Wert = Rundumschild (alle Bögen gleich, Zahl nur vorn), 2 = vorn und hinten
     var f = v["shield.faces"] || [], off = v["pwr.shields"] === false;
     S.faces.forEach(function (x, i) {
@@ -89,7 +89,7 @@
       if (val == null) val = null;
       x.v.setAttribute("stroke-dashoffset", String(100 - Math.round((off || val == null ? 0 : val) * 100)));
       cls(x.v, "val " + lvl(val, .5, .25));
-      var t = val == null || f.length === 1 && i ? "" : off ? "aus" : String(Math.round(val * 100));
+      var t = val == null || f.length === 1 && i ? "" : off ? T("aus") : String(Math.round(val * 100));
       txt(x.t, t);
     });
     S.hull(v["ship.health"]); S.shield(v["shield.level"], off);
@@ -99,14 +99,14 @@
   }
 
   function buildMe(c, fire) {
-    c.appendChild(el("span", "lbl", "Ich"));
+    c.appendChild(el("span", "lbl", T("Ich")));
     M.name = el("div", "cname"); M.sub = el("div", "csub"); c.appendChild(M.name); c.appendChild(M.sub);
-    M.health = bar(c, "Gesundheit", .6, .3, true); M.oxygen = bar(c, "Sauerstoff", .5, .2, true);
-    M.hunger = bar(c, "Hunger", .3, .15); M.thirst = bar(c, "Durst", .3, .15);
+    M.health = bar(c, T("Gesundheit"), .6, .3, true); M.oxygen = bar(c, T("Sauerstoff"), .5, .2, true);
+    M.hunger = bar(c, "Hunger", .3, .15); M.thirst = bar(c, T("Durst"), .3, .15);
     var last = el("div", "last"), b = el("button", "k");
-    last.appendChild(el("span", "lbl", "Letztes Schiff")); M.ship = el("b"); last.appendChild(M.ship);
-    b.type = "button"; b.appendChild(el("span", "n", "Schiff rufen"));
-    b.addEventListener("click", function () { fire("Schiff rufen", "ship_recall"); });
+    last.appendChild(el("span", "lbl", T("Letztes Schiff"))); M.ship = el("b"); last.appendChild(M.ship);
+    b.type = "button"; b.appendChild(el("span", "n", T("Schiff rufen")));
+    b.addEventListener("click", function () { fire(T("Schiff rufen"), "ship_recall"); });
     last.appendChild(b); c.appendChild(last);
   }
   // Zu Fuß meldet das Spiel kein Schiff: das zuletzt gesehene merken
@@ -120,7 +120,7 @@
     return ship;
   }
   function renderMe(v) {
-    var where = v["me.move"] === "eva" ? "Im All (EVA)" : "Zu Fuß";
+    var where = v["me.move"] === "eva" ? T("Im All (EVA)") : T("Zu Fuß");
     txt(M.name, v["me.name"] || where); txt(M.sub, v["me.name"] ? where : "");
     M.health(v["me.health"]); M.oxygen(v["me.oxygen"]); M.hunger(v["me.hunger"]); M.thirst(v["me.thirst"]);
   }

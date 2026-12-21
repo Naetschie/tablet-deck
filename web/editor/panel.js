@@ -60,17 +60,18 @@
     var l = dups.byId[b.id];
     if (!l) return "";
     return l.map(function (d) {
-      return keyText(d.key) + " auch bei: " + d.others.map(function (o) { return o.label + (o.page !== p.id ? " (" + o.pageTitle + ")" : ""); }).join(", ");
+      return T("{0} auch bei: {1}", keyText(d.key), d.others.map(function (o) { return o.label + (o.page !== p.id ? " (" + o.pageTitle + ")" : ""); }).join(", "));
     }).join(" · ");
   }
   function updateDupHint() {
     var p = page(), b = sel.length === 1 ? btnById(sel[0]) : null;
-    if (dupHintEl) { var t = p && b ? dupText(b, p) : ""; dupHintEl.textContent = t ? "Gleiche Taste wie: " + t : ""; dupHintEl.hidden = !t; }
+    if (dupHintEl) { var t = p && b ? dupText(b, p) : ""; dupHintEl.textContent = t ? T("Gleiche Taste wie: {0}", t) : ""; dupHintEl.hidden = !t; }
     var n = $("dupNote");
     if (n) {
       n.hidden = !dups.count;
-      n.textContent = dups.count ? "Doppelbelegung: " + dups.count + " Tasten teilen sich " + dups.keys + " Tastenkombination" + (dups.keys === 1 ? "" : "en") +
-        " (gelb markiert; auch seitenübergreifend – am PC ist es dieselbe Taste). Nur ein Hinweis, Speichern geht." : "";
+      n.textContent = dups.count ? T(dups.keys === 1
+        ? "Doppelbelegung: {0} Tasten teilen sich 1 Tastenkombination (gelb markiert; auch seitenübergreifend – am PC ist es dieselbe Taste). Nur ein Hinweis, Speichern geht."
+        : "Doppelbelegung: {0} Tasten teilen sich {1} Tastenkombinationen (gelb markiert; auch seitenübergreifend – am PC ist es dieselbe Taste). Nur ein Hinweis, Speichern geht.", dups.count, dups.keys) : "";
     }
   }
   function selButtons() { return sel.map(btnById).filter(Boolean); }
@@ -108,7 +109,7 @@
   function renderBlocks() {
     var box = $("blocks"); clear(box);
     PL.BLOCKS.forEach(function (blk) {
-      var t = h("div", { cls: "ptile", draggable: "true", title: blk.hint + " – ziehen oder anklicken" }, [
+      var t = h("div", { cls: "ptile", draggable: "true", title: T("{0} – ziehen oder anklicken", blk.hint) }, [
         h("strong", { text: blk.label }), h("span", { cls: "hint", text: blk.hint })]);
       t.addEventListener("click", function () { addPayload({ kind: "block", block: blk.kind }, null); });
       t.addEventListener("dragstart", function (e) { startPayload(e, { kind: "block", block: blk.kind }); });
@@ -129,7 +130,7 @@
       if (m.game !== actionsGame) return true;
       actionsData = m; actionsError = ""; renderActions(); return true;
     }
-    if (m.t === "error" && m.req === "actions") { actionsError = m.msg || "Fehler"; renderActions(); return true; }
+    if (m.t === "error" && m.req === "actions") { actionsError = m.msg || T("Fehler"); renderActions(); return true; }
     return false;
   }
   function requestActions(game) {
@@ -141,21 +142,21 @@
     var box = $("actList"), inf = $("actInfo");
     clear(box);
     if (!actionsGame) { inf.textContent = ""; return; }
-    if (actionsError) { inf.textContent = "Aktionen nicht ladbar: " + actionsError; return; }
-    if (!actionsData) { inf.textContent = "Aktionen werden geladen …"; return; }
+    if (actionsError) { inf.textContent = T("Aktionen nicht ladbar: {0}", actionsError); return; }
+    if (!actionsData) { inf.textContent = T("Aktionen werden geladen …"); return; }
     var tpls = actionsData.templates || [];
     var total = 0;
     tpls.forEach(function (t) { t.pages.forEach(function (p) { total += p.actions.length; }); });
     if (!tpls.length) {
-      inf.textContent = "Für dieses Spiel gibt es noch keine Vorlage – Bausteine nutzen oder „Automatisch …“ (mit KI).";
+      inf.textContent = T("Für dieses Spiel gibt es noch keine Vorlage – Bausteine nutzen oder „Automatisch …“ (mit KI).");
       return;
     }
     var shown = PL.filterActions(tpls, actionsQuery);
     var present = layout ? PL.presentSet(layout) : PL.presentSet({ pages: [] });
     var n = 0;
     shown.forEach(function (t) { t.pages.forEach(function (p) { n += p.actions.length; }); });
-    inf.textContent = (actionsQuery ? n + " von " + total : total) + " Aktionen · " + (actionsData.bindings
-      ? "Tasten aus deiner Belegung, sonst aus der Vorlage" : "Tasten aus der Vorlage (keine Belegungsquelle)");
+    inf.textContent = T("{0} Aktionen · {1}", actionsQuery ? T("{0} von {1}", n, total) : total, actionsData.bindings
+      ? T("Tasten aus deiner Belegung, sonst aus der Vorlage") : T("Tasten aus der Vorlage (keine Belegungsquelle)"));
     var searching = !!actionsQuery.trim();
     shown.forEach(function (t, ti) {
       if (shown.length > 1) box.appendChild(h("div", { cls: "atpl", text: t.title }));
@@ -170,10 +171,10 @@
           if ((a.group || "") !== last) { last = a.group || ""; if (last) det.appendChild(h("div", { cls: "agroup", text: last })); }
           var there = PL.isPresent(a, present);
           var row = h("div", { cls: "arow" + (there ? " there" : "") + (a.source === "fehlt" ? " missing" : ""), draggable: "true",
-            title: (a.action ? a.action + "\n" : "") + (a.note || (a.source ? "Quelle: " + a.source : "")) + (there ? "\nSchon im Panel" : "") }, [
+            title: (a.action ? a.action + "\n" : "") + (a.note || (a.source ? T("Quelle: {0}", T(a.source)) : "")) + (there ? T("\nSchon im Panel") : "") }, [
             h("span", { cls: "name", text: a.button.label }),
-            h("span", { cls: "meta key", text: a.key || (a.source === "Makro" ? "Makro" : "–") }),
-            there ? h("span", { cls: "badge", text: "im Panel" }) : null]);
+            h("span", { cls: "meta key", text: a.key || (a.source === "Makro" ? T("Makro") : "–") }),
+            there ? h("span", { cls: "badge", text: T("im Panel") }) : null]);
           row.addEventListener("click", function () { addPayload({ kind: "action", entry: a }, null); });
           row.addEventListener("dragstart", function (e) { startPayload(e, { kind: "action", entry: a }); });
           row.addEventListener("dragend", endPayload);
@@ -182,7 +183,7 @@
         box.appendChild(det);
       });
     });
-    if (!shown.length) box.appendChild(h("p", { cls: "hint", text: "Keine Aktion gefunden." }));
+    if (!shown.length) box.appendChild(h("p", { cls: "hint", text: T("Keine Aktion gefunden.") }));
   }
 
   // ---------------------------------------------------------------- Einfügen
@@ -191,23 +192,23 @@
     var p = page();
     if (!layout || !p) return;
     var blk = pl.kind === "block" ? PL.BLOCKS.filter(function (x) { return x.kind === pl.block; })[0] : null;
-    if (blk && blk.free && !isFree(p)) { api.status(blk.label + " gibt es nur auf freien Seiten (Raster).", "err"); return; }
+    if (blk && blk.free && !isFree(p)) { api.status(T("{0} gibt es nur auf freien Seiten (Raster).", blk.label), "err"); return; }
     var b = pl.kind === "block" ? PL.newBlock(pl.block, layout, p) : PL.buttonFromAction(pl.entry, layout, p);
     var opts = { kind: pl.kind === "block" ? pl.block : PL.kindOf(b) };
     if (drop) { opts.at = drop.at; opts.index = drop.index; opts.zone = drop.zone; if (typeof drop.group === "string") opts.group = drop.group; }
     var res = PL.addButton(p, b, opts);
     setSel([b.id], b.id);
     commit();
-    if (res.overlap) api.status("Kein freier Platz im Raster – die neue Taste überlappt (rot).", "err");
+    if (res.overlap) api.status(T("Kein freier Platz im Raster – die neue Taste überlappt (rot)."), "err");
     var el = findEl(b.id);
     if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
   }
 
   // ---------------------------------------------------------------- Vorschau im Stil des Tablets
-  var KEYNAMES = { LALT: "Alt", RALT: "AltGr", ALT: "Alt", LCTRL: "Strg", RCTRL: "Strg R", CTRL: "Strg",
-    LSHIFT: "Shift", RSHIFT: "Shift R", SHIFT: "Shift", ENTER: "Enter", ESCAPE: "Esc", SPACE: "Leer",
-    BACKSPACE: "Rück", TAB: "Tab", INSERT: "Einfg", DELETE: "Entf", HOME: "Pos1", END: "Ende",
-    ESC: "Esc", PGUP: "Bild↑", PGDN: "Bild↓", UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→",
+  var KEYNAMES = { LALT: "Alt", RALT: "AltGr", ALT: "Alt", LCTRL: T("Strg"), RCTRL: T("Strg R"), CTRL: T("Strg"),
+    LSHIFT: "Shift", RSHIFT: "Shift R", SHIFT: "Shift", ENTER: "Enter", ESCAPE: "Esc", SPACE: T("Leer"),
+    BACKSPACE: T("Rück"), TAB: "Tab", INSERT: T("Einfg"), DELETE: T("Entf"), HOME: T("Pos1"), END: T("Ende"),
+    ESC: "Esc", PGUP: T("Bild↑"), PGDN: T("Bild↓"), UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→",
     ADD: "Plus", SUBTRACT: "−", MULTIPLY: "×", DIVIDE: "÷", DECIMAL: "," };
   function keyText(k) {
     return String(k).toUpperCase().split("+").map(function (p) {
@@ -228,7 +229,7 @@
     if (b.slider) {
       var s = div("slider btn-slider " + (b.style || "") + " " + (extra || "") + (b.wide ? " wide" : "") + (mapped ? "" : " nomap") + (dups.byId[b.id] ? " dup" : ""));
       s.setAttribute("data-id", b.id);
-      if (dups.byId[b.id]) s.title = "Gleiche Taste wie: " + dupText(b, page());
+      if (dups.byId[b.id]) s.title = T("Gleiche Taste wie: {0}", dupText(b, page()));
       s.appendChild(span("fill")); s.appendChild(span("lbl", b.label)); s.appendChild(span("val", "0 / " + b.slider.steps));
       return s;
     }
@@ -236,7 +237,7 @@
     var e = div("key btn " + (b.style || "") + " " + (extra || "") + (b.wide ? " wide" : "") + (mapped ? "" : " nomap") +
       (dups.byId[b.id] ? " dup" : "") + (b.look ? " look-" + b.look : "") + (guarded ? " guarded" : ""));
     e.setAttribute("data-id", b.id);
-    if (dups.byId[b.id]) e.title = "Gleiche Taste wie: " + dupText(b, page());
+    if (dups.byId[b.id]) e.title = T("Gleiche Taste wie: {0}", dupText(b, page()));
     if (b.look === "arrow") e.appendChild(span("arrow", ARROWS[b.dir] || "▲"));
     e.appendChild(span("lbl", b.label));
     if (b.states) {
@@ -244,13 +245,13 @@
       b.states.forEach(function (st, i) { row.appendChild(span("st" + (i === 0 ? " on" : ""), st.label)); });
       e.appendChild(row);
     } else if (b.key) e.appendChild(span("sub", keyText(b.key)));
-    else if (b.page) e.appendChild(span("sub", "→ Seite"));
-    else if (b.macro) e.appendChild(span("sub", PL.artOf(b) === "media" ? "Medien" : "Makro"));
-    else if (b.open) e.appendChild(span("sub", "öffnen"));
-    if (b.mode === "hold-confirm") { e.appendChild(span("hint", "HALTEN")); e.appendChild(span("bar")); }
-    if (b.mode === "double") e.appendChild(span("hint", "2× TIPPEN"));
+    else if (b.page) e.appendChild(span("sub", T("→ Seite")));
+    else if (b.macro) e.appendChild(span("sub", PL.artOf(b) === "media" ? T("Medien") : T("Makro")));
+    else if (b.open) e.appendChild(span("sub", T("öffnen")));
+    if (b.mode === "hold-confirm") { e.appendChild(span("hint", T("HALTEN"))); e.appendChild(span("bar")); }
+    if (b.mode === "double") e.appendChild(span("hint", T("2× TIPPEN")));
     if (b.mode === "toggle") e.appendChild(span("lamp"));
-    if (PL.hasPlaceholder(b)) e.title = "Platzhalter – echten Wert eintragen";
+    if (PL.hasPlaceholder(b)) e.title = T("Platzhalter – echten Wert eintragen");
     return e;
   }
 
@@ -274,7 +275,7 @@
       sec.appendChild(grid);
       root.appendChild(sec);
     });
-    if (!p.buttons.length) root.appendChild(div("tv-empty", "Leere Seite – Bausteine und Spielaktionen von links hierher ziehen oder anklicken."));
+    if (!p.buttons.length) root.appendChild(div("tv-empty", T("Leere Seite – Bausteine und Spielaktionen von links hierher ziehen oder anklicken.")));
     return root;
   }
 
@@ -378,11 +379,11 @@
     var nav = $("tvTabs"); clear(nav);
     if (!layout) return;
     layout.pages.forEach(function (p, i) {
-      var t = h("button", { text: p.title, cls: i === pageIdx ? "on" : "", title: "Seite " + p.id });
+      var t = h("button", { text: p.title, cls: i === pageIdx ? "on" : "", title: T("Seite {0}", p.id) });
       t.addEventListener("click", function () { if (i !== pageIdx) { pageIdx = i; setSel([]); renderAll(); } });
       nav.appendChild(t);
     });
-    nav.appendChild(h("button", { cls: "addtab", text: "+", title: "Neue Seite", onclick: addPage }));
+    nav.appendChild(h("button", { cls: "addtab", text: "+", title: T("Neue Seite"), onclick: addPage }));
   }
   function renderHead() {
     var row = $("tvHead"); clear(row);
@@ -405,10 +406,10 @@
     var n = p.buttons.length;
     $("pageHint").textContent = "– " + p.title;
     $("previewNote").textContent = p.type === "free"
-      ? (p.cols || 12) + " × " + (p.rows || 8) + " Zellen · Ziehen: verschieben · Griffe: Größe · Rahmen/Umschalt-Klick: mehrere · Doppelklick auf freie Zelle: neue Taste"
+      ? T("{0} × {1} Zellen · Ziehen: verschieben · Griffe: Größe · Rahmen/Umschalt-Klick: mehrere · Doppelklick auf freie Zelle: neue Taste", p.cols || 12, p.rows || 8)
       : p.type === "shield"
-        ? "Schild-Seite: Zone in den Eigenschaften wählen, oder Baustein/Aktion auf eine Zone ziehen."
-        : "Automatische Anordnung nach Überschriften (" + n + " Tasten). Eine Taste ziehen macht die Seite frei (Raster) – Positionen bleiben.";
+        ? T("Schild-Seite: Zone in den Eigenschaften wählen, oder Baustein/Aktion auf eine Zone ziehen.")
+        : T("Automatische Anordnung nach Überschriften ({0} Tasten). Eine Taste ziehen macht die Seite frei (Raster) – Positionen bleiben.", n);
   }
   function findEl(id) {
     var list = $("tvPage").querySelectorAll("[data-id]");
@@ -544,9 +545,9 @@
   // Automatische Seite wird beim Ziehen zur freien Seite (Positionen aus der Anordnung), ein Verlaufsschritt
   function gridToFreeForDrag() {
     var p = page();
-    if (!PL.setPageType(p, "free")) { alert("Zu viele Tasten für ein Raster (höchstens 24 × 16) – Seite teilen oder Tasten entfernen."); return false; }
+    if (!PL.setPageType(p, "free")) { alert(T("Zu viele Tasten für ein Raster (höchstens 24 × 16) – Seite teilen oder Tasten entfernen.")); return false; }
     renderPage(); renderProps(); renderToolbar();   // kein eigener Verlaufsschritt: onUp committet (touch() kommt aus onMove)
-    toast("Diese Seite ist jetzt frei (Raster) – die Positionen bleiben wie zuvor.", true);
+    toast(T("Diese Seite ist jetzt frei (Raster) – die Positionen bleiben wie zuvor."), true);
     return true;
   }
 
@@ -658,7 +659,7 @@
   function toast(text, withUndo) {
     var t = $("toast"); clear(t);
     t.appendChild(h("span", { text: text }));
-    if (withUndo) t.appendChild(h("button", { cls: "ghost small", text: "Rückgängig", onclick: function () { undo(false); t.hidden = true; } }));
+    if (withUndo) t.appendChild(h("button", { cls: "ghost small", text: T("Rückgängig"), onclick: function () { undo(false); t.hidden = true; } }));
     t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, 9000);
@@ -667,39 +668,39 @@
   // ---------------------------------------------------------------- Seiten
   function addPage() {
     if (!layout) return;
-    layout.pages.push({ id: PL.uniquePageId(layout, "seite"), title: "Neue Seite", type: "grid", buttons: [] });
+    layout.pages.push({ id: PL.uniquePageId(layout, "seite"), title: T("Neue Seite"), type: "grid", buttons: [] });
     pageIdx = layout.pages.length - 1; setSel([]);
     commit();
   }
   function renderPageProps() {
     var p = page(), box = $("pageProps"); clear(box);
     if (!p) return;
-    box.appendChild(field("Titel (Reiter)", input(p.title, function (v) { p.title = v; renderTabs(); $("pageHint").textContent = "– " + v; touch(); })));
-    box.appendChild(field("Typ", select(p.type || "grid", [["grid", "Automatisch (nach Gruppen)"], ["free", "Frei (Raster)"], ["shield", "Schild (Zonen)"]],
+    box.appendChild(field(T("Titel (Reiter)"), input(p.title, function (v) { p.title = v; renderTabs(); $("pageHint").textContent = "– " + v; touch(); })));
+    box.appendChild(field(T("Typ"), select(p.type || "grid", [["grid", T("Automatisch (nach Gruppen)")], ["free", T("Frei (Raster)")], ["shield", T("Schild (Zonen)")]],
       function (v) {
         var decor = p.type === "free" && v !== "free" && p.buttons.some(function (b) { return b.kind; });
-        if (!PL.setPageType(p, v)) { alert("Zu viele Tasten für ein Raster (höchstens 24 × 16) – Seite teilen oder Tasten entfernen."); renderPageProps(); return; }
+        if (!PL.setPageType(p, v)) { alert(T("Zu viele Tasten für ein Raster (höchstens 24 × 16) – Seite teilen oder Tasten entfernen.")); renderPageProps(); return; }
         commit();
-        if (decor) toast("Rahmen, Beschriftungen und Schiffsansicht gibt es nur auf freien Seiten – entfernt.", true);
+        if (decor) toast(T("Rahmen, Beschriftungen und Schiffsansicht gibt es nur auf freien Seiten – entfernt."), true);
       }),
-      p.type === "shield" ? "Schild: Tasten brauchen eine Zone." :
-      p.type === "free" ? "Tasten ziehen, Griffe ändern die Größe, Doppelklick auf eine freie Zelle = neue Taste." :
-      "Tasten fließen nach Überschriften. Ziehen in der Vorschau macht die Seite frei."));
+      p.type === "shield" ? T("Schild: Tasten brauchen eine Zone.") :
+      p.type === "free" ? T("Tasten ziehen, Griffe ändern die Größe, Doppelklick auf eine freie Zelle = neue Taste.") :
+      T("Tasten fließen nach Überschriften. Ziehen in der Vorschau macht die Seite frei.")));
     if (isFree(p)) {
       box.appendChild(h("div", { cls: "row" }, [
-        field("Spalten", input(p.cols || 12, function (v) { var n = parseInt(v, 10); if (PL.setGrid(p, n, p.rows || 8)) { renderPage(); renderOverlay(); touch(); } }, { type: "number", min: 2, max: 24 })),
-        field("Zeilen", input(p.rows || 8, function (v) { var n = parseInt(v, 10); if (PL.setGrid(p, p.cols || 12, n)) { renderPage(); renderOverlay(); touch(); } }, { type: "number", min: 2, max: 16 }))]));
-      box.appendChild(h("button", { cls: "ghost", text: "Neu anordnen (nach Gruppen)", onclick: function () {
+        field(T("Spalten"), input(p.cols || 12, function (v) { var n = parseInt(v, 10); if (PL.setGrid(p, n, p.rows || 8)) { renderPage(); renderOverlay(); touch(); } }, { type: "number", min: 2, max: 24 })),
+        field(T("Zeilen"), input(p.rows || 8, function (v) { var n = parseInt(v, 10); if (PL.setGrid(p, p.cols || 12, n)) { renderPage(); renderOverlay(); touch(); } }, { type: "number", min: 2, max: 16 }))]));
+      box.appendChild(h("button", { cls: "ghost", text: T("Neu anordnen (nach Gruppen)"), onclick: function () {
         if (p.buttons.some(function (b) { return b.kind || !PL.isPlaced(b); }))
-          return alert("Seiten mit Bereichen (Rahmen) oder Schiffsansicht lassen sich nicht neu anordnen – Tasten von Hand verschieben.");
-        if (!confirm("Alle Tasten dieser Seite neu anordnen?")) return;
-        if (!PL.arrange(p)) return alert("Zu viele Tasten für das Raster.");
+          return alert(T("Seiten mit Bereichen (Rahmen) oder Schiffsansicht lassen sich nicht neu anordnen – Tasten von Hand verschieben."));
+        if (!confirm(T("Alle Tasten dieser Seite neu anordnen?"))) return;
+        if (!PL.arrange(p)) return alert(T("Zu viele Tasten für das Raster."));
         commit(); } }));
     }
     box.appendChild(h("div", { cls: "row" }, [
-      h("button", { cls: "ghost", text: "← Reiter", title: "Seite nach links", onclick: function () { movePage(-1); } }),
-      h("button", { cls: "ghost", text: "Reiter →", title: "Seite nach rechts", onclick: function () { movePage(1); } }),
-      h("button", { cls: "del", text: "Seite löschen", onclick: delPage })]));
+      h("button", { cls: "ghost", text: T("← Reiter"), title: T("Seite nach links"), onclick: function () { movePage(-1); } }),
+      h("button", { cls: "ghost", text: T("Reiter →"), title: T("Seite nach rechts"), onclick: function () { movePage(1); } }),
+      h("button", { cls: "del", text: T("Seite löschen"), onclick: delPage })]));
   }
   function movePage(d) {
     var to = pageIdx + d;
@@ -709,8 +710,8 @@
   }
   function delPage() {
     var p = page();
-    if (layout.pages.length < 2) return alert("Mindestens eine Seite muss bleiben.");
-    if (!confirm("Seite „" + p.title + "“ mit " + p.buttons.length + " Tasten löschen?")) return;
+    if (layout.pages.length < 2) return alert(T("Mindestens eine Seite muss bleiben."));
+    if (!confirm(T("Seite „{0}“ mit {1} Tasten löschen?", p.title, p.buttons.length))) return;
     var gone = p.id;
     layout.pages.splice(pageIdx, 1); pageIdx = Math.max(0, pageIdx - 1); setSel([]);
     layout.pages.forEach(function (x) { x.buttons.forEach(function (b) { if (b.page === gone) delete b.page; }); });
@@ -725,8 +726,8 @@
     calcDups();
     p.buttons.forEach(function (b, i) {
       var li = h("li", { cls: (sel.indexOf(b.id) >= 0 ? "sel " : "") + (b.style || "") + (PL.isMapped(b) ? "" : " nomap") + (dups.byId[b.id] ? " dup" : ""),
-        draggable: "true", title: dups.byId[b.id] ? "Gleiche Taste wie: " + dupText(b, p) : "" }, [
-        h("span", { cls: "name", text: b.label || "(ohne Text)" }), h("span", { cls: "meta", text: PL.metaText(b) })]);
+        draggable: "true", title: dups.byId[b.id] ? T("Gleiche Taste wie: {0}", dupText(b, p)) : "" }, [
+        h("span", { cls: "name", text: b.label || T("(ohne Text)") }), h("span", { cls: "meta", text: PL.metaText(b) })]);
       li.addEventListener("click", function (e) {
         if (e.shiftKey || e.ctrlKey || e.metaKey) {
           var k = sel.indexOf(b.id);
@@ -747,7 +748,7 @@
       li.addEventListener("dragend", function () { listDrag = -1; });
       ul.appendChild(li);
     });
-    if (!p.buttons.length) ul.appendChild(h("li", { cls: "dim", text: "Noch keine Tasten" }));
+    if (!p.buttons.length) ul.appendChild(h("li", { cls: "dim", text: T("Noch keine Tasten") }));
   }
 
   // ---------------------------------------------------------------- Werkzeugleiste und Tastatur
@@ -784,7 +785,7 @@
     var p = page();
     if (!p || !sel.length) return;
     var ids = PL.duplicate(layout, p, sel);
-    if (!ids.length) { api.status("Schiffsansicht und ihre Zonen gibt es je Seite nur einmal.", "err"); return; }
+    if (!ids.length) { api.status(T("Schiffsansicht und ihre Zonen gibt es je Seite nur einmal."), "err"); return; }
     setSel(ids, ids[ids.length - 1]); commit();
   }
   function onKey(e) {
@@ -828,7 +829,7 @@
       var v = opts.live ? inp.value.toUpperCase().replace(/\s+/g, "") : get();
       var bad = opts.live ? !!PL.stepError({ key: v }, keyNames, null)
         : v && v.split("+").some(function (k) { return keyNames.indexOf(PL.normKey(k)) < 0 && keyNames.indexOf(k) < 0; });
-      warn.textContent = bad ? (opts.live ? "Ungültig – nicht übernommen (bleibt " + get() + ")." : "Unbekannter Tastenname – Speichern würde abgelehnt.") : "";
+      warn.textContent = bad ? (opts.live ? T("Ungültig – nicht übernommen (bleibt {0}).", get()) : T("Unbekannter Tastenname – Speichern würde abgelehnt.")) : "";
       warn.classList.toggle("warn", !!bad);
       inp.classList.toggle("bad", !!bad && !!opts.live);
     }
@@ -837,8 +838,8 @@
       if (!opts.live || !PL.stepError({ key: v }, keyNames, null)) { set(v); refresh(); }
       chk();
     },
-      { list: "keyNames", placeholder: ph || "z. B. LALT+F oder NUMPAD8" });
-    var rec = h("button", { cls: "ghost", text: "Aufnehmen", title: "Taste oder Kombination auf der PC-Tastatur drücken (Esc bricht ab)" });
+      { list: "keyNames", placeholder: ph || T("z. B. LALT+F oder NUMPAD8") });
+    var rec = h("button", { cls: "ghost", text: T("Aufnehmen"), title: T("Taste oder Kombination auf der PC-Tastatur drücken (Esc bricht ab)") });
     function onEv(type) {
       return function (e) {
         e.preventDefault(); e.stopPropagation();
@@ -854,11 +855,11 @@
     var cap = null, down = onEv("down"), up = onEv("up");
     rec.onclick = function () {
       if (capture) return stopCapture();
-      cap = PL.newCapture(); inp.classList.add("capture"); rec.textContent = "Taste drücken …";
-      warn.textContent = "Jetzt die Taste oder Kombination drücken – Esc bricht ab."; warn.classList.remove("warn");
+      cap = PL.newCapture(); inp.classList.add("capture"); rec.textContent = T("Taste drücken …");
+      warn.textContent = T("Jetzt die Taste oder Kombination drücken – Esc bricht ab."); warn.classList.remove("warn");
       document.addEventListener("keydown", down, true); document.addEventListener("keyup", up, true);
       capture = function () {
-        inp.classList.remove("capture"); rec.textContent = "Aufnehmen";
+        inp.classList.remove("capture"); rec.textContent = T("Aufnehmen");
         document.removeEventListener("keydown", down, true); document.removeEventListener("keyup", up, true);
         chk();
       };
@@ -870,9 +871,9 @@
     return f;
   }
   function keyField(b, label) {
-    return keyInput(label || "Taste / Kombination", function () { return b.key || ""; },
+    return keyInput(label || T("Taste / Kombination"), function () { return b.key || ""; },
       function (v) { if (v) b.key = v; else delete b.key; }, null,
-      "Wird als Tastendruck gesendet. Aufnehmen: Kombination auf der PC-Tastatur drücken (Strg/Alt/Umschalt links und rechts werden unterschieden).");
+      T("Wird als Tastendruck gesendet. Aufnehmen: Kombination auf der PC-Tastatur drücken (Strg/Alt/Umschalt links und rechts werden unterschieden)."));
   }
 
   function macroToText(m) { return (m || []).map(function (s) { var k = Object.keys(s)[0]; return k + " " + s[k]; }).join("\n"); }
@@ -883,11 +884,11 @@
       if (!line.trim() || line[0] === "#") return;
       if (line.slice(0, 5) !== "text ") line = line.trim();
       var sp = line.indexOf(" "), k = sp < 0 ? line : line.slice(0, sp), v = sp < 0 ? "" : line.slice(sp + 1);
-      if (k === "wait") { var n = parseInt(v, 10); if (isNaN(n)) errs.push("Zeile " + (i + 1) + ": wait braucht Millisekunden"); else out.push({ wait: n }); }
+      if (k === "wait") { var n = parseInt(v, 10); if (isNaN(n)) errs.push(T("Zeile {0}: wait braucht Millisekunden", i + 1)); else out.push({ wait: n }); }
       else if (k === "key") out.push({ key: v.toUpperCase().replace(/\s+/g, "") });
       else if (k === "text") out.push({ text: v });
-      else if (k === "media") { if (mediaNames.indexOf(v) < 0) errs.push("Zeile " + (i + 1) + ": media " + mediaNames.join("/")); out.push({ media: v }); }
-      else errs.push("Zeile " + (i + 1) + ": unbekannt „" + k + "“ (key/text/wait/media)");
+      else if (k === "media") { if (mediaNames.indexOf(v) < 0) errs.push(T("Zeile {0}: media {1}", i + 1, mediaNames.join("/"))); out.push({ media: v }); }
+      else errs.push(T("Zeile {0}: unbekannt „{1}“ (key/text/wait/media)", i + 1, k));
     });
     return { macro: out, errs: errs };
   }
@@ -899,11 +900,11 @@
       if (!line) return;
       var eq = line.indexOf("="), label = (eq < 0 ? line : line.slice(0, eq)).trim();
       var key = eq < 0 ? "" : line.slice(eq + 1).toUpperCase().replace(/\s+/g, "");
-      if (!label || label.length > 20) errs.push("Zeile " + (i + 1) + ": Bezeichnung 1–20 Zeichen");
-      if (key && key.split("+").some(function (k) { return keyNames.indexOf(k) < 0; })) errs.push("Zeile " + (i + 1) + ": unbekannte Taste");
+      if (!label || label.length > 20) errs.push(T("Zeile {0}: Bezeichnung 1–20 Zeichen", i + 1));
+      if (key && key.split("+").some(function (k) { return keyNames.indexOf(k) < 0; })) errs.push(T("Zeile {0}: unbekannte Taste", i + 1));
       var o = { label: label }; if (key) o.key = key; out.push(o);
     });
-    if (out.length < 2 || out.length > 6) errs.push("2–6 Zustände nötig (jetzt " + out.length + ").");
+    if (out.length < 2 || out.length > 6) errs.push(T("2–6 Zustände nötig (jetzt {0}).", out.length));
     return { states: out, errs: errs };
   }
 
@@ -925,44 +926,42 @@
     if (!p) return;
     if (sel.length > 1) { renderMultiProps(box, p); return; }
     var b = sel.length === 1 ? btnById(sel[0]) : null;
-    if (!b) { box.appendChild(h("p", { cls: "dim", text: "Taste in der Vorschau wählen (mehrere: Umschalt/Strg-Klick oder Rahmen) oder links einen Baustein einfügen." })); return; }
+    if (!b) { box.appendChild(h("p", { cls: "dim", text: T("Taste in der Vorschau wählen (mehrere: Umschalt/Strg-Klick oder Rahmen) oder links einen Baustein einfügen.") })); return; }
     if (b.kind) { renderDecorProps(box, p, b); return; }
     var idBad = h("span", { cls: "hint", text: "" });
     var idIn = input(b.id, function (v) {
       v = v.trim();
       var taken = PL.allIds(layout); delete taken[b.id];
       idIn.classList.toggle("bad", !v || !!taken[v]);
-      idBad.textContent = !v ? "ID darf nicht leer sein." : taken[v] ? "ID ist schon vergeben." : "";
+      idBad.textContent = !v ? T("ID darf nicht leer sein.") : taken[v] ? T("ID ist schon vergeben.") : "";
       if (!v || taken[v]) return;
       b.id = v; sel = [v]; primary = v; refresh();
     });
-    box.appendChild(field("Beschriftung", input(b.label, function (v) { b.label = v; refresh(); })));
-    var idLab = field("ID (eindeutig)", idIn, "Für Spiel-Belegungen und Automatik. Nur ändern, wenn nötig.");
+    box.appendChild(field(T("Beschriftung"), input(b.label, function (v) { b.label = v; refresh(); })));
+    var idLab = field(T("ID (eindeutig)"), idIn, T("Für Spiel-Belegungen und Automatik. Nur ändern, wenn nötig."));
     idLab.appendChild(idBad);
     box.appendChild(idLab);
-    box.appendChild(field("Spielaktion (sc)", input(b.sc, function (v) { if (v.trim()) b.sc = v.trim(); else delete b.sc; renderActions(); touch(); },
+    box.appendChild(field(T("Spielaktion (sc)"), input(b.sc, function (v) { if (v.trim()) b.sc = v.trim(); else delete b.sc; renderActions(); touch(); },
       { placeholder: "z. B. v_target_cycle_hostile_fwd" }),
-      "Optional. scripts/sc_bindings.py --write trägt dann die Taste aus der Spielbelegung ein."));
+      T("Optional. scripts/sc_bindings.py --write trägt dann die Taste aus der Spielbelegung ein.")));
     if (p.type === "shield") {
       box.appendChild(field("Zone", select(b.zone, PL.ZONES.map(function (z) { return [z, ZONE_LABELS[z]]; }), function (v) { b.zone = v; refresh(); })));
     } else if (isFree(p) && !PL.isPlaced(b)) {
-      box.appendChild(h("p", { cls: "hint", text: "Zone der Schiffsansicht: " + (ZONE_LABELS[b.zone] || b.zone) +
-        ". Lage und Größe bestimmt das Schiff-Element." }));
+      box.appendChild(h("p", { cls: "hint", text: T("Zone der Schiffsansicht: {0}. Lage und Größe bestimmt das Schiff-Element.", ZONE_LABELS[b.zone] || b.zone) }));
     } else {
-      box.appendChild(field("Gruppe (Überschrift)", input(b.group, function (v) { if (v) b.group = v; else delete b.group; refresh(); })));
+      box.appendChild(field(T("Gruppe (Überschrift)"), input(b.group, function (v) { if (v) b.group = v; else delete b.group; refresh(); })));
     }
-    box.appendChild(field("Farbe", select(b.style || "", STYLE_OPTIONS, function (v) { if (v) b.style = v; else delete b.style; refresh(); })));
+    box.appendChild(field(T("Farbe"), select(b.style || "", STYLE_OPTIONS, function (v) { if (v) b.style = v; else delete b.style; refresh(); })));
     if (!b.slider && !b.states && !b.segment && !(isFree(p) && !PL.isPlaced(b))) {
-      box.appendChild(field("Aussehen", select(b.look || "", LOOK_OPTIONS, function (v) {
+      box.appendChild(field(T("Aussehen"), select(b.look || "", LOOK_OPTIONS, function (v) {
         if (v) b.look = v; else delete b.look;
         if (v === "arrow" && !b.dir) b.dir = "up";
         if (v !== "arrow") delete b.dir;
         refresh(); renderProps();
       })));
-      if (b.look === "arrow") box.appendChild(field("Pfeil", select(b.dir || "up", DIR_OPTIONS, function (v) { b.dir = v; refresh(); })));
+      if (b.look === "arrow") box.appendChild(field(T("Pfeil"), select(b.dir || "up", DIR_OPTIONS, function (v) { b.dir = v; refresh(); })));
     }
-    if (b.press_ms) box.appendChild(h("p", { cls: "hint", text: "Das Spiel wertet erst einen langen Druck: der Hub hält die Taste " +
-      b.press_ms + " ms (ein Tipp genügt)." }));
+    if (b.press_ms) box.appendChild(h("p", { cls: "hint", text: T("Das Spiel wertet erst einen langen Druck: der Hub hält die Taste {0} ms (ein Tipp genügt).", b.press_ms) }));
     if (isFree(p) && PL.isPlaced(b)) {
       var cols = p.cols || 12, rows = p.rows || 8;
       var num = function (key, max) {
@@ -978,43 +977,41 @@
         return inp;
       };
       box.appendChild(h("div", { cls: "row" }, [field("X", num("x", cols - 1)), field("Y", num("y", rows - 1)),
-        field("Breite", num("w", cols)), field("Höhe", num("h", rows))]));
+        field(T("Breite"), num("w", cols)), field(T("Höhe##size"), num("h", rows))]));
     }
     if (p.type === "grid" || !p.type) {
       var wide = h("input", { type: "checkbox" }); wide.checked = !!b.wide;
       wide.onchange = function () { if (wide.checked) b.wide = true; else delete b.wide; touch(); };
-      box.appendChild(h("label", { cls: "check" }, [wide, document.createTextNode("Ganze Breite")]));
+      box.appendChild(h("label", { cls: "check" }, [wide, document.createTextNode(T("Ganze Breite"))]));
     }
     renderAction(box, p, b);
-    if (PL.hasPlaceholder(b)) box.appendChild(h("p", { cls: "hint warn", text: b.open ? "Platzhalter-Adresse – bitte die echte URL oder den Pfad eintragen." :
-      "Platzhalter-Taste (" + (b.slider ? "Bild↑/Bild↓" : "Rollen") + ") – bitte die echte Taste eintragen." }));
+    if (PL.hasPlaceholder(b)) box.appendChild(h("p", { cls: "hint warn", text: b.open ? T("Platzhalter-Adresse – bitte die echte URL oder den Pfad eintragen.") :
+      T("Platzhalter-Taste ({0}) – bitte die echte Taste eintragen.", b.slider ? "Bild↑/Bild↓" : T("Rollen")) }));
     var art = PL.artOf(b);
     if ((art === "press" || art === "hold" || art === "toggle") && !b.key)
-      box.appendChild(h("p", { cls: "hint warn", text: "Keine Taste eingetragen – diese Taste tut am Tablet nichts." }));
+      box.appendChild(h("p", { cls: "hint warn", text: T("Keine Taste eingetragen – diese Taste tut am Tablet nichts.") }));
     dupHintEl = h("p", { cls: "hint dup-hint", hidden: "" });
     box.appendChild(dupHintEl); updateDupHint();
     box.appendChild(h("div", { cls: "row" }, [
-      h("button", { cls: "ghost", text: "Duplizieren", onclick: duplicateSel }),
-      h("button", { cls: "del", text: "Löschen", onclick: removeSel })]));
+      h("button", { cls: "ghost", text: T("Duplizieren"), onclick: duplicateSel }),
+      h("button", { cls: "del", text: T("Löschen"), onclick: removeSel })]));
   }
-  var LOOK_OPTIONS = [["", "Normale Kachel"], ["big", "Großer Hauptknopf"], ["arrow", "Pfeil"], ["pill", "Schmale Leiste"]];
+  var LOOK_OPTIONS = [["", T("Normale Kachel")], ["big", T("Großer Hauptknopf")], ["arrow", T("Pfeil")], ["pill", T("Schmale Leiste")]];
   var DIR_OPTIONS = [["up", "▲ oben"], ["down", "▼ unten"], ["left", "◀ links"], ["right", "▶ rechts"], ["up2", "▲▲ maximal"], ["down2", "▼▼ minimal"]];
 
   // Rahmen, Beschriftung, Schiffsansicht: nur Text/Ausrichtung und Lage
   function renderDecorProps(box, p, b) {
-    var names = { frame: "Bereich (Rahmen)", text: "Beschriftung", shield: "Schiffsansicht" };
-    box.appendChild(h("p", { cls: "hint", text: names[b.kind] + " – ohne Funktion am PC." +
-      (b.kind === "frame" ? " Verschieben nimmt alles mit, was ganz im Rahmen liegt." : "") +
-      (b.kind === "shield" ? " Die Zonen (Vorn, Hinten, Links, Rechts, Reset) sind Tasten in der Liste." : "") }));
-    if (b.kind !== "shield") box.appendChild(field(b.kind === "frame" ? "Titel" : "Text", input(b.label, function (v) {
+    var names = { frame: T("Bereich (Rahmen)"), text: T("Beschriftung"), shield: T("Schiffsansicht") };
+    box.appendChild(h("p", { cls: "hint", text: T("{0} – ohne Funktion am PC.{1}{2}", names[b.kind], b.kind === "frame" ? T(" Verschieben nimmt alles mit, was ganz im Rahmen liegt.") : "", b.kind === "shield" ? T(" Die Zonen (Vorn, Hinten, Links, Rechts, Reset) sind Tasten in der Liste.") : "") }));
+    if (b.kind !== "shield") box.appendChild(field(b.kind === "frame" ? T("Titel") : "Text", input(b.label, function (v) {
       if (b.kind === "frame" && !v) delete b.label;
       else if (b.kind === "text" && !v.trim()) return;   // Beschriftung braucht Text (alter Wert bleibt)
       else b.label = v;
       refresh(); }, { maxlength: b.kind === "frame" ? 40 : 120 })));
     if (b.kind === "text") {
       box.appendChild(h("div", { cls: "row" }, [
-        field("Ausrichtung", select(b.align || "left", [["left", "links"], ["center", "Mitte"], ["right", "rechts"]], function (v) { b.align = v; refresh(); })),
-        field("Größe", select(b.size || "m", [["s", "klein"], ["m", "mittel"], ["l", "groß"]], function (v) { b.size = v; refresh(); }))]));
+        field(T("Ausrichtung"), select(b.align || "left", [["left", T("links")], ["center", T("Mitte")], ["right", T("rechts")]], function (v) { b.align = v; refresh(); })),
+        field(T("Größe"), select(b.size || "m", [["s", T("klein")], ["m", T("mittel")], ["l", T("groß")]], function (v) { b.size = v; refresh(); }))]));
     }
     var cols = p.cols || 12, rows = p.rows || 8;
     var num = function (key, max) {
@@ -1030,19 +1027,19 @@
       return inp;
     };
     box.appendChild(h("div", { cls: "row" }, [field("X", num("x", cols - 1)), field("Y", num("y", rows - 1)),
-      field("Breite", num("w", cols)), field("Höhe", num("h", rows))]));
+      field(T("Breite"), num("w", cols)), field(T("Höhe##size"), num("h", rows))]));
     box.appendChild(h("div", { cls: "row" }, [
-      h("button", { cls: "ghost", text: "Duplizieren", onclick: duplicateSel }),
-      h("button", { cls: "del", text: "Löschen", onclick: removeSel })]));
+      h("button", { cls: "ghost", text: T("Duplizieren"), onclick: duplicateSel }),
+      h("button", { cls: "del", text: T("Löschen"), onclick: removeSel })]));
   }
 
-  var ZONE_LABELS = { front: "Vorn", back: "Hinten", left: "Links", right: "Rechts", top: "Oben (Seite)", bottom: "Unten (Seite)", reset: "Reset (Seite)" };
-  var MODE_OPTIONS = [["tap", "Drücken (gedrückt halten = Taste gehalten)"], ["hold-confirm", "Erst nach Halten auslösen (gefährlich)"],
-    ["double", "Erst beim zweiten Tipp auslösen (gefährlich)"], ["toggle", "Schalter (merkt An/Aus)"]];
-  var STYLE_OPTIONS = [["", "Normal"], ["accent", "Blau"], ["danger", "Orange (Gefahr)"]];
+  var ZONE_LABELS = { front: T("Vorn"), back: T("Hinten"), left: T("Links"), right: T("Rechts"), top: T("Oben (Seite)"), bottom: T("Unten (Seite)"), reset: T("Reset (Seite)") };
+  var MODE_OPTIONS = [["tap", T("Drücken (gedrückt halten = Taste gehalten)")], ["hold-confirm", T("Erst nach Halten auslösen (gefährlich)")],
+    ["double", T("Erst beim zweiten Tipp auslösen (gefährlich)")], ["toggle", T("Schalter (merkt An/Aus)")]];
+  var STYLE_OPTIONS = [["", "Normal"], ["accent", T("Blau")], ["danger", T("Orange (Gefahr)")]];
 
-  var MEDIA_LABELS = { playpause: "Wiedergabe / Pause", next: "Nächster Titel", prev: "Voriger Titel", stop: "Stopp",
-    mute: "Stumm", voldown: "Leiser", volup: "Lauter" };
+  var MEDIA_LABELS = { playpause: T("Wiedergabe / Pause"), next: T("Nächster Titel"), prev: T("Voriger Titel"), stop: T("Stopp"),
+    mute: T("Stumm"), voldown: T("Leiser"), volup: T("Lauter") };
   var CONFIRM_ARTS = { press: 1, hold: 1, open: 1, macro: 1, media: 1 };
 
   // Art der Taste (Taste drücken/halten, Umschalten, Mehrfach-Schalter, Regler, Seite, Programm, Makro, Medien):
@@ -1052,26 +1049,25 @@
     var def = PL.ARTS.filter(function (x) { return x.id === art; })[0];
     var zoneBtn = isFree(p) && !PL.isPlaced(b);   // Zone der Schiffsansicht: kein Regler/Mehrfach-Schalter (layout.py)
     var arts = PL.ARTS.filter(function (x) { return !zoneBtn || (x.id !== "slider" && x.id !== "states"); });
-    box.appendChild(field("Art", select(art, arts.map(function (x) { return [x.id, x.label]; }), function (v) {
+    box.appendChild(field(T("Art"), select(art, arts.map(function (x) { return [x.id, x.label]; }), function (v) {
       PL.convertArt(b, v, { page: p, pages: layout.pages });
       refresh(); renderProps();
     }), def ? def.hint : ""));
     if (CONFIRM_ARTS[art]) {
       var cur0 = b.mode === "hold-confirm" || b.mode === "double" ? b.mode : "";
-      box.appendChild(field("Sicherung", select(cur0, [["", "Keine – Tipp löst aus"], ["hold-confirm", "Erst nach längerem Halten"],
-        ["double", "Erst beim zweiten Tipp"]], function (v) { if (v) b.mode = v; else delete b.mode; refresh(); }),
-        "Schutz gegen versehentliches Tippen (gefährliche Aktionen, z. B. Selbstzerstörung). Mit Farbe Orange zeigt das " +
-        "Tablet Warnstreifen und Schloss."));
+      box.appendChild(field(T("Sicherung"), select(cur0, [["", T("Keine – Tipp löst aus")], ["hold-confirm", T("Erst nach längerem Halten")],
+        ["double", T("Erst beim zweiten Tipp")]], function (v) { if (v) b.mode = v; else delete b.mode; refresh(); }),
+        T("Schutz gegen versehentliches Tippen (gefährliche Aktionen, z. B. Selbstzerstörung). Mit Farbe Orange zeigt das Tablet Warnstreifen und Schloss.")));
     }
     if (kind === "media") {
       var cur = b.macro[0].media, opts = (mediaNames.length ? mediaNames : Object.keys(MEDIA_LABELS));
       if (opts.indexOf(cur) < 0) opts = opts.concat([cur]);
-      box.appendChild(field("Funktion", select(cur, opts.map(function (m) { return [m, MEDIA_LABELS[m] || m]; }),
+      box.appendChild(field(T("Funktion"), select(cur, opts.map(function (m) { return [m, MEDIA_LABELS[m] || m]; }),
         function (v) { b.macro = [{ media: v }]; refresh(); })));
     } else if (kind === "key") box.appendChild(keyField(b));
     else if (kind === "page") {
-      box.appendChild(field("Ziel-Seite", select(b.page, layout.pages.map(function (x) { return [x.id, x.title]; }),
-        function (v) { b.page = v; refresh(); }), "Wechselt am Tablet auf diese Seite, sendet nichts an den PC."));
+      box.appendChild(field(T("Ziel-Seite"), select(b.page, layout.pages.map(function (x) { return [x.id, x.title]; }),
+        function (v) { b.page = v; refresh(); }), T("Wechselt am Tablet auf diese Seite, sendet nichts an den PC.")));
     } else if (kind === "states") {
       var sta = h("textarea"); sta.value = statesToText(b.states);
       var serr = h("div", { cls: "err-box" });
@@ -1080,31 +1076,31 @@
         serr.textContent = r.errs.join("\n");
         if (!r.errs.length) { b.states = r.states; refresh(); }
       });
-      box.appendChild(field("Zustände – eine Zeile pro Zustand", sta,
-        "BEZEICHNUNG = TASTE (Taste optional), 2–6 Zeilen, Bezeichnung bis 20 Zeichen. Jeder Tipp schaltet reihum weiter."));
+      box.appendChild(field(T("Zustände – eine Zeile pro Zustand"), sta,
+        T("BEZEICHNUNG = TASTE (Taste optional), 2–6 Zeilen, Bezeichnung bis 20 Zeichen. Jeder Tipp schaltet reihum weiter.")));
       box.appendChild(serr);
-      box.appendChild(keyField(b, "Ersatz-Taste (für Zustände ohne eigene)"));
-      box.appendChild(h("span", { cls: "hint", text: "Taste oben ist der Ersatz für Zustände ohne eigene Taste. Mindestens eine Quelle nötig." }));
+      box.appendChild(keyField(b, T("Ersatz-Taste (für Zustände ohne eigene)")));
+      box.appendChild(h("span", { cls: "hint", text: T("Taste oben ist der Ersatz für Zustände ohne eigene Taste. Mindestens eine Quelle nötig.") }));
     } else if (kind === "slider") {
       var sl = b.slider;
       var slKey = function (prop, label, ph) {
         return keyInput(label, function () { return sl[prop] || ""; }, function (v) { if (v) sl[prop] = v; else delete sl[prop]; }, ph);
       };
-      box.appendChild(slKey("up", "Taste „mehr“", "z. B. LALT+PGUP"));
-      box.appendChild(slKey("down", "Taste „weniger“", "z. B. LALT+PGDN"));
-      box.appendChild(field("Stufen (2–20)", input(sl.steps, function (v) {
+      box.appendChild(slKey("up", T("Taste „mehr“"), "z. B. LALT+PGUP"));
+      box.appendChild(slKey("down", T("Taste „weniger“"), "z. B. LALT+PGDN"));
+      box.appendChild(field(T("Stufen (2–20)"), input(sl.steps, function (v) {
         var n = parseInt(v, 10); if (n >= 2 && n <= 20) { sl.steps = n; refresh(); }
-      }, { type: "number", min: 2, max: 20 }), "Jede überschrittene Stufe beim Ziehen sendet einen Tastendruck."));
+      }, { type: "number", min: 2, max: 20 }), T("Jede überschrittene Stufe beim Ziehen sendet einen Tastendruck.")));
     } else if (kind === "open") {
       var inp = h("input", { type: "text" }); inp.value = b.open || "";
       var oerr = h("div", { cls: "err-box" });
       inp.addEventListener("input", function () {
         var v = inp.value.trim();
         var ok = /^https?:\/\/\S+$/i.test(v) || /^[A-Za-z]:\\[^<>"|?*]+$/.test(v);
-        oerr.textContent = ok ? "" : "http(s)-URL oder absoluter Pfad wie C:\\Programme\\App\\app.exe";
+        oerr.textContent = ok ? "" : T("http(s)-URL oder absoluter Pfad wie C:\\Programme\\App\\app.exe");
         if (ok) { b.open = v; refresh(); }
       });
-      box.appendChild(field("Öffnen am PC", inp, "URL öffnet im Standardbrowser, ein Pfad startet Programm/Datei/Ordner."));
+      box.appendChild(field(T("Öffnen am PC"), inp, T("URL öffnet im Standardbrowser, ein Pfad startet Programm/Datei/Ordner.")));
       box.appendChild(oerr);
     } else {
       macroBuilder(box, b);
@@ -1129,18 +1125,18 @@
     var err = h("span", { cls: "hint warn", text: "" });
     function mark(inp, step, shown) {
       var e = PL.stepError(step, keyNames, mediaNames);
-      err.textContent = e ? e + " – nicht übernommen (bleibt " + shown + ")." : "";
+      err.textContent = e ? T("{0} – nicht übernommen (bleibt {1}).", e, shown) : "";
       inp.classList.toggle("bad", !!e);
       return !e;
     }
     if (kind === "text") {
-      var ti = input(st.text, function (v) { if (mark(ti, { text: v }, JSON.stringify(st.text))) { st.text = v; refresh(); } }, { placeholder: "Text, der getippt wird" });
+      var ti = input(st.text, function (v) { if (mark(ti, { text: v }, JSON.stringify(st.text))) { st.text = v; refresh(); } }, { placeholder: T("Text, der getippt wird") });
       box = h("div", { cls: "kin" }, [ti, err]);
     } else if (kind === "wait") {
       var wi = input(st.wait, function (v) {
         var n = v.trim() === "" ? NaN : Number(v);
         if (mark(wi, { wait: n }, st.wait + " ms")) { st.wait = n; refresh(); }
-      }, { type: "number", min: 0, max: PL.MACRO_WAIT_MAX, step: 10, title: "Pause in Millisekunden (0–" + PL.MACRO_WAIT_MAX + ")" });
+      }, { type: "number", min: 0, max: PL.MACRO_WAIT_MAX, step: 10, title: T("Pause in Millisekunden (0–{0})", PL.MACRO_WAIT_MAX) });
       box = h("div", { cls: "kin" }, [h("div", { cls: "row" }, [wi, h("span", { cls: "hint", text: "ms" })]), err]);
     } else {
       var opts = mediaList(); if (opts.indexOf(st.media) < 0) opts = opts.concat([st.media]);
@@ -1159,7 +1155,7 @@
     }
     row.addEventListener("focusin", sel1);
     row.addEventListener("mousedown", sel1);
-    var handle = h("span", { cls: "mh", text: "⠿", title: "Ziehen zum Umsortieren" });
+    var handle = h("span", { cls: "mh", text: "⠿", title: T("Ziehen zum Umsortieren") });
     handle.addEventListener("mousedown", function () { row.draggable = true; });
     handle.addEventListener("mouseup", function () { row.draggable = false; });   // Klick ohne Ziehen
     row.addEventListener("dragstart", function (e) {
@@ -1183,18 +1179,18 @@
     }
     var full = m.length >= PL.MACRO_MAX;
     row.appendChild(h("div", { cls: "mhead" }, [handle, h("span", { cls: "mi", text: def.icon, title: def.label }), kindSel,
-      btn("↑", "Nach oben", function () { macroApply(b, PL.macroMove(b.macro, i, i - 1)); }, i === 0),
-      btn("↓", "Nach unten", function () { macroApply(b, PL.macroMove(b.macro, i, i + 1)); }, i === m.length - 1),
-      btn("⧉", full ? "Höchstzahl erreicht" : "Schritt duplizieren", function () { macroApply(b, PL.macroDuplicate(b.macro, i)); }, full),
-      btn("✕", "Schritt löschen", function () { macroApply(b, PL.macroRemove(b.macro, i)); })]));
+      btn("↑", T("Nach oben"), function () { macroApply(b, PL.macroMove(b.macro, i, i - 1)); }, i === 0),
+      btn("↓", T("Nach unten"), function () { macroApply(b, PL.macroMove(b.macro, i, i + 1)); }, i === m.length - 1),
+      btn("⧉", full ? T("Höchstzahl erreicht") : T("Schritt duplizieren"), function () { macroApply(b, PL.macroDuplicate(b.macro, i)); }, full),
+      btn("✕", T("Schritt löschen"), function () { macroApply(b, PL.macroRemove(b.macro, i)); })]));
     row.appendChild(macroStepValue(b, i));
     return row;
   }
   // Abfolge aufnehmen: Tasten/Kombinationen nacheinander drücken, Pausen werden zu Warten-Schritten, Esc beendet.
   // Läuft über dieselbe Variable capture wie das Tastenfeld: jedes Neuzeichnen der Eigenschaften bricht sie ab.
   function macroRecordBar(b, msgEl) {
-    var rec = h("button", { cls: "ghost", type: "button", text: "Abfolge aufnehmen",
-      title: "Nacheinander Tasten oder Kombinationen auf der PC-Tastatur drücken, Pausen dazwischen werden als Warten übernommen. Esc beendet." });
+    var rec = h("button", { cls: "ghost", type: "button", text: T("Abfolge aufnehmen"),
+      title: T("Nacheinander Tasten oder Kombinationen auf der PC-Tastatur drücken, Pausen dazwischen werden als Warten übernommen. Esc beendet.") });
     var events = [], cap = null, t0 = 0, running = false, finishing = false;
     function evOf(e, type) {
       e.preventDefault(); e.stopPropagation();
@@ -1208,35 +1204,35 @@
       if (r.cancel) return finish();
       if (r.done) {
         events.push({ t: performance.now() - t0, key: r.done }); cap = PL.newCapture();
-        msgEl.classList.remove("warn"); msgEl.textContent = "Aufgenommen: " + events.length + " – weiter drücken, Esc beendet.";
+        msgEl.classList.remove("warn"); msgEl.textContent = T("Aufgenommen: {0} – weiter drücken, Esc beendet.", events.length);
       }
     }
     function stop() {
       // von außen abgebrochen (Fokuswechsel, anderes Aufnehmen, Neuzeichnen): sagen, was verworfen wurde
       if (running && !finishing) {
-        macroMsg = events.length ? "Aufnahme abgebrochen – " + events.length + " aufgenommene Taste(n) verworfen." : "Aufnahme abgebrochen.";
+        macroMsg = events.length ? T("Aufnahme abgebrochen – {0} aufgenommene Taste(n) verworfen.", events.length) : T("Aufnahme abgebrochen.");
         msgEl.textContent = macroMsg; msgEl.classList.add("warn");
       }
       running = false;
       document.removeEventListener("keydown", onDown, true); document.removeEventListener("keyup", onUp, true);
-      rec.textContent = "Abfolge aufnehmen"; rec.classList.remove("recording");
+      rec.textContent = T("Abfolge aufnehmen"); rec.classList.remove("recording");
     }
     function finish() {
       finishing = true;
       stopCapture();
       var res = PL.recordToSteps(events, PL.MACRO_MAX - b.macro.length);
       var r = PL.macroInsertMany(b.macro, res.steps, macroSel >= 0 ? macroSel : undefined);
-      if (r.err) { macroMsg = events.length && !res.steps.length ? "Kein Platz mehr (höchstens " + PL.MACRO_MAX + " Schritte)." : r.err; renderProps(); return; }
+      if (r.err) { macroMsg = events.length && !res.steps.length ? T("Kein Platz mehr (höchstens {0} Schritte).", PL.MACRO_MAX) : r.err; renderProps(); return; }
       macroApply(b, r);
-      if (res.cut) { macroMsg = "Aufnahme bei " + PL.MACRO_MAX + " Schritten abgeschnitten."; renderProps(); }
+      if (res.cut) { macroMsg = T("Aufnahme bei {0} Schritten abgeschnitten.", PL.MACRO_MAX); renderProps(); }
     }
     rec.onclick = function () {
       if (running) return finish();
       stopCapture();
-      if (b.macro.length >= PL.MACRO_MAX) { msgEl.textContent = "Höchstens " + PL.MACRO_MAX + " Schritte."; msgEl.classList.add("warn"); return; }
+      if (b.macro.length >= PL.MACRO_MAX) { msgEl.textContent = T("Höchstens {0} Schritte.", PL.MACRO_MAX); msgEl.classList.add("warn"); return; }
       events = []; cap = PL.newCapture(); t0 = performance.now(); running = true; finishing = false;
-      rec.textContent = "Aufnahme läuft – Esc beendet"; rec.classList.add("recording");
-      msgEl.classList.remove("warn"); msgEl.textContent = "Tasten nacheinander drücken (Pausen werden mit aufgenommen). Esc beendet.";
+      rec.textContent = T("Aufnahme läuft – Esc beendet"); rec.classList.add("recording");
+      msgEl.classList.remove("warn"); msgEl.textContent = T("Tasten nacheinander drücken (Pausen werden mit aufgenommen). Esc beendet.");
       document.addEventListener("keydown", onDown, true); document.addEventListener("keyup", onUp, true);
       capture = stop;
     };
@@ -1247,31 +1243,31 @@
     var errBox = h("div", { cls: "err-box" });
     ta.addEventListener("input", function () {
       var r = textToMacro(ta.value);
-      if (!r.macro.length && !r.errs.length) r.errs.push("Makro ist leer – mindestens ein Schritt nötig (alter Stand bleibt).");
-      if (!r.errs.length) r.errs = PL.macroErrors(r.macro, keyNames, mediaNames).map(function (x) { return (x.index >= 0 ? "Schritt " + (x.index + 1) + ": " : "") + x.text; });
+      if (!r.macro.length && !r.errs.length) r.errs.push(T("Makro ist leer – mindestens ein Schritt nötig (alter Stand bleibt)."));
+      if (!r.errs.length) r.errs = PL.macroErrors(r.macro, keyNames, mediaNames).map(function (x) { return (x.index >= 0 ? T("Schritt {0}: ", x.index + 1) : "") + x.text; });
       if (!r.errs.length && PL.isSoloMedia(r.macro)) r.errs.push(PL.SOLO_HINT);
       errBox.textContent = r.errs.join("\n");
       if (!r.errs.length && r.macro.length) { b.macro = r.macro; refresh(); }
     });
-    box.appendChild(field("Makro – eine Zeile pro Schritt", ta,
-      "key LALT+1 · text o7 · wait 200 (ms) · media playpause. Läuft beim Drücken einmal ab."));
+    box.appendChild(field(T("Makro – eine Zeile pro Schritt"), ta,
+      T("key LALT+1 · text o7 · wait 200 (ms) · media playpause. Läuft beim Drücken einmal ab.")));
     box.appendChild(errBox);
   }
   function macroBuilder(box, b) {
     if (macroSelFor !== b.id) { macroSelFor = b.id; macroSel = -1; macroMsg = ""; }
     if (macroSel >= b.macro.length) macroSel = b.macro.length - 1;
     var tabs = h("div", { cls: "row mview" }, ["list", "text"].map(function (v) {
-      return h("button", { cls: macroView === v ? "" : "ghost", type: "button", text: v === "list" ? "Schritte" : "Text",
+      return h("button", { cls: macroView === v ? "" : "ghost", type: "button", text: v === "list" ? T("Schritte") : "Text",
         onclick: function () { macroView = v; macroMsg = ""; renderProps(); } });
     }));
-    box.appendChild(field("Makro – läuft beim Drücken einmal ab", tabs));
+    box.appendChild(field(T("Makro – läuft beim Drücken einmal ab"), tabs));
     if (macroView === "text") return macroText(box, b);
     var list = h("div", { cls: "msteps" });
     b.macro.forEach(function (_, i) { list.appendChild(macroRow(b, i)); });
     box.appendChild(list);
     var full = b.macro.length >= PL.MACRO_MAX;
     box.appendChild(h("div", { cls: "madd" }, PL.STEP_KINDS.map(function (k) {
-      var x = h("button", { cls: "ghost small", type: "button", text: k.add, title: full ? "Höchstzahl erreicht" : k.hint });
+      var x = h("button", { cls: "ghost small", type: "button", text: k.add, title: full ? T("Höchstzahl erreicht") : k.hint });
       x.disabled = full;
       x.onclick = function () { macroApply(b, PL.macroInsert(b.macro, PL.newStep(k.kind, mediaList()), macroSel >= 0 ? macroSel : undefined)); };
       return x;
@@ -1279,26 +1275,26 @@
     var msg = h("span", { cls: "hint" + (macroMsg ? " warn" : ""), text: macroMsg });
     box.appendChild(h("div", { cls: "row" }, [macroRecordBar(b, msg)]));
     box.appendChild(msg);
-    box.appendChild(h("span", { cls: "hint", text: b.macro.length + " von " + PL.MACRO_MAX + " Schritten. Neue Schritte kommen hinter den gewählten (sonst ans Ende). Der letzte Schritt und ein einzelner Medien-Schritt (= Art „Medien“) sind geschützt." }));
+    box.appendChild(h("span", { cls: "hint", text: T("{0} von {1} Schritten. Neue Schritte kommen hinter den gewählten (sonst ans Ende). Der letzte Schritt und ein einzelner Medien-Schritt (= Art „Medien“) sind geschützt.", b.macro.length, PL.MACRO_MAX) }));
   }
 
   // Mehrfachauswahl: gemeinsame Felder (nur wo sie bei der Taste gelten), „verschieden“ bei Unterschieden
   function renderMultiProps(box, p) {
     var bs = selButtons().filter(function (b) { return !b.kind; });   // Rahmen/Text/Schiff haben keine Tastenfelder
-    box.appendChild(h("p", { cls: "hint", text: bs.length + " Tasten gewählt – eine Änderung gilt für alle, bei denen das Feld möglich ist. Verschieben, Ausrichten und Duplizieren geht über die Werkzeugleiste." }));
+    box.appendChild(h("p", { cls: "hint", text: T("{0} Tasten gewählt – eine Änderung gilt für alle, bei denen das Feld möglich ist. Verschieben, Ausrichten und Duplizieren geht über die Werkzeugleiste.", bs.length) }));
     var fields = PL.commonFields(bs, p.type);
-    var mixedOpt = function (f, opts) { return f.mixed ? [["__mixed", "(verschieden)"]].concat(opts) : opts; };
+    var mixedOpt = function (f, opts) { return f.mixed ? [["__mixed", T("(verschieden)")]].concat(opts) : opts; };
     fields.forEach(function (f) {
       var apply = function (v) { if (v === "__mixed") return; PL.setShared(bs, f.key, v, p.type); refresh(); };
-      var partial = f.count < bs.length ? " (" + f.count + " von " + bs.length + ")" : "";
-      if (f.key === "style") box.appendChild(field("Farbe" + partial, selMixed(f, mixedOpt(f, STYLE_OPTIONS), apply)));
-      else if (f.key === "mode") box.appendChild(field("Verhalten" + partial, selMixed(f, mixedOpt(f, MODE_OPTIONS), apply)));
-      else if (f.key === "hold") box.appendChild(field("Taste halten, solange der Finger liegt" + partial, selMixed(f, mixedOpt(f, [["0", "Nein (kurzer Impuls)"], ["1", "Ja"]]), apply)));
+      var partial = f.count < bs.length ? T(" ({0} von {1})", f.count, bs.length) : "";
+      if (f.key === "style") box.appendChild(field(T("Farbe{0}", partial), selMixed(f, mixedOpt(f, STYLE_OPTIONS), apply)));
+      else if (f.key === "mode") box.appendChild(field(T("Verhalten{0}", partial), selMixed(f, mixedOpt(f, MODE_OPTIONS), apply)));
+      else if (f.key === "hold") box.appendChild(field(T("Taste halten, solange der Finger liegt{0}", partial), selMixed(f, mixedOpt(f, [["0", T("Nein (kurzer Impuls)")], ["1", T("Ja")]]), apply)));
       else if (f.key === "zone") box.appendChild(field("Zone" + partial, selMixed(f, mixedOpt(f, PL.ZONES.map(function (z) { return [z, ZONE_LABELS[z]]; })), apply)));
       else if (f.key === "group") {
         var gi = input(f.mixed ? "" : f.value, function (v) { PL.setShared(bs, "group", v, p.type); refresh(); });
-        if (f.mixed) gi.setAttribute("placeholder", "verschieden");
-        box.appendChild(field("Gruppe (Überschrift)" + partial, gi, "Leer = Überschrift entfernen."));
+        if (f.mixed) gi.setAttribute("placeholder", T("verschieden"));
+        box.appendChild(field(T("Gruppe (Überschrift){0}", partial), gi, T("Leer = Überschrift entfernen.")));
       }
     });
   }

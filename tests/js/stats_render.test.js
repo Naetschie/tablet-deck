@@ -2,6 +2,7 @@
 // Tests für web/stats/render.js (StatsView) mit einem minimalen DOM-Ersatz (node --test tests/js/)
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("../../web/lib/i18n.js");   // T(): ohne Wörterbuch bleiben die Texte deutsch
 const fs = require("node:fs");
 const path = require("node:path");
 

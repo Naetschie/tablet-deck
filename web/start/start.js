@@ -16,13 +16,13 @@
   }
   function ago(t) {
     var s = Math.max(0, Math.floor(Date.now() / 1000 - Number(t || 0)));
-    if (s < 60) return "gerade eben";
+    if (s < 60) return T("gerade eben");
     var m = Math.floor(s / 60);
-    if (m < 60) return "vor " + m + " min";
+    if (m < 60) return T("vor {0} min", m);
     var h = Math.floor(m / 60);
-    if (h < 24) return "vor " + h + " h";
+    if (h < 24) return T("vor {0} h", h);
     var d = Math.floor(h / 24);
-    return d === 1 ? "vor 1 Tag" : "vor " + d + " Tagen";
+    return d === 1 ? T("vor 1 Tag") : T("vor {0} Tagen", d);
   }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -37,10 +37,10 @@
     var g = $("grid");
     g.textContent = "";
     g.classList.toggle("edit", editing);
-    $("editBtn").textContent = editing ? "Fertig" : "Bearbeiten";
+    $("editBtn").textContent = editing ? T("Fertig") : T("Bearbeiten");
     $("editBtn").classList.toggle("on", editing);
     if (!data.bookmarks.length) {
-      var e = el("div", "empty", "Noch keine Lesezeichen – im Verlauf auf ☆ tippen");
+      var e = el("div", "empty", T("Noch keine Lesezeichen – im Verlauf auf ☆ tippen"));
       e.style.gridColumn = "1 / -1";
       g.appendChild(e);
       return;
@@ -54,7 +54,7 @@
       t.addEventListener("click", function () { if (!editing) open(b.url); });
       var d = el("div", "del");
       d.setAttribute("role", "button");
-      d.setAttribute("aria-label", "Lesezeichen entfernen");
+      d.setAttribute("aria-label", T("Lesezeichen entfernen"));
       var svg = document.createElementNS(SVGNS, "svg");
       svg.setAttribute("class", "ic");
       var use = document.createElementNS(SVGNS, "use");
@@ -88,7 +88,7 @@
       var on = isBookmarked(it.url);
       var s = el("div", "star" + (on ? " on" : ""), on ? "★" : "☆");
       s.setAttribute("role", "button");
-      s.setAttribute("aria-label", on ? "Lesezeichen vorhanden" : "Als Lesezeichen speichern");
+      s.setAttribute("aria-label", on ? T("Lesezeichen vorhanden") : T("Als Lesezeichen speichern"));
       s.addEventListener("click", function (ev) {
         ev.stopPropagation();
         if (isBookmarked(it.url)) return;
@@ -104,8 +104,8 @@
 
   function render() {
     renderBookmarks();
-    renderList($("sent"), data.sent, 10, "Noch nichts vom PC gesendet");
-    renderList($("hist"), data.history, 30, "Noch kein Verlauf");
+    renderList($("sent"), data.sent, 10, T("Noch nichts vom PC gesendet"));
+    renderList($("hist"), data.history, 30, T("Noch kein Verlauf"));
     $("clear").disabled = !data.history.length;
   }
 

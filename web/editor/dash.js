@@ -43,7 +43,7 @@
   }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function lockIcon() {
-    var svg = s("svg", { viewBox: "0 0 24 24", width: 14, height: 14, "aria-label": "mitgeliefert, schreibgeschützt", "class": "lock" });
+    var svg = s("svg", { viewBox: "0 0 24 24", width: 14, height: 14, "aria-label": T("mitgeliefert, schreibgeschützt"), "class": "lock" });
     s("rect", { x: 5, y: 11, width: 14, height: 10, rx: 2 }, svg);
     s("path", { d: "M8 11V7a4 4 0 0 1 8 0v4" }, svg);
     return svg;
@@ -58,12 +58,12 @@
   function primaryWidget() { return primary && sel.indexOf(primary) >= 0 ? widgetById(primary) : (sel.length ? widgetById(sel[0]) : null); }
   function canvas() { return { w: doc.width, h: doc.height }; }
 
-  function leaveOk() { return !isDirty() || confirm("Ungespeicherte Änderungen im Dashboard verwerfen?"); }
+  function leaveOk() { return !isDirty() || confirm(T("Ungespeicherte Änderungen im Dashboard verwerfen?")); }
   // Mitgelieferte Dashboards sind nur ansehbar: jede Bearbeitung fragt zuerst nach einer Kopie.
   function ensureEditable() {
     if (!doc) return false;
     if (!readOnly()) return true;
-    if (confirm("„" + doc.title + "“ ist mitgeliefert und schreibgeschützt.\nEine eigene Kopie anlegen und dort weiterarbeiten?")) copyCurrent();
+    if (confirm(T("„{0}“ ist mitgeliefert und schreibgeschützt.\nEine eigene Kopie anlegen und dort weiterarbeiten?", doc.title))) copyCurrent();
     return false;
   }
 
@@ -148,7 +148,7 @@
     } else if (t === "dash_created") {
       applyOverview(m); wantName = m.name;
       setDoc(m.name, m.origin, m.dashboard);
-      api.status("Neues Dashboard „" + m.name + "“ angelegt", "ok");
+      api.status(T("Neues Dashboard „{0}“ angelegt", m.name), "ok");
     } else if (t === "dash_renamed") {
       applyOverview(m);
       if (cur.name === renaming) { cur.name = m.name; wantName = m.name; try { sessionStorage.setItem("dashName", m.name); } catch (e) { /* egal */ } }
@@ -156,7 +156,7 @@
     } else if (t === "dash_deleted") {
       applyOverview(m);
       if (m.name === cur.name) { cur = { name: null, origin: null }; doc = null; savedJson = ""; renderAll(); pickInitial(); }
-    } else if (t === "dash_default") { applyOverview(m); api.status("Standard für die Kachel „PC-Werte“ gesetzt", "ok"); }
+    } else if (t === "dash_default") { applyOverview(m); api.status(T("Standard für die Kachel „PC-Werte“ gesetzt"), "ok"); }
     else if (t === "dash_sensors") onSensors(m);
     return true;
   }
@@ -170,7 +170,7 @@
     $("dashErr").textContent = m.msg;
     var at = /widgets\[(\d+)\]/.exec(m.msg || "");
     if (wasSave && at && doc && doc.widgets[+at[1]]) { setSel([doc.widgets[+at[1]].id]); renderAll(); }   // fehlerhaftes Element wählen
-    api.status((wasSave ? "Nicht gespeichert: " : "Fehler: ") + m.msg, "err");
+    api.status((wasSave ? T("Nicht gespeichert: ") : T("Fehler: ")) + m.msg, "err");
   }
 
   // ---------------------------------------------------------------- Live-Werte
@@ -204,10 +204,10 @@
   function updateStatus(force) {
     if (!active && !force) return;
     if (!doc) { api.status("", ""); return; }
-    if (pendingSave !== null) api.status("Speichere …", "");
-    else if (readOnly()) api.status("Mitgeliefert – schreibgeschützt", "");
-    else if (isDirty()) api.status("Ungespeicherte Änderungen", "dirty");
-    else api.status("Gespeichert", "ok");
+    if (pendingSave !== null) api.status(T("Speichere …"), "");
+    else if (readOnly()) api.status(T("Mitgeliefert – schreibgeschützt"), "");
+    else if (isDirty()) api.status(T("Ungespeicherte Änderungen"), "dirty");
+    else api.status(T("Gespeichert"), "ok");
   }
 
   // ---------------------------------------------------------------- Liste links
@@ -217,14 +217,14 @@
       var li = h("li", { cls: d.name === cur.name ? "sel" : "", title: d.name + " (" + d.origin + ")" }, [
         d.origin === BUNDLED ? lockIcon() : null,
         h("span", { cls: "name", text: d.title }),
-        d.name === defaultName ? h("span", { cls: "chip on", text: "Standard" }) : null
+        d.name === defaultName ? h("span", { cls: "chip on", text: T("Standard") }) : null
       ]);
       li.addEventListener("click", function () { if (d.name !== cur.name && leaveOk()) load(d.name); });
       ul.appendChild(li);
     });
-    if (!list.length) ul.appendChild(h("li", { cls: "dim", text: "Keine Dashboards" }));
+    if (!list.length) ul.appendChild(h("li", { cls: "dim", text: T("Keine Dashboards") }));
     var isB = cur.origin === BUNDLED, has = !!doc;
-    $("dashCopy").textContent = isB ? "Kopie bearbeiten" : "Duplizieren";
+    $("dashCopy").textContent = isB ? T("Kopie bearbeiten") : T("Duplizieren");
     $("dashCopy").disabled = !has;
     $("dashRename").disabled = !has || isB;
     $("dashDelete").disabled = !has || isB;
@@ -241,13 +241,13 @@
     var box = $("dashPalette"); clear(box);
     if (!schema) return;
     Object.keys(schema.types).forEach(function (type) {
-      box.appendChild(h("button", { cls: "ghost small", text: Lib.TYPE_LABELS[type] || type, title: "Neues Element „" + (Lib.TYPE_LABELS[type] || type) + "“ mittig einfügen",
+      box.appendChild(h("button", { cls: "ghost small", text: Lib.TYPE_LABELS[type] || type, title: T("Neues Element „{0}“ mittig einfügen", Lib.TYPE_LABELS[type] || type),
         onclick: function () { addWidget(type); } }));
     });
   }
   function addWidget(type) {
     if (!schema || !schema.types[type] || !ensureEditable()) return;
-    if (doc.widgets.length >= schema.max_widgets) { api.status("Höchstens " + schema.max_widgets + " Elemente", "err"); return; }
+    if (doc.widgets.length >= schema.max_widgets) { api.status(T("Höchstens {0} Elemente", schema.max_widgets), "err"); return; }
     var w = Lib.newWidget(type, { width: doc.width, height: doc.height }, grid, doc.widgets);
     doc.widgets.push(w);
     setSel([w.id], w.id);
@@ -261,8 +261,8 @@
       if (row.kind === "group") {
         var gm = doc.widgets.filter(function (x) { return x.group === row.group; }).map(function (x) { return x.id; });
         var gsel = gm.length && gm.every(function (i) { return sel.indexOf(i) >= 0; }) && !solo;
-        var gl = h("li", { cls: "grp" + (gsel ? " sel" : ""), title: "Gruppe wählen" }, [
-          h("span", { cls: "name", text: "Gruppe " + row.group }), h("span", { cls: "meta", text: row.count + " Elemente" })
+        var gl = h("li", { cls: "grp" + (gsel ? " sel" : ""), title: T("Gruppe wählen") }, [
+          h("span", { cls: "name", text: T("Gruppe {0}", row.group) }), h("span", { cls: "meta", text: T("{0} Elemente", row.count) })
         ]);
         gl.addEventListener("click", function () { setSel(gm, gm[0]); refreshSel(); });
         ul.appendChild(gl);
@@ -296,7 +296,7 @@
     $("dSave").disabled = !has || ro;
     $("dRevert").disabled = !has || ro;
     $("dGrid").value = String(grid);
-    $("dName").textContent = doc ? doc.title + (ro ? " (mitgeliefert)" : "") : "";
+    $("dName").textContent = doc ? doc.title + (ro ? T(" (mitgeliefert)") : "") : "";
   }
   function renderBanner() {
     $("dashBanner").hidden = !readOnly();
@@ -305,9 +305,8 @@
     var p = $("dashHint");
     if (!doc) { p.textContent = ""; return; }
     var src = Object.keys(sources).map(function (k) { return k + ": " + sources[k]; }).join(" · ");
-    var live = sensorsAt ? sensors.length + " Sensoren live" + (src ? " (" + src + ")" : "") : "Live-Werte werden geladen …";
-    p.textContent = doc.width + " × " + doc.height + " px · Raster " + (grid || "aus") + " · " + live +
-      " · Alt beim Ziehen: ohne Einrasten · Umschalt/Strg-Klick oder Rahmen: mehrere wählen";
+    var live = sensorsAt ? T("{0} Sensoren live{1}", sensors.length, src ? " (" + src + ")" : "") : T("Live-Werte werden geladen …");
+    p.textContent = T("{0} × {1} px · Raster {2} · {3} · Alt beim Ziehen: ohne Einrasten · Umschalt/Strg-Klick oder Rahmen: mehrere wählen", doc.width, doc.height, grid || T("aus"), live);
   }
 
   // ---------------------------------------------------------------- Vorschau und Bearbeitungsebene
@@ -331,7 +330,7 @@
     try {
       mounted = SV.mount(doc, holder, vstate);
     } catch (e) {
-      $("dashErr").textContent = "Vorschau nicht darstellbar: " + (e && e.message || e);
+      $("dashErr").textContent = T("Vorschau nicht darstellbar: {0}", e && e.message || e);
     }
   }
   function scheduleLight() {
@@ -474,20 +473,20 @@
     });
     updateStatus(); renderElems();
   }
-  function fmt(v) { return typeof v === "number" ? String(Math.round(v * 100) / 100).replace(".", ",") : ""; }
+  function fmt(v) { return typeof v === "number" ? T.dec(Math.round(v * 100) / 100) : ""; }
 
   // ---------------------------------------------------------------- Eigenschaften rechts
   function renderProps() {
     var box = $("dashPropsBody"); clear(box); propsInputs = {}; sensorPick = null;
-    if (!doc) { box.appendChild(h("p", { cls: "dim", text: "Dashboard wählen." })); return; }
-    if (!schema) { box.appendChild(h("p", { cls: "dim", text: "Feldbeschreibung wird geladen …" })); return; }
+    if (!doc) { box.appendChild(h("p", { cls: "dim", text: T("Dashboard wählen.") })); return; }
+    if (!schema) { box.appendChild(h("p", { cls: "dim", text: T("Feldbeschreibung wird geladen …") })); return; }
     var ro = readOnly(), w = primaryWidget();
     if (!w) { renderDashProps(box, ro); return; }
     if (sel.length > 1) { renderMultiProps(box, ro); return; }
     var spec = schema.types[w.type];
     var head = Lib.TYPE_LABELS[w.type] || w.type;
     box.appendChild(h("h2", { text: head }));
-    if (solo) box.appendChild(h("p", { cls: "hint", text: "Einzelnes Element der Gruppe " + w.group + " (Esc oder Klick daneben: Auswahl aufheben)." }));
+    if (solo) box.appendChild(h("p", { cls: "hint", text: T("Einzelnes Element der Gruppe {0} (Esc oder Klick daneben: Auswahl aufheben).", w.group) }));
     var req = spec ? spec.required : [];
     var keys = Lib.fieldKeys(spec);
     keys.forEach(function (key) {
@@ -500,13 +499,13 @@
   // Das Proxy-Objekt leitet Lesen/Setzen/Entfernen an alle gewählten Widgets weiter (gleiche Feldbausteine wie einzeln).
   function renderMultiProps(box, ro) {
     var ws = sel.map(widgetById).filter(Boolean);
-    box.appendChild(h("h2", { text: sel.length + " Elemente ausgewählt" }));
+    box.appendChild(h("h2", { text: T("{0} Elemente ausgewählt", sel.length) }));
     var common = Lib.commonFields(ws, schema);
     if (!common.length) {
-      box.appendChild(h("p", { cls: "hint", text: sel.length + " Elemente ausgewählt - die Arten haben keine gemeinsamen Felder. Verschieben, Ausrichten und Gruppieren gehen trotzdem." }));
+      box.appendChild(h("p", { cls: "hint", text: T("{0} Elemente ausgewählt - die Arten haben keine gemeinsamen Felder. Verschieben, Ausrichten und Gruppieren gehen trotzdem.", sel.length) }));
       return;
     }
-    box.appendChild(h("p", { cls: "hint", text: "Gemeinsame Felder; eine Änderung gilt für alle " + sel.length + " Elemente. „verschieden“ = die Werte unterscheiden sich." }));
+    box.appendChild(h("p", { cls: "hint", text: T("Gemeinsame Felder; eine Änderung gilt für alle {0} Elemente. „verschieden“ = die Werte unterscheiden sich.", sel.length) }));
     var ids = sel.slice();
     var proxy = new Proxy({}, {
       get: function (t, k) { var f = Lib.commonFields(ids.map(widgetById).filter(Boolean), schema).filter(function (c) { return c.key === k; })[0]; return f ? f.value : undefined; },
@@ -522,14 +521,13 @@
   function renderDashProps(box, ro) {
     box.appendChild(h("h2", { text: "Dashboard" }));
     var wrap = h("div", { cls: "props" });
-    wrap.appendChild(simpleField("Titel", doc, "title", { kind: "text", max_len: schema.title_max }, true, ro));
+    wrap.appendChild(simpleField(T("Titel"), doc, "title", { kind: "text", max_len: schema.title_max }, true, ro));
     wrap.appendChild(h("div", { cls: "row" }, [
-      simpleField("Breite (px)", doc, "width", { kind: "number", min: schema.canvas.min, max: schema.canvas.max }, true, ro, afterSize),
-      simpleField("Höhe (px)", doc, "height", { kind: "number", min: schema.canvas.min, max: schema.canvas.max }, true, ro, afterSize)
+      simpleField(T("Breite (px)"), doc, "width", { kind: "number", min: schema.canvas.min, max: schema.canvas.max }, true, ro, afterSize),
+      simpleField(T("Höhe (px)"), doc, "height", { kind: "number", min: schema.canvas.min, max: schema.canvas.max }, true, ro, afterSize)
     ]));
-    wrap.appendChild(colorField("Hintergrund", doc, "background", { kind: "color" }, true, ro));
-    wrap.appendChild(h("p", { cls: "hint", text: doc.widgets.length + " von höchstens " + schema.max_widgets + " Elementen. " +
-      "Element anklicken oder aus der Palette einfügen; die Größe der Fläche ändert die Elemente nicht." }));
+    wrap.appendChild(colorField(T("Hintergrund"), doc, "background", { kind: "color" }, true, ro));
+    wrap.appendChild(h("p", { cls: "hint", text: T("{0} von höchstens {1} Elementen. Element anklicken oder aus der Palette einfügen; die Größe der Fläche ändert die Elemente nicht.", doc.widgets.length, schema.max_widgets) }));
     box.appendChild(wrap);
   }
   function afterSize() { layoutStage(); renderHint(); }
@@ -553,7 +551,7 @@
   // Text-/Zahl-Feld für ein Objekt (Widget oder Dashboard)
   function simpleField(label, obj, key, sp, req, ro, after, mixed) {
     var inp = h("input", { type: "text", autocomplete: "off", spellcheck: "false" });
-    if (mixed) inp.setAttribute("placeholder", "verschieden");
+    if (mixed) inp.setAttribute("placeholder", T("verschieden"));
     if (sp.kind === "text" && sp.max_len) inp.setAttribute("maxlength", sp.max_len);
     inp.value = sp.kind === "number" || sp.kind === "int" ? fmt(obj[key]) : (obj[key] == null ? "" : obj[key]);
     inp.disabled = ro;
@@ -580,7 +578,7 @@
 
   function colorField(label, obj, key, sp, req, ro, mixed) {
     var txt = h("input", { type: "text", autocomplete: "off", spellcheck: "false", cls: "ctext" });
-    if (mixed) txt.setAttribute("placeholder", "verschieden");
+    if (mixed) txt.setAttribute("placeholder", T("verschieden"));
     var pick = h("input", { type: "color", cls: "cpick" });
     txt.value = obj[key] == null ? "" : obj[key];
     pick.value = Lib.colorToPicker(obj[key]);
@@ -607,7 +605,7 @@
 
   function selectField(label, w, key, sp, req, ro, options, mixed) {
     var sel1 = h("select");
-    if (mixed) sel1.appendChild(h("option", { value: "__mixed", text: "(verschieden)" }));
+    if (mixed) sel1.appendChild(h("option", { value: "__mixed", text: T("(verschieden)") }));
     else if (!req) sel1.appendChild(h("option", { value: "", text: "(Standard)" }));
     options.forEach(function (o) { sel1.appendChild(h("option", { value: o[0], text: o[1] })); });
     var curv = w[key];
@@ -638,20 +636,20 @@
     function rows() {
       clear(wrap);
       zs.forEach(function (z, i) {
-        var from = h("input", { type: "text", inputmode: "decimal", cls: "zfrom", title: "ab (0 bis 1 der Skala)" });
+        var from = h("input", { type: "text", inputmode: "decimal", cls: "zfrom", title: T("ab (0 bis 1 der Skala)") });
         from.value = fmt(z.from);
-        var col = h("input", { type: "text", cls: "ctext", title: "Farbe" });
+        var col = h("input", { type: "text", cls: "ctext", title: T("Farbe") });
         col.value = z.color == null ? "" : z.color;
         var pick = h("input", { type: "color", cls: "cpick" });
         pick.value = Lib.colorToPicker(z.color);
         from.disabled = col.disabled = pick.disabled = ro;
-        from.addEventListener("input", function () { var v = Number(from.value.replace(",", ".")); zs[i].from = isFinite(v) && from.value.trim() !== "" ? v : NaN; mark(from, !isFinite(zs[i].from) ? "Zahl" : null); apply(false); });
+        from.addEventListener("input", function () { var v = Number(from.value.replace(",", ".")); zs[i].from = isFinite(v) && from.value.trim() !== "" ? v : NaN; mark(from, !isFinite(zs[i].from) ? T("Zahl") : null); apply(false); });
         from.addEventListener("change", function () { apply(true); });
         col.addEventListener("input", function () { zs[i].color = col.value.trim(); pick.value = Lib.colorToPicker(zs[i].color); apply(false); });
         col.addEventListener("change", function () { apply(true); });
         pick.addEventListener("input", function () { zs[i].color = Lib.pickerToColor(pick.value, zs[i].color); col.value = zs[i].color; apply(false); });
         pick.addEventListener("change", function () { apply(true); });
-        var del = h("button", { cls: "ghost small del", text: "×", title: "Zone entfernen", onclick: function () { zs.splice(i, 1); rows(); apply(true); } });
+        var del = h("button", { cls: "ghost small del", text: "×", title: T("Zone entfernen"), onclick: function () { zs.splice(i, 1); rows(); apply(true); } });
         del.disabled = ro;
         wrap.appendChild(h("div", { cls: "zrow" }, [from, pick, col, del]));
       });
@@ -664,7 +662,7 @@
       wrap.appendChild(add); wrap.appendChild(err);
     }
     rows();
-    return labelled(label, key, false, wrap, "ab = Anteil der Skala (0 bis 1), aufsteigend", true);
+    return labelled(label, key, false, wrap, T("ab = Anteil der Skala (0 bis 1), aufsteigend"), true);
   }
 
   // Sensor: Auswahlliste nach Gruppen (Prozessor, Grafikkarte, …) mit Klarnamen und aktuellem Wert; darunter unter
@@ -675,7 +673,7 @@
     dd.addEventListener("change", function () { if (dd.value) pick(dd.value); });
     var inp = h("input", { type: "text", autocomplete: "off", spellcheck: "false" });
     inp.value = w[key] || ""; inp.disabled = ro;
-    var q = h("input", { type: "search", placeholder: "Suchen (ID oder Name) …", autocomplete: "off" });
+    var q = h("input", { type: "search", placeholder: T("Suchen (ID oder Name) …"), autocomplete: "off" });
     q.disabled = ro;
     var ul = h("ul", { cls: "sens" });
     function pick(id) {
@@ -702,7 +700,7 @@
     sensorPick = { ul: ul, q: q, w: w, key: key, pick: pick, ro: ro, dd: dd, cur: cur };
     renderSensorList();
     propsInputs[key] = inp;
-    var adv = h("details", { cls: "sensadv" }, [h("summary", { text: "Erweitert: ID eingeben oder suchen" }), inp, q, ul]);
+    var adv = h("details", { cls: "sensadv" }, [h("summary", { text: T("Erweitert: ID eingeben oder suchen") }), inp, q, ul]);
     var box = h("div", { cls: "sensbox" }, [h("div", { cls: "row" }, [dd, cur]), adv]);
     return labelled(label, key, req, box, null, true);
   }
@@ -716,8 +714,8 @@
     var sig = id + "|" + sensors.map(function (x) { return x.id + "/" + x.name; }).join(";");
     if (sig === sp.ddSig) return;
     sp.ddSig = sig; clear(sp.dd);
-    if (!id) sp.dd.appendChild(h("option", { value: "", text: "– Wert auswählen –" }));
-    else if (!s) sp.dd.appendChild(h("option", { value: id, text: id + " (gerade nicht verfügbar)" }));
+    if (!id) sp.dd.appendChild(h("option", { value: "", text: T("– Wert auswählen –") }));
+    else if (!s) sp.dd.appendChild(h("option", { value: id, text: T("{0} (gerade nicht verfügbar)", id) }));
     Lib.groupSensors(sensors).forEach(function (g) {
       var og = h("optgroup", { label: g.label });
       g.items.forEach(function (x) {
@@ -733,7 +731,7 @@
     if (!sensorPick) return;
     var sp = sensorPick, ul = sp.ul;
     renderSensorDropdown(sp);
-    if (!sensorsAt) { if (sp.sig !== "wait") { clear(ul); ul.appendChild(h("li", { cls: "dim", text: "Werte werden geladen …" })); sp.sig = "wait"; } return; }
+    if (!sensorsAt) { if (sp.sig !== "wait") { clear(ul); ul.appendChild(h("li", { cls: "dim", text: T("Werte werden geladen …") })); sp.sig = "wait"; } return; }
     var found = Lib.filterSensors(sensors, sp.q.value, 80);
     var sig = sp.q.value + "|" + sp.w[sp.key] + "|" + sp.ro + "|" + found.map(function (x) { return x.id + "/" + x.name; }).join(";");
     if (sig === sp.sig && sp.vals) {
@@ -752,7 +750,7 @@
       if (!sp.ro) li.addEventListener("click", function () { sp.pick(x.id); });
       ul.appendChild(li);
     });
-    if (!found.length) ul.appendChild(h("li", { cls: "dim", text: sensors.length ? "Kein Treffer" : "Keine Sensoren verfügbar" }));
+    if (!found.length) ul.appendChild(h("li", { cls: "dim", text: sensors.length ? T("Kein Treffer") : T("Keine Sensoren verfügbar") }));
   }
 
   function fieldRow(w, key, req, ro, mixed) {
@@ -763,7 +761,7 @@
       case "number": case "int": case "text": return simpleField(label, w, key, sp, req, ro, null, mixed);
       case "color": return colorField(label, w, key, sp, req, ro, mixed);
       case "sensor": return sensorField(label, w, key, sp, req, ro);
-      case "bool": return selectField(label, w, key, sp, req, ro, [["1", "Ja"], ["0", "Nein"]], mixed);
+      case "bool": return selectField(label, w, key, sp, req, ro, [["1", T("Ja")], ["0", T("Nein")]], mixed);
       case "enum": return selectField(label, w, key, sp, req, ro, sp.values.map(function (v) { return [v, Lib.ENUM_LABELS[v] || v]; }), mixed);
       case "zones": return zonesField(label, w, key, sp, ro);
     }
@@ -785,7 +783,7 @@
   }
   function duplicateSel() {
     if (!sel.length || !ensureEditable()) return;
-    if (doc.widgets.length + sel.length > schema.max_widgets) { api.status("Höchstens " + schema.max_widgets + " Elemente", "err"); return; }
+    if (doc.widgets.length + sel.length > schema.max_widgets) { api.status(T("Höchstens {0} Elemente", schema.max_widgets), "err"); return; }
     var off = grid > 0 ? grid : 8;
     var src = doc.widgets;
     if (solo) src = Lib.setField(src, sel, "group", undefined);       // Einzelelement: Kopie ohne die Gruppe
@@ -834,14 +832,14 @@
   function save() {
     if (!doc) return;
     if (readOnly()) { ensureEditable(); return; }
-    if (!api.isOpen()) { api.status("Keine Verbindung zur Bridge – nicht gespeichert", "err"); return; }
+    if (!api.isOpen()) { api.status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); return; }
     pendingSave = saveText();            // dieser Stand gilt nach der Bestätigung als gespeichert
     send({ t: "dash_save", name: cur.name, dashboard: Lib.toSave(doc) });
     updateStatus();
   }
   function revert() {
     if (!doc || readOnly() || !isDirty()) return;
-    if (!confirm("Alle ungespeicherten Änderungen verwerfen?")) return;
+    if (!confirm(T("Alle ungespeicherten Änderungen verwerfen?"))) return;
     var keep = sel;
     doc = Lib.toEditable(JSON.parse(savedJson));
     hist = new Core.History(200); hist.push(snapshot());
@@ -876,21 +874,21 @@
   // ---------------------------------------------------------------- Verdrahtung
   function newDashboard() {
     if (!leaveOk()) return;
-    var title = prompt("Titel des neuen Dashboards:", "Neues Dashboard");
+    var title = prompt(T("Titel des neuen Dashboards:"), T("Neues Dashboard"));
     if (!title || !title.trim()) return;
     send({ t: "dash_create", title: title.trim().slice(0, schema ? schema.title_max : 80) });
   }
   function renameDashboard() {
     if (!doc || readOnly()) return;
-    var to = prompt("Neuer Name (Dateiname: a-z, 0-9, _ und -; der Titel steht unter „Dashboard“ ohne Auswahl):", cur.name);
+    var to = prompt(T("Neuer Name (Dateiname: a-z, 0-9, _ und -; der Titel steht unter „Dashboard“ ohne Auswahl):"), cur.name);
     if (!to || to === cur.name) return;
-    if (schema && !new RegExp("^(?:" + schema.name_pattern + ")$").test(to)) { api.status("Name: 1 bis 40 Zeichen aus a-z, 0-9, _ und -", "err"); return; }
+    if (schema && !new RegExp("^(?:" + schema.name_pattern + ")$").test(to)) { api.status(T("Name: 1 bis 40 Zeichen aus a-z, 0-9, _ und -"), "err"); return; }
     renaming = cur.name;
     send({ t: "dash_rename", name: cur.name, to: to });
   }
   function deleteDashboard() {
     if (!doc || readOnly()) return;
-    if (!confirm("Dashboard „" + doc.title + "“ löschen?\nEs wird in den Papierkorb verschoben (dashboards/eigene/.papierkorb).")) return;
+    if (!confirm(T("Dashboard „{0}“ löschen?\nEs wird in den Papierkorb verschoben (dashboards/eigene/.papierkorb).", doc.title))) return;
     send({ t: "dash_delete", name: cur.name });
   }
 
@@ -939,7 +937,7 @@
   function deactivate() { active = false; }
   // Reiterwechsel: bei ungespeicherten Änderungen nachfragen (sie bleiben im Editor erhalten)
   function canLeave() {
-    return !isDirty() || confirm("Das Dashboard hat ungespeicherte Änderungen.\nTrotzdem den Reiter wechseln? (Die Änderungen bleiben hier erhalten.)");
+    return !isDirty() || confirm(T("Das Dashboard hat ungespeicherte Änderungen.\nTrotzdem den Reiter wechseln? (Die Änderungen bleiben hier erhalten.)"));
   }
 
   function onClose() { pendingSave = null; updateStatus(); }

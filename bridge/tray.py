@@ -7,6 +7,9 @@ import logging
 import threading
 import webbrowser
 
+from . import i18n
+from .i18n import tr
+
 log = logging.getLogger("tray")
 
 
@@ -119,7 +122,7 @@ class Tray:
                                     lambda: self._do(lambda: b.ctl_send({"t": "mode", "mode": t["id"]})),
                                     checked=lambda _: t["id"] in b.ctl_clients.values())
 
-        tiles = [t for t in b.tiles if t.get("type") in ("web", "browser")]
+        tiles = [t for t in i18n.labels(b.tiles) if t.get("type") in ("web", "browser")]
 
         def target_items():
             """Hauptgerät wählen (bekommt gesendete Webseiten); Liste beim Öffnen des Menüs neu."""
@@ -129,18 +132,18 @@ class Tray:
             return [item(d) for d in list(b.devices.data)]
 
         return pystray.Menu(
-            pystray.MenuItem(lambda _: f"Tablet: {'verbunden' if b.ctl_clients else 'nicht verbunden'}",
+            pystray.MenuItem(lambda _: tr("Tablet: verbunden" if b.ctl_clients else "Tablet: nicht verbunden"),
                              None, enabled=False),
             pystray.Menu.SEPARATOR,
             *[mode_item(t) for t in tiles],
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("URL aus Zwischenablage ans Tablet", self._send_clipboard),
-            pystray.MenuItem("Webseiten senden an", pystray.Menu(target_items),
+            pystray.MenuItem(tr("URL aus Zwischenablage ans Tablet"), self._send_clipboard),
+            pystray.MenuItem(tr("Webseiten senden an"), pystray.Menu(target_items),
                              visible=lambda _: b.devices.multi()),
-            pystray.MenuItem("Schlüssel für Browser-Erweiterung kopieren", self._copy_send_key),
-            pystray.MenuItem("Panel-Editor öffnen", lambda: webbrowser.open(b.editor_url), default=True),
-            pystray.MenuItem("Tablet-Seiten neu laden", lambda: self._do(lambda: b.ctl_send({"t": "reload"}))),
-            pystray.MenuItem("Bridge beenden", self._quit),
+            pystray.MenuItem(tr("Schlüssel für Browser-Erweiterung kopieren"), self._copy_send_key),
+            pystray.MenuItem(tr("Panel-Editor öffnen"), lambda: webbrowser.open(b.editor_url), default=True),
+            pystray.MenuItem(tr("Tablet-Seiten neu laden"), lambda: self._do(lambda: b.ctl_send({"t": "reload"}))),
+            pystray.MenuItem(tr("Bridge beenden"), self._quit),
         )
 
     def _send_clipboard(self):
@@ -149,7 +152,7 @@ class Tray:
         async def go():
             err = await self.bridge.send_url(url)
             if err and self.icon:
-                self.icon.notify(f"Nicht gesendet: {err}", "Tablet Deck")
+                self.icon.notify(tr(f"Nicht gesendet: {err}"), "Tablet Deck")
         self._do(go)
 
     def _set_main(self, dev):
@@ -162,8 +165,8 @@ class Tray:
     def _copy_send_key(self):
         ok = set_clipboard_text(self.bridge.send_key)
         if self.icon:
-            self.icon.notify("Schlüssel kopiert - in den Optionen der Erweiterung einfügen." if ok
-                             else "Zwischenablage belegt - bitte nochmal versuchen.", "Tablet Deck")
+            self.icon.notify(tr("Schlüssel kopiert - in den Optionen der Erweiterung einfügen." if ok
+                                else "Zwischenablage belegt - bitte nochmal versuchen."), "Tablet Deck")
 
     def _quit(self):
         log.info("Beenden über Taskleisten-Symbol")

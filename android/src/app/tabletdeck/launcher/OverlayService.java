@@ -27,13 +27,14 @@ public class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        Txt.load(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Rücksprung-Griff",
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, Txt.t("Rücksprung-Griff"),
                 NotificationManager.IMPORTANCE_MIN));
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_revert)
                 .setContentTitle("Tablet Deck")
-                .setContentText("Griff am linken Rand führt zurück")
+                .setContentText(Txt.t("Griff am linken Rand führt zurück"))
                 .build();
         // Typ specialUse gibt es erst ab Android 14; davor ohne Typ starten
         if (android.os.Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);

@@ -25,7 +25,7 @@
   }
   var fmt = {
     pct: function (x) { return x == null ? "–" : Math.round(x * 100) + " %"; },
-    num: function (x, d) { return x == null ? "–" : Number(x).toLocaleString("de-DE", { maximumFractionDigits: d || 0 }); },
+    num: function (x, d) { return x == null ? "–" : Number(x).toLocaleString(T.locale, { maximumFractionDigits: d || 0 }); },
     eta: function (s) {
       if (s == null) return "–";
       s = Math.max(0, Math.round(s));
@@ -69,7 +69,7 @@
         var t = (mid - 90) * Math.PI / 180, lr = r + (faces.length === 4 && (sg === segs[2] || sg === segs[3]) ? 0 : 0);
         var tx = svg("text", { x: (cx + (lr - 34) * Math.cos(t)).toFixed(1), y: (cy + (lr - 34) * Math.sin(t) + 6).toFixed(1),
           "class": "flabel" });
-        tx.textContent = opt.off ? "aus" : Math.round(sg[0] * 100);
+        tx.textContent = opt.off ? T("aus") : Math.round(sg[0] * 100);
         s.appendChild(tx);
       }
     });
@@ -111,11 +111,11 @@
     var curScen = "kampf", curMaker = "RSI";
     SCLive.on(function (v, info) { curScen = info.scenario; btn.textContent = info.live ? "Live" : "Demo";
       btn.classList.toggle("live", info.live); });
-    row("Szenario", Object.keys(SCLive.scenarios).map(function (k) { return { id: k, label: SCLive.scenarios[k].label }; }),
+    row(T("Szenario"), Object.keys(SCLive.scenarios).map(function (k) { return { id: k, label: SCLive.scenarios[k].label }; }),
       function (id) { SCLive.demo(id); }, function () { return curScen; });
-    if (document.documentElement.getAttribute("data-maker") !== "off") row("Hersteller", Object.keys(SCLive.makers).map(function (k) { return { id: k, label: k }; }),
+    if (document.documentElement.getAttribute("data-maker") !== "off") row(T("Hersteller"), Object.keys(SCLive.makers).map(function (k) { return { id: k, label: k }; }),
       function (id) { curMaker = id; SCLive.demoMaker(id); }, function () { return curMaker; });
-    sheet.appendChild(el("p", "mk-note", "Beispieldaten: Tipps senden nichts an das Spiel."));
+    sheet.appendChild(el("p", "mk-note", T("Beispieldaten: Tipps senden nichts an das Spiel.")));
     btn.addEventListener("click", function () {
       var open = sheet.classList.toggle("on");
       btn.setAttribute("aria-expanded", String(open));

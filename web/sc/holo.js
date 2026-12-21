@@ -40,7 +40,7 @@
   // Datei -> {v: Lage+Normale verschränkt, i: Index}; die Normalen sind über die Nachbarflächen gemittelt
   function parse(ab) {
     var h = new Uint32Array(ab, 0, 2), nv = h[0], nt = h[1];
-    if (!nv || !nt || ab.byteLength !== 8 + nv * 12 + nt * 12) throw new Error("Modell beschädigt");
+    if (!nv || !nt || ab.byteLength !== 8 + nv * 12 + nt * 12) throw new Error(T("Modell beschädigt"));
     var pos = new Float32Array(ab, 8, nv * 3), idx = new Uint32Array(ab, 8 + nv * 12, nt * 3);
     var out = new Float32Array(nv * 6), i, k;
     for (i = 0; i < nt * 3; i += 3) {

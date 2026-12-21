@@ -11,29 +11,29 @@
 
   // ---------------------------------------------------------------- Beschriftungen
   var TYPE_LABELS = {
-    value: "Wert", gauge: "Rundanzeige", bar: "Balken", line: "Verlauf", text: "Text", clock: "Uhr", date: "Datum",
-    rect: "Rechteck", hline: "Linie", cores: "CPU-Kerne", fans: "Lüfter"
+    value: T("Wert"), gauge: T("Rundanzeige"), bar: T("Balken"), line: T("Verlauf"), text: "Text", clock: T("Uhr"), date: T("Datum"),
+    rect: T("Rechteck"), hline: T("Linie"), cores: T("CPU-Kerne"), fans: T("Lüfter")
   };
   var FIELD_LABELS = {
-    x: "X", y: "Y", w: "Breite", h: "Höhe", group: "Gruppe", sensor: "Sensor", label: "Beschriftung", unit: "Einheit",
-    text: "Text", format: "Format", color: "Farbe", fill: "Füllung", stroke: "Rahmenfarbe", track: "Hintergrund (Spur)",
-    label_color: "Farbe der Beschriftung", min: "Minimum", max: "Maximum", scale: "Faktor", gap: "Abstand",
-    size: "Schriftgröße", thickness: "Dicke", stroke_width: "Rahmenbreite", seconds: "Zeitfenster (s)",
-    decimals: "Nachkommastellen", font: "Schrift", align: "Ausrichtung", small_unit: "Einheit klein",
-    zones: "Farbzonen", radius: "Rundung", area: "Fläche unter der Linie", ring: "Außenring", axis: "Achsenwerte",
-    color_e: "Farbe E-Kerne", text_color: "Textfarbe", separator: "Trennlinie", label_size: "Größe der Beschriftung",
-    columns: "Spalten", row_h: "Zeilenhöhe", weight: "Schriftstärke"
+    x: "X", y: "Y", w: T("Breite"), h: T("Höhe##size"), group: T("Gruppe"), sensor: "Sensor", label: T("Beschriftung"), unit: T("Einheit"),
+    text: "Text", format: "Format", color: T("Farbe"), fill: T("Füllung"), stroke: T("Rahmenfarbe"), track: T("Hintergrund (Spur)"),
+    label_color: T("Farbe der Beschriftung"), min: "Minimum", max: "Maximum", scale: T("Faktor"), gap: T("Abstand"),
+    size: T("Schriftgröße"), thickness: T("Dicke"), stroke_width: T("Rahmenbreite"), seconds: T("Zeitfenster (s)"),
+    decimals: T("Nachkommastellen"), font: T("Schrift"), align: T("Ausrichtung"), small_unit: T("Einheit klein"),
+    zones: T("Farbzonen"), radius: T("Rundung"), area: T("Fläche unter der Linie"), ring: T("Außenring"), axis: T("Achsenwerte"),
+    color_e: T("Farbe E-Kerne"), text_color: T("Textfarbe"), separator: T("Trennlinie"), label_size: T("Größe der Beschriftung"),
+    columns: T("Spalten"), row_h: T("Zeilenhöhe"), weight: T("Schriftstärke")
   };
   var ENUM_LABELS = {
-    sans: "Sans (Text)", mono: "Mono (Zahlen)", head: "Überschrift",
-    start: "Links", center: "Mitte", end: "Rechts"
+    sans: "Sans (Text)", mono: T("Mono (Zahlen)"), head: T("Überschrift"),
+    start: T("Links"), center: T("Mitte"), end: T("Rechts")
   };
   var FIELD_HINTS = {
-    group: "Elemente mit gleichem Namen bewegen sich gemeinsam",
+    group: T("Elemente mit gleichem Namen bewegen sich gemeinsam"),
     format: "z. B. HH:mm:ss, DD.MM.YYYY",
-    scale: "Messwert × Faktor (z. B. 0,001 für MB -> GB)",
-    min: "leer = Bereich des Sensors", max: "leer = Bereich des Sensors",
-    weight: "100 bis 900", seconds: "5 bis 600"
+    scale: T("Messwert × Faktor (z. B. 0,001 für MB -> GB)"),
+    min: T("leer = Bereich des Sensors"), max: T("leer = Bereich des Sensors"),
+    weight: T("100 bis 900"), seconds: T("5 bis 600")
   };
 
   // Standardgrößen und -inhalte neuer Widgets (Pixel im Dashboard)
@@ -110,13 +110,13 @@
   function fullRe(src) { return new RegExp("^(?:" + src + ")$"); }
 
   function numberError(sp, v) {
-    if (!num(v)) return "Zahl erwartet";
-    if (sp.kind === "int" && Math.floor(v) !== v) return "ganze Zahl erwartet";
-    if (sp.integral && Math.floor(v) !== v) return "ganze Zahl erwartet";
-    if (sp.min != null && v < sp.min) return "mindestens " + sp.min;
-    if (sp.max != null && v > sp.max) return "höchstens " + sp.max;
-    if (sp.gt != null && v <= sp.gt) return "größer als " + sp.gt;
-    if (sp.nonzero && v === 0) return "nicht 0";
+    if (!num(v)) return T("Zahl erwartet");
+    if (sp.kind === "int" && Math.floor(v) !== v) return T("ganze Zahl erwartet");
+    if (sp.integral && Math.floor(v) !== v) return T("ganze Zahl erwartet");
+    if (sp.min != null && v < sp.min) return T("mindestens {0}", sp.min);
+    if (sp.max != null && v > sp.max) return T("höchstens {0}", sp.max);
+    if (sp.gt != null && v <= sp.gt) return T("größer als {0}", sp.gt);
+    if (sp.nonzero && v === 0) return T("nicht 0");
     return null;
   }
 
@@ -125,25 +125,25 @@
     switch (sp.kind) {
       case "number": case "int": return numberError(sp, v);
       case "text":
-        if (typeof v !== "string") return "Text erwartet";
-        if (v.length > (sp.max_len || 200)) return "höchstens " + (sp.max_len || 200) + " Zeichen";
-        if (sp.pattern && !fullRe(sp.pattern).test(v)) return "nur a-z, 0-9, _ und -";
+        if (typeof v !== "string") return T("Text erwartet");
+        if (v.length > (sp.max_len || 200)) return T("höchstens {0} Zeichen", sp.max_len || 200);
+        if (sp.pattern && !fullRe(sp.pattern).test(v)) return T("nur a-z, 0-9, _ und -");
         return null;
       case "sensor":
         return typeof v === "string" && fullRe(schema && schema.sensor_pattern || "[a-z0-9][a-z0-9_.]{0,63}").test(v)
-          ? null : "ungültige Sensor-ID";
+          ? null : T("ungültige Sensor-ID");
       case "color":
         return typeof v === "string" && v.length <= 60 && fullRe(schema && schema.color_pattern || "#[0-9a-fA-F]{6}").test(v)
-          ? null : "Farbe wie #4FB3FF oder rgba(…)";
-      case "bool": return typeof v === "boolean" ? null : "Ja oder Nein";
-      case "enum": return sp.values.indexOf(v) >= 0 ? null : "ungültige Auswahl";
+          ? null : T("Farbe wie #4FB3FF oder rgba(…)");
+      case "bool": return typeof v === "boolean" ? null : T("Ja oder Nein");
+      case "enum": return sp.values.indexOf(v) >= 0 ? null : T("ungültige Auswahl");
       case "zones":
-        if (!Array.isArray(v) || v.length > (sp.max_items || 8)) return "höchstens " + (sp.max_items || 8) + " Zonen";
+        if (!Array.isArray(v) || v.length > (sp.max_items || 8)) return T("höchstens {0} Zonen", sp.max_items || 8);
         for (var i = 0; i < v.length; i++) {
           var z = v[i];
-          if (!z || !num(z.from) || z.from < 0 || z.from > 1) return "Zone " + (i + 1) + ": ab muss 0 bis 1 sein";
-          if (fieldError({ kind: "color" }, z.color, schema)) return "Zone " + (i + 1) + ": ungültige Farbe";
-          if (i && v[i - 1].from > z.from) return "Zonen müssen aufsteigend sein";
+          if (!z || !num(z.from) || z.from < 0 || z.from > 1) return T("Zone {0}: ab muss 0 bis 1 sein", i + 1);
+          if (fieldError({ kind: "color" }, z.color, schema)) return T("Zone {0}: ungültige Farbe", i + 1);
+          if (i && v[i - 1].from > z.from) return T("Zonen müssen aufsteigend sein");
         }
         return null;
     }
@@ -154,11 +154,11 @@
   function parseInput(sp, text, schema, required) {
     var t = String(text == null ? "" : text);
     var empty = sp.kind === "text" ? t === "" : t.trim() === "";
-    if (empty) return required ? { error: "Pflichtfeld" } : { remove: true };
+    if (empty) return required ? { error: T("Pflichtfeld") } : { remove: true };
     var v = t;
     if (sp.kind === "number" || sp.kind === "int") {
       v = Number(t.trim().replace(",", "."));
-      if (!isFinite(v)) return { error: "Zahl erwartet" };
+      if (!isFinite(v)) return { error: T("Zahl erwartet") };
     } else if (sp.kind !== "text") {
       v = t.trim();
     }
@@ -194,16 +194,16 @@
   // Ergebnis: [{label, items:[…]}] in fester Reihenfolge, leere Gruppen fehlen, innerhalb nach Name sortiert
   // (Kerntakte nach Kernnummer).
   var SENSOR_GROUPS = [
-    ["cpu.clock.", "Prozessor – Kerntakte"], ["cpu.", "Prozessor"], ["gpu.", "Grafikkarte"],
-    ["ram.", "Arbeitsspeicher"], ["net.", "Netzwerk"], ["disk.", "Laufwerke"], ["fan.", "Lüfter (Mainboard)"],
-    ["volt.", "Spannungen"], ["fps.", "Spiel (FPS)"], ["bridge.", "Spiel (FPS)"]
+    ["cpu.clock.", T("Prozessor – Kerntakte")], ["cpu.", T("Prozessor")], ["gpu.", T("Grafikkarte")],
+    ["ram.", T("Arbeitsspeicher")], ["net.", T("Netzwerk")], ["disk.", T("Laufwerke")], ["fan.", T("Lüfter (Mainboard)")],
+    ["volt.", T("Spannungen")], ["fps.", T("Spiel (FPS)")], ["bridge.", T("Spiel (FPS)")]
   ];
-  var GROUP_ORDER = ["Prozessor", "Prozessor – Kerntakte", "Grafikkarte", "Arbeitsspeicher", "Netzwerk", "Laufwerke",
-    "Lüfter (Mainboard)", "Spannungen", "Spiel (FPS)", "Sonstiges"];
+  var GROUP_ORDER = [T("Prozessor"), T("Prozessor – Kerntakte"), T("Grafikkarte"), T("Arbeitsspeicher"), T("Netzwerk"), T("Laufwerke"),
+    T("Lüfter (Mainboard)"), T("Spannungen"), T("Spiel (FPS)"), T("Sonstiges")];
   function sensorGroup(id) {
-    if (isRaw(id)) return "Alle Werte";
+    if (isRaw(id)) return T("Alle Werte");
     for (var i = 0; i < SENSOR_GROUPS.length; i++) if (String(id).indexOf(SENSOR_GROUPS[i][0]) === 0) return SENSOR_GROUPS[i][1];
-    return "Sonstiges";
+    return T("Sonstiges");
   }
   function coreKey(id) {   // cpu.clock.p7 / e11 / 3 -> sortierbar (P-Kerne vor E-Kernen, dann Nummer)
     var m = /^cpu\.clock\.([a-z]?)(\d+)$/.exec(id);
@@ -214,7 +214,7 @@
   function groupSensors(list) {
     var by = Object.create(null), rawOrder = [];
     (list || []).forEach(function (s) {
-      var g = isRaw(s.id) ? "Alle Werte · " + (s.group || "LibreHardwareMonitor") : sensorGroup(s.id);
+      var g = isRaw(s.id) ? T("Alle Werte · {0}", s.group || "LibreHardwareMonitor") : sensorGroup(s.id);
       if (isRaw(s.id) && !by[g]) rawOrder.push(g);
       (by[g] = by[g] || []).push(s);
     });
@@ -223,7 +223,7 @@
         var ka = coreKey(a.id), kb = coreKey(b.id);
         if (ka && kb) return ka[0] - kb[0] || ka[1] - kb[1];
         if (isRaw(a.id)) return a.id.localeCompare(b.id, "en", { numeric: true });   // Rohwerte: nach Typ und Nummer
-        return String(a.name || a.id).localeCompare(String(b.name || b.id), "de", { numeric: true });
+        return String(a.name || a.id).localeCompare(String(b.name || b.id), T.lang, { numeric: true });
       });
       return { label: g, items: items };
     });
@@ -231,7 +231,7 @@
   function formatSensorValue(s) {
     if (!s || !num(s.value)) return "–";
     var d = Math.abs(s.value) >= 100 ? 0 : 1;
-    return s.value.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }) +
+    return s.value.toLocaleString(T.locale, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }) +
       (s.unit ? " " + s.unit : "");
   }
 

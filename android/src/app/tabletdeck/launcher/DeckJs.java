@@ -83,6 +83,12 @@ public class DeckJs {
         }
     }
 
+    /** Sprache der Oberfläche ("en"/"de"), Einstellung am Hub. */
+    @JavascriptInterface
+    public void setLang(String lang) {
+        a.ui.post(() -> a.setLang(lang));
+    }
+
     /** Farbschema des Geräts (bridge/themes.py): {"bg": "#0E1114", …}. */
     @JavascriptInterface
     public void setTheme(String json) {

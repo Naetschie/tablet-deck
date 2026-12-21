@@ -45,7 +45,7 @@ from .holo import Holo
 from .starcitizen import Keeper, starbreaker_exe
 from .sctelemetry.client import SCTelemetry, find_roots
 from . import dashboard
-from . import themes
+from . import i18n, themes
 from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
@@ -174,7 +174,7 @@ class Bridge:
         self.sc_keys.on_makers = self.sc_look
         self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
-        self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(m)), self.sc.hold)   # Tablet-Kamera (optional)
+        self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(i18n.fields(m, "msg"))), self.sc.hold)   # Tablet-Kamera (optional)
         self.sc.watch = self.head.on_move
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
@@ -273,7 +273,7 @@ class Bridge:
         return {"t": "volume", "v": self.volume_state[0], "mute": self.volume_state[1]}
 
     def mixer_msg(self):
-        return {"t": "mixer", **self.mixer_state}
+        return i18n.fields({"t": "mixer", **self.mixer_state}, "name")
 
     def game_name_for(self):
         """Rückruf für audio.sessions: Anzeigename des laufenden Spiels für seine Programmnamen."""
@@ -359,7 +359,7 @@ class Bridge:
                     elif t == "templates":
                         g = msg.get("game")
                         gi = self.profiles.game(g)
-                        await ws.send(json.dumps({"t": "templates", "game": g, "templates": list_templates(ROOT, g),
+                        await ws.send(json.dumps({"t": "templates", "game": g, "templates": i18n.labels(list_templates(ROOT, g)),
                                                   "bindings": bool(gi and gi.get("bindings"))}))
                     elif t == "actions":
                         gi = self.profiles.game(msg.get("game"))
@@ -367,7 +367,7 @@ class Bridge:
                             raise ValueError("Spiel nicht in games.json")
                         # Belegungsdatei lesen nicht im Event-Loop
                         reply = await asyncio.get_running_loop().run_in_executor(None, actions_message, ROOT, gi)
-                        await ws.send(json.dumps(reply))
+                        await ws.send(json.dumps(i18n.fields(i18n.labels(reply), "note", "source")))
                     elif t == "generate":
                         gi = self.profiles.game(msg.get("game"))
                         if not gi:
@@ -382,7 +382,7 @@ class Bridge:
                             None, draft, ROOT, gi, msg.get("template"), pages, style, skip_dev)
                         log.info("Editor: Entwurf %s/%s erzeugt (%s)", gi["id"], msg.get("template"), source)
                         await ws.send(json.dumps({"t": "draft", "game": gi["id"], "template": msg.get("template"),
-                                                  "layout": layout, "report": report, "source": source}))
+                                                  "layout": i18n.labels(layout), "report": draft_report(report), "source": i18n.tr(source)}))
                     elif t == "ai":
                         g = msg.get("game")
                         gi = self.profiles.game(g) or (
@@ -420,7 +420,8 @@ class Bridge:
                             log.error("KI-Vorlage fehlgeschlagen: %s", type(e).__name__)
                             raise ValueError(f"KI-Vorlage fehlgeschlagen ({type(e).__name__})") from None
                         await ws.send(json.dumps({"t": "draft", "game": gi["id"], "template": "ki",
-                                                  "layout": layout, "report": report, "source": source}))
+                                                  "layout": layout, "report": i18n.fields(report, "note"),
+                                                  "source": i18n.tr(source)}))
                     elif t == "bind_status":
                         # woher die Tasten kommen (Adapter, Rückfall-Suche in den Spielordnern) - vor dem Erzeugen zeigen
                         g = msg.get("game")
@@ -429,7 +430,7 @@ class Bridge:
                         if not gi:
                             raise ValueError("Spiel fehlt oder ungültig")
                         st = await asyncio.get_running_loop().run_in_executor(None, binding_status, ROOT, gi)
-                        await ws.send(json.dumps({"t": "bind_status", "game": gi["id"], **st}))
+                        await ws.send(json.dumps({"t": "bind_status", "game": gi["id"], **i18n.fields(st, "source")}))
                     elif t in ("bind_learn_start", "bind_learn_done", "bind_learn_forget"):
                         # Lernmodus: Dateien merken -> Nutzer ändert im Spiel eine Taste -> geänderte Datei finden
                         g = msg.get("game")
@@ -450,7 +451,7 @@ class Bridge:
                             if snap is None:
                                 raise ValueError("Lernmodus nicht gestartet")
                             res = await loop.run_in_executor(None, learn_finish, ROOT, gi, snap)
-                            await ws.send(json.dumps({"t": "bind_learn", "game": gi["id"], "step": "done", **res}))
+                            await ws.send(json.dumps({"t": "bind_learn", "game": gi["id"], "step": "done", **i18n.fields(res, "msg", "source")}))
                         else:
                             await loop.run_in_executor(None, set_learned, ROOT, gi["id"], None)
                             await ws.send(json.dumps({"t": "bind_learn", "game": gi["id"], "step": "forgotten"}))
@@ -490,7 +491,7 @@ class Bridge:
                                 res = await loop.run_in_executor(None, web_lookup, name, url[:500] if url else None,
                                                                  lib_name)
                             self.web_pending[gi["id"]] = res["template"]
-                            await ws.send(json.dumps({"t": "web_found", "game": gi["id"], "site": res["site"],
+                            await ws.send(json.dumps({"t": "web_found", "game": gi["id"], "site": i18n.tr(res["site"]),
                                                       "url": res["url"], "title": res["title"], "count": len(res["rows"]),
                                                       "rows": [[a, r, k] for a, r, k, _h in res["rows"][:80]],
                                                       "others": res["others"]}))
@@ -529,11 +530,14 @@ class Bridge:
                         await ws.send(json.dumps({"t": "ai_key", "provider": prov, "active": st["provider"],
                                                   "openai_model": st["openai_model"],
                                                   "active_set": ai_providers.key_status(ROOT, st["provider"])["set"],
-                                                  **ai_providers.key_status(ROOT, prov), **extra}))
+                                                  **ai_providers.key_status(ROOT, prov), **i18n.fields(extra, "msg")}))
                     elif t == "dash_sensors":
                         values, meta, sources = await self.stats.sample()
-                        await ws.send(json.dumps({"t": "dash_sensors", "sensors": dashboard.sensor_list(values, meta),
+                        await ws.send(json.dumps({"t": "dash_sensors", "sensors": i18n.fields(dashboard.sensor_list(values, meta), "name"),
                                                   "sources": sources}))
+                    elif t == "language":
+                        await self.set_language(msg.get("lang"))
+                        await ws.send(json.dumps({"t": "language", "lang": i18n.lang()}))
                     elif t == "devices":
                         await ws.send(json.dumps(self.devices_info(), ensure_ascii=False))
                     elif t == "device_light":
@@ -564,7 +568,7 @@ class Bridge:
                         await self.reload_profiles()
                         await ws.send(json.dumps({"t": "deleted", "games": self.games_info()}))
                 except (ValueError, TypeError, OSError, StopIteration, RuntimeError) as e:
-                    await ws.send(json.dumps({"t": "error", "req": t, "msg": str(e) or e.__class__.__name__,
+                    await ws.send(json.dumps({"t": "error", "req": t, "msg": i18n.tr(str(e)) or e.__class__.__name__,
                                               "code": "exists" if isinstance(e, Exists) else None}))
         except (asyncio.TimeoutError, ValueError, AttributeError):
             pass
@@ -622,7 +626,7 @@ class Bridge:
                 msg = json.loads(raw)
                 if isinstance(msg, dict) and msg.get("t") == "open":
                     err = await self.send_url(msg.get("url"))
-                    await ws.send(json.dumps({"t": "error", "msg": err} if err else {"t": "ok"}))
+                    await ws.send(json.dumps({"t": "error", "msg": i18n.tr(err)} if err else {"t": "ok"}))
         except (asyncio.TimeoutError, ValueError):
             pass
         except Exception as e:  # noqa: BLE001
@@ -701,6 +705,25 @@ class Bridge:
         t = device_theme(self.cfg, dev, getattr(self, "devices", None)) if dev else themes.DEFAULT
         return {"t": "theme", "colors": themes.colors(t)}
 
+    async def set_language(self, lang):
+        """Sprache umschalten (Editor): merken und überall sofort anwenden. Offene Seiten laden sich neu."""
+        i18n.set_lang(lang)
+        self.dashboards.save_setting("language", lang)
+        log.info("Sprache: %s", lang)
+        await self.reload_profiles()
+        await self.broadcast(self.hello_msg())
+        await self.ctl_send({"t": "lang", "lang": lang})
+        if self.tiles:
+            await self.ctl_send({"t": "tiles", "tiles": self.tiles})
+        if self.mixer_state:
+            await self.broadcast(self.mixer_msg())
+        if self.on_tiles_changed:
+            self.on_tiles_changed()      # Taskleiste
+
+    def hello_msg(self):
+        return {"t": "hello", "mode": self.out.name, "web": f"{web_version()}-{i18n.lang()}",
+                "game": self.profiles.summary(self.game) if self.game else None}
+
     async def send_theme(self, dev):
         """Farbschema an alle verbundenen Launcher dieses Geräts."""
         for ws, d in list(self.ctl_device.items()):
@@ -727,7 +750,7 @@ class Bridge:
     def devices_info(self):
         """Editor, Einstellungen → Geräte: gekoppelte Geräte mit Light-Modus, Farbschema und Verbindung."""
         online = set(self.ctl_device.values())
-        return {"t": "devices", "themes": themes.choices(), "devices": [
+        return {"t": "devices", "themes": i18n.fields(themes.choices(), "label"), "devices": [
             {"id": d, "name": self.devices.name(d), "model": v.get("model") or "", "main": bool(v.get("main")),
              "light": device_light(self.cfg, d, self.devices), "theme": device_theme(self.cfg, d, self.devices),
              "maker": self.devices.maker(d),
@@ -761,7 +784,7 @@ class Bridge:
     def tiles_for(self, dev):
         """Kacheln eines Geräts: devices.json tiles (IDs) filtert launcher.json, sonst alle."""
         ids = self.devices.tiles(dev) if dev else None
-        return self.tiles if ids is None else [t for t in self.tiles if t.get("id") in ids]
+        return i18n.labels(self.tiles if ids is None else [t for t in self.tiles if t.get("id") in ids])
 
     async def ctl_send(self, msg):
         """Befehl an alle verbundenen Launcher (z. B. {"t":"mode","mode":"panel"}). Kacheln bekommt jedes Gerät
@@ -798,6 +821,7 @@ class Bridge:
             # Light-Modus für schwache Geräte (Standard aus)
             await ws.send(json.dumps(self.light_msg(dev)))
             await ws.send(json.dumps(self.theme_msg(dev)))
+            await ws.send(json.dumps({"t": "lang", "lang": i18n.lang()}))
             await ws.send(json.dumps({"t": "camera", "state": "off" if self.camera_allowed(ws, dev) else "none"}))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
@@ -1010,7 +1034,7 @@ class Bridge:
             if t == "web_open":
                 err = await self.send_url(msg.get("url"), from_pc=False)
                 if err:
-                    await ws.send(json.dumps({"t": "web_error", "msg": err}))
+                    await ws.send(json.dumps({"t": "web_error", "msg": i18n.tr(err)}))
                 return
             if t == "web_bookmark":
                 self.web.bookmark(msg.get("url"), msg.get("title"), add=msg.get("add") is not False)
@@ -1019,7 +1043,7 @@ class Bridge:
                 log.info("Web-Verlauf gelöscht")
             await self.broadcast_web()
         except (ValueError, OSError) as e:
-            await ws.send(json.dumps({"t": "web_error", "msg": str(e)}))
+            await ws.send(json.dumps({"t": "web_error", "msg": i18n.tr(str(e))}))
 
     async def broadcast(self, msg):
         data = json.dumps(msg)
@@ -1164,6 +1188,9 @@ class Bridge:
                     extra["bindings"] = self.sc_keys.info()
                 body = json.dumps(dict(prof["layout"], **extra)).encode()
             ctype = "application/json"
+        elif path == "/lib/lang.js":
+            body = i18n.script().encode()
+            ctype = "text/javascript; charset=utf-8"
         elif path == "/lib/theme.css":
             # ?maker=DRAK: Hersteller-Look fürs SC-Panel (bridge/themes.py MAKERS), sonst das Schema des Geräts
             body = themes.css_for(request.path, self.request_theme(request), self.request_maker(request)).encode()
@@ -1179,6 +1206,10 @@ class Bridge:
             if WEB not in f.parents or not f.is_file():
                 return connection.respond(404, "not found\n")
             body = f.read_bytes()
+            if f.suffix == ".html":
+                body = i18n.html(body.decode("utf-8"), f.parent.name).encode()
+            elif f.suffix == ".css":
+                body = i18n.css(body.decode("utf-8")).encode()
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             if ctype.startswith("text/") or ctype.endswith(("javascript", "json")):
                 ctype += "; charset=utf-8"
@@ -1201,8 +1232,7 @@ class Bridge:
         pcst = self.pc.new_client()
         log.info("Client verbunden: %s (%d aktiv)", peer, len(self.clients))
         try:
-            await ws.send(json.dumps({"t": "hello", "mode": self.out.name, "web": web_version(),
-                                      "game": self.profiles.summary(self.game) if self.game else None}))
+            await ws.send(json.dumps(self.hello_msg()))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
             if self.mixer_state:
@@ -1539,6 +1569,11 @@ HOME_NAMES = {HOME_COMPONENT, HOME_ACTIVITY,
               "app.tabletdeck.launcher/app.tabletdeck.launcher.HomeAlias",
               "app.tabletdeck.launcher/app.tabletdeck.launcher.HomeActivity"}
 AUTOSTART_PKG = "ph.spacedesk.beta"   # startet per USB-Zubehör-"Immer"-Wahl von selbst
+
+
+def draft_report(report):
+    """Bericht des Entwurfs in der eingestellten Sprache; "source" bleibt Kennung (der Editor wertet sie aus)."""
+    return i18n.fields(i18n.labels(report, ("label", "page")), "note")
 
 
 def tile_ports(bridge):
@@ -1969,6 +2004,7 @@ async def main():
     cfg = load_json(cfg_path)
     if cfg.get("log_file", "bridge.log") != "bridge.log":
         setup_logging(cfg.get("log_file"))
+    i18n.set_lang(i18n.from_config(cfg))
     bridge = Bridge(cfg)
     bridge.dashboards.cfg_path = cfg_path
     port = int(cfg.get("port", 8765))

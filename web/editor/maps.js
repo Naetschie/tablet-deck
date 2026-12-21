@@ -39,22 +39,22 @@
   function renderList() {
     var ul = $("mapsGames"); clear(ul);
     games.forEach(function (g) {
-      var meta = g.maps.length ? g.maps.length + (g.maps.length === 1 ? " Karte" : " Karten") : "keine Karten";
+      var meta = g.maps.length ? g.maps.length + (g.maps.length === 1 ? T(" Karte") : T(" Karten")) : T("keine Karten");
       var li = h("li", { cls: g.id === sel ? "sel" : "", title: g.name, tabindex: "0", role: "button" }, [
         h("span", { cls: "name", text: g.name }),
-        g.id === current ? h("span", { cls: "badge", text: "läuft" }) : null,
-        g.custom ? h("span", { cls: "badge own", text: "eigen" }) : null,
+        g.id === current ? h("span", { cls: "badge", text: T("läuft") }) : null,
+        g.custom ? h("span", { cls: "badge own", text: T("eigen") }) : null,
         h("span", { cls: "meta", text: meta })]);
       li.onclick = function () { pick(g.id); };
       li.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(g.id); } };
       ul.appendChild(li);
     });
-    if (!games.length) ul.appendChild(h("li", { cls: "dim", text: loaded ? "Keine Spiele gefunden" : "Wird geladen …" }));
+    if (!games.length) ul.appendChild(h("li", { cls: "dim", text: loaded ? T("Keine Spiele gefunden") : T("Wird geladen …") }));
   }
 
   function pick(id) {
     if (id === sel) return;
-    if (isDirty() && !confirm("Ungespeicherte Änderungen an den Karten verwerfen?")) return;
+    if (isDirty() && !confirm(T("Ungespeicherte Änderungen an den Karten verwerfen?"))) return;
     sel = id; found = null;
     var g = game();
     rows = copy(g ? g.maps : []);
@@ -70,34 +70,34 @@
     if (!g) return;
     $("mapsName").textContent = g.name;
     $("mapsInfo").textContent = g.custom
-      ? "Eigene Liste (maps.json) – „Standard“ stellt die mitgelieferte bzw. gefundene Liste wieder her."
-      : g.source === "games" ? "Standardliste aus games.json – Änderungen werden als eigene Liste gespeichert."
-        : "Gefunden bei Map Genie (installiertes Spiel) – Änderungen werden als eigene Liste gespeichert.";
+      ? T("Eigene Liste (maps.json) – „Standard“ stellt die mitgelieferte bzw. gefundene Liste wieder her.")
+      : g.source === "games" ? T("Standardliste aus games.json – Änderungen werden als eigene Liste gespeichert.")
+        : T("Gefunden bei Map Genie (installiertes Spiel) – Änderungen werden als eigene Liste gespeichert.");
     $("mapsReset").disabled = !g.custom;
     rows.forEach(function (m, i) {
-      var name = h("input", { maxlength: "60", spellcheck: "false", "aria-label": "Name der Karte", placeholder: "Name" });
+      var name = h("input", { maxlength: "60", spellcheck: "false", "aria-label": T("Name der Karte"), placeholder: "Name" });
       name.value = m.name;
       name.oninput = function () { m.name = name.value; mark(name, !!name.value.trim()); dirty(); };
-      var url = h("input", { maxlength: "1024", spellcheck: "false", "aria-label": "Adresse", placeholder: "https://…", cls: "url" });
+      var url = h("input", { maxlength: "1024", spellcheck: "false", "aria-label": T("Adresse"), placeholder: "https://…", cls: "url" });
       url.value = m.url;
       url.oninput = function () { m.url = url.value; mark(url, validUrl(url.value)); dirty(); };
       var heavy = h("input", { type: "checkbox" });
       heavy.checked = !!m.heavy;
       heavy.onchange = function () { m.heavy = heavy.checked; dirty(); };
       var row = h("div", { cls: "maprow" + (i === 0 ? " first" : "") }, [
-        h("span", { cls: "num", text: i === 0 ? "Standard" : String(i + 1), title: i === 0 ? "Erste Karte: wird zuerst gezeigt" : "" }),
+        h("span", { cls: "num", text: i === 0 ? T("Standard") : String(i + 1), title: i === 0 ? T("Erste Karte: wird zuerst gezeigt") : "" }),
         name, url,
-        h("label", { cls: "inline heavy", title: "Schwere 3D-Karte: im Light-Modus nicht automatisch gewählt" }, [heavy, document.createTextNode(" schwer")]),
-        h("button", { cls: "ghost small", title: "Nach oben", "aria-label": "Nach oben", text: "↑", onclick: function () { move(i, -1); } }),
-        h("button", { cls: "ghost small", title: "Nach unten", "aria-label": "Nach unten", text: "↓", onclick: function () { move(i, 1); } }),
-        h("button", { cls: "ghost small", title: "In der Karten-Kachel am Tablet öffnen (gespeicherte Karte)", text: "Zeigen",
+        h("label", { cls: "inline heavy", title: T("Schwere 3D-Karte: im Light-Modus nicht automatisch gewählt") }, [heavy, document.createTextNode(T(" schwer"))]),
+        h("button", { cls: "ghost small", title: T("Nach oben"), "aria-label": T("Nach oben"), text: "↑", onclick: function () { move(i, -1); } }),
+        h("button", { cls: "ghost small", title: T("Nach unten"), "aria-label": T("Nach unten"), text: "↓", onclick: function () { move(i, 1); } }),
+        h("button", { cls: "ghost small", title: T("In der Karten-Kachel am Tablet öffnen (gespeicherte Karte)"), text: T("Zeigen##map"),
           onclick: function () { show(m); } }),
-        h("button", { cls: "ghost small del", title: "Entfernen", "aria-label": "Entfernen", text: "✕", onclick: function () { rows.splice(i, 1); renderEditor(); dirty(); } })]);
+        h("button", { cls: "ghost small del", title: T("Entfernen"), "aria-label": T("Entfernen"), text: "✕", onclick: function () { rows.splice(i, 1); renderEditor(); dirty(); } })]);
       row.children[2].title = host(m.url);
       box.appendChild(row);
       mark(name, !!m.name.trim()); mark(url, validUrl(m.url));
     });
-    if (!rows.length) box.appendChild(h("p", { cls: "hint", text: "Keine Karten – mit „+ Karte“ hinzufügen oder bei Map Genie suchen." }));
+    if (!rows.length) box.appendChild(h("p", { cls: "hint", text: T("Keine Karten – mit „+ Karte“ hinzufügen oder bei Map Genie suchen.") }));
     renderFound();
     dirty();
   }
@@ -113,42 +113,41 @@
     var d = isDirty();
     $("mapsSave").disabled = !d; $("mapsRevert").disabled = !d;
     // nur beim Wechsel melden - sonst löschte das Neuzeichnen „Gespeichert“ bzw. Fehlermeldungen
-    if (active && d !== wasDirty) api.status(d ? "Ungespeicherte Änderungen" : "", "");
+    if (active && d !== wasDirty) api.status(d ? T("Ungespeicherte Änderungen") : "", "");
     wasDirty = d;
   }
 
   function renderFound() {
     var box = $("mapsFound"); clear(box);
     if (!found) return;
-    if (!found.length) { box.appendChild(h("p", { cls: "hint", text: "Map Genie hat für dieses Spiel keine Karten." })); return; }
+    if (!found.length) { box.appendChild(h("p", { cls: "hint", text: T("Map Genie hat für dieses Spiel keine Karten.") })); return; }
     var have = {}; rows.forEach(function (m) { have[m.url.trim()] = true; });
     var add = found.filter(function (m) { return !have[m.url]; });
-    box.appendChild(h("p", { cls: "hint", text: "Bei Map Genie gefunden: " + found.map(function (m) { return m.name; }).join(", ") +
-      (add.length ? "" : " – schon alle in der Liste.") }));
-    if (add.length) box.appendChild(h("button", { cls: "small", text: add.length === 1 ? "Übernehmen" : "Alle " + add.length + " übernehmen",
+    box.appendChild(h("p", { cls: "hint", text: T("Bei Map Genie gefunden: {0}{1}", found.map(function (m) { return m.name; }).join(", "), add.length ? "" : T(" – schon alle in der Liste.")) }));
+    if (add.length) box.appendChild(h("button", { cls: "small", text: add.length === 1 ? T("Übernehmen") : T("Alle {0} übernehmen", add.length),
       onclick: function () { add.forEach(function (m) { rows.push({ name: m.name, url: m.url, heavy: false }); }); found = null; renderEditor(); } }));
   }
 
   function show(m) {
-    if (isDirty()) { api.status("Erst speichern, dann am Tablet zeigen", "err"); return; }
+    if (isDirty()) { api.status(T("Erst speichern, dann am Tablet zeigen"), "err"); return; }
     api.send({ t: "maps_show", game: sel, url: m.url.trim() });
   }
 
   function save() {
     if (!sel || !isDirty()) return;
     var list = clean(rows);
-    if (list.length > 30) { api.status("Höchstens 30 Karten je Spiel", "err"); return; }
+    if (list.length > 30) { api.status(T("Höchstens 30 Karten je Spiel"), "err"); return; }
     var seen = {};
     for (var i = 0; i < list.length; i++) {
-      if (!list[i].name || !validUrl(list[i].url)) { api.status("Jede Karte braucht einen Namen und eine https-Adresse", "err"); return; }
-      if (seen[list[i].url]) { api.status("Adresse doppelt: " + list[i].url, "err"); return; }
+      if (!list[i].name || !validUrl(list[i].url)) { api.status(T("Jede Karte braucht einen Namen und eine https-Adresse"), "err"); return; }
+      if (seen[list[i].url]) { api.status(T("Adresse doppelt: {0}", list[i].url), "err"); return; }
       seen[list[i].url] = true;
     }
     var g = game();
     // Gleich der Standardliste: keine eigene Liste anlegen (bzw. die eigene entfernen)
     if (JSON.stringify(list) === JSON.stringify(clean(copy(g.default)))) api.send({ t: "maps_reset", game: sel });
     else api.send({ t: "maps_save", game: sel, maps: list });
-    api.status("Speichere …", "");
+    api.status(T("Speichere …"), "");
   }
 
   // ---------------------------------------------------------------- Kanal
@@ -159,7 +158,7 @@
       if (m.saved && m.saved === sel) {
         rows = copy(g ? g.maps : []); savedJson = JSON.stringify(clean(rows));
         renderList(); renderEditor();
-        api.status("Gespeichert – Tablet aktualisiert sich", "ok");
+        api.status(T("Gespeichert – Tablet aktualisiert sich"), "ok");
         return true;
       } else if (!sel || !g) {
         var first = games.filter(function (x) { return x.id === current; })[0] || games.filter(function (x) { return x.maps.length; })[0] || games[0];
@@ -175,10 +174,10 @@
       if (m.game === sel) { found = m.maps || []; renderFound(); api.status("", ""); }
       return true;
     }
-    if (m.t === "maps_shown") { api.status("Karte am Tablet geöffnet", "ok"); return true; }
+    if (m.t === "maps_shown") { api.status(T("Karte am Tablet geöffnet"), "ok"); return true; }
     if (m.t === "error" && typeof m.req === "string" && m.req.indexOf("maps_") === 0) {
       $("mapsLookup").disabled = false;
-      api.status(m.req === "maps_lookup" ? "Map Genie nicht erreichbar: " + m.msg : m.msg, "err");
+      api.status(m.req === "maps_lookup" ? T("Map Genie nicht erreichbar: {0}", m.msg) : m.msg, "err");
       return true;
     }
     return false;
@@ -190,13 +189,13 @@
     $("mapsLookup").onclick = function () {
       if (!sel) return;
       $("mapsLookup").disabled = true; found = null; renderFound();
-      api.status("Suche bei Map Genie …", ""); api.send({ t: "maps_lookup", game: sel });
+      api.status(T("Suche bei Map Genie …"), ""); api.send({ t: "maps_lookup", game: sel });
     };
     $("mapsSave").onclick = save;
     $("mapsRevert").onclick = function () { var g = game(); rows = copy(g ? g.maps : []); found = null; renderEditor(); };
     $("mapsReset").onclick = function () {
       var g = game();
-      if (!g || !g.custom || !confirm("Eigene Kartenliste für „" + g.name + "“ entfernen und die Standardliste nutzen?")) return;
+      if (!g || !g.custom || !confirm(T("Eigene Kartenliste für „{0}“ entfernen und die Standardliste nutzen?", g.name))) return;
       api.send({ t: "maps_reset", game: sel });
     };
     renderList();
@@ -206,7 +205,7 @@
   function deactivate() { active = false; }
   // Reiterwechsel: bei ungespeicherten Änderungen nachfragen (sie bleiben hier erhalten, wie bei den Dashboards)
   function canLeave() {
-    return !isDirty() || confirm("Die Karten haben ungespeicherte Änderungen.\nTrotzdem den Reiter wechseln? (Die Änderungen bleiben hier erhalten.)");
+    return !isDirty() || confirm(T("Die Karten haben ungespeicherte Änderungen.\nTrotzdem den Reiter wechseln? (Die Änderungen bleiben hier erhalten.)"));
   }
 
   window.MapsEditor = { init: init, onOpen: onOpen, onMessage: onMessage, activate: activate, deactivate: deactivate,

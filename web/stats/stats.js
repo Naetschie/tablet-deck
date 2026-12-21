@@ -38,8 +38,8 @@
         say("");
       })
       .catch(function (e) {
-        if (e && e.message === "fehlt") { say("Dashboard „" + name + "“ nicht gefunden"); return; }
-        say("Dashboard „" + name + "“ wird geladen …");
+        if (e && e.message === "fehlt") { say(T("Dashboard „{0}“ nicht gefunden", name)); return; }
+        say(T("Dashboard „{0}“ wird geladen …", name));
         setTimeout(load, 3000);
       });
   }
