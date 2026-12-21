@@ -286,9 +286,11 @@ class HeadCam {
     }
 
     private void end(String why) {
-        if (!running) return;
+        synchronized (this) {         // Sende- und Kamera-Thread können gleichzeitig kommen: nur einer meldet
+            if (!running) return;
+            stop();
+        }
         Log.i(HomeActivity.TAG, "Kamera beendet: " + why);
-        stop();
         listener.onEnded(why);
     }
 

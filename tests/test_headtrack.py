@@ -368,6 +368,21 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
             await h.stop("ohne Spiel")
         proc.terminate.assert_called_once()
 
+    async def test_launcher_gone_while_starting(self):
+        h = self.head()
+        proc = SimpleNamespace(stdout=asyncio.StreamReader(), wait=mock.AsyncMock(), kill=lambda: None,
+                               stdin=SimpleNamespace(write=lambda b: None, close=lambda: None))
+
+        async def spawn(*a, **k):
+            await asyncio.sleep(.02)
+            return proc
+        with mock.patch.object(asyncio, "create_subprocess_exec", spawn):
+            job = h.submit("tablet", {"t": "camera", "on": True}, True)
+            await asyncio.sleep(0)
+            await h.launcher_gone("tablet")
+            await job
+        self.assertFalse(h.active)
+
     async def test_launcher_gone(self):
         h = self.head()
         await self.start(h)

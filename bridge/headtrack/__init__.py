@@ -75,7 +75,10 @@ class Headtrack:
         währenddessen weiter antworten."""
         async def job():
             async with self.order:
-                await self.message(ws, msg, allowed)
+                try:
+                    await self.message(ws, msg, allowed)
+                except Exception:  # noqa: BLE001 - z. B. Launcher gerade getrennt
+                    log.exception("Kamera-Nachricht nicht verarbeitet")
         t = asyncio.create_task(job())
         self.jobs.add(t)
         t.add_done_callback(self.jobs.discard)
@@ -225,8 +228,9 @@ class Headtrack:
             self._write({"cmd": "pause", "on": foot})
 
     async def launcher_gone(self, ws):
-        if ws is self.ws:
-            await self.stop("Launcher getrennt")
+        async with self.order:                 # erst nach einem noch wartenden Einschalten dieses Launchers
+            if ws is self.ws:
+                await self.stop("Launcher getrennt")
 
     def center(self):
         """Neu nullen (Taste „Zentrieren“). False, wenn die Kamera nicht läuft: dann ist das Spiel zuständig."""
@@ -262,4 +266,8 @@ class Headtrack:
     def close(self):
         if self.opentrack and self.opentrack.poll() is None:
             self.opentrack.terminate()
+            try:
+                self.opentrack.wait(1)         # sonst gilt es beim gleich folgenden Neustart noch als laufend
+            except subprocess.TimeoutExpired:
+                pass
         self.opentrack = None
