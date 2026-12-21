@@ -172,6 +172,14 @@ def missing(root, user, actions=None):
     return out, [k for k in FREE_POOL if k not in used]
 
 
+def locked(profile):
+    """Aktionen, die in keinem Bereich belegbar sind (keyboard=""): Das Spiel wirft Einträge dafür beim Start weg."""
+    keys = {}
+    for a in ET.parse(profile).getroot().iter("action"):
+        keys.setdefault(a.get("name"), set()).add(a.get("keyboard"))
+    return {name for name, k in keys.items() if k == {""}}
+
+
 def bind(user, profile, pairs, is_running=running):
     """[(Aktion, Taste)] zusätzlich in actionmaps.xml eintragen. Gibt die wirklich eingetragenen zurück.
     RuntimeError, wenn das Spiel läuft oder die Datei unerwartet aussieht; dann ist nichts geändert."""
@@ -236,6 +244,8 @@ def bind_missing(root, channel, is_running=running):
         return []                           # Spiel noch nie gestartet
     known = read_json(root / "sc_keys.json").get("bound", {})
     acts, free = missing(root, user)
+    skip = locked(root / PROFILE)           # sonst verbrauchen sie eine freie Kombination
+    acts = [a for a in acts if a not in skip]
     done = bind(user, root / PROFILE, list(zip([a for a in acts if a not in known], free)), is_running)
     remember(root, done)
     return done

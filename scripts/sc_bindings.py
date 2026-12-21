@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from bridge.layout import save_layout  # noqa: E402
-from bridge.starcitizen import bind, remember  # noqa: E402
+from bridge.starcitizen import bind, locked, remember  # noqa: E402
 
 DEFAULT_PROFILE = ROOT / "tools/sc/Data/Libs/Config/defaultProfile.plain.xml"
 from bridge.bindings.cryengine import (  # noqa: E402  (gemeinsam mit dem Panel-Generator)
@@ -31,11 +31,11 @@ def apply_to_game(user_path, default_path, layout_path, eff, free):
     """Fehlende Tastaturbelegungen für Panel-Aktionen im Spielprofil anlegen (bridge/starcitizen.bind: nur bei
     beendetem Spiel, mit Sicherung, bestehende Belegungen bleiben)."""
     layout = json.loads(Path(layout_path).read_text(encoding="utf-8"))
-    wanted = []
+    wanted, skip = [], locked(default_path)
     for b in (b for page in layout["pages"] for b in page["buttons"]):
         act = b.get("sc")
         # ohne Tastaturtaste (leer oder nur Maus, z. B. Quantumsprung = mouse1) - wie im Bericht unten
-        if act in eff and not b.get("api") and not sc_to_key(eff[act][0]) and act not in wanted:
+        if act in eff and act not in skip and not b.get("api") and not sc_to_key(eff[act][0]) and act not in wanted:
             wanted.append(act)
     if len(wanted) > len(free):
         sys.exit(f"Nicht genug freie Kombinationen ({len(free)}) für {len(wanted)} Aktionen.")

@@ -45,7 +45,7 @@ class Base(unittest.TestCase):
         self.version("5.0.1")
         self.put(sc.PROFILE, profile())
         self.put(sc.PANEL, json.dumps({"pages": [{"buttons": [
-            {"sc": a} for a in ("gear", "light", "shield", "gone", "other", "both", "locked")] + [{"sc": "door", "api": True}]}]}))
+            {"sc": a} for a in ("gear", "light", "shield", "locked", "gone", "other", "both")] + [{"sc": "door", "api": True}]}]}))
 
     def put(self, rel, text):
         (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -63,6 +63,7 @@ class BindTest(Base):
     def test_nur_fehlende_werden_belegt(self):
         done = sc.bind_missing(self.root, self.channel, lambda: False)
         self.assertEqual([a for a, _ in done], ["shield", "gone", "both"])
+        self.assertEqual(sc.locked(self.root / sc.PROFILE), {"locked"})   # verbraucht keine Kombination
         self.assertNotIn("RCTRL+NUMPAD1", [k for _, k in done])          # schon vom Spieler benutzt
         self.assertEqual(self.binds(), {
             ("ship", "light"): ["kb1_k"], ("ship", "other"): ["kb1_rctrl+np_1"],
