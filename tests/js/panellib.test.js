@@ -2,6 +2,7 @@
 // Tests für web/editor/panellib.js (node --test tests/js/panellib.test.js); gültig = Prüfung durch bridge/layout.py
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("../../web/lib/i18n.js");   // T(): ohne Wörterbuch bleiben die Texte deutsch
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const L = require("../../web/editor/panellib.js");

@@ -35,7 +35,7 @@
     var mute = document.createElement("div");
     mute.className = "key";
     mute.setAttribute("role", "button");
-    mute.setAttribute("aria-label", "Stumm");
+    mute.setAttribute("aria-label", T("Stumm"));
     mute.innerHTML = '<svg class="ic"><use href="/lib/icons.svg#vol-up"/></svg>';
     el.appendChild(slider); el.appendChild(mute);
     var r = { el: el, name: name, slider: slider, fill: fill, pct: val, mute: mute,

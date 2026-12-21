@@ -1,7 +1,7 @@
 "use strict";
 (function () {
   var Deck = window.Deck, ws = null, lastPong = 0;
-  if (!Deck) { document.body.textContent = "Nur im Tablet-Launcher sinnvoll."; return; }
+  if (!Deck) { document.body.textContent = T("Nur im Tablet-Launcher sinnvoll."); return; }
 
   function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
@@ -35,6 +35,7 @@
       else if (m.t === "volume" && typeof m.v === "number" && Deck.setVolume) Deck.setVolume(m.v, !!m.mute);
       else if (m.t === "theme" && m.colors && Deck.setTheme) Deck.setTheme(JSON.stringify(m.colors));
       else if (m.t === "camera" && typeof m.state === "string" && Deck.setCamera) Deck.setCamera(JSON.stringify(m));
+      else if (m.t === "lang" && typeof m.lang === "string" && Deck.setLang) Deck.setLang(m.lang);
       else if (m.t === "reload") Deck.reload();
       else if (m.t === "home") Deck.home();
     };

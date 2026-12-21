@@ -84,7 +84,7 @@ public class BrowserPane extends LinearLayout {
         bar.addView(button("⌂", v -> showHome()), new LayoutParams(a.dp(56), -1));
         address = new EditText(a);
         address.setSingleLine(true);
-        address.setHint("Adresse eingeben oder vom PC senden");
+        address.setHint(Txt.t("Adresse eingeben oder vom PC senden"));
         address.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         address.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_URI);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);

@@ -186,6 +186,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Txt.load(this);
         // FLAG_KEEP_SCREEN_ON nur, solange der PC verbunden ist (setStatus). Am USB-Strom hält zusätzlich
         // "svc power stayon true" (Bridge) den Bildschirm an.
         // Panel soll ohne Entsperren bedienbar sein (Sperrbildschirm ist per locksettings ohnehin aus)
@@ -553,6 +554,13 @@ public class HomeActivity extends Activity {
         return color & 0xFFFFFF | a << 24;
     }
 
+    /** Vom Hub (config.json language): Sprache merken; feste Texte entstehen beim Aufbau, daher einmal neu aufbauen. */
+    void setLang(String l) {
+        if (!Txt.set(this, l)) return;
+        Log.i(TAG, "Sprache: " + l);
+        recreate();
+    }
+
     /** Vom Hub (devices.json theme): Farbschema sofort anwenden und für den nächsten Start merken. */
     void setTheme(String json) {
         hubHasSound();
@@ -750,7 +758,7 @@ public class HomeActivity extends Activity {
         boolean open = sound != null && sound.isOpen();
         soundIcon.setImageResource(muted ? R.drawable.ic_volume_off : R.drawable.ic_volume);
         soundIcon.setImageTintList(android.content.res.ColorStateList.valueOf(muted ? BAD : open ? ACCENT : DIM));
-        soundButton.setContentDescription("Ton" + (volume < 0 ? "" : muted ? ", stumm" : ", " + volume + " %"));
+        soundButton.setContentDescription(Txt.t("Ton") + (volume < 0 ? "" : muted ? Txt.t(", stumm") : ", " + volume + " %"));
         soundButton.setBackground(open ? activeBg(true) : null);
     }
 
@@ -762,7 +770,7 @@ public class HomeActivity extends Activity {
             tellCamera(false);
             cameraOff(null);
         } else if (!connected || link == null || link.isWlan()) {
-            toast("Kamera geht nur mit dem PC per USB");
+            toast(Txt.t("Kamera geht nur mit dem PC per USB"));
         } else if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAM_REQUEST);
         } else {
@@ -775,7 +783,7 @@ public class HomeActivity extends Activity {
         super.onRequestPermissionsResult(code, perms, res);
         if (code != CAM_REQUEST) return;
         if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) cameraWanted();
-        else toast("Ohne Kamera-Berechtigung kein Headtracking");
+        else toast(Txt.t("Ohne Kamera-Berechtigung kein Headtracking"));
     }
 
     void cameraWanted() {
@@ -789,7 +797,7 @@ public class HomeActivity extends Activity {
     final Runnable camTimeout = () -> {
         if (camState != CAM_WAIT) return;
         tellCamera(false);
-        cameraOff("Headtracking am PC antwortet nicht");
+        cameraOff(Txt.t("Headtracking am PC antwortet nicht"));
     };
 
     void tellCamera(boolean on) {
@@ -843,7 +851,7 @@ public class HomeActivity extends Activity {
     }
 
     View buildCameraButton() {
-        FrameLayout b = smallButton("Kamera", v -> toggleCamera());
+        FrameLayout b = smallButton(Txt.t("Kamera"), v -> toggleCamera());
         camIcon = (android.widget.ImageView) b.getChildAt(0);
         camIcon.setImageResource(R.drawable.ic_camera);
         camButton = b;
@@ -857,7 +865,7 @@ public class HomeActivity extends Activity {
         int c = camState == CAM_ON ? OK : camState == CAM_NOFACE ? BAD : camState == CAM_WAIT ? ACCENT : DIM;
         camIcon.setImageTintList(android.content.res.ColorStateList.valueOf(c));
         camButton.setBackground(camState == CAM_OFF ? null : activeBg(true));
-        camButton.setContentDescription("Kamera" + (camState == CAM_OFF ? ", aus" : camState == CAM_WAIT ? ", startet"
+        camButton.setContentDescription(Txt.t("Kamera") + Txt.t(camState == CAM_OFF ? ", aus" : camState == CAM_WAIT ? ", startet"
                 : camState == CAM_NOFACE ? ", an, kein Gesicht" : ", an"));
     }
 
@@ -940,7 +948,7 @@ public class HomeActivity extends Activity {
         }
         updateNoHub();
         // Steuerkanal weg: Der Hub hat die Kamera beendet, ein neuer Start braucht wieder einen Tipp
-        if (!ok && camState != CAM_OFF) cameraOff("Kamera aus: Verbindung zum PC getrennt");
+        if (!ok && camState != CAM_OFF) cameraOff(Txt.t("Kamera aus: Verbindung zum PC getrennt"));
         if (ok) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (statusDot == null) return;
@@ -1111,7 +1119,7 @@ public class HomeActivity extends Activity {
 
     /** Ton: kleiner Knopf statt Kachel, öffnet das Feld über der aktuellen Ansicht. */
     View buildSoundButton() {
-        FrameLayout b = smallButton("Ton", v -> toggleSound());
+        FrameLayout b = smallButton(Txt.t("Ton"), v -> toggleSound());
         soundIcon = (android.widget.ImageView) b.getChildAt(0);
         soundButton = b;
         updateSound();
@@ -1396,7 +1404,7 @@ public class HomeActivity extends Activity {
         noHubText.setGravity(Gravity.CENTER);
         b.addView(noHubText, new LinearLayout.LayoutParams(-2, -2));
         TextView keep = new TextView(this);
-        keep.setText("Offen lassen");
+        keep.setText(Txt.t("Offen lassen"));
         keep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         keep.setTextColor(ACCENT_TX);
         keep.setGravity(Gravity.CENTER);
@@ -1427,7 +1435,7 @@ public class HomeActivity extends Activity {
                 finishAndRemoveTask();
                 return;
             }
-            noHubText.setText("Keine Verbindung zum PC \u2013 die App schließt sich in " + noHubLeft + " s");
+            noHubText.setText(Txt.t("Keine Verbindung zum PC – die App schließt sich in {0} s", noHubLeft));
             noHubLeft--;
             ui.postDelayed(this, 1000);
         }
@@ -1494,7 +1502,7 @@ public class HomeActivity extends Activity {
         closeSound();
         if (camState != CAM_OFF) {   // andere App vorn oder Bildschirm aus: nie unbemerkt weiterfilmen
             tellCamera(false);
-            cameraOff("Kamera aus");
+            cameraOff(Txt.t("Kamera aus"));
         }
         // Andere App im Vordergrund - über die Kachel ODER von selbst (z. B. spacedesk beim Anstecken
         // per USB-Zubehör): Rücksprung-Griff einblenden und dem Hub melden, damit er gehaltene Tasten

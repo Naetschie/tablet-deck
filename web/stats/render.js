@@ -19,7 +19,7 @@ window.StatsView = (function () {
 
   function formatNumber(v, decimals) {
     if (decimals == null) decimals = Math.abs(v) >= 100 ? 0 : 1;
-    return v.toLocaleString("de-DE", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false });
+    return v.toLocaleString(T.locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false });
   }
 
   // Anzeigewert eines Widgets: {text, unit, raw} oder null (fehlt/veraltet)

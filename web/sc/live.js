@@ -5,13 +5,13 @@
    Kontext: automatisch aus der Telemetrie; eine Wahl von Hand gilt bis zum nächsten automatischen Wechsel. */
 (function () {
   var CONTEXTS = [
-    { id: "standby", label: "Bereit" },
-    { id: "fuss", label: "Zu Fuß" },
-    { id: "flug", label: "Flug" },
-    { id: "landung", label: "Start & Landung" },
-    { id: "kampf", label: "Kampf" },
+    { id: "standby", label: T("Bereit") },
+    { id: "fuss", label: T("Zu Fuß") },
+    { id: "flug", label: T("Flug") },
+    { id: "landung", label: T("Start & Landung") },
+    { id: "kampf", label: T("Kampf") },
     { id: "quantum", label: "Quantum" },
-    { id: "industrie", label: "Industrie" },
+    { id: "industrie", label: T("Industrie") },
     { id: "mining", label: "Mining" },
     { id: "salvage", label: "Salvage" }
   ];
@@ -59,32 +59,32 @@
     "flight.h2": 0.81, "flight.qf": 0.64, "flight.vs": 0, "flight.heading": 74, "flight.g": 1.2, "flight.boost": 1,
     "flight.boosting": false, "flight.nightvision": false,
     "qt.state": "idle", "qt.spool": 0, "qt.cal": 0,
-    "wpn.preset": "Alle Waffen", "wpn.gimbals_locked": true, "wpn.ready": 4, "wpn.count": 4, "cm.decoy": 48, "cm.noise": 5,
+    "wpn.preset": T("Alle Waffen"), "wpn.gimbals_locked": true, "wpn.ready": 4, "wpn.count": 4, "cm.decoy": 48, "cm.noise": 5,
     "me.move": "seated", "me.role": "pilot", "me.op": "flight", "me.health": 1, "me.oxygen": 1, "me.hunger": 0.72,
     "me.thirst": 0.55, "me.pulse": 74, "me.crime": 0, "me.where": ["Stanton", "Crusader", "Orison"],
     "me.armistice": false, "me.law": "Crusader Industries", "env.temp": 21, "env.air": true,
-    "contract.title": "Fracht nach Seraphim Station", "contract.goal": "Liefere 12/32 SCU Agricium",
+    "contract.title": T("Fracht nach Seraphim Station"), "contract.goal": T("Liefere 12/32 SCU Agricium"),
     "contract.done": 1, "contract.total": 3
   };
   function mix(over) { var o = {}, k; for (k in BASE) o[k] = BASE[k]; for (k in over) o[k] = over[k]; return o; }
   var SCENARIOS = {
-    standby: { label: "Hauptmenü", v: { "game.state": "front_end", "game.menu": true } },
-    fuss: { label: "Zu Fuß", v: mix({ "me.move": "on_foot", "me.role": null, "me.op": null, "me.armistice": true,
+    standby: { label: T("Hauptmenü"), v: { "game.state": "front_end", "game.menu": true } },
+    fuss: { label: T("Zu Fuß"), v: mix({ "me.move": "on_foot", "me.role": null, "me.op": null, "me.armistice": true,
       "me.where": ["Stanton", "Crusader", "Orison", "August Dunlow Spaceport"], "me.health": 0.86, "me.oxygen": 1,
       "me.pulse": 92, "me.temp": 36.8, "env.temp": 19, "env.rad": 0.04, "me.drugs": 0 }) },
-    flug: { label: "Reiseflug", v: mix({ "ship.mode": "navigation", "flight.speed": 642, "flight.alt": 4210,
+    flug: { label: T("Reiseflug"), v: mix({ "ship.mode": "navigation", "flight.speed": 642, "flight.alt": 4210,
       "flight.ralt": 3870, "flight.vs": 2.4, "flight.heading": 212, "flight.g": 1 }) },
     mining: { label: "Mining", v: mix({ "ship.mode": "scm", "me.op": "mining", "flight.speed": 12, "flight.alt": 1240,
       "flight.ralt": 38, "flight.vs": 0.2, "flight.heading": 128, "flight.g": 1 }) },
     salvage: { label: "Salvage", v: mix({ "ship.mode": "scm", "me.op": "salvage", "flight.speed": 4, "flight.g": 0 }) },
-    landung: { label: "Landeanflug", v: mix({ "ship.mode": "navigation", "flight.gear": "deploying", "flight.speed": 34.2,
+    landung: { label: T("Landeanflug"), v: mix({ "ship.mode": "navigation", "flight.gear": "deploying", "flight.speed": 34.2,
       "flight.alt": 1420, "flight.ralt": 182, "flight.vs": -6.4, "ship.lights": true, "me.op": "flight" }) },
-    kampf: { label: "Gefecht", v: mix({ "me.op": "combat", "shield.level": 0.41, "shield.faces": [0.12, 0.66, 0.38, 0.51],
+    kampf: { label: T("Gefecht"), v: mix({ "me.op": "combat", "shield.level": 0.41, "shield.faces": [0.12, 0.66, 0.38, 0.51],
       "ship.health": 0.74, "warn.shld": "major_flashing", "warn.hit": "major_on", "warn.misl": "minor_flashing",
       "warn.wpn": "minor_on", "cm.decoy": 31, "cm.noise": 3, "flight.boost": 0.38, "flight.boosting": true,
       "wpn.ready": 3, "flight.speed": 241.7 }) },
-    rundum: { label: "Rundumschild", v: mix({ "me.op": "combat", "shield.level": 0.38, "shield.faces": [0.38], "flight.speed": 120 }) },
-    quantum: { label: "Quantumsprung", v: mix({ "ship.mode": "navigation", "me.op": "quantum_navigation",
+    rundum: { label: T("Rundumschild"), v: mix({ "me.op": "combat", "shield.level": 0.38, "shield.faces": [0.38], "flight.speed": 120 }) },
+    quantum: { label: T("Quantumsprung"), v: mix({ "ship.mode": "navigation", "me.op": "quantum_navigation",
       "qt.state": "traveling", "qt.spool": 1, "qt.cal": 1, "qt.dest": "Seraphim Station", "qt.eta": 94,
       "qt.dist": 31400000000, "flight.speed": 0.2 * 299792458 }) }
   };

@@ -27,7 +27,7 @@ class SoundPane extends FrameLayout {
         super(a);
         this.a = a;
         setBackgroundColor(0x66000000);
-        setContentDescription("Ton schließen");
+        setContentDescription(Txt.t("Ton schließen"));
         setOnClickListener(v -> a.closeSound());   // erst beim Loslassen: die Geste bleibt ganz bei diesem Feld
         box = new FrameLayout(a);
         GradientDrawable bg = new GradientDrawable();

@@ -14,13 +14,13 @@
   var PLACEHOLDER = { states: "SCROLLLOCK", up: "PGUP", down: "PGDN", open: "https://example.org/" };
 
   var BLOCKS = [
-    { kind: "key", label: "Taste", hint: "Drücken sendet eine Taste", w: 2, h: 1 },
-    { kind: "states", label: "Mehrfach-Schalter", hint: "Jeder Tipp schaltet weiter (2–6 Zustände)", w: 2, h: 1 },
-    { kind: "slider", label: "Regler", hint: "Ziehen sendet mehr / weniger", w: 4, h: 1 },
-    { kind: "page", label: "Seiten-Link", hint: "Wechselt am Tablet die Seite", w: 2, h: 1 },
-    { kind: "macro", label: "Makro-Taste", hint: "Mehrere Schritte nacheinander", w: 2, h: 1 },
-    { kind: "frame", label: "Bereich (Rahmen)", hint: "Rahmen mit Titel hinter Tasten (nur freie Seiten)", w: 8, h: 6, free: true },
-    { kind: "text", label: "Beschriftung", hint: "Text ohne Funktion (nur freie Seiten)", w: 4, h: 1, free: true }
+    { kind: "key", label: T("Taste"), hint: T("Drücken sendet eine Taste"), w: 2, h: 1 },
+    { kind: "states", label: T("Mehrfach-Schalter"), hint: T("Jeder Tipp schaltet weiter (2–6 Zustände)"), w: 2, h: 1 },
+    { kind: "slider", label: T("Regler"), hint: T("Ziehen sendet mehr / weniger"), w: 4, h: 1 },
+    { kind: "page", label: T("Seiten-Link"), hint: T("Wechselt am Tablet die Seite"), w: 2, h: 1 },
+    { kind: "macro", label: T("Makro-Taste"), hint: T("Mehrere Schritte nacheinander"), w: 2, h: 1 },
+    { kind: "frame", label: T("Bereich (Rahmen)"), hint: T("Rahmen mit Titel hinter Tasten (nur freie Seiten)"), w: 8, h: 6, free: true },
+    { kind: "text", label: T("Beschriftung"), hint: T("Text ohne Funktion (nur freie Seiten)"), w: 4, h: 1, free: true }
   ];
 
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
@@ -53,15 +53,15 @@
   // Neuer Baustein als gültige Taste (nach layout.py). Lage setzt addButton.
   function newBlock(kind, layout, page) {
     var id = uniqueId((page ? page.id : "seite") + "_" + (kind === "key" ? "taste" : kind), allIds(layout));
-    var b = { id: id, label: "NEU", mode: "tap" };
-    if (kind === "frame") return { kind: "frame", id: id, label: "BEREICH" };
+    var b = { id: id, label: T("NEU"), mode: "tap" };
+    if (kind === "frame") return { kind: "frame", id: id, label: T("BEREICH") };
     if (kind === "text") return { kind: "text", id: id, label: "Text", align: "left", size: "m" };
-    if (kind === "states") { b.label = "SCHALTER"; b.key = PLACEHOLDER.states; b.states = [{ label: "AUS" }, { label: "AN" }]; }
-    else if (kind === "slider") { b.label = "REGLER"; b.slider = { up: PLACEHOLDER.up, down: PLACEHOLDER.down, steps: 10 }; }
+    if (kind === "states") { b.label = T("SCHALTER"); b.key = PLACEHOLDER.states; b.states = [{ label: T("AUS") }, { label: T("AN") }]; }
+    else if (kind === "slider") { b.label = T("REGLER"); b.slider = { up: PLACEHOLDER.up, down: PLACEHOLDER.down, steps: 10 }; }
     else if (kind === "page") {
       var other = layout.pages.filter(function (x) { return x !== page; })[0] || page;
-      b = { id: id, label: "SEITE", page: other ? other.id : "" };
-    } else if (kind === "macro") { b.label = "MAKRO"; b.macro = [{ wait: 200 }]; }
+      b = { id: id, label: T("SEITE"), page: other ? other.id : "" };
+    } else if (kind === "macro") { b.label = T("MAKRO"); b.macro = [{ wait: 200 }]; }
     return b;
   }
 
@@ -363,15 +363,15 @@
 
   // ---------------------------------------------------------------- Art der Taste (Aktion nach Art zuordnen)
   var ARTS = [
-    { id: "press", label: "Taste drücken", hint: "Kurzer Impuls (80 ms) – richtig für die meisten Spielaktionen." },
-    { id: "hold", label: "Taste halten", hint: "Die Taste bleibt gedrückt, solange der Finger liegt (z. B. Ping, Hupe)." },
-    { id: "toggle", label: "Umschalten", hint: "Die Tablet-Taste merkt An/Aus und zeigt es an." },
-    { id: "states", label: "Mehrfach-Schalter", hint: "Jeder Tipp schaltet weiter (2–6 Zustände)." },
-    { id: "slider", label: "Regler", hint: "Ziehen sendet je Stufe einen Tastendruck für mehr / weniger." },
-    { id: "page", label: "Seite wechseln", hint: "Wechselt am Tablet die Seite, sendet nichts an den PC." },
-    { id: "open", label: "Programm öffnen", hint: "Öffnet am PC eine URL, ein Programm, eine Datei oder einen Ordner." },
-    { id: "macro", label: "Makro", hint: "Mehrere Schritte nacheinander (Taste, Text, Warten, Medien)." },
-    { id: "media", label: "Medien", hint: "Wiedergabe, Lautstärke, nächster/voriger Titel." }
+    { id: "press", label: T("Taste drücken"), hint: T("Kurzer Impuls (80 ms) – richtig für die meisten Spielaktionen.") },
+    { id: "hold", label: T("Taste halten"), hint: T("Die Taste bleibt gedrückt, solange der Finger liegt (z. B. Ping, Hupe).") },
+    { id: "toggle", label: T("Umschalten"), hint: T("Die Tablet-Taste merkt An/Aus und zeigt es an.") },
+    { id: "states", label: T("Mehrfach-Schalter"), hint: T("Jeder Tipp schaltet weiter (2–6 Zustände).") },
+    { id: "slider", label: T("Regler"), hint: T("Ziehen sendet je Stufe einen Tastendruck für mehr / weniger.") },
+    { id: "page", label: T("Seite wechseln"), hint: T("Wechselt am Tablet die Seite, sendet nichts an den PC.") },
+    { id: "open", label: T("Programm öffnen"), hint: T("Öffnet am PC eine URL, ein Programm, eine Datei oder einen Ordner.") },
+    { id: "macro", label: T("Makro"), hint: T("Mehrere Schritte nacheinander (Taste, Text, Warten, Medien).") },
+    { id: "media", label: T("Medien"), hint: T("Wiedergabe, Lautstärke, nächster/voriger Titel.") }
   ];
   var MEDIA_DEFAULT = "playpause";
 
@@ -417,7 +417,7 @@
     } else if (art === "states") {
       b.mode = "tap";
       b.key = keys[0] || PLACEHOLDER.states;
-      b.states = oldStates || [{ label: "AUS" }, { label: "AN" }];
+      b.states = oldStates || [{ label: T("AUS") }, { label: T("AN") }];
     } else if (art === "slider") {
       var up = keys[0] || PLACEHOLDER.up, down = keys[1] || PLACEHOLDER.down;
       if (down === up) down = up === PLACEHOLDER.down ? PLACEHOLDER.up : PLACEHOLDER.down;
@@ -483,12 +483,12 @@
       return null;
     }
     if (/^Meta(Left|Right)$/.test(code) || code === "OSLeft" || code === "OSRight") {
-      return { hint: "Die Windows-Taste kann nicht gesendet werden." };
+      return { hint: T("Die Windows-Taste kann nicht gesendet werden.") };
     }
-    if (MEDIA_CODES[code]) return { hint: "Medientasten bitte über die Art „Medien“ (oder den Makro-Schritt media) einstellen." };
+    if (MEDIA_CODES[code]) return { hint: T("Medientasten bitte über die Art „Medien“ (oder den Makro-Schritt media) einstellen.") };
     if (n === "ESC" && !MODS.some(function (x) { return st.mods[x]; })) return { cancel: true };
     if (!n || (keyNames && keyNames.length && keyNames.indexOf(n) < 0)) {
-      return { hint: "Diese Taste (" + (code || "?") + ") kann der Hub nicht senden." };
+      return { hint: T("Diese Taste ({0}) kann der Hub nicht senden.", code || "?") };
     }
     if (ev.altGraph && (n === "RALT" || st.mods.RALT)) delete st.mods.LCTRL;
     if (isMod(n)) { st.mods[n] = true; return null; }
@@ -501,10 +501,10 @@
   var MACRO_MAX = 50, MACRO_WAIT_MAX = 5000, MACRO_TEXT_MAX = 500;
   var REC_MIN_GAP = 50, REC_ROUND = 10;   // Aufnahme: Pausen darunter entfallen, Rest wird auf 10 ms gerundet
   var STEP_KINDS = [
-    { kind: "key", label: "Taste", add: "+ Taste", icon: "⌨", hint: "Tastendruck oder Kombination" },
-    { kind: "text", label: "Text tippen", add: "+ Text", icon: "Aa", hint: "Text wird getippt (1–500 Zeichen)" },
-    { kind: "wait", label: "Warten", add: "+ Warten", icon: "⏱", hint: "Pause in Millisekunden (0–5000)" },
-    { kind: "media", label: "Medien", add: "+ Medien", icon: "♪", hint: "Medientaste (Wiedergabe, Lautstärke …)" }
+    { kind: "key", label: T("Taste"), add: T("+ Taste"), icon: "⌨", hint: T("Tastendruck oder Kombination") },
+    { kind: "text", label: T("Text tippen"), add: "+ Text", icon: "Aa", hint: T("Text wird getippt (1–500 Zeichen)") },
+    { kind: "wait", label: T("Warten"), add: "+ Warten", icon: "⏱", hint: T("Pause in Millisekunden (0–5000)") },
+    { kind: "media", label: T("Medien"), add: "+ Medien", icon: "♪", hint: T("Medientaste (Wiedergabe, Lautstärke …)") }
   ];
   var MEDIA_FALLBACK = ["playpause", "next", "prev", "stop", "mute", "voldown", "volup"];
 
@@ -516,32 +516,32 @@
   // Fehlertext zu einem Schritt ("" = gültig). keyNames/mediaNames: Listen des Hubs (leer = nur Grundprüfung).
   function stepError(s, keyNames, mediaNames) {
     var k = stepKind(s);
-    if (!k) return "Unbekannter Schritt";
+    if (!k) return T("Unbekannter Schritt");
     var v = s[k];
     if (k === "key") {
-      if (typeof v !== "string" || !v.trim()) return "Taste fehlt";
+      if (typeof v !== "string" || !v.trim()) return T("Taste fehlt");
       var parts = v.toUpperCase().replace(/\s+/g, "").split("+");
-      if (parts.some(function (p) { return !p; })) return "Taste unvollständig";
-      if (keyNames && keyNames.length && parts.some(function (p) { return keyNames.indexOf(ALIAS[p] || p) < 0 && keyNames.indexOf(p) < 0; })) return "Unbekannter Tastenname";
+      if (parts.some(function (p) { return !p; })) return T("Taste unvollständig");
+      if (keyNames && keyNames.length && parts.some(function (p) { return keyNames.indexOf(ALIAS[p] || p) < 0 && keyNames.indexOf(p) < 0; })) return T("Unbekannter Tastenname");
       return "";
     }
-    if (k === "text") return typeof v === "string" && v.length > 0 && Array.from(v).length <= MACRO_TEXT_MAX ? "" : "Text: 1–" + MACRO_TEXT_MAX + " Zeichen";   // Länge in Zeichen wie in Python
-    if (k === "wait") return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MACRO_WAIT_MAX ? "" : "Warten: ganze Zahl 0–" + MACRO_WAIT_MAX + " ms";
+    if (k === "text") return typeof v === "string" && v.length > 0 && Array.from(v).length <= MACRO_TEXT_MAX ? "" : T("Text: 1–{0} Zeichen", MACRO_TEXT_MAX);   // Länge in Zeichen wie in Python
+    if (k === "wait") return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MACRO_WAIT_MAX ? "" : T("Warten: ganze Zahl 0–{0} ms", MACRO_WAIT_MAX);
     var list = mediaNames && mediaNames.length ? mediaNames : MEDIA_FALLBACK;
-    return list.indexOf(v) >= 0 ? "" : "Unbekannte Medienfunktion";
+    return list.indexOf(v) >= 0 ? "" : T("Unbekannte Medienfunktion");
   }
   // Fehler je Schritt (Feld index + text) für das ganze Makro; [] = gültig
   function macroErrors(m, keyNames, mediaNames) {
     var out = [];
-    if (!Array.isArray(m) || !m.length) return [{ index: -1, text: "Mindestens ein Schritt nötig" }];
-    if (m.length > MACRO_MAX) out.push({ index: -1, text: "Höchstens " + MACRO_MAX + " Schritte" });
+    if (!Array.isArray(m) || !m.length) return [{ index: -1, text: T("Mindestens ein Schritt nötig") }];
+    if (m.length > MACRO_MAX) out.push({ index: -1, text: T("Höchstens {0} Schritte", MACRO_MAX) });
     m.forEach(function (s, i) { var e = stepError(s, keyNames, mediaNames); if (e) out.push({ index: i, text: e }); });
     return out;
   }
   // Ein einzelner Medien-Schritt gilt als Art „Medien“ (artOf) – der Baukasten lässt das nicht zu, weil die Tasten-
   // Eigenschaften dann auf die Medien-Auswahl umspringen würden.
   function isSoloMedia(m) { return Array.isArray(m) && m.length === 1 && stepKind(m[0]) === "media"; }
-  var SOLO_HINT = "Ein einzelner Medien-Schritt wäre die Art „Medien“ – für ein Makro noch einen Schritt dazu.";
+  var SOLO_HINT = T("Ein einzelner Medien-Schritt wäre die Art „Medien“ – für ein Makro noch einen Schritt dazu.");
   function newStep(kind, mediaNames) {
     if (kind === "key") return { key: "ENTER" };
     if (kind === "text") return { text: "Text" };
@@ -552,37 +552,37 @@
   // Alle folgenden Operationen arbeiten auf einer Kopie und liefern {macro, index} (index = neu gewählter Schritt)
   // oder {err: "Grund"}; das Makro selbst bleibt dann unverändert.
   function macroInsert(m, step, at) {   // hinter Position at (-1 = vorn; undefined = ans Ende)
-    if (m.length >= MACRO_MAX) return { err: "Höchstens " + MACRO_MAX + " Schritte." };
+    if (m.length >= MACRO_MAX) return { err: T("Höchstens {0} Schritte.", MACRO_MAX) };
     var i = at === undefined || at === null ? m.length : Math.max(0, Math.min(m.length, at + 1));
     var out = copy(m); out.splice(i, 0, copy(step));
     return isSoloMedia(out) ? { err: SOLO_HINT } : { macro: out, index: i };
   }
   function macroInsertMany(m, steps, at) {   // mehrere Schritte hinter at einfügen (Aufnahme); passt nur alles oder nichts
-    if (!steps.length) return { err: "Nichts aufgenommen." };
-    if (m.length + steps.length > MACRO_MAX) return { err: "Höchstens " + MACRO_MAX + " Schritte." };
+    if (!steps.length) return { err: T("Nichts aufgenommen.") };
+    if (m.length + steps.length > MACRO_MAX) return { err: T("Höchstens {0} Schritte.", MACRO_MAX) };
     var i = at === undefined || at === null ? m.length : Math.max(0, Math.min(m.length, at + 1));
     var out = copy(m); Array.prototype.splice.apply(out, [i, 0].concat(copy(steps)));
     return { macro: out, index: i + steps.length - 1 };
   }
   function macroDuplicate(m, i) {
-    if (!m[i]) return { err: "Kein Schritt gewählt." };
+    if (!m[i]) return { err: T("Kein Schritt gewählt.") };
     return macroInsert(m, m[i], i);
   }
   function macroRemove(m, i) {
-    if (!m[i]) return { err: "Kein Schritt gewählt." };
-    if (m.length <= 1) return { err: "Der letzte Schritt bleibt – ein Makro braucht mindestens einen." };
+    if (!m[i]) return { err: T("Kein Schritt gewählt.") };
+    if (m.length <= 1) return { err: T("Der letzte Schritt bleibt – ein Makro braucht mindestens einen.") };
     var out = copy(m); out.splice(i, 1);
     if (isSoloMedia(out)) return { err: SOLO_HINT };
     return { macro: out, index: Math.min(i, out.length - 1) };
   }
   function macroMove(m, from, to) {
-    if (!m[from] || to < 0 || to >= m.length) return { err: "Nicht verschiebbar." };
+    if (!m[from] || to < 0 || to >= m.length) return { err: T("Nicht verschiebbar.") };
     var out = copy(m); out.splice(to, 0, out.splice(from, 1)[0]);
     return { macro: out, index: to };
   }
   // Art eines Schritts wechseln (Neuer Wert mit Standard der neuen Art)
   function macroSetKind(m, i, kind, mediaNames) {
-    if (!m[i]) return { err: "Kein Schritt gewählt." };
+    if (!m[i]) return { err: T("Kein Schritt gewählt.") };
     var out = copy(m); out[i] = newStep(kind, mediaNames);
     return isSoloMedia(out) ? { err: SOLO_HINT } : { macro: out, index: i };
   }
@@ -660,12 +660,12 @@
   }
   function isMapped(b) { return isDecor(b) || !!(b.key || b.macro || b.open || b.page || b.slider || b.states); }
   function metaText(b) {
-    if (b.kind) return { frame: "Bereich", text: "Beschriftung", shield: "Schiffsansicht" }[b.kind] || b.kind;
-    if (b.zone && b.x === undefined) b = Object.assign({}, b, { group: "Schild " + b.zone });
-    var m = b.macro ? "Makro (" + b.macro.length + ")" : b.open ? "öffnet " + b.open : b.page ? "→ Seite" :
-      b.slider ? "Regler (" + b.slider.steps + " Stufen)" :
-      b.states ? "Mehrfach: " + b.states.map(function (x) { return x.label; }).join("/") : (b.key || "");
-    if (b.mode === "hold-confirm") m += " · halten";
+    if (b.kind) return { frame: T("Bereich"), text: T("Beschriftung"), shield: T("Schiffsansicht") }[b.kind] || b.kind;
+    if (b.zone && b.x === undefined) b = Object.assign({}, b, { group: T("Schild {0}", b.zone) });
+    var m = b.macro ? T("Makro ({0})", b.macro.length) : b.open ? T("öffnet {0}", b.open) : b.page ? T("→ Seite") :
+      b.slider ? T("Regler ({0} Stufen)", b.slider.steps) :
+      b.states ? T("Mehrfach: {0}", b.states.map(function (x) { return x.label; }).join("/")) : (b.key || "");
+    if (b.mode === "hold-confirm") m += T(" · halten");
     if (b.mode === "toggle") m += " · Schalter";
     if (b.group) m = b.group + " · " + m;
     return m;

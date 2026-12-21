@@ -10,6 +10,8 @@ import os
 import re
 from pathlib import Path
 
+from . import i18n
+
 
 log = logging.getLogger("ai_template")
 
@@ -32,7 +34,7 @@ Feste Regeln:
 - Keine Maus- und Achsenaktionen.
 - kind "pair": zwei gegensätzliche Aktionen (weniger/mehr, zurück/weiter) in action und action2 - erst die
   „weniger/zurück“-Aktion.
-- Beschriftung (label) deutsch, kurz (höchstens 22 Zeichen); Überschriften höchstens 20 Zeichen."""
+- Beschriftung (label) und Überschriften auf {sprache}, kurz (höchstens 22 Zeichen); Überschriften höchstens 20 Zeichen."""
 
 # Änderbarer Teil (Voreinstellung): Gestaltung. Der Nutzer kann ihn im Editor anpassen.
 DEFAULT_STYLE_PROMPT = """Gestaltung:
@@ -227,9 +229,14 @@ def clean(data):
     return out
 
 
+def fixed_prompt():
+    """Fester Teil; Beschriftungen entstehen in der Sprache der Oberfläche."""
+    return FIXED_PROMPT.replace("{sprache}", {"de": "Deutsch", "en": "Englisch"}[i18n.lang()])
+
+
 def prompt_parts():
     """Für den Editor: fester Teil (nur Anzeige) und Voreinstellung des änderbaren Teils."""
-    return {"fixed": FIXED_PROMPT, "style": DEFAULT_STYLE_PROMPT, "max_style": MAX_STYLE_PROMPT}
+    return {"fixed": fixed_prompt(), "style": DEFAULT_STYLE_PROMPT, "max_style": MAX_STYLE_PROMPT}
 
 
 def _user_text(game_name, actions, hint):
@@ -254,7 +261,7 @@ def generate_template(root, game_name, actions=None, hint="", client=None, style
     style = DEFAULT_STYLE_PROMPT if style_prompt is None else str(style_prompt)[:MAX_STYLE_PROMPT]
     from . import ai_providers
     if client is None and ai_providers.active(root) == "openai":
-        system = FIXED_PROMPT + ("\n\n" + style.strip() if style.strip() else "")
+        system = fixed_prompt() + ("\n\n" + style.strip() if style.strip() else "")
         return clean(ai_providers.openai_json(root, system, _user_text(game_name, actions, hint), SCHEMA, "panel"))
     if client is None:
         key = _read_key(root)
@@ -263,7 +270,7 @@ def generate_template(root, game_name, actions=None, hint="", client=None, style
     resp = client.beta.messages.create(
         model=MODEL, max_tokens=16000, betas=BETAS, fallbacks="default",
         output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
-        system=FIXED_PROMPT + ("\n\n" + style.strip() if style.strip() else ""),
+        system=fixed_prompt() + ("\n\n" + style.strip() if style.strip() else ""),
         messages=[{"role": "user", "content": _user_text(game_name, actions, hint)}])
     if resp.stop_reason == "refusal":
         raise ValueError("KI hat abgelehnt")

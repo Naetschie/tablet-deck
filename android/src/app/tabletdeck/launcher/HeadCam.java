@@ -121,17 +121,17 @@ class HeadCam {
 
                 @Override
                 public void onDisconnected(CameraDevice d) {
-                    lost(d, "Kamera von einer anderen App belegt");
+                    lost(d, Txt.t("Kamera von einer anderen App belegt"));
                 }
 
                 @Override
                 public void onError(CameraDevice d, int error) {
-                    lost(d, "Kamerafehler " + error);
+                    lost(d, Txt.t("Kamerafehler {0}", error));
                 }
             }, handler);
         } catch (Exception e) {
             opening = false;
-            end("Kamera nicht verfügbar (" + e.getClass().getSimpleName() + ")");
+            end(Txt.t("Kamera nicht verfügbar ({0})", e.getClass().getSimpleName()));
         }
     }
 
@@ -157,17 +157,17 @@ class HeadCam {
                         request = manual ? q : null;
                         s.setRepeatingRequest(q.build(), null, handler);
                     } catch (Exception e) {
-                        end("Kamera startet nicht (" + e.getClass().getSimpleName() + ")");
+                        end(Txt.t("Kamera startet nicht ({0})", e.getClass().getSimpleName()));
                     }
                 }
 
                 @Override
                 public void onConfigureFailed(CameraCaptureSession s) {
-                    end("Kamera lässt sich nicht einrichten");
+                    end(Txt.t("Kamera lässt sich nicht einrichten"));
                 }
             }, handler);
         } catch (Exception e) {
-            end("Kamera startet nicht (" + e.getClass().getSimpleName() + ")");
+            end(Txt.t("Kamera startet nicht ({0})", e.getClass().getSimpleName()));
         }
     }
 

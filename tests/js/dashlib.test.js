@@ -2,6 +2,7 @@
 // Tests für web/editor/dashlib.js (node --test tests/js/); das Schema kommt echt aus bridge/dashboard.py.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("../../web/lib/i18n.js");   // T(): ohne Wörterbuch bleiben die Texte deutsch
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");

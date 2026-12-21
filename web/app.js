@@ -289,14 +289,14 @@
       e.appendChild(row);
       showState(e, statePos(b.id, b.states.length));
     } else if (b.key) e.appendChild(h("span", "sub kc", keyText(b.key)));
-    else if (b.page) e.appendChild(h("span", "sub", "→ Seite"));
+    else if (b.page) e.appendChild(h("span", "sub", T("→ Seite")));
     if (b.mode === "hold-confirm") {
-      e.appendChild(h("span", "hint", "HALTEN"));
+      e.appendChild(h("span", "hint", T("HALTEN")));
       e.appendChild(h("span", "bar"));
     }
     if (b.mode === "double") {
-      e.appendChild(h("span", "hint", "2× TIPPEN"));
-      e.appendChild(h("span", "again", "Nochmal tippen"));
+      e.appendChild(h("span", "hint", T("2× TIPPEN")));
+      e.appendChild(h("span", "again", T("Nochmal tippen")));
     }
     if (guarded) e.appendChild(icon("lock", "lockic"));
     if (b.mode === "toggle") {
@@ -337,10 +337,10 @@
   }
 
   // Tastenkürzel lesbar: "LALT+NUMPAD8" -> "Alt+Num8"
-  var KEYNAMES = { LALT: "Alt", RALT: "AltGr", ALT: "Alt", LCTRL: "Strg", RCTRL: "Strg R", CTRL: "Strg",
-    LSHIFT: "Shift", RSHIFT: "Shift R", SHIFT: "Shift", ENTER: "Enter", ESCAPE: "Esc", SPACE: "Leer",
-    BACKSPACE: "Rück", TAB: "Tab", INSERT: "Einfg", DELETE: "Entf", HOME: "Pos1", END: "Ende",
-    ESC: "Esc", PGUP: "Bild↑", PGDN: "Bild↓", UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→",
+  var KEYNAMES = { LALT: "Alt", RALT: "AltGr", ALT: "Alt", LCTRL: T("Strg"), RCTRL: T("Strg R"), CTRL: T("Strg"),
+    LSHIFT: "Shift", RSHIFT: "Shift R", SHIFT: "Shift", ENTER: "Enter", ESCAPE: "Esc", SPACE: T("Leer"),
+    BACKSPACE: T("Rück"), TAB: "Tab", INSERT: T("Einfg"), DELETE: T("Entf"), HOME: T("Pos1"), END: T("Ende"),
+    ESC: "Esc", PGUP: T("Bild↑"), PGDN: T("Bild↓"), UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→",
     ADD: "Plus", SUBTRACT: "−", MULTIPLY: "×", DIVIDE: "÷", DECIMAL: "," };
   function keyText(k) {
     return String(k).toUpperCase().split("+").map(function (p) {
@@ -601,7 +601,7 @@
         var sec = p.section || "";
         if (seen[sec]) return;
         seen[sec] = true;
-        var t = h("button", null, sec || "Weitere");
+        var t = h("button", null, sec || T("Weitere"));
         t.setAttribute("data-sec", sec);
         t.addEventListener("click", function () {
           var target = pageById(lastInSection[sec]) ||

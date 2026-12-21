@@ -4,57 +4,57 @@
 (function () {
   var U = SCUI, F = U.fmt, el = U.el, svg = U.svg, txt = U.txt, lvl = U.lvl;
   var MODE = { navigation: "NAV", scm: "SCM", stealth: "Stealth" };
-  var GEAR = { retracted: "eingefahren", deployed: "ausgefahren", deploying: "fährt aus", retracting: "fährt ein" };
+  var GEAR = { retracted: T("eingefahren"), deployed: T("ausgefahren"), deploying: T("fährt aus"), retracting: T("fährt ein") };
   function moving(g) { return g === "deploying" || g === "retracting"; }
-  function dec(x) { return x.toFixed(1).replace(".", ","); }   // immer eine Stelle, sonst springt die Breite
+  function dec(x) { return T.dec(x.toFixed(1)); }   // immer eine Stelle, sonst springt die Breite
   function m(x) { return x == null ? ["–"] : [F.num(x), "m"]; }
   function pct(x, w, b) { return x == null ? ["–"] : [String(Math.round(x * 100)), "%", lvl(x, w, b)]; }
 
   // Anzeige: l = Name (Text oder Funktion), val(v) -> [Wert, Einheit, Klasse], sub(v) = Zeile darunter,
   // w = Spalten, t = Text statt Zahl (kleiner), bar = Füllstand (Schlüssel), kind = eigene Bauform
-  var SPEED = { l: "Tempo", kind: "speed", w: 2 };
-  var ALT = { l: "Höhe", val: function (v) { return m(v["flight.alt"]); }, sub: function (v) {
-    return v["flight.ralt"] != null ? "Grund " + F.num(v["flight.ralt"]) + " m" : ""; } };
-  var VS = { l: "Steigrate", val: function (v) {
+  var SPEED = { l: T("Tempo"), kind: "speed", w: 2 };
+  var ALT = { l: T("Höhe"), val: function (v) { return m(v["flight.alt"]); }, sub: function (v) {
+    return v["flight.ralt"] != null ? T("Grund {0} m", F.num(v["flight.ralt"])) : ""; } };
+  var VS = { l: T("Steigrate"), val: function (v) {
     var x = v["flight.vs"];
     return x == null ? ["–"] : [(x > 0 ? "+" : "") + dec(x), "m/s", x != null && x < -10 ? "warn" : ""];
-  }, sub: function (v) { var x = v["flight.vs"]; return x == null ? "" : Math.abs(x) < .5 ? "hält Höhe" : x > 0 ? "steigt" : "sinkt"; } };
-  var G = { l: "G-Last", val: function (v) {
+  }, sub: function (v) { var x = v["flight.vs"]; return x == null ? "" : Math.abs(x) < .5 ? T("hält Höhe") : x > 0 ? T("steigt") : T("sinkt"); } };
+  var G = { l: T("G-Last"), val: function (v) {
     var x = v["flight.g"]; return x == null ? ["–"] : [dec(x), "G", Math.abs(x) >= 6 ? "warn" : ""];
-  }, sub: function (v) { return v["ifcs.gsafe"] == null ? "" : v["ifcs.gsafe"] ? "G-Schutz an" : "G-Schutz aus"; } };
-  var HDG = { l: "Kurs", kind: "tape", val: function (v) {
+  }, sub: function (v) { return v["ifcs.gsafe"] == null ? "" : v["ifcs.gsafe"] ? T("G-Schutz an") : T("G-Schutz aus"); } };
+  var HDG = { l: T("Kurs"), kind: "tape", val: function (v) {
     var h = v["flight.heading"]; return h == null ? ["–"] : [("00" + Math.round(h) % 360).slice(-3), "°"]; } };
   function fuel(l, k) { return { l: l, bar: k, val: function (v) { return pct(v[k], .3, .15); } }; }
-  function MODUS(name, note) { return { l: "Modus", t: true, w: 2, val: function () { return [name]; }, sub: function () { return note; } }; }
+  function MODUS(name, note) { return { l: T("Modus"), t: true, w: 2, val: function () { return [name]; }, sub: function () { return note; } }; }
   function flying(v) { return v["qt.state"] === "traveling"; }
 
   var PAGES = {
     kampf: [SPEED, G,
-      { l: "Waffen bereit", val: function (v) {
+      { l: T("Waffen bereit"), val: function (v) {
         var r = v["wpn.ready"], n = v["wpn.count"];
         return [(r == null ? "–" : r) + " / " + (n || "–"), "", r != null && r < n ? "warn" : ""];
-      }, sub: function (v) { return v["wpn.gimbals_locked"] == null ? "" : v["wpn.gimbals_locked"] ? "Gimbal fest" : "Gimbal frei"; } },
-      fuel("Wasserstoff", "flight.h2")],
+      }, sub: function (v) { return v["wpn.gimbals_locked"] == null ? "" : v["wpn.gimbals_locked"] ? T("Gimbal fest") : T("Gimbal frei"); } },
+      fuel(T("Wasserstoff"), "flight.h2")],
     flug: [SPEED, ALT, HDG, VS, G],
-    industrie: [SPEED, ALT, fuel("Wasserstoff", "flight.h2"), MODUS("keiner", "Mining oder Salvage wählen")],
-    mining: [SPEED, ALT, fuel("Wasserstoff", "flight.h2"), MODUS("Mining", "Gestein zeigt nur das Spiel")],
-    salvage: [SPEED, ALT, fuel("Wasserstoff", "flight.h2"), MODUS("Salvage", "Wrack zeigt nur das Spiel")],
+    industrie: [SPEED, ALT, fuel(T("Wasserstoff"), "flight.h2"), MODUS(T("keiner"), T("Mining oder Salvage wählen"))],
+    mining: [SPEED, ALT, fuel(T("Wasserstoff"), "flight.h2"), MODUS("Mining", T("Gestein zeigt nur das Spiel"))],
+    salvage: [SPEED, ALT, fuel(T("Wasserstoff"), "flight.h2"), MODUS("Salvage", T("Wrack zeigt nur das Spiel"))],
     landung: [
-      { l: "Fahrwerk", t: true, val: function (v) { var g = v["flight.gear"]; return [GEAR[g] || "–", "", moving(g) ? "warn" : ""]; },
-        sub: function (v) { return v["flight.landed"] ? "gelandet" : ""; } },
-      { l: "Über Grund", val: function (v) {
+      { l: T("Fahrwerk"), t: true, val: function (v) { var g = v["flight.gear"]; return [GEAR[g] || "–", "", moving(g) ? "warn" : ""]; },
+        sub: function (v) { return v["flight.landed"] ? T("gelandet") : ""; } },
+      { l: T("Über Grund"), val: function (v) {
         var r = v["flight.ralt"], x = m(r); x[2] = r != null && r < 50 && v["flight.gear"] !== "deployed" ? "warn" : ""; return x; },
-        sub: function (v) { return v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? "Fahrwerk ist oben" : ""; } },
-      VS, { l: "Tempo", val: function (v) { return v["flight.speed"] == null ? ["–"] : [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
+        sub: function (v) { return v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? T("Fahrwerk ist oben") : ""; } },
+      VS, { l: T("Tempo"), val: function (v) { return v["flight.speed"] == null ? ["–"] : [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
     quantum: [
-      { l: "Ziel", t: true, w: 2, val: function (v) { return [v["qt.dest"] || "kein Ziel"]; } },
-      { l: function (v) { return flying(v) ? "Ankunft in" : "Status"; }, val: function (v) {
-        return [flying(v) ? F.eta(v["qt.eta"]) : v["qt.state"] === "aligning" ? "richtet aus" : v["qt.state"] === "cooldown" ? "kühlt ab" : "bereit"]; } },
-      { l: "Entfernung", val: function (v) { return [flying(v) ? F.dist(v["qt.dist"]) : "–"]; } }],
+      { l: T("Ziel##dest"), t: true, w: 2, val: function (v) { return [v["qt.dest"] || T("kein Ziel")]; } },
+      { l: function (v) { return flying(v) ? T("Ankunft in") : "Status"; }, val: function (v) {
+        return [flying(v) ? F.eta(v["qt.eta"]) : v["qt.state"] === "aligning" ? T("richtet aus") : v["qt.state"] === "cooldown" ? T("kühlt ab") : T("bereit")]; } },
+      { l: T("Entfernung"), val: function (v) { return [flying(v) ? F.dist(v["qt.dist"]) : "–"]; } }],
     fuss: [
-      { l: function (v) { return (v["me.where"] || []).slice(0, -1).join(" › ") || "Ort"; }, t: true, w: 2,
+      { l: function (v) { return (v["me.where"] || []).slice(0, -1).join(" › ") || T("Ort"); }, t: true, w: 2,
         val: function (v) { return [(v["me.where"] || []).slice(-1)[0] || "–"]; } },
-      { l: "Zone", t: true, val: function (v) { return [v["me.armistice"] ? "Waffenruhe" : "frei"]; } },
+      { l: "Zone", t: true, val: function (v) { return [v["me.armistice"] ? T("Waffenruhe") : T("frei")]; } },
       { l: "CrimeStat", val: function (v) { return [String(v["me.crime"] || 0), "", v["me.crime"] ? "warn" : ""]; } }]
   };
 
@@ -100,7 +100,7 @@
       if (arc.getAttribute("stroke-dasharray") !== dash) arc.setAttribute("stroke-dasharray", dash);
       var gc = "gauge" + (v["flight.boosting"] ? " burn" : ""); if (g.getAttribute("class") !== gc) g.setAttribute("class", gc);
       txt(n, F.pct(b));
-      txt(sub, [MODE[v["ship.mode"]], v["ifcs.coupled"] === false ? "entkoppelt" : "", v["flight.boosting"] ? "Boost zündet" : ""]
+      txt(sub, [MODE[v["ship.mode"]], v["ifcs.coupled"] === false ? T("entkoppelt") : "", v["flight.boosting"] ? T("Boost zündet") : ""]
         .filter(Boolean).join(" · "));
     };
   }

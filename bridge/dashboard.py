@@ -13,6 +13,8 @@ import shutil
 import time
 from pathlib import Path
 
+from . import i18n
+
 log = logging.getLogger("dashboard")
 
 NAME = re.compile(r"[a-z0-9_-]{1,40}")
@@ -216,6 +218,7 @@ def list_dashboards(folder):
 # Verwaltung: mitgelieferte Dashboards (dashboards/, Git) und eigene (dashboards/eigene/, nicht im Git/Paket)
 # ---------------------------------------------------------------------------------------------------------
 BUNDLED, OWN = "mitgeliefert", "eigen"
+DASH_LABELS = ("title", "label", "text", "unit")
 OWN_DIR = "eigene"
 
 
@@ -269,7 +272,7 @@ class Dashboards:
                     log.warning("Eigenes Dashboard %r wird von einem mitgelieferten gleichen Namens verdeckt - "
                                 "in dashboards/eigene/ umbenennen", d["name"])
                 if valid_name(d["name"]) and not hidden:
-                    out.append(dict(d, origin=origin))
+                    out.append(dict(i18n.labels(d) if origin == BUNDLED else d, origin=origin))
         return out
 
     RAW_TTL = 10.0
@@ -305,7 +308,8 @@ class Dashboards:
         origin = self.origin(name)
         if origin is None:
             raise FileNotFoundError(name)
-        return load(self._folder(origin), name), origin
+        d = load(self._folder(origin), name)
+        return (i18n.labels(d, DASH_LABELS) if origin == BUNDLED else d), origin
 
     # ---- Schreiben (nur eigene) ----
     def _own_path(self, name):
@@ -404,18 +408,22 @@ class Dashboards:
             name = None
         elif not self.origin(name):
             raise ValueError("Dashboard nicht gefunden")
+        self.save_setting("stats_dashboard", name)
+
+    def save_setting(self, key, value):
+        """Eine Einstellung in config.json schreiben (atomar, None = entfernen) und im Hub übernehmen."""
         if self.cfg_path:
             with open(self.cfg_path, encoding="utf-8") as f:
                 cfg = json.load(f)
-            if name is None:
-                cfg.pop("stats_dashboard", None)
+            if value is None:
+                cfg.pop(key, None)
             else:
-                cfg["stats_dashboard"] = name
+                cfg[key] = value
             _atomic_write(self.cfg_path, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
-        if name is None:
-            self.cfg.pop("stats_dashboard", None)
+        if value is None:
+            self.cfg.pop(key, None)
         else:
-            self.cfg["stats_dashboard"] = name
+            self.cfg[key] = value
 
     # ---- Editor-Kanal ----
     def overview(self):

@@ -11,7 +11,9 @@ function load() {   // live.js im Demo-Modus, ohne Browser und ohne Verbindung
     document: { documentElement: { getAttribute: () => "off" } },
     setInterval() {}, setTimeout() {}, WebSocket: function () {} };
   w.window = w;
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../web/sc/live.js"), "utf8"), w);
+  vm.createContext(w);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web/lib/i18n.js"), "utf8"), w);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web/sc/live.js"), "utf8"), w);
   return w.SCLive;
 }
 const S = load();

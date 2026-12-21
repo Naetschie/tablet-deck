@@ -21,6 +21,7 @@ import re
 import shutil
 from pathlib import Path
 
+from . import i18n
 from .layout import save_layout, validate_layout
 
 log = logging.getLogger("profiles")
@@ -246,12 +247,14 @@ class Profiles:
                 bsig = bres = None
                 if origin == "bundled":
                     bsig, bres = self._binding(game)
-                    mtime = (mtime, bsig)   # auch die Belegung des Spiels gehört zum Stand
+                    mtime = (mtime, bsig, i18n.lang())   # auch Belegung und Sprache gehören zum Stand
                 old = self.panels.get(key)
                 if old and old["mtime"] == mtime or self.failed.get(key) == mtime:
                     continue
                 try:
                     layout = json.loads(f.read_text(encoding="utf-8"))
+                    if origin == "bundled":
+                        layout = i18n.labels(layout)
                     buttons = validate_layout(layout)
                     if "title" in layout and not (isinstance(layout["title"], str) and 0 < len(layout["title"]) <= 40):
                         raise ValueError("title 1-40 Zeichen")
@@ -482,7 +485,7 @@ class Profiles:
             if n > 99:
                 _err("Keine freie Panel-id für die Kopie")
         old_title = lay.get("title") if isinstance(lay.get("title"), str) else base
-        lay["title"] = (title if isinstance(title, str) and title.strip() else old_title + " (eigen)")[:40]
+        lay["title"] = (title if isinstance(title, str) and title.strip() else old_title + (" (eigen)" if i18n.lang() == "de" else " (custom)"))[:40]
         return self.save(game, new, lay, new=True)
 
     def delete(self, game, panel):
