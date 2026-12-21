@@ -5,6 +5,7 @@ Aufruf: python -m unittest tests.test_fire
 import asyncio
 import unittest
 
+from bridge.outputs import KeyboardOutput
 from bridge.__main__ import Bridge
 
 
@@ -33,6 +34,15 @@ def make_bridge():
 
 
 class FireTest(unittest.TestCase):
+    def test_start_laesst_eingerastetes_los(self):   # voriger Hub hart beendet: VoIP darf nicht gedrückt bleiben
+        from types import SimpleNamespace
+        out, sent = KeyboardOutput({}), []
+        out.keys = SimpleNamespace(parse_combo=out.keys.parse_combo, send_scan=lambda s, e, up: sent.append(up))
+        btns = [{"id": "a", "sc": "foip_pushtotalk_proximity", "key": "K"}, {"id": "b", "sc": "x", "key": "L"}]
+        br = SimpleNamespace(out=out, profiles={"star-citizen/std--live": {"pages": [{"buttons": btns}]}})
+        Bridge.unstick_latched(br)
+        self.assertEqual(sent, [True])
+
     def test_spielwechsel_laesst_gehaltenes_los(self):   # eingerastetes VoIP: nie über das Spielende hinaus gedrückt
         async def run():
             br, sent = make_bridge(), []

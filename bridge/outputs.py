@@ -41,6 +41,12 @@ class KeyboardOutput:
             if self.held[sc] == 0:
                 self.keys.send_scan(*sc, up=True)
 
+    def unstick(self, key):
+        """Taste loslassen, die ein hart beendeter Hub gedrückt hinterlassen haben kann."""
+        for sc in reversed(self.keys.parse_combo(key)):
+            if self.held[sc] <= 0:
+                self.keys.send_scan(*sc, up=True)
+
     def release_all(self):
         for sc, n in list(self.held.items()):
             if n > 0:

@@ -217,6 +217,7 @@
     ws.onmessage = function (ev) {
       var m = JSON.parse(ev.data);
       if (m.t === "released") { dropSubs.forEach(function (fn) { fn(); }); return; }
+      if (m.t === "profiles") { openSubs.forEach(function (fn) { fn(); }); return; }   // Belegung im Spiel geändert
       if (m.t === "sc_act") { actSubs.forEach(function (fn) { fn(m.id, m.status); }); return; }
       if (m.t === "hello") {   // Web-Dateien geändert (Update, Hub neu gestartet): neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }

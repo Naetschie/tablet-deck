@@ -259,7 +259,11 @@
   // Ansicht am Tablet wechselt, das Spiel endet oder der Hub stoppt; dann kommt onDrop. Den Zustand kennt nur die
   // Seite, das Spiel meldet ihn nicht.
   var latched = null;   // {label, id}
-  function setLatch(x) { latched = x; if (lastState) { pending = lastState; schedule(); } }
+  function setLatch(x) {
+    latched = x;
+    if (B) B.voip.hidden = !x;   // sofort: das übrige Bild wartet, solange ein Finger liegt
+    if (lastState) { pending = lastState; schedule(); }
+  }
   function unlatch() {
     if (!latched) return;
     if (!SCLive.isDemo) SCLive.send({ t: "up", id: latched.id, panel: PKEY });
@@ -272,6 +276,8 @@
     if (!SCLive.isDemo) {
       if (!layoutOk) { U.sent(label, "Panel lädt noch"); return; }
       if (!id || UNMAPPED[id]) { U.sent(label, "keine Taste belegt"); return; }
+      // Reagiert das Spiel auf den Tastendruck statt aufs Halten, stimmt die Anzeige nicht mit dem Mikrofon überein
+      if (!HELD[id]) { U.sent(label, "im Spiel auf „Halten“ stellen"); return; }
       // Dauerhaft gedrücktes Alt/Strg/Shift würde alle anderen Tasten verändern (N -> ALT+N)
       if (/(ALT|CTRL|SHIFT|WIN)/.test(KEY[id])) { U.sent(label, "im Spiel auf eine einzelne Taste legen (jetzt " + KEY[id] + ")"); return; }
       if (!SCLive.send({ t: "down", id: id, panel: PKEY })) { U.sent(label, "keine Verbindung zum PC"); return; }
@@ -928,6 +934,7 @@
     document.body.classList.toggle("handy", handy);
     var W = handy ? 360 : 1152, H = handy ? 640 : 800;
     var z = Math.min(1, innerWidth / W, innerHeight / H), r = document.documentElement;
+    if (was !== handy) unlatch();   // die Handy-Seite zeigt weder „VoIP offen“ noch die Taste
     if (handy) logOpen = false;   // das Fenster gibt es nur am Tablet
     if (was !== handy && lastState) { keysSig = ""; pending = lastState; schedule(); }   // gedreht: neu aufbauen
     r.style.zoom = z < 1 ? z : "";

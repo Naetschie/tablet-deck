@@ -116,6 +116,7 @@ def load_json(path):
 
 
 # Panels, deren Tasten Spielaktionen über die Schnittstelle des Spiels auslösen dürfen (Bridge.api_action)
+LATCHED = {"foip_pushtotalk_proximity"}   # rasten auf der Seite ein (web/sc/sc.js latch)
 API_PANELS = frozenset({"star-citizen/std--live"})
 
 
@@ -183,6 +184,7 @@ class Bridge:
         self.profiles.migrate()
         self.profiles.load_games()
         self.profiles.scan()
+        self.unstick_latched()
         if not self.profiles.panels:
             # Touchpad, Medien, Web usw. laufen trotzdem; ein repariertes Profil lädt der Watcher nach
             log.error("Keine gültigen Panels in profiles/ - Panel-Seite bleibt leer, bis ein Profil passt")
@@ -1247,6 +1249,14 @@ class Bridge:
         n = self.pc.release_all() + self.release_panel_keys() + self.drop_pulses() + self.flush_late_releases()
         if n:
             await self.broadcast({"t": "released"})   # Seiten setzen ihren Tastenzustand zurück
+
+    def unstick_latched(self):
+        """Hub-Start: eingerastete Tasten (VoIP = offenes Mikrofon) loslassen, falls der vorige Hub hart beendet wurde."""
+        profile = self.profiles.get("star-citizen/std--live") or {}
+        for p in profile.get("pages", []):
+            for b in p["buttons"]:
+                if b.get("sc") in LATCHED and self.out.can(b) and hasattr(self.out, "unstick"):
+                    self.out.unstick(b["key"])
 
     async def game_changed(self):
         """Spiel gestartet, gewechselt oder beendet: gehaltene Panel-Tasten (z. B. eingerastetes VoIP) loslassen."""

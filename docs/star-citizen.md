@@ -9,7 +9,8 @@ Vorhalt, Quantum-Modus, Landeerlaubnis, Flight Ready, Autolandung, Andocken, Lic
 Verriegelung. Fahrwerk, VTOL, Ping und Master-Mode bleiben am HOTAS. Ausgewählt nach der eigenen `actionmaps.xml`
 (Joystick-Belegungen `js1_`/`js2_`); wer ein anderes HOTAS hat, ändert `PAGES.handy` in `web/sc/sc.js`.
 Einrichten: `devices.json` → `"panel": "star-citizen/std--live"` für das Handy (siehe docs/install.md); die Ansicht
-wählt die Handy-Seite selbst, sobald sie höher als breit ist.
+wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt sie auf eine zweite feste Seite
+(`PAGES.handyfuss`): Gesten, Helm & Visier, Wege, Notfall, oben Gesundheit, Sauerstoff und Durst.
 
 Das ältere Panel **Handy (hochkant)** (`panels/star-citizen/handy.json`, ohne Telemetrie) bleibt wählbar: Seite
 „Schilde“ mit großem Schildfeld, Energieverteilung und Abwehr, Seite „Komfort“ mit Systemen, Schiff und Pilot.
