@@ -57,6 +57,13 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(self.fly(self.holo())[1], {"ship.holo": "5.0.1"})   # neuer Hub: aus dem Zwischenspeicher
         self.assertEqual(len(self.calls), 2)
 
+    def test_reste_werden_entfernt(self):
+        rest = self.dir / "holo_cache" / "LIVE" / "RSI_Aurora.tmp.glb"
+        rest.parent.mkdir(parents=True)
+        rest.write_bytes(b"x")
+        self.fly(self.holo())
+        self.assertFalse(rest.exists())
+
     def test_neue_spielversion(self):
         self.fly(self.holo())
         make_game(self.dir, "5.0.2")

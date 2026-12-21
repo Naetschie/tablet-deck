@@ -66,13 +66,16 @@
       [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(function (x) {
         var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); gl.attachShader(pg, s);
       });
-      gl.linkProgram(pg); gl.useProgram(pg);
+      gl.linkProgram(pg);
+      if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) return false;   // schlägt auch bei Shader-Fehlern fehl
+      gl.useProgram(pg);
       L = { p: gl.getAttribLocation(pg, "p"), n: gl.getAttribLocation(pg, "n"), m: gl.getUniformLocation(pg, "m"),
         pr: gl.getUniformLocation(pg, "pr"), c: gl.getUniformLocation(pg, "c"), vb: gl.createBuffer(), ib: gl.createBuffer() };
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindBuffer(gl.ARRAY_BUFFER, L.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, L.ib);
       gl.enableVertexAttribArray(L.p); gl.vertexAttribPointer(L.p, 3, gl.FLOAT, false, 24, 0);
       gl.enableVertexAttribArray(L.n); gl.vertexAttribPointer(L.n, 3, gl.FLOAT, false, 24, 12);
+      return true;
     }
     function upload() {
       gl.bufferData(gl.ARRAY_BUFFER, mesh.v, gl.STATIC_DRAW);
@@ -97,10 +100,10 @@
     }
     function redraw() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
+    if (!setup()) return null;
     canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
-    canvas.addEventListener("webglcontextrestored", function () { setup(); if (mesh) { upload(); redraw(); } });
+    canvas.addEventListener("webglcontextrestored", function () { if (setup() && mesh) { upload(); redraw(); } });
     window.addEventListener("resize", redraw);
-    setup();
     return {
       load: function (url) {
         var me = ++seq;

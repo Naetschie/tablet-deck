@@ -1272,7 +1272,7 @@ class Bridge:
     def unstick_latched(self):
         """Hub-Start: eingerastete Tasten (VoIP = offenes Mikrofon) loslassen, falls der vorige Hub hart beendet wurde."""
         profile = self.profiles.get("star-citizen/std--live") or {}
-        for p in profile.get("pages", []):
+        for p in profile.get("layout", {}).get("pages", []):
             for b in p["buttons"]:
                 if b.get("sc") in LATCHED and self.out.can(b) and hasattr(self.out, "unstick"):
                     self.out.unstick(b["key"])

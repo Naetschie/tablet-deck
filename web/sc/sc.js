@@ -225,11 +225,11 @@
   }
   // Tasten: Aktion -> Tasten-id im Panel live.json; unbelegte meldet der Hub in "unmapped"
   var GAME = "star-citizen", PANEL = "std--live", PKEY = GAME + "/" + PANEL;
-  var ACT = {}, LABEL = {}, KEY = {}, HELD = {}, UNMAPPED = {}, layoutOk = false, loading = false, again = 0;
+  var ACT = {}, LABEL = {}, KEY = {}, HELD = {}, UNMAPPED = {}, layoutOk = false, loading = false, stale = false, again = 0;
   function loadLayout() {   // eine einzige Abruf-Kette, auch bei mehreren Neuverbindungen
     clearTimeout(again);
-    if (loading) return;
-    loading = true;
+    if (loading) { stale = true; return; }   // Belegung hat sich während des Abrufs geändert: danach noch einmal
+    loading = true; stale = false;
     fetch("/profiles/" + PKEY + ".json", { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
@@ -245,6 +245,7 @@
       (l.unmapped || []).forEach(function (id) { UNMAPPED[id] = 1; });
       layoutOk = true;
       loading = false;
+      if (stale) loadLayout();
     }).catch(function () { loading = false; again = setTimeout(loadLayout, 3000); });
   }
   // Antwort des Spiels auf Aktionen ohne Taste: nur Ablehnungen zeigen

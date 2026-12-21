@@ -119,6 +119,14 @@ class Holo:
                 out[f.stem] = v
         return out
 
+    def _clean(self):
+        """Reste eines hart beendeten Hubs (bis 100 MB). Läuft dessen StarBreaker noch, ist die Datei gesperrt."""
+        for f in self.dir().glob("*.tmp.*"):
+            try:
+                f.unlink()
+            except OSError:
+                pass
+
     async def _work(self, cls):
         try:
             if self.channel is None:
@@ -127,6 +135,7 @@ class Holo:
                     log.warning("Hologramm: Spielordner oder Version nicht gefunden")
                     return
                 self.channel, self.version = channel, version
+                self._clean()
                 self.models = self._scan()
             if self.models.get(cls) == self.version or (cls, self.version) in self.failed:
                 return
@@ -150,6 +159,7 @@ class Holo:
             m = re.search(r"shortest match: \w+\.(\w+)", out)
             if m and m.group(1).lower() != cls.lower():
                 raise RuntimeError(f"nicht im Spiel gefunden (nur {m.group(1)})")
+            t2 = time.monotonic()
             out = await self.run([sys.executable, "-m", "bridge.holo.convert", str(glb), str(tmp)], CONVERT_S,
                                  cwd=str(self.root))
             os.replace(tmp, d / (cls + ".bin"))
@@ -163,4 +173,4 @@ class Holo:
                     pass
         if self.channel == channel:
             self.models[cls] = version
-        log.info("Hologramm %s erstellt in %.0f s (%s)", cls, time.monotonic() - t, out.strip()[:80])
+        log.info("Hologramm %s erstellt: Export %.0f s, Umwandlung %.0f s (%s)", cls, t2 - t, time.monotonic() - t2, out.strip()[:80])

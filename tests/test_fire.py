@@ -3,10 +3,13 @@
 Aufruf: python -m unittest tests.test_fire
 """
 import asyncio
+import tempfile
 import unittest
+from pathlib import Path
 
 from bridge.outputs import KeyboardOutput
-from bridge.__main__ import Bridge
+from bridge.profiles import Profiles
+from bridge.__main__ import ROOT, Bridge
 
 
 class FakeOut:
@@ -38,8 +41,14 @@ class FireTest(unittest.TestCase):
         from types import SimpleNamespace
         out, sent = KeyboardOutput({}), []
         out.keys = SimpleNamespace(parse_combo=out.keys.parse_combo, send_scan=lambda s, e, up: sent.append(up))
-        btns = [{"id": "a", "sc": "foip_pushtotalk_proximity", "key": "K"}, {"id": "b", "sc": "x", "key": "L"}]
-        br = SimpleNamespace(out=out, profiles={"star-citizen/std--live": {"pages": [{"buttons": btns}]}})
+        with tempfile.TemporaryDirectory() as d:      # echtes Panel, damit die Struktur stimmt
+            profiles = Profiles(Path(d) / "profiles", ROOT / "games.json", bundled=ROOT / "panels")
+            profiles.load_games()
+            profiles.scan()
+        for p in profiles.get("star-citizen/std--live")["layout"]["pages"]:
+            for b in p["buttons"]:
+                b["key"] = "K" if b.get("sc") == "foip_pushtotalk_proximity" else "L"
+        br = SimpleNamespace(out=out, profiles=profiles)
         Bridge.unstick_latched(br)
         self.assertEqual(sent, [True])
 

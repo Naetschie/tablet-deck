@@ -36,9 +36,10 @@ Schild, Köder, Störsender und die eigenen Werte, zu Fuß die eigene Figur, das
 Steigwinkel der Flugbahn (die Lage im Raum meldet das Spiel nicht). Unter 50 % Rumpf wird es orange, unter 25 % rot.
 Das Modell erzeugt der Hub selbst: Sitzt man in einem neuen Schiff, liest [StarBreaker](https://github.com/diogotr7/StarBreaker)
 (MIT) es aus der eigenen Spielinstallation, `bridge/holo/convert.py` verkleinert es auf rund 700 KB. Das läuft einmal je
-Schiff im Hintergrund mit niedriger Priorität, bei laufendem Spiel etwa anderthalb Minuten, und braucht kurzzeitig gut
+Schiff im Hintergrund mit niedriger Priorität, bei laufendem Spiel gemessen 40 bis 90 Sekunden, und braucht kurzzeitig gut
 1 GB Arbeitsspeicher und 100 MB Platte. Nach einem Spiel-Update wird ein Modell neu erzeugt, sobald man wieder in dem
-Schiff sitzt; klappt das nicht, bleibt das alte.
+Schiff sitzt; klappt das nicht, bleibt das alte (Grund im
+`bridge.log`, neuer Versuch erst nach einem Hub-Neustart).
 Einrichten: `pip install -r requirements-holo.txt`, dazu die CLI von StarBreaker (Release „windows-x86_64“) nach
 `tools/starbreaker/starbreaker.exe` entpacken oder ihren Pfad in `config.json` eintragen:
 `"holo": {"starbreaker": "D:\\Tools\\starbreaker.exe", "cache": "D:\\holo", "enabled": true}` (alles optional), dann den
