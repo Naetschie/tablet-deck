@@ -49,7 +49,8 @@ the [settings](#settings-configjson).
 
 ## Language
 The interface is in English by default. Switch to German: Editor → **⚙ Settings** → Language, or
-`install.ps1 -Language de`. The setting (`language` in `config.json`) applies to setup, editor, tablet and tray menu;
+`install.ps1 -Language de`. The editor applies it immediately; after `-Language`, restart the bridge if it was already
+running. The setting (`language` in `config.json`) applies to setup, editor, tablet and tray menu;
 the browser extension follows the language of the browser. Bundled panels and dashboards are translated, your own keep
 the labels you gave them. The launcher app takes the language from the hub (English until the first connection). Log
 files are in German.
@@ -313,7 +314,7 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 
 | Field | Default | Meaning |
 |---|---|---|
-| `language` | `"en"` | language of editor, tablet and tray menu, `en` or `de`; see [Language](#language) |
+| `language` | `"en"` | language of editor, tablet and tray menu, `en` or `de`. Set it with Editor → ⚙ Settings → Language or `install.ps1 -Language de`, see [Language](#language) |
 | `tablet_modes` | – | operating mode per serial number, e.g. `{"ABC123": "companion"}`; overrides `tablet_mode` for this device |
 | `tablet_mode` | `"home"` | `"home"` = home screen mode (rooted tablet, the launcher replaces the Android home screen), `"companion"` = companion mode without root. Invalid values count as `home` (with a log entry). Set it with `install.ps1 -Companion` or manually |
 | `tablet_rotation` | `1` | fixed orientation (0–3 like Android's `user_rotation`). spacedesk turns on auto-rotation with portrait when it starts: the launcher restores the orientation as soon as it is in front (needs `appops … WRITE_SETTINGS allow`, set by `setup-launcher.ps1`), the bridge also checks every 30 s. `null` = leave alone |
