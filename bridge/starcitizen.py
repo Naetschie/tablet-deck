@@ -313,6 +313,8 @@ class Keeper:
         self.channel, self.is_running, self.settle = channel, is_running, settle
         self.auto = (cfg.get("star_citizen") or {}).get("auto_bind") is True
         self.task = None
+        self.no_makers = None               # Spielversion, deren Farben nicht lesbar waren: erst nach Hub-Neustart wieder
+        self.on_makers = None               # async () -> offene Seiten über neue Farben informieren
         load_makers(self.root)
 
     def info(self):
@@ -352,11 +354,14 @@ class Keeper:
                 log.info("Standardbelegung aus Star Citizen %s übernommen (%d Aktionen)", version, n)
             except Exception as e:  # noqa: BLE001 - alte Kopie weiter benutzen
                 log.warning("Standardbelegung nicht aktualisiert: %s", e or e.__class__.__name__)
-        if exe and version and not makers_current(self.root, version):
+        if exe and version and version != self.no_makers and not makers_current(self.root, version):
             try:
                 n = await refresh_makers(self.root, exe, channel, version, self.runner)
                 log.info("Farben von %d Schiffsherstellern aus Star Citizen %s übernommen", n, version)
+                if self.on_makers:
+                    await self.on_makers()
             except Exception as e:  # noqa: BLE001 - nur Farben: bisherige bleiben
+                self.no_makers = version
                 log.warning("Herstellerfarben nicht aktualisiert: %s", e or e.__class__.__name__)
         if not self.auto or not (self.root / PROFILE).is_file() or await loop.run_in_executor(None, self.is_running):
             return

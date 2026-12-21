@@ -348,9 +348,9 @@
     });
     row.appendChild(dots);
     var mk = document.createElement("input"), ml = document.createElement("label");
-    mk.type = "checkbox"; mk.checked = d.maker !== false; ml.className = "inline";
+    mk.type = "checkbox"; mk.checked = d.maker !== false; ml.className = "inline maker";
     ml.title = "Cockpit Live färbt Rahmen, Überschriften und Hologramm wie der Hersteller des Schiffs";
-    mk.onchange = function () { mk.disabled = true; send({ t: "device_maker", id: d.id, on: mk.checked }); };
+    mk.onchange = function () { themeFocus = { id: d.id, sel: ".maker input" }; mk.disabled = true; send({ t: "device_maker", id: d.id, on: mk.checked }); };
     ml.appendChild(mk); ml.appendChild(document.createTextNode(" Star Citizen: Herstellerfarben"));
     row.appendChild(ml);
     return row;

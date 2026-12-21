@@ -170,6 +170,7 @@ class Bridge:
         self.stats.raw_filter = self.dashboards.raw_ids   # Rohwerte ans Tablet nur, wenn ein Dashboard sie nutzt
         self.api_running, self.api_tasks = set(), set()   # laufende Spielaktionen (_trigger)
         self.sc_keys = Keeper(ROOT, cfg)       # Belegung: Standard aktuell halten, fehlende Tasten eintragen
+        self.sc_keys.on_makers = self.sc_look
         self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
@@ -548,7 +549,7 @@ class Bridge:
                         dev = msg.get("id")
                         if not (valid_id(dev) and self.devices.set_maker(dev, msg.get("on"))):
                             raise ValueError("Gerät unbekannt oder Datei devices.json fehlerhaft")
-                        await self.broadcast({"t": "sc_look"})   # offene Cockpit-Live-Seiten laden theme.css neu
+                        await self.sc_look()
                         await ws.send(json.dumps(self.devices_info(), ensure_ascii=False))
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
@@ -715,6 +716,10 @@ class Bridge:
         """Hersteller-Look für diese Anfrage? Ohne Kennung (Browser am PC) an."""
         dev = cookie_value(request.headers.get("Cookie", ""), "deckdev")
         return self.devices.maker(dev) if valid_id(dev) else True
+
+    async def sc_look(self):
+        """Offene Cockpit-Live-Seiten laden theme.css neu (Hersteller-Look umgeschaltet oder neu ausgelesen)."""
+        await self.broadcast({"t": "sc_look"})
 
     def devices_info(self):
         """Editor, Einstellungen → Geräte: gekoppelte Geräte mit Light-Modus, Farbschema und Verbindung."""

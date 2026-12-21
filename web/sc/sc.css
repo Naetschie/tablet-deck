@@ -127,7 +127,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .stale .wls, .stale .col, .stale .inst { opacity: .45; }
 
 /* Feste Spalte links (column.js) */
-.col { padding: 14px 16px; background: var(--s1); border-top: 2px solid var(--mk, transparent); min-height: 0; overflow: hidden; }
+.col { padding: 14px 16px; background: var(--s1); box-shadow: inset 0 2px 0 var(--mk, transparent); min-height: 0; overflow: hidden; }
 .cship, .cme { display: flex; flex-direction: column; height: 100%; }
 .col.me .cship, .col:not(.me) .cme { display: none; }
 .cname { margin-top: 8px; font: 600 21px/1.1 var(--fh); overflow-wrap: anywhere; }

@@ -132,6 +132,11 @@ class KeeperTest(Base):
 
     def test_herstellerfarben(self):
         k = self.keeper(profile(), is_running=True)
+        told = []
+
+        async def tell():
+            told.append(1)
+        k.on_makers = tell
         sc.write_atomic(self.root / "tools/sc/version.json", b'{"version": "5.0.1"}')
         asyncio.run(k.check())
         asyncio.run(k.check())
@@ -142,6 +147,8 @@ class KeeperTest(Base):
         self.dump = ""
         with self.assertLogs("starcitizen", "WARNING"):
             asyncio.run(k.check())
+        asyncio.run(k.check())
+        self.assertEqual((self.styles, told), (2, [1]))                  # Fehlschlag: nicht bei jedem Spielstart erneut
         self.assertEqual(sc.themes.maker_colors("DRAK")["mk"], "#FFA040")   # alte Farben bleiben
         sc.themes.set_game_makers({})
         self.keeper(profile())                                           # Hub-Neustart: aus der Datei

@@ -235,11 +235,12 @@ gilt das Farbschema des Geräts. Aktive Tasten behalten den Akzent des Geräts, 
 Rahmen und Überschriften zeigen nie einen Zustand (Drakes Orange liegt nah an der Warnfarbe). Das Hologramm wird bei
 beschädigtem Rumpf weiter orange bzw. rot; bei Drake sieht man das eher am Flackern und am Balken „Rumpf“.
 Abschalten je Gerät: Editor → **⚙ Einstellungen → Geräte → „Star Citizen: Herstellerfarben“** (`"maker": false` in
-`devices.json`).
+`devices.json`). Ein Browser ohne Kopplung (z. B. am PC) zeigt die Herstellerfarben immer.
 
 - **Quelle:** die HUD-Stile im Spiel (DataCore, `BuildingBlocks_Style.S_<Kürzel>_HUD`, bei mehreren Fassungen die neueste):
   Grundfarbe (`Base`) und Hintergrund (`Background`). Der Hub liest sie mit StarBreaker bei der Einrichtung und nach jedem
-  Spiel-Patch neu und legt sie in `tools/sc/makers.json` ab. Sie stammen aus den Spieldateien und liegen nicht im Repo.
+  Spiel-Patch neu und legt sie in `tools/sc/makers.json` ab; klappt das nicht, bleiben die bisherigen und der nächste Versuch kommt mit dem
+  nächsten Hub-Start. Sie stammen aus den Spieldateien und liegen nicht im Repo.
 - **Ohne StarBreaker** gelten nachempfundene Ersatzfarben (`bridge/themes.py`, `MAKERS`: RSI, DRAK, AEGS, ANVL, ORIG, CRUS,
   MISC); unbekannte Kürzel bekommen das normale Farbschema.
 - **Technik:** `/lib/theme.css?maker=<Kürzel>` tönt die Flächen des Geräteschemas bei gleicher Helligkeit (alle Kontraste
