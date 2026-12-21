@@ -643,9 +643,15 @@
     B.log.type = "button";
     B.log.addEventListener("click", function () { logOpen = !logOpen; renderLog(); });
     [B.nom, B.lamps, B.chips, B.log].forEach(function (x) { w.appendChild(x); });
-    document.addEventListener("click", function (e) {   // Tipp daneben schließt das Fenster
-      if (logOpen && !$("log").contains(e.target) && e.target !== B.log) { logOpen = false; renderLog(); }
-    });
+    // Tipp daneben schließt nur das Fenster: Drücken und Klick kommen bei keiner Taste an
+    var eat = false;
+    document.addEventListener("pointerdown", function (e) {
+      eat = logOpen && !$("log").contains(e.target) && e.target !== B.log;
+      if (eat) { e.stopPropagation(); logOpen = false; renderLog(); }
+    }, true);
+    document.addEventListener("click", function (e) {
+      if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); }
+    }, true);
   }
   function setBand(cls, text) {
     if (B.nom.className !== cls) B.nom.className = cls;
@@ -654,7 +660,7 @@
   // Zu Fuß: Körper und Umgebung statt Schiffslampen, das Wichtigste zuerst
   function footWarn(v) {
     var w = [], air = v["env.air"] === false, eva = v["me.move"] === "eva";
-    if (v["me.oxygen"] < .3) w.push(["major", "Sauerstoff " + F.pct(v["me.oxygen"]) + (eva ? " – zurück ins Schiff" : "")]);
+    if (v["me.oxygen"] != null && v["me.oxygen"] < .3) w.push(["major", "Sauerstoff " + F.pct(v["me.oxygen"]) + (eva ? " – zurück ins Schiff" : "")]);
     if (v["env.rad"] > 1) w.push(["major", "Strahlung – Bereich verlassen"]);
     if (air && !eva) w.push(["minor", "Keine Atemluft – Helm auf"]);
     if (v["env.rad"] > .2 && !(v["env.rad"] > 1)) w.push(["minor", "Strahlung erhöht"]);
@@ -676,15 +682,20 @@
       B.chips.innerHTML = "";
       fw.slice(1).forEach(function (x) { B.chips.appendChild(el("span", "wl " + x[0], x[1])); });
     }
-    // Reihenfolge: kritische Warnung, kurze Meldung (z. B. „Quantum bereit“), Warnung, normal
-    if (!foot && major.length) setBand("nom major", major.join(" · ") + " kritisch");
+    // Ohne frische Daten nichts behaupten: die letzten Werte stehen noch da, gelten aber nicht mehr
+    var fresh = info.demo || info.connected && info.status === "live";
+    document.body.classList.toggle("stale", !fresh);
+    // Reihenfolge: keine Daten, kritische Warnung, kurze Meldung (z. B. „Quantum bereit“), Warnung, normal
+    if (!fresh) setBand("nom", !info.connected ? "Keine Verbindung zum PC" : "Keine Daten aus dem Spiel");
+    else if (!foot && major.length) setBand("nom major", major.join(" · ") + " kritisch");
     else if (foot && fw[0] && fw[0][0] === "major") setBand("nom major", fw[0][1]);
     else if (msg) setBand("nom " + (msg.cls === "bad" ? "major" : "info"), msg.text);
     else if (foot && fw[0]) setBand("nom minor", fw[0][1]);
-    else if (foot) setBand("nom ok", (v["me.armistice"] ? "Waffenruhe · " : "") + (v["env.air"] === false ? "keine Atemluft" : "Luft atembar"));
+    else if (foot) setBand("nom ok", [v["me.armistice"] ? "Waffenruhe" : "", v["env.air"] == null ? "" :
+      v["env.air"] ? "Luft atembar" : "keine Atemluft"].filter(Boolean).join(" · ") || "Zu Fuß");
     else if (minor.length) setBand("nom minor", "Warnung: " + minor.join(" · "));
     else if (known) setBand("nom ok", "Alle Systeme normal");
-    else setBand("nom", info.status === "live" ? "Im Menü" : "Keine Schiffsdaten");
+    else setBand("nom", "Im Menü");
     var n = faults.filter(function (f) { return f.active; }).length;
     B.log.textContent = "Fehler " + faults.length;
     B.log.className = "logbtn" + (n ? " has" : "");
@@ -696,13 +707,13 @@
     var sig = JSON.stringify(faults);
     if (sig === logSig) return;   // offen und unverändert: Liste bleibt gescrollt
     logSig = sig;
+    var top = b.scrollTop;
     b.innerHTML = "";
     var h = el("div", "lh");
     h.appendChild(el("span", "lbl", "Fehlerspeicher"));
     if (faults.length) {
       var c = el("button", "mini", "Leeren"); c.type = "button";
-      c.addEventListener("click", function (e) {
-        e.stopPropagation();   // der Knopf wird gleich neu gebaut und läge sonst "außerhalb" des Fensters
+      c.addEventListener("click", function () {
         faults = faults.filter(function (f) { return f.active; }); renderLog(); redraw();
       });
       h.appendChild(c);
@@ -718,6 +729,7 @@
       ol.appendChild(li);
     });
     b.appendChild(ol);
+    b.scrollTop = top;
   }
 
   // ---------- Kurze Meldungen: am Tablet in der Warnleiste, am Handy als Einblendung ----------

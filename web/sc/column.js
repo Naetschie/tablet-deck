@@ -71,8 +71,8 @@
       txt(x.t, t);
     });
     S.hull(v["ship.health"]); S.shield(v["shield.level"], off);
-    txt(S.decoy, F.num(v["cm.decoy"])); cls(S.decoy, v["cm.decoy"] < 10 ? "warn" : "");
-    txt(S.noise, F.num(v["cm.noise"])); cls(S.noise, v["cm.noise"] < 2 ? "warn" : "");
+    txt(S.decoy, F.num(v["cm.decoy"])); cls(S.decoy, v["cm.decoy"] != null && v["cm.decoy"] < 10 ? "warn" : "");
+    txt(S.noise, F.num(v["cm.noise"])); cls(S.noise, v["cm.noise"] != null && v["cm.noise"] < 2 ? "warn" : "");
     S.me(v["me.health"]); S.hunger(v["me.hunger"]); S.thirst(v["me.thirst"]);
   }
 

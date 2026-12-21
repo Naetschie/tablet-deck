@@ -114,6 +114,9 @@ body { display: grid; grid-template-columns: 1fr; grid-template-rows: 52px 40px 
 .log li.gone { color: var(--dim); }
 .log li.gone code { background: transparent; color: var(--dim); border-color: var(--line); }
 
+/* Veraltete Werte (Verbindung weg, Spiel schickt nichts): Anzeigen gedämpft, Tasten bleiben normal */
+.stale .wls, .stale .col, .stale .inst { opacity: .45; }
+
 /* Feste Spalte links (column.js) */
 .col { padding: 14px 16px; background: var(--s1); min-height: 0; overflow: hidden; }
 .cship, .cme { display: flex; flex-direction: column; height: 100%; }

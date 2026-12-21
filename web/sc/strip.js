@@ -17,7 +17,7 @@
     return v["flight.ralt"] != null ? "Grund " + F.num(v["flight.ralt"]) + " m" : ""; } };
   var VS = { l: "Steigrate", val: function (v) {
     var x = v["flight.vs"];
-    return x == null ? ["–"] : [(x > 0 ? "+" : "") + dec(x), "m/s", x < -10 ? "warn" : ""];
+    return x == null ? ["–"] : [(x > 0 ? "+" : "") + dec(x), "m/s", x != null && x < -10 ? "warn" : ""];
   }, sub: function (v) { var x = v["flight.vs"]; return x == null ? "" : Math.abs(x) < .5 ? "hält Höhe" : x > 0 ? "steigt" : "sinkt"; } };
   var G = { l: "G-Last", val: function (v) {
     var x = v["flight.g"]; return x == null ? ["–"] : [dec(x), "G", Math.abs(x) >= 6 ? "warn" : ""];
@@ -31,7 +31,7 @@
     kampf: [SPEED, G,
       { l: "Waffen bereit", val: function (v) {
         var r = v["wpn.ready"], n = v["wpn.count"];
-        return [(r == null ? "–" : r) + " / " + (n || "–"), "", r < n ? "warn" : ""];
+        return [(r == null ? "–" : r) + " / " + (n || "–"), "", r != null && r < n ? "warn" : ""];
       }, sub: function (v) { return v["wpn.gimbals_locked"] == null ? "" : v["wpn.gimbals_locked"] ? "Gimbal fest" : "Gimbal frei"; } },
       fuel("Wasserstoff", "flight.h2")],
     flug: [SPEED, ALT, HDG, VS, G],
@@ -40,7 +40,7 @@
         sub: function (v) { return v["flight.landed"] ? "gelandet" : ""; } },
       { l: "Über Grund", val: function (v) {
         var r = v["flight.ralt"], x = m(r); x[2] = r != null && r < 50 && v["flight.gear"] !== "deployed" ? "warn" : ""; return x; },
-        sub: function (v) { return v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? "Fahrwerk ist oben" : ""; } },
+        sub: function (v) { return v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? "Fahrwerk ist oben" : ""; } },
       VS, { l: "Tempo", val: function (v) { return [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
     quantum: [
       { l: "Ziel", t: true, w: 2, val: function (v) { return [v["qt.dest"] || "kein Ziel"]; } },
