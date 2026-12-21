@@ -1,0 +1,39 @@
+{
+  "title": "Gears of War: E-Day (Netz)",
+  "pages": [
+    {"id": "steuerung", "title": "Steuerung", "section": "Steuerung", "type": "free", "cols": 24, "rows": 16, "buttons": [
+      {"kind": "frame", "id": "f-steuerung-movement", "label": "Movement", "x": 0, "y": 0, "w": 8, "h": 16},
+      {"label": "Forward", "action": "Forward", "key": "W", "id": "steuerung-forward", "x": 1, "y": 1, "w": 2, "h": 4},
+      {"label": "Backward", "action": "Backward", "key": "S", "id": "steuerung-backward", "x": 3, "y": 1, "w": 2, "h": 4},
+      {"label": "Move Left", "action": "Move Left", "key": "A", "id": "steuerung-move-left", "x": 5, "y": 1, "w": 2, "h": 4},
+      {"label": "Move Right", "action": "Move Right", "key": "D", "id": "steuerung-move-right", "x": 1, "y": 5, "w": 2, "h": 3},
+      {"label": "Sprint", "action": "Sprint", "key": "LSHIFT", "id": "steuerung-sprint", "x": 3, "y": 5, "w": 2, "h": 3},
+      {"label": "Slide (while sprinting)", "action": "Slide (while sprinting)", "key": "SPACE", "id": "steuerung-slide-while-sprintin", "x": 5, "y": 5, "w": 2, "h": 3},
+      {"label": "Evade", "action": "Evade", "key": "SPACE", "id": "steuerung-evade", "x": 1, "y": 8, "w": 2, "h": 3},
+      {"label": "Take Cover", "action": "Take Cover", "key": "SPACE", "id": "steuerung-take-cover", "x": 3, "y": 8, "w": 2, "h": 3},
+      {"label": "Jump", "action": "Jump", "key": "LCTRL", "id": "steuerung-jump", "x": 5, "y": 8, "w": 2, "h": 3},
+      {"label": "Mantle / Climb", "action": "Mantle / Climb", "key": "LCTRL", "id": "steuerung-mantle-climb", "x": 1, "y": 11, "w": 3, "h": 4},
+      {"label": "Cover Crouch", "action": "Cover Crouch", "key": "LSHIFT", "id": "steuerung-cover-crouch", "x": 4, "y": 11, "w": 3, "h": 4},
+      {"kind": "frame", "id": "f-steuerung-action", "label": "Action", "x": 8, "y": 0, "w": 10, "h": 4},
+      {"label": "Reload", "action": "Reload", "key": "R", "id": "steuerung-reload", "x": 9, "y": 1, "w": 2, "h": 2},
+      {"label": "Melee", "action": "Melee", "key": "F", "id": "steuerung-melee", "x": 11, "y": 1, "w": 2, "h": 2},
+      {"label": "Pause", "action": "Pause", "key": "ESC", "id": "steuerung-pause", "x": 13, "y": 1, "w": 2, "h": 2},
+      {"label": "Heat Vent", "action": "Heat Vent", "key": "R", "id": "steuerung-heat-vent", "x": 15, "y": 1, "w": 2, "h": 2},
+      {"kind": "frame", "id": "f-steuerung-combat", "label": "Combat", "x": 8, "y": 4, "w": 8, "h": 12},
+      {"label": "Struggle", "action": "Struggle", "key": "F", "id": "steuerung-struggle", "x": 9, "y": 5, "w": 2, "h": 4},
+      {"label": "Mark Target (while aiming)", "action": "Mark Target (while aiming)", "key": "Q", "id": "steuerung-mark-target-while-ai", "x": 11, "y": 5, "w": 2, "h": 4},
+      {"label": "Inventory 1", "action": "Inventory 1", "key": "1", "id": "steuerung-inventory-1", "x": 13, "y": 5, "w": 2, "h": 4},
+      {"label": "Inventory 2", "action": "Inventory 2", "key": "2", "id": "steuerung-inventory-2", "x": 9, "y": 9, "w": 2, "h": 3},
+      {"label": "Inventory 3", "action": "Inventory 3", "key": "3", "id": "steuerung-inventory-3", "x": 11, "y": 9, "w": 2, "h": 3},
+      {"label": "Tactical Gear", "action": "Tactical Gear", "key": "C", "id": "steuerung-tactical-gear", "x": 13, "y": 9, "w": 2, "h": 3},
+      {"label": "Tac-Com / Objectives", "action": "Tac-Com / Objectives", "key": "LALT", "id": "steuerung-tac-com-objectives", "x": 10, "y": 12, "w": 4, "h": 3},
+      {"kind": "frame", "id": "f-steuerung-camera", "label": "Camera", "x": 18, "y": 0, "w": 6, "h": 4},
+      {"label": "Swap Shoulder Camera", "action": "Swap Shoulder Camera", "key": "LSHIFT", "id": "steuerung-swap-shoulder-camera", "x": 19, "y": 1, "w": 4, "h": 2},
+      {"kind": "frame", "id": "f-steuerung-interact", "label": "Interact", "x": 16, "y": 4, "w": 8, "h": 4},
+      {"label": "Interaction Requested", "action": "Interaction Requested", "key": "E", "id": "steuerung-interaction-requeste", "x": 18, "y": 5, "w": 4, "h": 2},
+      {"kind": "frame", "id": "f-steuerung-turret", "label": "Turret", "x": 16, "y": 8, "w": 8, "h": 8},
+      {"label": "Exit", "action": "Exit", "key": "E", "id": "steuerung-exit", "x": 17, "y": 10, "w": 3, "h": 4},
+      {"label": "Detach", "action": "Detach", "key": "F", "id": "steuerung-detach", "x": 20, "y": 10, "w": 3, "h": 4}
+    ]}
+  ]
+}
