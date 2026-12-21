@@ -344,9 +344,17 @@
     b.addEventListener("pointerleave", stop);
   }
   // Stromschalter: Einschalten per Tipp, Ausschalten nur durch Halten (sonst sind im Kampf die Schilde weg)
+  // Ohne Meldung vom Spiel (null) ebenfalls halten. Nach dem Einschalten kurz gesperrt: Bis das Spiel den neuen Stand
+  // meldet, würde ein zweiter Tipp sonst wieder ausschalten.
+  var poweredAt = {};
   function power(b, label, action, on) {
-    if (on) holdable(b, label, action, "zum Ausschalten halten");
-    else b.addEventListener("click", function () { fire(label, action); });
+    if (on !== false && !keyless(action)) { holdable(b, label, action, on ? "zum Ausschalten halten" : "eine Sekunde halten"); return; }
+    b.addEventListener("click", function () {
+      var now = performance.now();
+      if (now - (poweredAt[action] || -1e9) < 2000) return;
+      poweredAt[action] = now;
+      fire(label, action);
+    });
   }
   function key(k, v) {
     if (k.mode) {
@@ -436,11 +444,12 @@
     ["left", "Links", "0,200 0,0 100,100", 32, 99], ["right", "Rechts", "200,0 200,200 100,100", 168, 99]];
   function square(box, v, head) {
     var f = v["shield.faces"] || [], n = f.length, off = v["pwr.shields"] === false, svg = U.svg;
+    if (n === 1) { bubble(box, v, head, f[0], off); return; }
     head.appendChild(el("span", "tot " + (off ? "" : U.lvl(v["shield.level"], .5, .25)),
-      (n === 1 ? "Rundumschild · " : "Gesamt ") + (off ? "aus" : F.pct(v["shield.level"]))));
+      "Gesamt " + (off ? "aus" : F.pct(v["shield.level"]))));
     var s = svg("svg", { "class": "sq", viewBox: "-1 -1 202 202" });
     FACES.forEach(function (d, i) {
-      var x = n === 1 ? f[0] : f[i], dis = x == null || off || n === 1;   // Rundumschild: nichts zu verteilen
+      var x = f[i], dis = x == null || off;
       var g = svg("g", { "class": "fz " + (off ? "" : U.lvl(x, .5, .25)) + (dis ? " dis" : ""), "aria-label": "Schild " + d[1] + " stärken" });
       g.appendChild(svg("polygon", { points: d[2] }));
       var a = svg("text", { x: d[3], y: d[4] - 6, "class": "fn" }), b = svg("text", { x: d[3], y: d[4] + 16, "class": "fv" });
@@ -459,6 +468,22 @@
     side.appendChild(key({ n: "Gleich verteilen", a: "v_shield_reset_level" }, v));
     side.appendChild(key({ n: "Schilde", a: "v_power_toggle_shields", pw: "pwr.shields", st: onOff("pwr.shields") }, v));
     box.appendChild(side);
+  }
+
+  // Rundumschild (z. B. Cutlass Black, Skylark): eine Blase ohne Seiten, also auch keine Tasten zum Verteilen
+  function bubble(box, v, head, x, off) {
+    var svg = U.svg, lv = off ? "" : U.lvl(x, .5, .25), s = svg("svg", { "class": "sq bub " + lv, viewBox: "0 0 200 200" });
+    head.firstChild.textContent = "Rundumschild";
+    box.classList.add("single");
+    s.appendChild(svg("circle", { cx: 100, cy: 100, r: 90, "class": "trk" }));
+    if (!off && x > 0) s.appendChild(svg("circle", { cx: 100, cy: 100, r: 90, pathLength: 100, "class": "val",
+      "stroke-dasharray": Math.min(100, x * 100) + " 100", transform: "rotate(-90 100 100)" }));
+    s.appendChild(svg("path", { d: U.SHIP, transform: "translate(100 76) scale(.24) translate(-300 -193)", "class": "shp" }));
+    var t = svg("text", { x: 100, y: 156 });
+    t.textContent = x == null ? "–" : off ? "aus" : Math.round(x * 100) + " %";
+    s.appendChild(t); box.appendChild(s);
+    box.appendChild(el("p", "onenote", "Keine Schildseiten, nichts zu verteilen"));
+    box.appendChild(key({ n: "Schilde", a: "v_power_toggle_shields", pw: "pwr.shields", st: onOff("pwr.shields") }, v));
   }
 
   // Schildverteilung am Handy: Seiten mit echtem Füllstand aus der Telemetrie, Mitte = Diagramm + Zurücksetzen.

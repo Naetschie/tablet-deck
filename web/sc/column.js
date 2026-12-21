@@ -57,7 +57,7 @@
     S.me = bar(c, "Ich", .6, .3, true); S.hunger = bar(c, "Hunger", .3, .15); S.thirst = bar(c, "Durst", .3, .15);
   }
   // Hologramm: der Hub meldet mit ship.holo die Spielversion des Modells, sobald es eines gibt. Bis dahin Silhouette.
-  var model = "", retry = 0, fails = 0, ship3 = "";   // nach drei Ladefehlern bis zum nächsten Schiff nicht mehr versuchen
+  var model = "", retry = 0, fails = 0, ship3 = "", hull = null, hullOf = "";   // nach drei Ladefehlern bis zum nächsten Schiff nicht mehr versuchen
   SCLive.onOpen(function () { retry = fails = 0; });   // neu verbunden: wieder versuchen
   function hologram(v) {
     var c = v["ship.class"], id = c + v["ship.holo"];
@@ -74,7 +74,9 @@
     var sp = v["flight.speed"], vs = v["flight.vs"], a = 0;
     if (!v["flight.landed"] && sp > 3 && sp < 1e5 && vs != null) a = Math.asin(Math.max(-1, Math.min(1, vs / sp)));
     var h = v["ship.health"];
-    S.holo.set(Math.max(-.6, Math.min(.6, a)), h != null && h < .25 ? "--bad" : h != null && h < .5 ? "--warn" : "--ac");
+    if (h != null && hullOf === c && hull != null && h < hull - .002) S.holo.hit();   // Treffer am Rumpf
+    if (h != null) { hull = h; hullOf = c; }
+    S.holo.set(Math.max(-.6, Math.min(.6, a)), h != null && h < .25 ? "--bad" : h != null && h < .5 ? "--warn" : "--ac", h != null && h < .25 ? 2 : h != null && h < .5 ? 1 : 0);
   }
   function renderShip(v) {
     hologram(v);

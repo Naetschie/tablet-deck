@@ -83,6 +83,7 @@
       "ship.health": 0.74, "warn.shld": "major_flashing", "warn.hit": "major_on", "warn.misl": "minor_flashing",
       "warn.wpn": "minor_on", "cm.decoy": 31, "cm.noise": 3, "flight.boost": 0.38, "flight.boosting": true,
       "wpn.ready": 3, "flight.speed": 241.7 }) },
+    rundum: { label: "Rundumschild", v: mix({ "me.op": "combat", "shield.level": 0.38, "shield.faces": [0.38], "flight.speed": 120 }) },
     quantum: { label: "Quantumsprung", v: mix({ "ship.mode": "navigation", "me.op": "quantum_navigation",
       "qt.state": "traveling", "qt.spool": 1, "qt.cal": 1, "qt.dest": "Seraphim Station", "qt.eta": 94,
       "qt.dist": 31400000000, "flight.speed": 0.2 * 299792458 }) }

@@ -33,7 +33,8 @@ kritische Warnung geht vor. Ohne Verbindung oder frische Daten steht das dort, u
 Die Spalte links bleibt auf allen Seiten gleich (`web/sc/column.js`): im Schiff Name, Schildring je Seite, Rumpf,
 Schild, Köder, Störsender und die eigenen Werte, zu Fuß die eigene Figur, das letzte Schiff und „Schiff rufen“.
 **Hologramm (optional):** In der Schiffsspalte steht statt der Silhouette das eigene Schiff und neigt sich mit dem
-Steigwinkel der Flugbahn (die Lage im Raum meldet das Spiel nicht). Unter 50 % Rumpf wird es orange, unter 25 % rot.
+Steigwinkel der Flugbahn (die Lage im Raum meldet das Spiel nicht). Ein Treffer am Rumpf blitzt rot auf. Unter 50 % Rumpf wird es orange und
+flackert ab und zu, unter 25 % rot und häufiger. Wo der Schaden sitzt, meldet das Spiel nicht.
 Das Modell erzeugt der Hub selbst: Sitzt man in einem neuen Schiff, liest [StarBreaker](https://github.com/diogotr7/StarBreaker)
 (MIT) es aus der eigenen Spielinstallation, `bridge/holo/convert.py` verkleinert es auf rund 700 KB. Das läuft einmal je
 Schiff im Hintergrund mit niedriger Priorität, bei laufendem Spiel gemessen 40 bis 90 Sekunden, und braucht kurzzeitig gut
@@ -84,7 +85,7 @@ python scripts/sc_bindings.py --layout profiles/star-citizen/x.json --write   # 
 ```
 
 Aktionen, die das Spiel erst nach einer Haltezeit auslöst (`delayed_press`, z. B. Autolandung,
-Selbstzerstörung), hält der Hub so lange wie im Standardprofil angegeben (`pressTriggerThreshold` + 100 ms) -
+Selbstzerstörung), hält der Hub so lange wie im Standardprofil angegeben (`pressTriggerThreshold` + 100 ms, ab 0,5 s + 300 ms) -
 ein Tipp am Tablet genügt.
 
 **Mitgelieferte Panels** (`panels/star-citizen/*.json`) werden vom Skript nicht beschrieben: Der Hub setzt

@@ -1,15 +1,18 @@
 "use strict";
-/* Schiffs-Hologramm ohne Bibliothek (WebGL 1). SCHolo.create(canvas) -> { load(url), set(steigwinkel, farbvariable) }
-   oder null ohne WebGL. Modell: siehe bridge/holo/convert.py. Gezeichnet wird nur bei Änderung, nie dauerhaft. */
+/* Schiffs-Hologramm ohne Bibliothek (WebGL 1). SCHolo.create(canvas) -> { load(url), set(steigwinkel, farbvariable, schaden 0-2), hit() }
+   oder null ohne WebGL. Modell: siehe bridge/holo/convert.py. Gezeichnet wird nur bei Änderung, nie dauerhaft;
+   Treffer (rotes Aufblitzen) und Schaden (kurze Störungen in Abständen) laufen mit höchstens 20 Bildern je Sekunde. */
 (function () {
-  var VS = "attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat4 pr; varying vec3 vn; varying vec3 vp;" +
-    "void main(){ vec4 w = m * vec4(p,1.0); vn = mat3(m) * n; vp = w.xyz; gl_Position = pr * w; }";
+  var VS = "attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat4 pr; uniform highp vec2 g; varying vec3 vn; varying vec3 vp;" +
+    "void main(){ vec4 w = m * vec4(p,1.0);" +
+    " w.x += g.x * (fract(sin(floor(w.y * 14.0) * 12.99 + g.y) * 437.5) - 0.5);" +   // Störung: Zeilen versetzt
+    " vn = mat3(m) * n; vp = w.xyz; gl_Position = pr * w; }";
   // Fläche dunkel mit Streiflicht, Rand und Knicke hell, feine Zeilen: wirkt wie ein Hologramm
-  var FS = "precision highp float; varying vec3 vn; varying vec3 vp; uniform vec3 c;" +
+  var FS = "precision highp float; varying vec3 vn; varying vec3 vp; uniform vec3 c; uniform highp vec2 g;" +
     "void main(){ vec3 N = normalize(vn); float rim = pow(1.0 - abs(N.z), 2.0);" +
     " float lit = 0.2 + 0.62 * pow(max(dot(N, normalize(vec3(-0.75,0.55,0.35))), 0.0), 1.5);" +
     " float edge = EDGE; float scan = 0.9 + 0.1 * sin(vp.y * 70.0);" +
-    " gl_FragColor = vec4(min(c * (lit + rim * 0.8 + edge * 0.7) * scan, vec3(1.0)), 0.95); }";
+    " gl_FragColor = vec4(min(c * (lit + rim * 0.8 + edge * 0.7) * scan, vec3(1.0)), 0.95 - 3.5 * g.x * step(0.55, fract(vp.y * 5.0 + g.y))); }";
   function shader(gl) {   // ohne die Erweiterung fehlen nur die Kantenlinien
     return gl.getExtension("OES_standard_derivatives") ? "#extension GL_OES_standard_derivatives : enable\n" +
       FS.replace("EDGE", "smoothstep(0.25, 0.9, length(fwidth(N)))") : FS.replace("EDGE", "0.0");
@@ -63,6 +66,7 @@
     var gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
     if (!gl || !gl.getExtension("OES_element_index_uint")) return null;
     var L = null, mesh = null, pitch = 0, color = [1, 1, 1], queued = false, seq = 0;
+    var hitAt = -1e9, glitchEnd = 0, damage = 0, fxT = 0, HIT_MS = 700;
 
     function setup() {
       gl.getExtension("OES_element_index_uint");   // nach einem Kontextverlust erneut nötig
@@ -74,7 +78,7 @@
       if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) return false;   // schlägt auch bei Shader-Fehlern fehl
       gl.useProgram(pg);
       L = { p: gl.getAttribLocation(pg, "p"), n: gl.getAttribLocation(pg, "n"), m: gl.getUniformLocation(pg, "m"),
-        pr: gl.getUniformLocation(pg, "pr"), c: gl.getUniformLocation(pg, "c"), vb: gl.createBuffer(), ib: gl.createBuffer() };
+        pr: gl.getUniformLocation(pg, "pr"), c: gl.getUniformLocation(pg, "c"), g: gl.getUniformLocation(pg, "g"), vb: gl.createBuffer(), ib: gl.createBuffer() };
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.bindBuffer(gl.ARRAY_BUFFER, L.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, L.ib);
       gl.enableVertexAttribArray(L.p); gl.vertexAttribPointer(L.p, 3, gl.FLOAT, false, 24, 0);
@@ -99,10 +103,22 @@
       var far = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -mesh.cx, -mesh.cy, -d, 1];
       gl.uniformMatrix4fv(L.m, false, mul(far, mul(rotX(TILT), mul(rotY(TURN), rotX(pitch)))));
       gl.uniformMatrix4fv(L.pr, false, persp(FOV, w / h, .1, 20));
-      gl.uniform3fv(L.c, color);
+      var now = performance.now(), f = Math.max(0, 1 - (now - hitAt) / HIT_MS), bad = f ? rgb("--bad") : color;
+      gl.uniform3fv(L.c, color.map(function (x, i) { return (x + (bad[i] - x) * Math.min(1, f * 1.6)) * (1 + f); }));
+      gl.uniform2f(L.g, now < glitchEnd ? .16 : 0, now % 97);
       gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_INT, 0);
     }
     function redraw() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+
+    // Effekte: solange etwas läuft alle 50 ms ein Bild, sonst schläft alles bis zur nächsten Störung
+    function fx() {
+      clearTimeout(fxT);
+      var now = performance.now(), on = now - hitAt < HIT_MS || now < glitchEnd;
+      redraw();
+      if (on) fxT = setTimeout(fx, 50);
+      else if (damage) fxT = setTimeout(function () { glitch(120 + Math.random() * 200); }, (damage > 1 ? 700 : 2500) * (1 + Math.random()));
+    }
+    function glitch(ms) { glitchEnd = Math.max(glitchEnd, performance.now() + ms); fx(); }
 
     if (!setup()) return null;
     canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
@@ -117,7 +133,9 @@
           if (!gl.isContextLost()) { upload(); redraw(); }
         });
       },
-      set: function (p, name) {
+      hit: function () { hitAt = performance.now(); glitch(250); },
+      set: function (p, name, dmg) {
+        if ((dmg || 0) !== damage) { damage = dmg || 0; fx(); }
         var c = rgb(name), shown = canvas.offsetWidth > 0;
         if (Math.abs(p - pitch) < .01 && c.join() === color.join() && shown === this.shown) return;
         pitch = p; color = c; this.shown = shown;
