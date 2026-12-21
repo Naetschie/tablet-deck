@@ -1,5 +1,5 @@
 "use strict";
-/* Schiffs-Hologramm ohne Bibliothek (WebGL 1). SCHolo.create(canvas) -> { load(url), set(steigwinkel, farbvariable, schaden 0-2), hit() }
+/* Schiffs-Hologramm ohne Bibliothek (WebGL 1). SCHolo.create(canvas) -> { load(url), set(farbvariable, schaden 0-2), hit() }
    oder null ohne WebGL. Modell: siehe bridge/holo/convert.py. Gezeichnet wird nur bei Änderung, nie dauerhaft;
    Treffer (rotes Aufblitzen) und Schaden (kurze Störungen in Abständen) laufen mit höchstens 20 Bildern je Sekunde. */
 (function () {
@@ -53,7 +53,7 @@
       var o = i * 6, l = Math.sqrt(out[o + 3] * out[o + 3] + out[o + 4] * out[o + 4] + out[o + 5] * out[o + 5]) || 1;
       for (k = 0; k < 3; k++) { out[o + k] = pos[i * 3 + k]; out[o + 3 + k] /= l; }
     }
-    // Ausdehnung und Mitte im Bild (waagerechte Lage), damit kleine wie lange Schiffe den Platz füllen
+    // Ausdehnung und Mitte im Bild, damit kleine wie lange Schiffe den Platz füllen
     var view = mul(rotX(TILT), rotY(TURN)), lo = [1e9, 1e9], hi = [-1e9, -1e9];
     for (i = 0; i < nv * 3; i += 3) for (k = 0; k < 2; k++) {
       var w = view[k] * pos[i] + view[4 + k] * pos[i + 1] + view[8 + k] * pos[i + 2];
@@ -65,7 +65,7 @@
   function create(canvas) {
     var gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
     if (!gl || !gl.getExtension("OES_element_index_uint")) return null;
-    var L = null, mesh = null, pitch = 0, color = [1, 1, 1], queued = false, seq = 0;
+    var L = null, mesh = null, color = [1, 1, 1], queued = false, seq = 0;
     var hitAt = -1e9, glitchEnd = 0, damage = 0, fxT = 0, HIT_MS = 700;
 
     function setup() {
@@ -98,10 +98,10 @@
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      // Abstand passend zur Größe, etwas Luft fürs Kippen; der Steigwinkel dreht um die Querachse
+      // Abstand passend zur Größe; das Schiff steht fest (Neigen mit dem Flug war im Kampf zu unruhig)
       var d = .3 + 1.02 * Math.max(mesh.ex / (w / h), mesh.ey * 1.12) / Math.tan(FOV / 2);
       var far = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -mesh.cx, -mesh.cy, -d, 1];
-      gl.uniformMatrix4fv(L.m, false, mul(far, mul(rotX(TILT), mul(rotY(TURN), rotX(pitch)))));
+      gl.uniformMatrix4fv(L.m, false, mul(far, mul(rotX(TILT), rotY(TURN))));
       gl.uniformMatrix4fv(L.pr, false, persp(FOV, w / h, .1, 20));
       var now = performance.now(), f = Math.max(0, 1 - (now - hitAt) / HIT_MS), bad = f ? rgb("--bad") : color;
       gl.uniform3fv(L.c, color.map(function (x, i) { return (x + (bad[i] - x) * Math.min(1, f * 1.6)) * (1 + f); }));
@@ -137,11 +137,11 @@
         });
       },
       hit: function () { hitAt = performance.now(); glitch(250); },
-      set: function (p, name, dmg) {
+      set: function (name, dmg) {
         if ((dmg || 0) !== damage) { damage = dmg || 0; fx(); }
         var c = rgb(name), shown = canvas.offsetWidth > 0;
-        if (Math.abs(p - pitch) < .01 && c.join() === color.join() && shown === this.shown) return;
-        pitch = p; color = c; this.shown = shown;
+        if (c.join() === color.join() && shown === this.shown) return;
+        color = c; this.shown = shown;
         redraw();
       }
     };

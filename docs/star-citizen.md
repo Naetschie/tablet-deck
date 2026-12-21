@@ -32,8 +32,8 @@ Fehlerspeicher (Warnungen mit Uhrzeit). Kurze Meldungen wie „Quantum bereit“
 kritische Warnung geht vor. Ohne Verbindung oder frische Daten steht das dort, und die alten Werte sind gedämpft. Zu Fuß stehen dort Sauerstoff, Strahlung, Atemluft und CrimeStat statt der Schiffslampen.
 Die Spalte links bleibt auf allen Seiten gleich (`web/sc/column.js`): im Schiff Name, Schildring je Seite, Rumpf,
 Schild, Köder, Störsender und die eigenen Werte, zu Fuß die eigene Figur, das letzte Schiff und „Schiff rufen“.
-**Hologramm (optional):** In der Schiffsspalte steht statt der Silhouette das eigene Schiff und neigt sich mit dem
-Steigwinkel der Flugbahn (die Lage im Raum meldet das Spiel nicht). Ein Treffer am Rumpf blitzt rot auf. Unter 50 % Rumpf wird es orange und
+**Hologramm (optional):** In der Schiffsspalte steht statt der Silhouette das eigene Schiff, fest und
+steil von oben (die Lage im Raum meldet das Spiel nicht). Ein Treffer am Rumpf blitzt rot auf. Unter 50 % Rumpf wird es orange und
 flackert ab und zu, unter 25 % rot und häufiger. Wo der Schaden sitzt, meldet das Spiel nicht.
 Das Modell erzeugt der Hub selbst: Sitzt man in einem neuen Schiff, liest [StarBreaker](https://github.com/diogotr7/StarBreaker)
 (MIT) es aus der eigenen Spielinstallation, `bridge/holo/convert.py` verkleinert es auf rund 700 KB. Das läuft einmal je

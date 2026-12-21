@@ -69,14 +69,11 @@
         .catch(function () { if (model === want) { model = ""; retry = ++fails < 3 ? Date.now() + 10000 : Infinity; } });   // Silhouette bleibt, später noch einmal
     }
     txt(S.note, v["ship.holo_busy"] ? "Hologramm wird erstellt" : "");
-    if (!want) { hull = null; if (S.holo) S.holo.set(0, "--ac", 0); return; }   // auch das Flackern beenden
-    // Steigwinkel der Flugbahn, nicht die Nase: die Lage im Raum meldet das Spiel nicht
-    var sp = v["flight.speed"], vs = v["flight.vs"], a = 0;
-    if (!v["flight.landed"] && sp > 3 && sp < 1e5 && vs != null) a = Math.asin(Math.max(-1, Math.min(1, vs / sp)));
+    if (!want) { hull = null; if (S.holo) S.holo.set("--ac", 0); return; }   // auch das Flackern beenden
     var h = v["ship.health"];
     if (h != null && hullOf === c && hull != null && h < hull - .002) S.holo.hit();   // Treffer am Rumpf
     if (h != null) { hull = h; hullOf = c; }
-    S.holo.set(Math.max(-.6, Math.min(.6, a)), h != null && h < .25 ? "--bad" : h != null && h < .5 ? "--warn" : "--ac", h != null && h < .25 ? 2 : h != null && h < .5 ? 1 : 0);
+    S.holo.set(h != null && h < .25 ? "--bad" : h != null && h < .5 ? "--warn" : "--ac", h != null && h < .25 ? 2 : h != null && h < .5 ? 1 : 0);
   }
   function renderShip(v) {
     hologram(v);
