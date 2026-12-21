@@ -58,12 +58,12 @@ function Test-UserPython($python) {
 function Install-Python([switch]$Machine) {
     $scope = if ($Machine) { "machine" } else { "user" }
     if (Get-Command winget -ErrorAction SilentlyContinue) {
-        Write-Host "   Python per winget ($(if ($Machine) { 'für alle Benutzer, Windows fragt nach Administratorrechten' } else { 'nur für diesen Benutzer' })) ..."
+        Write-Host (Tr "   Python per winget ($(if ($Machine) { 'für alle Benutzer, Windows fragt nach Administratorrechten' } else { 'nur für diesen Benutzer' })) ...")
         $r = Invoke-Native winget install -e --id Python.Python.3.13 --scope $scope --silent `
             --accept-package-agreements --accept-source-agreements
         if ($r.Code -eq 0) { Update-SessionPath; return }
-        Write-Host ("   winget fehlgeschlagen (Code $($r.Code)) - zweiter Versuch mit dem Installer von python.org" +
-            "$(if ($Machine) { ' (erneute Abfrage der Administratorrechte)' }) ...")
+        Write-Host ((Tr "   winget fehlgeschlagen (Code $($r.Code)) - zweiter Versuch mit dem Installer von python.org") +
+            "$(if ($Machine) { (Tr ' (erneute Abfrage der Administratorrechte)') }) ...")
     }
     $v = $PythonFallback
     $dir = Join-Path $env:TEMP ("tabletdeck-python-" + [Guid]::NewGuid().ToString("N"))
@@ -81,7 +81,7 @@ function Install-Python([switch]$Machine) {
             $sig = Get-AuthenticodeSignature -LiteralPath $exe
             if ($sig.Status -ne "Valid" -or
                 $sig.SignerCertificate.Subject -notmatch '(^|, )CN=Python Software Foundation(,|$)') {
-                throw "Python-Installer ist nicht gültig von der Python Software Foundation signiert ($($sig.Status)) - abgebrochen"
+                throw (Tr "Python-Installer ist nicht gültig von der Python Software Foundation signiert ($($sig.Status)) - abgebrochen")
             }
             $a = @("/quiet", "InstallAllUsers=$(if ($Machine) { 1 } else { 0 })", "PrependPath=1",
                    "Include_launcher=1", "Include_test=0")
@@ -92,21 +92,21 @@ function Install-Python([switch]$Machine) {
             if ($Machine) { $si.Verb = "runas" }
             try {
                 $p = [Diagnostics.Process]::Start($si)
-                if (-not $p) { throw "Python-Installer ließ sich nicht starten (kein Prozess zurückgegeben)" }
+                if (-not $p) { throw (Tr "Python-Installer ließ sich nicht starten (kein Prozess zurückgegeben)") }
                 $p.WaitForExit()
             } catch [ComponentModel.Win32Exception] {
                 $code = $_.Exception.NativeErrorCode
                 if ($Machine -and $code -eq 1223) {   # ERROR_CANCELLED: UAC-Abfrage abgelehnt
-                    throw "Administratorrechte abgelehnt - Python wurde nicht installiert. Ohne Adminrechte: install.ps1 -SkipSensors (Python nur für diesen Benutzer, ohne Sensor-Helfer)"
+                    throw (Tr "Administratorrechte abgelehnt - Python wurde nicht installiert. Ohne Adminrechte: install.ps1 -SkipSensors (Python nur für diesen Benutzer, ohne Sensor-Helfer)")
                 }
                 if ($code -eq 32) {   # Freigabeverletzung: Start trotz Lesesperre abgelehnt (nicht erwartet)
-                    throw "Python-Installer ließ sich nicht starten (Datei gesperrt). Von Hand: winget install -e --id Python.Python.3.13 --scope machine, dann install.ps1 erneut"
+                    throw (Tr "Python-Installer ließ sich nicht starten (Datei gesperrt). Von Hand: winget install -e --id Python.Python.3.13 --scope machine, dann install.ps1 erneut")
                 }
                 throw
             }
         } finally { $lock.Dispose() }
         if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) {   # 3010 = ok, Neustart empfohlen
-            throw "Python-Installation fehlgeschlagen (Code $($p.ExitCode))"
+            throw (Tr "Python-Installation fehlgeschlagen (Code $($p.ExitCode))")
         }
     } finally {
         Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -180,33 +180,33 @@ function Test-ApkSigner($root, $path) {
 # tablet-deck.apk.version. Gibt $true/$false zurück, wirft nicht.
 function Get-ReleaseApk($root, $dest) {
     $ver = Get-LauncherVersion $root
-    if (-not $ver) { Write-Host "   Version der App nicht lesbar (android\AndroidManifest.xml)"; return $false }
+    if (-not $ver) { Write-Host (Tr "   Version der App nicht lesbar (android\AndroidManifest.xml)"); return $false }
     $tmp = "$dest.download"
     $ProgressPreference = "SilentlyContinue"
     try {
         $rel = Invoke-RestMethod "https://api.github.com/repos/$ReleaseRepo/releases/tags/v$ver" `
             -Headers @{ "User-Agent" = "tablet-deck-install" } -TimeoutSec 20
         $asset = @($rel.assets | Where-Object name -eq "tablet-deck.apk") | Select-Object -First 1
-        if (-not $asset) { Write-Host "   Release v$ver hat keine tablet-deck.apk"; return $false }
+        if (-not $asset) { Write-Host (Tr "   Release v$ver hat keine tablet-deck.apk"); return $false }
         if ("$($asset.digest)" -notmatch '^sha256:([0-9a-f]{64})$') {
-            Write-Host "   Release v$ver nennt keine Prüfsumme - nicht geladen"; return $false
+            Write-Host (Tr "   Release v$ver nennt keine Prüfsumme - nicht geladen"); return $false
         }
         $want = $Matches[1]
-        Write-Host "   lade tablet-deck.apk aus Release v$ver ..."
+        Write-Host (Tr "   lade tablet-deck.apk aus Release v$ver ...")
         New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
         Invoke-WebRequest $asset.browser_download_url -OutFile $tmp -UseBasicParsing -TimeoutSec 120
         if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $want) {
-            Write-Host "   Prüfsumme stimmt nicht - verworfen"; return $false
+            Write-Host (Tr "   Prüfsumme stimmt nicht - verworfen"); return $false
         }
         if (-not (Test-ApkSigner $root $tmp)) {
-            Write-Host "   APK trägt nicht das Release-Zertifikat (android\release-cert.sha256) - verworfen"
+            Write-Host (Tr "   APK trägt nicht das Release-Zertifikat (android\release-cert.sha256) - verworfen")
             return $false
         }
         Move-Item -Force -LiteralPath $tmp -Destination $dest
         Set-Content -LiteralPath "$dest.version" -Value $ver -Encoding ASCII
         return $true
     } catch {
-        Write-Host "   Download fehlgeschlagen: $($_.Exception.Message)"
+        Write-Host (Tr "   Download fehlgeschlagen: $($_.Exception.Message)")
         return $false
     } finally {
         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue

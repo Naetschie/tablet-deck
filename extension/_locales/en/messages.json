@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "Tablet Deck – Send to tablet"
+  },
+  "description": {
+    "message": "Send a page, link or image to the tablet by right-click (Tablet Deck bridge on your own PC)."
+  },
+  "action": {
+    "message": "Send this page to the tablet"
+  },
+  "page": {
+    "message": "Send page to tablet"
+  },
+  "link": {
+    "message": "Send link to tablet"
+  },
+  "image": {
+    "message": "Send image to tablet"
+  },
+  "tab": {
+    "message": "Send tab to tablet"
+  },
+  "timeout": {
+    "message": "Timeout"
+  },
+  "badkey": {
+    "message": "Wrong key"
+  },
+  "offline": {
+    "message": "Bridge not reachable"
+  },
+  "options": {
+    "message": "Tablet Deck – Settings"
+  },
+  "help": {
+    "message": "Get the key on the PC: Tablet Deck tray icon → “Copy key for browser extension”, then paste it here. It only allows sending web pages to the tablet."
+  },
+  "key": {
+    "message": "Send key"
+  },
+  "port": {
+    "message": "Bridge port"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "badport": {
+    "message": "Invalid port"
+  },
+  "saved": {
+    "message": "saved"
+  }
+}
