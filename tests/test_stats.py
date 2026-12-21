@@ -11,7 +11,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from bridge import stats
+from bridge import i18n, stats
 from bridge.sensors.server import make_server
 from bridge.stats import SensorError, Stats, convert, exe_from_paths, pick_exe, read_token
 
@@ -152,6 +152,17 @@ class SubscriptionTest(Env):
         self.assertEqual((len(a.sent), len(b.sent)), (3, 2))
         s.unsubscribe(a)                                         # doppeltes Abmelden schadet nicht
         s.unsubscribe(FakeWs())
+
+    async def test_meta_follows_the_language(self):
+        self.addCleanup(i18n.set_lang, i18n.lang())
+        s = self.make()
+        ws = FakeWs()
+        s.subs[ws] = None
+        meta = {"fan.sys1": {"name": "Systemlüfter 1", "unit": "RPM"}}
+        for code, name in (("en", "System fan 1"), ("de", "Systemlüfter 1")):
+            i18n.set_lang(code)
+            await s._distribute({"fan.sys1": 900}, meta, {})
+            self.assertEqual(ws.sent[-1]["meta"]["fan.sys1"]["name"], name)
 
     async def test_meta_resent_on_change(self):
         s = self.make()

@@ -22,6 +22,8 @@ import time
 import urllib.error
 import urllib.request
 
+from . import i18n
+
 log = logging.getLogger("stats")
 
 DEFAULT_PORT = 8768
@@ -277,11 +279,12 @@ class Stats:
             meta = {k: v for k, v in meta.items() if not k.startswith(RAW_PREFIX) or k in wanted}
         else:
             wanted = frozenset()
-        state = (self.meta_ver, wanted)          # Meta neu schicken, wenn sie sich ändert oder neue Rohwerte dazukommen
+        # Meta neu schicken, wenn sie oder die Sprache sich ändert oder neue Rohwerte dazukommen
+        state = (self.meta_ver, wanted, i18n.lang())
         base = {"t": "stats", "values": values, "sources": sources}
         sends = []
         for ws, ver in list(self.subs.items()):
-            msg = base if ver == state else dict(base, meta=meta)
+            msg = base if ver == state else dict(base, meta=i18n.fields(meta, "name"))
             self.subs[ws] = state
             sends.append(self._send(ws, json.dumps(msg, separators=(",", ":"))))
         if sends:
