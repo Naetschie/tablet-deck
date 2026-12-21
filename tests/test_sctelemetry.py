@@ -92,6 +92,7 @@ def frame():
     w.countermeasures.add(type=T.Countermeasures.COUNTERMEASURE_TYPE_DECOY, amount=4)
     a = r.actor
     a.state.locomotion, a.state.crime_stat = T.ACTOR_LOCOMOTION_STATE_SEATED, 2
+    a.state.player_name = "Testpilot"
     a.state.operator_mode = T.ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION
     a.state.location.hierarchy.add(display_name="Stanton")
     a.state.location.hierarchy.add(id="hurston_rec", display_name="")
@@ -109,7 +110,7 @@ class ReduceTest(unittest.TestCase):
         s, ev = C.reduce(frame())
         self.assertEqual(ev, ["enter_seat"])
         expect = {"game.state": "in_game", "ship.name": "Aurora", "ship.type": "spaceship", "ship.lights": True,
-                  "ship.health": 0.877, "ship.maker": "RSI",
+                  "ship.health": 0.877, "ship.maker": "RSI", "ship.class": "RSI_Aurora_MR", "me.name": "Testpilot",
                   "ship.maker_name": "Roberts Space Industries", "shield.level": 0.5, "shield.faces": [1.0, 0.25, 0.5, 0.75],
                   "pwr.shields": True, "pwr.engines": False, "ship.mode": "scm", "warn.misl": "major_flashing",
                   "warn.pwr": None, "flight.gear": "deployed", "ifcs.esp": True, "ifcs.gsafe": False,
@@ -140,6 +141,13 @@ class ReduceTest(unittest.TestCase):
         s, _ = C.reduce(f)
         self.assertNotIn("ship.maker", s)
         self.assertNotIn("ship.maker_name", s)
+
+    def test_class_and_player_name_missing(self):
+        f = frame()
+        f.vehicle.state.class_name, f.actor.state.player_name = "", ""
+        s, _ = C.reduce(f)
+        self.assertNotIn("ship.class", s)
+        self.assertNotIn("me.name", s)
 
     def test_menu_only(self):
         r = A.TelemetryStreamResponse()

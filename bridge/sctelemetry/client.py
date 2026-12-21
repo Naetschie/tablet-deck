@@ -184,6 +184,8 @@ def reduce(resp):
     if resp.HasField("vehicle") and resp.vehicle.HasField("state"):
         v = resp.vehicle.state
         s["ship.name"] = v.name or v.class_name
+        if v.class_name:
+            s["ship.class"] = v.class_name            # interner Name, unabhängig von der Spielsprache
         m = re.match(r"([A-Za-z]{2,5})_", v.class_name)
         if m:
             s["ship.maker"] = m.group(1).upper()      # stabiles Kürzel, z. B. DRAK, RSI, AEGS
@@ -278,6 +280,8 @@ def reduce(resp):
         if st.HasField("operator_mode"):
             s["me.op"] = _enum(T.ActorOperatorMode, st.operator_mode, "ACTOR_OPERATOR_MODE_")
         s["me.seat"] = st.seat_name
+        if st.player_name:                            # leer, bis der Server ihn schickt
+            s["me.name"] = st.player_name
         s["me.uec"] = int(st.uec_balance)
         s["me.crime"] = int(st.crime_stat)
         if st.HasField("location"):

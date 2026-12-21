@@ -167,7 +167,7 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 |---|---|
 | Spiel | `game.state` (front_end, loading, in_game), `game.menu`, `game.mode` (SC_Default = Universum; Arena Commander z. B. EA_FreeFlight, EA_Duel) |
 | Debug | nur mit *Game Telemetry Debug Info*: `dbg.fps`, `dbg.frame_ms`, `dbg.gpu_ms`, `dbg.vram_mb`, `dbg.vram_budget_mb`, `dbg.ping`, `dbg.loss`, `dbg.server_fps`, `dbg.shard` |
-| Schiff | `ship.name`, `ship.maker` (Herstellerkürzel aus dem Klassennamen, z. B. `RSI`, `DRAK`), `ship.maker_name`, `ship.type`, `ship.health`, `ship.lights`, `ship.doors_open`, `ship.doors_locked`, `ship.mode` (navigation, scm, stealth), `ship.spooled` |
+| Schiff | `ship.name`, `ship.class` (interner Klassenname, z. B. `RSI_Aurora_MR`), `ship.maker` (Herstellerkürzel aus dem Klassennamen, z. B. `RSI`, `DRAK`), `ship.maker_name`, `ship.type`, `ship.health`, `ship.lights`, `ship.doors_open`, `ship.doors_locked`, `ship.mode` (navigation, scm, stealth), `ship.spooled` |
 | Energie | `pwr.plant`, `pwr.engines`, `pwr.weapons`, `pwr.shields`, `pwr.emitters`, `pwr.coolers`, `pwr.life`, `pwr.gravity`, `pwr.sensors` |
 | Schilde | `shield.level`, `shield.faces` (Liste: vorn, hinten, links, rechts; 1, 2 oder 4 Einträge) |
 | Warnlampen | `warn.pwr`, `warn.wpn`, `warn.thr`, `warn.shld`, `warn.cool`, `warn.qdrv`, `warn.radr`, `warn.prox`, `warn.hit`, `warn.misl` (nominal, off, minor_on, minor_flashing, major_on, major_flashing) |
@@ -175,7 +175,7 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 | Flug | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
 | Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m) |
 | Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (Zielmarke Lag statt Lead), `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
-| Pilot | `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (Liste: System … Ort), `me.law`, `me.armistice` |
+| Pilot | `me.name` (Spielername; fehlt, bis der Server ihn schickt), `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (Liste: System … Ort), `me.law`, `me.armistice` |
 | Umgebung | `env.temp`, `env.rad`, `env.air` |
 | Auftrag | `contract.title`, `contract.goal`, `contract.done`, `contract.total`, `contract.ends` (UTC ms) |
 
@@ -203,6 +203,11 @@ Täuschkörper abfeuern - die bleiben Tastenkürzel.
   ignoriert, obwohl das Spiel `ok` antwortet - `ok` heißt nur „angenommen“, die Wirkung zeigt die Telemetrie.
 - `v_ifcs_toggle_esp`: `ok`, aber ESP blieb an (in der Belegung `smart_toggle`); Ursache ungeklärt.
 - Zwei verschiedene Aktionen im Abstand von 0,3 s: beide `ok` (keine Ratenbegrenzung bemerkt).
+- In der Liste stehen auch (5.0.205, noch nicht ausgelöst): `v_set_mining_mode`, `v_set_salvage_mode`, `v_set_scan_mode`,
+  `v_toggle_mining_laser_type`, `v_inc/dec_scan_focus_level`, `v_salvage_toggle_beam_spacing_axis`,
+  `v_salvage_cycle_modifiers_focused`, `v_salvage_focus_disintegrate`. Nicht in der Liste, also nur als Tastenkürzel:
+  `v_salvage_toggle_fire_left`, `v_toggle_refuel_mode`, `v_ui_prev_contact`, `foip_pushtotalk_proximity`,
+  `ui_notification_accept/decline`, `ship_recall`, `toggle_ar_mode`, `downedRevivalRequest`, `force_respawn`.
 
 Bewusst nicht geändert (Review 12860c3): Ganzzahlig gerundete Werte bleiben Fließkommazahlen (`1234.0`) - für
 JSON und die Anzeige gleich. Ein NaN aus dem Spiel wird in `shield.faces` zu `null` statt die Liste zu kürzen,
