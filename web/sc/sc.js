@@ -64,12 +64,12 @@
         { n: "Köder · Salve", a: "v_weapon_countermeasure_decoy_launch" },
         { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
         { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
-        { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") } ] },
-      { g: "Flug & Sensoren", at: [8, 5, 3, 1], cols: 3, rows: 2, items: [
+        { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] },
+      { g: "Modus & Zielen", at: [8, 5, 3, 1], cols: 3, rows: 2, items: [
         MODE, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" },
         { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", st: function (v) {
           return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } },
-        { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] }
+        { n: "Gimbal", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") } ] }
     ],
     flug: [   // Energie an derselben Stelle wie bei Kampf
       { g: "Energieverteilung", at: [1, 7, 1, 2], kind: "energy" },
@@ -187,7 +187,7 @@
       { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
       { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
       { n: "Scan-Modus", a: "v_toggle_scan_mode" },
-      { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") },
+      { n: "Gimbal", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") },
       { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", st: function (v) {
         return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } },
       { n: "Quantum-Modus", a: "v_toggle_quantum_mode", c: 2, st: function (v) {
@@ -322,9 +322,12 @@
   }
   document.addEventListener("pointerup", disarm, true);
   document.addEventListener("pointercancel", disarm, true);
-  function holdable(b, label, action) {
+  function holdable(b, label, action, hint) {
     var t = 0, down = false;
-    function stop() { down = false; clearTimeout(t); b.classList.remove("arming"); }
+    function stop() {
+      if (down) U.sent(label, hint || "zu kurz gehalten");
+      down = false; clearTimeout(t); b.classList.remove("arming");
+    }
     b.addEventListener("pointerdown", function (e) {
       disarm();
       // Touch hält den Zeiger sonst an der Taste fest - dann käme pointerleave erst beim Loslassen
@@ -334,11 +337,16 @@
       b.classList.add("arming");
       t = setTimeout(function () {
         var ok = down && b.isConnected;
-        stop();
+        down = false; stop();
         if (ok) fire(label, action);
       }, 1000);
     });
     b.addEventListener("pointerleave", stop);
+  }
+  // Stromschalter: Einschalten per Tipp, Ausschalten nur durch Halten (sonst sind im Kampf die Schilde weg)
+  function power(b, label, action, on) {
+    if (on) holdable(b, label, action, "zum Ausschalten halten");
+    else b.addEventListener("click", function () { fire(label, action); });
   }
   function key(k, v) {
     if (k.mode) {
@@ -369,13 +377,14 @@
       return b;
     }
     if (k.hold) holdable(b, k.n, k.a);
+    else if (k.pw) power(b, k.n, k.a, v[k.pw]);
     else if (k.latch) b.addEventListener("click", function () { latch(k.n, k.a); });
     else b.addEventListener("click", function () { fire(k.n, k.a); });
     return b;
   }
 
-  // Energieverteilung im Aufbau des Cockpit-MFD: eine Spalte je System (Waffen, Antrieb, Schilde: Max/+/Strom/−/Min,
-  // defaultProfile). Stufen meldet die Telemetrie nicht, deshalb gibt es keine erfundene Füllanzeige.
+  // Energieverteilung im Aufbau des Cockpit-MFD: eine Spalte je System (Waffen, Antrieb, Schilde: Max/+/−/Min,
+  // defaultProfile). Der Stromschalter sitzt oben im Kopf, nicht zwischen + und −. Stufen meldet die Telemetrie nicht, deshalb gibt es keine erfundene Füllanzeige.
   var POWER = [
     { n: "Waffen", p: "pwr.weapons", t: "v_power_toggle_weapons", e: "weapons" },
     { n: "Antrieb", p: "pwr.engines", t: "v_power_toggle_thrusters", e: "engine" },
@@ -394,7 +403,7 @@
     // Strom gesamt (v_power_toggle): Lampe = Reaktor läuft
     var rx = el("button", "rx " + (v["pwr.plant"] ? "on" : ""));
     rx.type = "button";
-    rx.addEventListener("click", function () { fire("Strom gesamt", "v_power_toggle"); });
+    power(rx, "Strom gesamt", "v_power_toggle", v["pwr.plant"]);
     rx.appendChild(el("i", "lamp"));
     rx.appendChild(el("span", "n", "Strom gesamt"));
     rx.appendChild(el("span", "s", v["pwr.plant"] == null ? "–" : v["pwr.plant"] ? "an" : "aus"));
@@ -405,15 +414,15 @@
     var cols = el("div", "pcols");
     POWER.forEach(function (s) {
       var c = el("div", "pcol"), on = v[s.p], ea = "v_engineering_assignment_" + s.e;
-      c.appendChild(el("span", "pn", s.n));
-      c.appendChild(btn("tiny", s.n + " Maximum", ea + "_max", "Max"));
-      c.appendChild(btn("step", s.n + " mehr", ea + "_increase", icon("plus")));
-      var sw = el("button", "k sw " + (on ? "on" : on === false ? "" : "dis"));
+      var sw = el("button", "rx sw " + (on ? "on" : on === false ? "" : "dis"));
       sw.type = "button";
-      sw.addEventListener("click", function () { fire(s.n + " Strom", s.t); });
+      power(sw, s.n, s.t, on);
       sw.appendChild(el("i", "lamp"));
+      sw.appendChild(el("span", "n", s.n));
       sw.appendChild(el("span", "s", on == null ? "–" : on ? "an" : "aus"));
       c.appendChild(sw);
+      c.appendChild(btn("tiny", s.n + " Maximum", ea + "_max", "Max"));
+      c.appendChild(btn("step", s.n + " mehr", ea + "_increase", icon("plus")));
       c.appendChild(btn("step", s.n + " weniger", ea + "_decrease", icon("minus")));
       c.appendChild(btn("tiny", s.n + " Minimum", ea + "_min", "Min"));
       cols.appendChild(c);
@@ -448,7 +457,7 @@
     box.appendChild(s);
     var side = el("div", "sqs");
     side.appendChild(key({ n: "Gleich verteilen", a: "v_shield_reset_level" }, v));
-    side.appendChild(key({ n: "Schilde", a: "v_power_toggle_shields", st: onOff("pwr.shields") }, v));
+    side.appendChild(key({ n: "Schilde", a: "v_power_toggle_shields", pw: "pwr.shields", st: onOff("pwr.shields") }, v));
     box.appendChild(side);
   }
 
@@ -556,8 +565,8 @@
     fr.appendChild(f);
     fr.addEventListener("click", function () { fire("Flight Ready", "v_flightready"); });
     var krow = el("div", "krow");
-    krow.appendChild(key({ n: "Strom", a: "v_power_toggle", st: onOff("pwr.plant") }, v));
-    krow.appendChild(key({ n: "Triebwerke", a: "v_power_toggle_thrusters", st: onOff("pwr.engines") }, v));
+    krow.appendChild(key({ n: "Strom", a: "v_power_toggle", pw: "pwr.plant", st: onOff("pwr.plant") }, v));
+    krow.appendChild(key({ n: "Triebwerke", a: "v_power_toggle_thrusters", pw: "pwr.engines", st: onOff("pwr.engines") }, v));
     krow.appendChild(fr);
     box.appendChild(krow);
     var rk = key(MODE, v);

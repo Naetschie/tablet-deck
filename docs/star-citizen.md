@@ -68,6 +68,7 @@ sie, die Mitte nimmt keinen Tipp an; daneben „Gleich verteilen“ und der Stro
   Ansicht die Belegung neu.
 - Schiffe mit nur einer Schildfläche (`shield.faces` hat einen Wert, z. B. Cutlass Black) zeigen statt der
   Schildverteilung einen Rundumschild ohne Seitentasten.
+- Strom für Waffen, Antrieb, Schilde und gesamt: Tipp schaltet ein, zum Ausschalten eine Sekunde halten.
 - Energiestufen und Reaktorleistung meldet das Spiel nicht: Die Energieverteilung hat Tasten und Strom-Lampen,
   aber keine Balken.
 - Zurück zu den anderen SC-Panels: Schalter „Panels“ oben rechts.

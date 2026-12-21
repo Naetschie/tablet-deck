@@ -50,11 +50,11 @@ class ExportTest(unittest.TestCase):
 
     def test_export_und_wiederverwendung(self):
         h = self.holo()
-        self.assertEqual(self.fly(h), ({}, {"ship.holo": "5.0.1"}))
+        self.assertEqual(self.fly(h), ({}, {"ship.holo": f"5.0.1-{holo.MODEL}"}))
         self.assertEqual(h.file("AEGS_Gladius").read_bytes(), b"daten")
         self.assertEqual(len(self.calls), 2)
         self.assertEqual(sorted(p.name for p in h.dir().iterdir()), ["AEGS_Gladius.bin", "AEGS_Gladius.json"])
-        self.assertEqual(self.fly(self.holo())[1], {"ship.holo": "5.0.1"})   # neuer Hub: aus dem Zwischenspeicher
+        self.assertEqual(self.fly(self.holo())[1], {"ship.holo": f"5.0.1-{holo.MODEL}"})   # neuer Hub: aus dem Zwischenspeicher
         self.assertEqual(len(self.calls), 2)
 
     def test_reste_werden_entfernt(self):
@@ -70,9 +70,15 @@ class ExportTest(unittest.TestCase):
         self.fail = True                       # StarBreaker kommt mit dem Patch nicht zurecht: altes Modell bleibt
         h = self.holo()
         with self.assertLogs("holo", "WARNING"):
-            self.assertEqual(self.fly(h)[1], {"ship.holo": "5.0.1"})
+            self.assertEqual(self.fly(h)[1], {"ship.holo": f"5.0.1-{holo.MODEL}"})
         self.fail = False
-        self.assertEqual(self.fly(self.holo())[1], {"ship.holo": "5.0.2"})
+        self.assertEqual(self.fly(self.holo())[1], {"ship.holo": f"5.0.2-{holo.MODEL}"})
+
+    def test_neue_umwandlung_erneuert_modelle(self):
+        self.fly(self.holo())
+        with mock.patch.object(holo, "MODEL", holo.MODEL + 1):
+            self.assertEqual(self.fly(self.holo())[1], {"ship.holo": f"5.0.1-{holo.MODEL}"})
+        self.assertEqual(len(self.calls), 4)
 
     def test_fehlschlag_nur_einmal(self):
         h, self.fail = self.holo(), True
@@ -100,6 +106,23 @@ class ExportTest(unittest.TestCase):
 
 @unittest.skipUnless(HAVE, "numpy/fast-simplification nicht installiert (requirements-holo.txt)")
 class ConvertTest(unittest.TestCase):
+    def test_fahrwerk(self):
+        import numpy as np
+        from bridge.holo.convert import triangles
+        names = ["hardpoint_lg_front", "Hardpoint_Landing_Gear_Rear", "LG_Front_Foot", "BONE_LandingGear_Rear_hub",
+                 "Front_LG_Door_Left", "anim_lg_front_panel_left", "hardpoint_weapon_lgt", "Body"]
+        nodes = [{"name": n, "mesh": 0, "translation": [i, 0, 0]} for i, n in enumerate(names)]
+        nodes[2]["children"] = [8, 9]          # Teile unter dem Fahrwerk fehlen mit, die Klappe bleibt
+        nodes += [{"name": "Toe", "mesh": 0, "translation": [100, 0, 0]},
+                  {"name": "gear_door", "mesh": 0, "translation": [200, 0, 0]}]
+        blob = np.array([[0, 0, 0], [0, 1, 0], [0, 0, 1]], "<f4").tobytes() + np.array([0, 1, 2], "<u2").tobytes()
+        doc = {"scenes": [{"nodes": list(range(8))}], "nodes": nodes,
+               "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+               "bufferViews": [{"byteOffset": 0, "byteLength": 36}, {"byteOffset": 36, "byteLength": 6}],
+               "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+                             {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"}]}
+        self.assertEqual(sorted(triangles(doc, blob)[:, 0, 0]), [4, 5, 6, 7, 202])
+
     def test_kiste(self):
         import numpy as np
         from bridge.holo.convert import convert

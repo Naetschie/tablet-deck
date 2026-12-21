@@ -37,7 +37,7 @@ Neues Star-Citizen-Panel **Cockpit Live** mit dem Live-Zustand aus dem Spiel (of
 - **Cockpit Live:** Seiten Kampf, Start & Landung, Reise und Zu Fuß; die passende Seite wählt sich selbst, die Reiter
   bleiben in fester Reihenfolge. Oben der verfolgte Auftrag, unten links ein Fehlerspeicher mit Uhrzeit, unten rechts
   Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantum bereit“ oder kritische Treffer.
-- Kampf: Energieverteilung wie im MFD (Waffen, Antrieb, Schilde: Max/+/Strom/−/Min, Strom gesamt), Schildverteilung
+- Kampf: Energieverteilung wie im MFD (Waffen, Antrieb, Schilde: Max/+/−/Min, Strom gesamt; Ausschalten nur durch Halten), Schildverteilung
   mit Füllstand je Seite (Rundumschild bei Schiffen mit nur einer Schildfläche), Systeme mit Zustand (G-Schutz, ESP,
   Entkoppeln, Gimbal, Vorhalt Lead/Lag), Abwehr mit Restanzahl, NAV/SCM, Ping, Scan, Nachtsicht.
 - Start & Landung: Startbereit-Liste mit Strom, Triebwerken, Flight Ready; Landung, Andocken, Licht, Türen, Notfall.

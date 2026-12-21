@@ -21,7 +21,11 @@ MAX_BYTES = 1_500_000_000
 MAX_POINTS = 30_000_000
 # nie sichtbar oder nur flache Auflage: Schäden, Aufkleber, Bildschirme, Innenglas
 SKIP_MAT = re.compile(r"_mtl_(Damage|Decal|RTT_|Glass_interior|Glass_MFD|Alpha_)", re.I)
-SKIP_NODE = re.compile(r"^hardpoint_(\w*_)?landing_?gear", re.I)   # ausgefahrenes Fahrwerk
+# Fahrwerk steht im Export ausgefahren. Meist hängt es an einem eigenen Anschluss (dann ganz weg), bei manchen Schiffen
+# steckt es im Rumpf (Gladius, 300i): dort bleiben die Klappen, sie schließen die Außenhaut.
+SKIP_NODE = re.compile(r"^hardpoint_(\w*_)?(landing_?gear|lg)(_|\d|$)", re.I)
+GEAR = re.compile(r"landing_?gear|(^|_)lg_", re.I)
+GEAR_DOOR = re.compile(r"door|cover|panel|hatch|flap", re.I)
 COMP = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
@@ -67,15 +71,17 @@ def triangles(doc, blob):
         return cache[i]
 
     mats = [m.get("name", "") for m in doc.get("materials", [])]
-    out, todo = [], [(i, np.eye(4)) for i in doc["scenes"][doc.get("scene", 0)]["nodes"]]
+    out, todo = [], [(i, np.eye(4), False) for i in doc["scenes"][doc.get("scene", 0)]["nodes"]]
     while todo:
-        i, parent = todo.pop()
+        i, parent, gear = todo.pop()
         node = doc["nodes"][i]
-        if SKIP_NODE.search(node.get("name", "")):
+        name = node.get("name", "")
+        if SKIP_NODE.search(name):
             continue
+        gear = not GEAR_DOOR.search(name) and (gear or bool(GEAR.search(name)))
         world = parent @ node_matrix(node)
-        todo += [(c, world) for c in node.get("children", [])]
-        for p in doc["meshes"][node["mesh"]]["primitives"] if "mesh" in node else ():
+        todo += [(c, world, gear) for c in node.get("children", [])]
+        for p in doc["meshes"][node["mesh"]]["primitives"] if "mesh" in node and not gear else ():
             mi = p.get("material", -1)
             if p.get("mode", 4) != 4 or "indices" not in p or mi >= 0 and SKIP_MAT.search(mats[mi]):
                 continue

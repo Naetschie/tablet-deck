@@ -350,10 +350,10 @@ class BundledTest(unittest.TestCase):
             up.write_text(user, encoding="utf-8")
             b = cryengine.read({"default": str(dp), "user": str(up)}, d).bindings
         self.assertEqual(b["a_tap"].min_ms, 0)
-        self.assertEqual(b["a_long"].min_ms, 1600)            # 1,5 s + 100 ms Reserve
-        self.assertEqual(b["a_own"].min_ms, 600)              # eigene Schwelle der Aktion
+        self.assertEqual(b["a_long"].min_ms, 1800)            # 1,5 s + 300 ms Reserve
+        self.assertEqual(b["a_own"].min_ms, 800)              # eigene Schwelle der Aktion
         self.assertEqual((b["a_user"].key, b["a_user"].min_ms), ("F5", 350))   # Modus aus actionmaps.xml
-        self.assertEqual((b["a_dhold"].hold, b["a_dhold"].min_ms), (True, 1600))   # Halten erst ab Schwelle
+        self.assertEqual((b["a_dhold"].hold, b["a_dhold"].min_ms), (True, 1800))   # Halten erst ab Schwelle
 
 
 if __name__ == "__main__":

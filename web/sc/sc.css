@@ -260,16 +260,17 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .rx .s { margin-left: auto; font: 600 10px/1 var(--fh); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .rx.on .lamp { background: var(--ac); box-shadow: 0 0 6px 0 var(--ac); } .rx.on .s { color: var(--ac); }
 .pcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; min-height: 0; }
-.pcol { display: grid; grid-template-rows: auto 30px 1fr 1fr 1fr 30px; gap: 5px; min-height: 0; padding: 0 0 2px;
+.pcol { display: grid; grid-template-rows: 36px 30px 1fr 1fr 30px; gap: 6px; min-height: 0; padding: 0 0 2px;
   border-top: 2px solid var(--line); padding-top: 8px; }
-.pcol .pn { font: 600 11px/1.1 var(--fh); letter-spacing: .06em; text-transform: uppercase; text-align: center; color: var(--tx); }
+.rx.sw { padding: 0 8px; gap: 7px; margin-bottom: 2px; }
+.rx.sw .n { font-size: 11px; letter-spacing: .06em; }
+.rx.sw.dis { opacity: .4; }
+.rx.arming, .k.arming::before { background: var(--badSoft); }
+.rx.arming .lamp, .k.arming .lamp { background: var(--bad); box-shadow: none; animation: mk-blink .25s steps(2) infinite; }
 .k.tiny { --cut: 6px; align-items: center; justify-content: center; padding: 0 4px; }
 .k.tiny .n { font: 600 11px/1 var(--fh); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .k.tiny.wide .n { color: var(--tx); }
 .k.step { --cut: 6px; align-items: center; justify-content: center; padding: 0; }
-.k.sw { --cut: 6px; align-items: center; justify-content: center; gap: 8px; padding: 6px 4px; }
-.k.sw .lamp { width: 26px; height: 8px; }
-.k.sw.dis { opacity: .4; }
 .k.reset { min-height: 40px; justify-content: center; align-items: center; }
 .k.reset .n { font-size: var(--fs-sm); }
 

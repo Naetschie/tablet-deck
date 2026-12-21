@@ -25,6 +25,7 @@ HOLD_MODES = {"hold", "delayed_hold", "delayed_hold_long", "delayed_hold_no_retr
               "hold_no_retrigger"}   # delayed_hold*: halten, aber erst nach der Schwelle (press_ms)
 MULTI_MODES = {"double_tap", "double_tap_nonblocking"}
 PRESS_MARGIN_MS = 100   # Reserve auf die Mindest-Haltezeit des Spiels (Bildrate, Eingabeabfrage)
+LONG_MARGIN_MS = 300    # ab 0,5 s mehr (Ruckler); darunter nicht, sonst löste eine 0,5-s-Aktion auf derselben Taste mit aus
 PRESS_MAX_MS = 3000
 # Vorschläge für Aktionen ohne Tastaturbelegung (rechte Strg + Ziffernblock/F-Tasten: im Spiel kaum belegt).
 # 2. Stufe nur F-Tasten: Shift + Ziffernblock lässt Windows (NumLock) Shift kurz loslassen
@@ -91,7 +92,7 @@ def min_press_ms(mode, own_threshold, thresholds):
         t = thresholds.get(mode, -1)
     if t <= 0:
         return 0
-    return min(PRESS_MAX_MS, int(round(t * 1000)) + PRESS_MARGIN_MS)
+    return min(PRESS_MAX_MS, int(round(t * 1000)) + (LONG_MARGIN_MS if t >= .5 else PRESS_MARGIN_MS))
 
 
 def effective_bindings(default_path, user_path):

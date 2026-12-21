@@ -4,14 +4,18 @@
 (function () {
   var VS = "attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform mat4 pr; varying vec3 vn; varying vec3 vp;" +
     "void main(){ vec4 w = m * vec4(p,1.0); vn = mat3(m) * n; vp = w.xyz; gl_Position = pr * w; }";
-  // Rand hell, Fläche dunkel, feine Zeilen: wirkt wie ein Hologramm
-  var FS = "precision mediump float; varying vec3 vn; varying vec3 vp; uniform vec3 c;" +
-    "void main(){ vec3 N = normalize(vn); float rim = pow(1.0 - abs(N.z), 1.6);" +
-    " float lit = 0.35 + 0.55 * max(dot(N, normalize(vec3(0.3,-0.8,-0.5))), 0.0);" +
-    " float scan = 0.88 + 0.12 * sin(vp.y * 70.0);" +
-    " gl_FragColor = vec4(min(c * (lit + rim * 1.3) * scan, vec3(1.0)), 0.92); }";
+  // Fläche dunkel mit Streiflicht, Rand und Knicke hell, feine Zeilen: wirkt wie ein Hologramm
+  var FS = "precision highp float; varying vec3 vn; varying vec3 vp; uniform vec3 c;" +
+    "void main(){ vec3 N = normalize(vn); float rim = pow(1.0 - abs(N.z), 2.0);" +
+    " float lit = 0.2 + 0.62 * pow(max(dot(N, normalize(vec3(-0.75,0.55,0.35))), 0.0), 1.5);" +
+    " float edge = EDGE; float scan = 0.9 + 0.1 * sin(vp.y * 70.0);" +
+    " gl_FragColor = vec4(min(c * (lit + rim * 0.8 + edge * 0.7) * scan, vec3(1.0)), 0.95); }";
+  function shader(gl) {   // ohne die Erweiterung fehlen nur die Kantenlinien
+    return gl.getExtension("OES_standard_derivatives") ? "#extension GL_OES_standard_derivatives : enable\n" +
+      FS.replace("EDGE", "smoothstep(0.25, 0.9, length(fwidth(N)))") : FS.replace("EDGE", "0.0");
+  }
 
-  var TILT = .32, TURN = 1.15, FOV = .6;   // schräg von oben, Nase links
+  var TILT = 1.1, TURN = 1.3, FOV = .6;   // steil von oben: am Umriss erkennt man jedes Schiff, von der Seite sind breite flache nur ein Klumpen; Nase links
   function mul(a, b) {   // spaltenweise, wie WebGL
     var o = new Float32Array(16);
     for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++)
@@ -46,13 +50,13 @@
       var o = i * 6, l = Math.sqrt(out[o + 3] * out[o + 3] + out[o + 4] * out[o + 4] + out[o + 5] * out[o + 5]) || 1;
       for (k = 0; k < 3; k++) { out[o + k] = pos[i * 3 + k]; out[o + 3 + k] /= l; }
     }
-    // Ausdehnung im Bild (waagerechte Lage), damit kleine wie lange Schiffe den Platz füllen
-    var view = mul(rotX(TILT), rotY(TURN)), ex = 0, ey = 0;
-    for (i = 0; i < nv * 3; i += 3) {
-      ex = Math.max(ex, Math.abs(view[0] * pos[i] + view[4] * pos[i + 1] + view[8] * pos[i + 2]));
-      ey = Math.max(ey, Math.abs(view[1] * pos[i] + view[5] * pos[i + 1] + view[9] * pos[i + 2]));
+    // Ausdehnung und Mitte im Bild (waagerechte Lage), damit kleine wie lange Schiffe den Platz füllen
+    var view = mul(rotX(TILT), rotY(TURN)), lo = [1e9, 1e9], hi = [-1e9, -1e9];
+    for (i = 0; i < nv * 3; i += 3) for (k = 0; k < 2; k++) {
+      var w = view[k] * pos[i] + view[4 + k] * pos[i + 1] + view[8 + k] * pos[i + 2];
+      lo[k] = Math.min(lo[k], w); hi[k] = Math.max(hi[k], w);
     }
-    return { v: out, i: idx, ex: ex, ey: ey };
+    return { v: out, i: idx, ex: (hi[0] - lo[0]) / 2, ey: (hi[1] - lo[1]) / 2, cx: (hi[0] + lo[0]) / 2, cy: (hi[1] + lo[1]) / 2 };
   }
 
   function create(canvas) {
@@ -63,7 +67,7 @@
     function setup() {
       gl.getExtension("OES_element_index_uint");   // nach einem Kontextverlust erneut nötig
       var pg = gl.createProgram();
-      [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(function (x) {
+      [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, shader(gl)]].forEach(function (x) {
         var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); gl.attachShader(pg, s);
       });
       gl.linkProgram(pg);
@@ -91,8 +95,8 @@
       gl.viewport(0, 0, w, h);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // Abstand passend zur Größe, etwas Luft fürs Kippen; der Steigwinkel dreht um die Querachse
-      var d = .2 + 1.04 * Math.max(mesh.ex / (w / h), mesh.ey * 1.25) / Math.tan(FOV / 2);
-      var far = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -d, 1];
+      var d = .3 + 1.02 * Math.max(mesh.ex / (w / h), mesh.ey * 1.12) / Math.tan(FOV / 2);
+      var far = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -mesh.cx, -mesh.cy, -d, 1];
       gl.uniformMatrix4fv(L.m, false, mul(far, mul(rotX(TILT), mul(rotY(TURN), rotX(pitch)))));
       gl.uniformMatrix4fv(L.pr, false, persp(FOV, w / h, .1, 20));
       gl.uniform3fv(L.c, color);

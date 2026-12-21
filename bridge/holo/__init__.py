@@ -3,7 +3,7 @@
 Sitzt der Spieler in einem Schiff, zu dem es noch kein Modell gibt, exportiert der Hub es im Hintergrund aus der
 eigenen Spielinstallation (StarBreaker, nur lesend), wandelt es um (convert.py) und legt es im Zwischenspeicher ab:
     <cache>/<Kanal>/<Klasse>.bin   Modell fürs Tablet (/holo/<Klasse>.bin)
-    <cache>/<Kanal>/<Klasse>.json  {"version": Spielversion, "made": Datum}
+    <cache>/<Kanal>/<Klasse>.json  {"version": "<Spielversion>-<MODEL>", "made": Datum}
 Schlüssel ist der interne Klassenname aus der Telemetrie, z. B. AEGS_Gladius. Nach einem Spiel-Update gilt ein Modell
 als veraltet: Es bleibt sichtbar und wird neu erzeugt, sobald man wieder in dem Schiff sitzt. Modelle gehören dem
 Spielhersteller: nur lokal, nie ins Repo.
@@ -26,6 +26,7 @@ log = logging.getLogger("holo")
 CLASS_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{2,79}")
 EXPORT_S, CONVERT_S = 180, 120
 LOW = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+MODEL = 2      # Stand der Umwandlung: erhöhen, wenn vorhandene Modelle neu erzeugt werden sollen
 PACKAGES = ("numpy", "fast_simplification")
 
 
@@ -104,7 +105,8 @@ class Holo:
     def _find_game(self):
         for r in self.roots():
             if r and (Path(r) / "Data.p4k").is_file():
-                return Path(r), game_version(r)
+                v = game_version(r)
+                return Path(r), v and f"{v}-{MODEL}"
         return None, None
 
     def _scan(self):
