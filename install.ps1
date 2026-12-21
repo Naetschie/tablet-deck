@@ -15,6 +15,7 @@
 #                                 aus dem Spiel lesen, Pakete für die Schiffs-Hologramme. Ist es einmal eingerichtet,
 #                                 hält jeder weitere Lauf (Update) alles aktuell, auch ohne den Schalter
 #   .\install.ps1 -StarCitizen -BindKeys  zusätzlich fehlende Tasten im Spiel automatisch belegen (mit Sicherung)
+#   .\install.ps1 -StarCitizen -Hud       zusätzlich HUD-Look für alle Geräte ohne eigenes Farbschema
 #   .\install.ps1 -ListDevices    angesteckte Android-Geräte mit Seriennummer und Modell anzeigen (ändert nichts)
 #   .\install.ps1 -Serial <Nr>    nur dieses Gerät einrichten (weiteres Gerät, mehrere angesteckt). Sind mehrere
 #                                 angesteckt und fehlt -Serial, fragt das Skript, welches. Mit -Companion gilt der
@@ -44,7 +45,7 @@
 #   7. Smoke-Test gegen die laufende Bridge
 param([switch]$SkipTablet, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
-      [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys)
+      [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 . (Join-Path $root "scripts\install-helpers.ps1")
@@ -143,6 +144,11 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
             Note "Einige Aktionen haben im Spiel ab Werk keine Taste (z. B. die Schilde). Tablet Deck kann sie mit freien"
             Note "Kombinationen (rechte Strg + F-Tasten/Ziffernblock) belegen. Vorhandene Tasten bleiben, die Datei wird gesichert."
             $BindKeys = Ask-YesNo "Fehlende Tasten automatisch belegen?" $true
+        }
+        if ($StarCitizen -and -not $Hud) {
+            Note "Der HUD-Look färbt alle Seiten dunkel blaugrün wie eine Cockpit-Anzeige. Später änderbar im Editor unter"
+            Note "Einstellungen, Geräte."
+            $Hud = Ask-YesNo "HUD-Look verwenden?" $true
         }
     }
 }
@@ -425,14 +431,14 @@ if ($Companion -and $SkipTablet) {
 }
 
 # ---------------------------------------------------------------- 3b. Star Citizen
-if ($BindKeys) { $StarCitizen = $true }
+if ($BindKeys -or $Hud) { $StarCitizen = $true }
 if ($StarCitizen -or (Test-Path (Join-Path $root "tools\starbreaker\starbreaker.exe"))) {
     Step "Star Citizen (Tastenbelegung, Hologramme)"
     $r = Run $python -m pip install --user --disable-pip-version-check -q -r (Join-Path $root "requirements-holo.txt")
     if ($r.Code -ne 0) { Warn "Pakete für die Hologramme nicht installiert - die Panels gehen trotzdem" }
-    $scArgs = @("-m", "bridge.starcitizen", "--setup"); if ($BindKeys) { $scArgs += "--auto-bind" }
+    $scArgs = @("-m", "bridge.starcitizen", "--setup"); if ($BindKeys) { $scArgs += "--auto-bind" }; if ($Hud) { $scArgs += "--hud" }
     $r = Run $python @scArgs
-    $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0) { Ok $_ } else { Warn $_ } }
+    $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0 -and $_ -notlike "Im Spiel noch*") { Ok $_ } else { Warn $_ } }
 }
 
 # ---------------------------------------------------------------- 4. Autostart + Bridge

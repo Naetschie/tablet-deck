@@ -8,7 +8,7 @@ Tablet-Einrichtung: [docs/tablet-setup.md](docs/tablet-setup.md).
 
 Änderungen je Version: [CHANGELOG.md](CHANGELOG.md)
 
-![Spiel-Panel am Tablet (Star Citizen)](docs/bilder/tablet-panel-flug.png)
+![Star-Citizen-Panel Cockpit Live (Beispieldaten)](docs/bilder/tablet-panel-flug.png)
 
 ```
 Tablet: LineageOS-GSI + Magisk ── Launcher-App "Tablet Deck" (Startbildschirm)
@@ -76,7 +76,7 @@ der Standard (siehe `docs/star-citizen.md`).
 ### Star-Citizen-Telemetrie (ab Star Citizen 5.0)
 Das Panel **Cockpit Live** zeigt den Live-Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot,
 verfolgter Auftrag). Der Hub liest ihn über die offizielle lokale Schnittstelle des Spiels (`127.0.0.1:2942`, nur
-dieser PC); sie muss im Spiel eingeschaltet sein (Einrichtung in `docs/star-citizen.md`).
+dieser PC); sie muss im Spiel eingeschaltet sein (`install.ps1 -StarCitizen` richtet den Rest ein, Einzelheiten in `docs/star-citizen.md`).
 - **Daten:** nur für die Anzeige im Panel - darunter Spielername, Ort, verfolgter Auftrag, Kontostand (aUEC), CrimeStat und
   Körperwerte. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Die Werte liegen nur im
   Arbeitsspeicher des Hubs; nichts wird gespeichert, nichts verlässt PC und Tablet. Das Log enthält nur

@@ -168,5 +168,39 @@ class StarBreakerTest(Base):
             self.assertEqual(sc.find_channel([{"name": "Star Citizen", "dir": str(self.channel.parent)}]), self.channel)
 
 
+
+class SetupTest(Base):
+    def attributes(self, body):
+        p = self.channel / "user" / "client" / "0" / "Profiles" / "default" / "attributes.xml"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(f"<Attributes>{body}</Attributes>", encoding="utf-8")
+
+    def test_telemetrie_schalter(self):
+        both = ["Game Telemetry", "Game Telemetry Actions"]
+        self.assertEqual(sc.telemetry_off(self.root / "leer"), both)
+        self.attributes('<Attr name="GameTelemetryEnabled" value="1"/><Attr name="GameTelemetryTriggerActions" value="0"/>')
+        self.assertEqual(sc.telemetry_off(self.channel), both[1:])
+        self.attributes('<Attr name="GameTelemetryTriggerActions" value="1"/>')
+        self.assertEqual(sc.telemetry_off(self.channel), both[:1])
+        (self.channel / "user.cfg").write_text("server.game.telemetry.enabled = 1\n", encoding="utf-8")
+        self.assertEqual(sc.telemetry_off(self.channel), [])
+        self.attributes("<kaputt")
+        self.assertEqual(sc.telemetry_off(self.channel), both[1:])
+
+    def test_hud_und_belegen_merken(self):
+        cfg = self.root / "config.json"
+        def run(*args):
+            with mock.patch.object(sc, "__file__", str(self.root / "bridge" / "starcitizen.py")), \
+                    mock.patch.object(sc, "install_starbreaker", return_value=False), \
+                    mock.patch.object(sc, "find_channel", return_value=None), mock.patch("builtins.print"):
+                self.assertEqual(sc.main(["--setup", *args]), 0)
+            return json.loads(cfg.read_text(encoding="utf-8"))
+        cfg.write_text('{"port": 1}', encoding="utf-8")
+        self.assertEqual(run(), {"port": 1})
+        self.assertEqual(run("--auto-bind", "--hud"), {"port": 1, "star_citizen": {"auto_bind": True}, "tablet_theme": sc.HUD})
+        cfg.write_text('{"tablet_theme": {"surface": "schwarz"}}', encoding="utf-8")
+        self.assertEqual(run("--hud")["tablet_theme"], {"surface": "schwarz"})
+
+
 if __name__ == "__main__":
     unittest.main()

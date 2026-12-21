@@ -1,7 +1,7 @@
 """Star Citizen: Tastenbelegung für die Panels aktuell halten.
 
-    python -m bridge.starcitizen --setup [--auto-bind]   StarBreaker laden/aktualisieren, Standardbelegung erzeugen,
-                                                         fehlende Tasten eintragen (install.ps1)
+    python -m bridge.starcitizen --setup [--auto-bind] [--hud]   StarBreaker laden/aktualisieren, Standardbelegung
+                                                         erzeugen, fehlende Tasten eintragen, HUD-Look (install.ps1)
     python -m bridge.starcitizen --check                 nur berichten
 
 Die Belegung eines Spielers besteht aus zwei Teilen: der Standardbelegung (steckt in Data.p4k) und seinen Änderungen
@@ -306,11 +306,40 @@ class Keeper:
 
 
 # ---------------- Aufruf ----------------
+TELEMETRY = (("GameTelemetryEnabled", "server.game.telemetry.enabled", "Game Telemetry"),
+             ("GameTelemetryTriggerActions", None, "Game Telemetry Actions"))
+HUD = {"surface": "hud", "accent": "cyan"}
+
+
+def telemetry_off(channel):
+    """Schalter, die im Spiel noch aus sind (Namen wie in dessen Optionen). Liest nur; die Passphrase bleibt außen vor.
+    Es zählt das zuletzt benutzte Profil, für das Einschalten auch user.cfg."""
+    from .sctelemetry.client import profile_files
+    on = {}
+    for f in profile_files(str(channel))[:1]:
+        try:
+            for a in ET.parse(f).getroot().iter("Attr"):
+                if a.get("name") in {t[0] for t in TELEMETRY}:
+                    on[a.get("name")] = a.get("value") == "1"
+        except (OSError, ET.ParseError):
+            pass
+    try:
+        for line in (Path(channel) / "user.cfg").read_text(encoding="utf-8", errors="replace").splitlines():
+            k, _, v = line.partition("=")
+            for attr, cvar, _label in TELEMETRY:
+                if cvar and k.strip().lower() == cvar:
+                    on[attr] = v.strip().strip('"') == "1"
+    except OSError:
+        pass
+    return [label for attr, _cvar, label in TELEMETRY if not on.get(attr)]
+
+
 def main(argv):
     import argparse
     ap = argparse.ArgumentParser(prog="python -m bridge.starcitizen")
     ap.add_argument("--setup", action="store_true")
     ap.add_argument("--auto-bind", action="store_true", help="fehlende Tasten eintragen, auch künftig")
+    ap.add_argument("--hud", action="store_true", help="HUD-Look für alle Geräte ohne eigenes Farbschema")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     root = Path(__file__).resolve().parent.parent
@@ -332,10 +361,17 @@ def main(argv):
         if cfg.get("star_citizen") != sc:
             cfg["star_citizen"] = sc
             write_atomic(cfg_path, (json.dumps(cfg, indent=2, ensure_ascii=False) + "\n").encode())
+    if a.setup and a.hud and cfg and not cfg.get("tablet_theme"):   # eine eigene Wahl bleibt
+        cfg["tablet_theme"] = HUD
+        write_atomic(cfg_path, (json.dumps(cfg, indent=2, ensure_ascii=False) + "\n").encode())
+        print("HUD-Look eingestellt (gilt ab dem nächsten Start des Hubs)")
     channel = find_channel()
     if channel is None:
         print("Star Citizen nicht gefunden - der Hub holt es nach, sobald das Spiel läuft")
         return 0 if ok else 1
+    off = telemetry_off(channel)
+    if off:   # nur ein Hinweis: Die Tasten gehen auch ohne
+        print("Im Spiel noch einschalten (Options > Comms, FOIP, VR & Head Tracking): " + ", ".join(off))
     exe, version = starbreaker_exe(root, cfg), game_version(channel)
     if a.setup and exe and version and not profile_current(root, version):
         try:

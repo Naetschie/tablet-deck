@@ -120,8 +120,11 @@ def main():
                 print(f"Hinweis: {b['id']} ({b.get('key')}) ist im Spiel auch: {', '.join(sorted(others)[:4])}")
 
     if missing:
+        bundled = (ROOT / "panels") in Path(args.layout).resolve().parents   # Tasten setzt der Hub selbst
         print(f"\n{len(missing)} Aktionen ohne Tastatur-Belegung. Vorschlag (freie Kombinationen) - im Spiel unter "
-              "Optionen > Tastenbelegung binden, danach dieses Skript erneut mit --write:")
+              "Optionen > Tastenbelegung binden" + (":" if bundled else ", danach dieses Skript erneut mit --write:"))
+        if bundled:
+            print("  (Aktionen mit \"api\" im Panel löst der Hub ohne Taste aus)")
         for (b, act), k in zip(missing, free):
             print(f"  {act:48} {k:16} (SC: kb1_{key_to_sc(k)})  -> Panel '{b['label']}'")
     if args.write:

@@ -40,7 +40,7 @@ Welche Kacheln klein sind, legt `"small": true` in `launcher.json` fest. Der Pun
 Tablet von selbst auf dessen Panel (Spiele und Programmnamen in `games.json`).
 
 ## 2. Spiel-Panels
-![Star-Citizen-Panel, Seite Flug & Kampf](bilder/tablet-panel-flug.png)
+![Star-Citizen-Panel Cockpit Live, Seite Kampf (Beispieldaten)](bilder/tablet-panel-flug.png)
 
 - Oben stehen das Spiel (Tipp auf den Namen = anderes Spiel, wenn mehrere Panels haben), daneben die Panels
   des Spiels (falls es mehrere gibt) und darunter die Seiten als Reiter.
@@ -52,10 +52,10 @@ Tablet von selbst auf dessen Panel (Spiele und Programmnamen in `games.json`).
 - **Gestreifte Tasten** sind gesichert (z. B. Selbstzerstörung) und lösen erst nach Gedrückthalten oder
   Doppeltipp aus.
 - **Schilde** im Star-Citizen-Panel: auf die Seite des Schiffs tippen, die mehr Schild bekommen soll,
-  Mitte = gleichmäßig.
+  „Gleich verteilen“ = gleichmäßig. Strom-Tasten schalten per Tipp ein und durch 1 Sekunde Halten aus.
 - Gestrichelte Tasten haben im Spiel keine Belegung; die fehlenden Tasten lassen sich dort nachtragen.
 
-![Star-Citizen-Panel, Seite Start & Landung](bilder/tablet-panel-start.png)
+![Star-Citizen-Panel Cockpit Live, Seite Start & Landung (Beispieldaten)](bilder/tablet-panel-start.png)
 
 Manche Spiele werten eine Taste erst nach einer Mindest-Haltezeit (Star Citizen z. B. Autolandung); das
 Panel hält sie dann von selbst lange genug. Mehr zur Star-Citizen-Belegung: [star-citizen.md](star-citizen.md).

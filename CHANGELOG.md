@@ -20,6 +20,8 @@
   Aktionen ohne Taste automatisch. Das Tablet zeigt Tasten ohne Belegung an.
 - **Cockpit Live ist jetzt das einzige mitgelieferte Star-Citizen-Panel.** Die älteren Panels „Cockpit“ und „Handy
   (hochkant)“ sind entfernt; wer sie im Editor kopiert hat, behält die Kopie.
+- **Einrichtung vollständig:** `install.ps1` fragt nach dem HUD-Look (`-Hud`) und meldet Telemetrie-Schalter, die im
+  Spiel noch aus sind.
 - **Rundumschild:** Schiffe ohne einzelne Schildseiten zeigen eine Blase statt vier Felder ohne Wirkung.
 - **Hologramm bei Schaden:** blitzt bei Treffern rot auf und flackert bei beschädigtem Rumpf.
 - **Cockpit Live, Hologramm (optional):** Das eigene Schiff als 3D-Modell im Schildring, vom Hub einmal je Schiff aus

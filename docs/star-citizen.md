@@ -99,6 +99,14 @@ Einmal `install.ps1 -StarCitizen` (oder die Frage in `einrichten.bat`), danach h
 | Belegung im Spiel geändert | Panels übernehmen sie innerhalb von Sekunden |
 | Nach Spielende (nur mit `-BindKeys`) | Aktionen von Cockpit Live ganz ohne Taste bekommen eine freie Kombination |
 
+**Dasselbe Ergebnis auf einem anderen PC:** `einrichten.bat`, bei „Star Citizen einrichten?“, „Fehlende Tasten automatisch
+belegen?“ und „HUD-Look verwenden?“ jeweils Ja (oder `install.ps1 -StarCitizen -BindKeys -Hud`), dann im Spiel die zwei
+Telemetrie-Schalter ([unten](#live-zustand-aus-dem-spiel-telemetrie-ab-sc-50)). Von Hand bleibt nur: VoIP im Spiel auf eine
+einzelne Taste mit „Halten“ legen und beim Handy das Start-Panel (oben). Hologramme erzeugt der Hub je Schiff beim
+ersten Einsteigen aus der eigenen Spielinstallation.
+Eigene Star-Citizen-Panels stehen vor Cockpit Live; soll ein Gerät trotzdem damit starten: `"panel":
+"star-citizen/std--live"` in `devices.json`.
+
 Eigene Änderungen gehen immer vor; ersetzt wird nur unsere Kopie der Standardbelegung. Mit `-BindKeys`
 (`"star_citizen": {"auto_bind": true}` in `config.json`) schreibt der Hub in die `actionmaps.xml` des Spiels: nur bei
 beendetem Spiel, mit Sicherung `actionmaps.backup-<zeit>.xml` daneben, nie über eine vorhandene Taste. Auch eine Aktion, deren Standardtaste man selbst gelöscht hat (z. B. weil sie auf dem
@@ -167,8 +175,9 @@ WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden
 nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.
 Fragen, Fehler und Datenschutz: GitHub-Issues des Projekts.
 
-**Einrichten (einmal, im Spiel):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes**. Für
-Spielaktionen über die Schnittstelle (noch nicht im Panel genutzt) zusätzlich *Game Telemetry Actions: Yes*;
+**Einrichten (einmal, im Spiel):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes** und
+**Game Telemetry Actions: Yes** (für Tasten, die das Spiel nur über die Schnittstelle annimmt, z. B. Türen und
+Mining-Modus). `install.ps1 -StarCitizen` und `-Check` sagen, was davon noch fehlt.
 *Game Telemetry Debug Info: Yes* liefert die `dbg.*`-Werte (FPS, Ping, Shard).
 Alternativ in `<Star-Citizen-Ordner>\LIVE\user.cfg`: `server.game.telemetry.enabled = 1`.
 

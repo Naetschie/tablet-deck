@@ -954,6 +954,7 @@
     if (old) { old.remove(); return; }
     fetch("/api/games", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
       var g = d.games.filter(function (x) { return x.id === GAME; })[0];
+      if (!g || g.panels.length < 2) { countPanels(); return; }   // das letzte eigene ist inzwischen gelöscht
       var m = el("div", "pmenu cham"); m.id = "pmenu";
       (g ? g.panels : []).forEach(function (p) {
         var b = el("button", "mini" + (p.id === PANEL ? " on" : ""), p.title);
