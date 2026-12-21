@@ -116,7 +116,10 @@
       var now = performance.now(), on = now - hitAt < HIT_MS || now < glitchEnd;
       redraw();
       if (on) fxT = setTimeout(fx, 50);
-      else if (damage) fxT = setTimeout(function () { glitch(120 + Math.random() * 200); }, (damage > 1 ? 700 : 2500) * (1 + Math.random()));
+      else if (damage) fxT = setTimeout(function idle() {
+        if (document.hidden || !canvas.offsetWidth) fxT = setTimeout(idle, 3000);   // unsichtbar: nichts zeichnen
+        else glitch(120 + Math.random() * 200);
+      }, (damage > 1 ? 700 : 2500) * (1 + Math.random()));
     }
     function glitch(ms) { glitchEnd = Math.max(glitchEnd, performance.now() + ms); fx(); }
 

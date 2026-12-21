@@ -302,7 +302,7 @@
   }
   SCLive.onDrop(function () { if (latched && !SCLive.isDemo) setLatch(null); });
   function fire(label, action) {
-    if (SCLive.isDemo) { SCLive.press(action); U.sent(label, "Beispiel, nichts gesendet"); return; }
+    if (SCLive.isDemo) { SCLive.press(action); U.sent(label, "Beispiel, nichts gesendet"); return true; }
     var id = ACT[action];
     if (!layoutOk) { U.sent(label, "Panel lädt noch"); return; }
     if (!id || UNMAPPED[id]) { U.sent(label, "keine Taste belegt"); return; }
@@ -312,6 +312,7 @@
     if (HELD[id]) setTimeout(function () { SCLive.send({ t: "up", id: id, panel: PKEY }); }, 300);
     else SCLive.send({ t: "up", id: id, panel: PKEY });
     U.sent(label, "gesendet");
+    return true;
   }
   // Notfall: 1 s halten; löst nur aus, solange der Finger noch auf der Taste liegt.
   // Ein gemeinsamer Abbruch für Loslassen irgendwo (Tasten werden neu gebaut, keine Listener je Taste am Dokument).
@@ -351,9 +352,8 @@
     if (on !== false && !keyless(action)) { holdable(b, label, action, on ? "zum Ausschalten halten" : "eine Sekunde halten"); return; }
     b.addEventListener("click", function () {
       var now = performance.now();
-      if (now - (poweredAt[action] || -1e9) < 2000) return;
-      poweredAt[action] = now;
-      fire(label, action);
+      if (now - (poweredAt[action] || -1e9) < 2000) { U.sent(label, "schon gesendet"); return; }
+      if (fire(label, action)) poweredAt[action] = now;
     });
   }
   function key(k, v) {

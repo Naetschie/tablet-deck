@@ -69,7 +69,7 @@
         .catch(function () { if (model === want) { model = ""; retry = ++fails < 3 ? Date.now() + 10000 : Infinity; } });   // Silhouette bleibt, später noch einmal
     }
     txt(S.note, v["ship.holo_busy"] ? "Hologramm wird erstellt" : "");
-    if (!want) return;
+    if (!want) { hull = null; if (S.holo) S.holo.set(0, "--ac", 0); return; }   // auch das Flackern beenden
     // Steigwinkel der Flugbahn, nicht die Nase: die Lage im Raum meldet das Spiel nicht
     var sp = v["flight.speed"], vs = v["flight.vs"], a = 0;
     if (!v["flight.landed"] && sp > 3 && sp < 1e5 && vs != null) a = Math.asin(Math.max(-1, Math.min(1, vs / sp)));
@@ -138,7 +138,7 @@
     render: function (v, foot) {
       var name = lastShip(v);
       box.classList.toggle("me", foot);
-      if (foot) { renderMe(v); txt(M.ship, name || "–"); } else renderShip(v);
+      if (foot) { hull = null; renderMe(v); txt(M.ship, name || "–"); } else renderShip(v);
     }
   };
 })();
