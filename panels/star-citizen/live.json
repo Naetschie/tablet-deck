@@ -63,6 +63,11 @@
      "api": true
     },
     {
+     "id": "foip_pushtotalk_proximity",
+     "label": "VoIP",
+     "sc": "foip_pushtotalk_proximity"
+    },
+    {
      "id": "force_respawn",
      "label": "Respawn",
      "sc": "force_respawn",

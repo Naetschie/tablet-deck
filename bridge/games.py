@@ -164,6 +164,7 @@ async def watch_games(bridge, cfg, interval=3):
                 bridge.game = gid
                 info = bridge.profiles.summary(gid) if gid else None
                 log.info("Spiel: %s", info["name"] if info else "keins")
+                await bridge.game_changed()                # Gehaltenes (eingerastetes VoIP) loslassen
                 await bridge.broadcast({"t": "game", "game": info})
                 await bridge.ctl_send(bridge.maps_msg())   # Karten-Kachel: Karte des Spiels
                 bridge.sc.set_game(gid)                    # SC-Telemetrie nur, solange Star Citizen läuft

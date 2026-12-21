@@ -38,6 +38,8 @@
   function sos(at) { return { g: "Notfall", at: at, cols: 2, rows: 2, items: [
     { n: "Notausstieg", a: "v_emergency_exit", hold: true }, { n: "Schleuder­sitz", a: "v_eject", hold: true },
     { n: "Selbstzerstörung", a: "v_self_destruct", hold: true, c: 2 } ] }; }
+  var HELMET = { n: "Helm", a: "toggleEquipHelmet", st: function (v) {
+    return v["env.air"] == null ? null : v["env.air"] ? ["", "nicht nötig"] : ["hot", "aufsetzen!"]; } };
   // Industrie: die v_set-Aktionen schalten nur ein, zurück geht es mit v_set_flight_mode. Energie, Scannen und Laderaum liegen in allen drei Ansichten an derselben Stelle
   function opMode(op, name, act) { return { n: name, a: act, c: 2, st: function (v) {
     return v["me.op"] == null ? null : v["me.op"] === op ? ["on", "an"] : ["", "aus"]; } }; }
@@ -150,20 +152,18 @@
     fuss: [
       { g: "Körper & Umgebung", at: [1, 7, 1, 2], kind: "body" },
       { g: "Helm & Visier", at: [8, 5, 1, 1], cols: 2, rows: 2, items: [
-        { n: "Helm", a: "toggleEquipHelmet", st: function (v) { return v["env.air"] === false ? ["hot", "aufsetzen!"] : ["", "nicht nötig"]; } },
-        { n: "Lampe", a: "toggle_flashlight" }, { n: "Visier wischen", a: "visor_wipe" }, { n: "AR-Markie­rungen", a: "toggle_ar_mode" } ] },
+        HELMET, { n: "Lampe", a: "toggle_flashlight" }, { n: "Visier wischen", a: "visor_wipe" }, { n: "AR-Markie­rungen", a: "toggle_ar_mode" } ] },
       { g: "Wege", at: [8, 5, 2, 1], cols: 2, rows: 2, items: [   // „Schiff rufen“ steht in der Ich-Spalte
         { n: "Sternkarte", a: "v_starmap", c: 2 },
         { n: "mobiGlas", a: "mobiglas" }, { n: "Inventar", a: "pc_pit_inventory" } ] },
-      { g: "Gesten", at: [1, 7, 3, 1], cols: 4, rows: 2, items: [
-        { n: "Gruß", a: "emote_greet" }, { n: "Salut", a: "emote_salute" }, { n: "Ja", a: "emote_agree" }, { n: "Nein", a: "emote_disagree" },
-        { n: "Komm her", a: "emote_come" }, { n: "Stopp", a: "emote_cs_stop" }, { n: "Zeigen", a: "emote_point" }, { n: "Jubeln", a: "emote_cheer" } ] },
+      { g: "Sprache in der Nähe", at: [1, 7, 3, 1], cols: 1, rows: 1, items: [   // Gesten liegen am Handy
+        { n: "VoIP", a: "foip_pushtotalk_proximity", latch: true } ] },
       { g: "Notfall", at: [8, 5, 3, 1], cols: 1, rows: 2, items: [
         { n: "Wiederbelebung anfordern", a: "downedRevivalRequest" }, { n: "Respawn", a: "force_respawn", hold: true } ] }
     ]
   };
 
-  // Handy am Throttle (Hochformat): eine feste Seite, jede Taste bleibt an ihrem Platz (blind greifbar).
+  // Handy am Throttle (Hochformat): im Schiff eine feste Seite (zu Fuß PAGES.handyfuss), jede Taste bleibt an ihrem Platz (blind greifbar).
   // Nur Cockpit-Funktionen, die am X-56 fehlen oder ungünstig liegen (Auswahl des Nutzers nach seiner
   // actionmaps.xml, docs/star-citizen.md); Fahrwerk, VTOL, Ping und Master-Mode bleiben am HOTAS.
   // Raster 4 Spalten; at = [Spalte, Breite, Zeile, Höhe].
@@ -200,6 +200,18 @@
       { n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
       { n: "Verriege­lung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", "zu", "offen") } ] }
   ];
+  // Handy zu Fuß: Gesten und Kleinkram, den das Tablet nicht (Gesten) oder nur abseits zeigt
+  PAGES.handyfuss = [
+    { g: "Gesten", at: [1, 4, 1, 2], cols: 2, rows: 4, items: [
+      { n: "Gruß", a: "emote_greet" }, { n: "Salut", a: "emote_salute" }, { n: "Ja", a: "emote_agree" }, { n: "Nein", a: "emote_disagree" },
+      { n: "Komm her", a: "emote_come" }, { n: "Stopp", a: "emote_cs_stop" }, { n: "Zeigen", a: "emote_point" }, { n: "Jubeln", a: "emote_cheer" } ] },
+    { g: "Helm & Visier", at: [1, 4, 3, 1], cols: 3, rows: 1, items: [ HELMET,
+      { n: "Lampe", a: "toggle_flashlight" }, { n: "Visier wischen", a: "visor_wipe" } ] },
+    { g: "Wege", at: [1, 4, 4, 1], cols: 3, rows: 1, items: [
+      { n: "Sternkarte", a: "v_starmap" }, { n: "mobiGlas", a: "mobiglas" }, { n: "Inventar", a: "pc_pit_inventory" } ] },
+    { g: "Notfall", at: [1, 4, 5, 1], cols: 2, rows: 1, items: [
+      { n: "Wieder­belebung", a: "downedRevivalRequest" }, { n: "Respawn", a: "force_respawn", hold: true } ] }
+  ];
   // Hochformat = Handy-Seite (gilt fürs Gerät, nicht für ein gedrehtes Tablet im Querformat)
   function isHandy() { return innerWidth < innerHeight; }
 
@@ -213,7 +225,7 @@
   }
   // Tasten: Aktion -> Tasten-id im Panel live.json; unbelegte meldet der Hub in "unmapped"
   var GAME = "star-citizen", PANEL = "std--live", PKEY = GAME + "/" + PANEL;
-  var ACT = {}, LABEL = {}, HELD = {}, UNMAPPED = {}, layoutOk = false, loading = false, again = 0;
+  var ACT = {}, LABEL = {}, KEY = {}, HELD = {}, UNMAPPED = {}, layoutOk = false, loading = false, again = 0;
   function loadLayout() {   // eine einzige Abruf-Kette, auch bei mehreren Neuverbindungen
     clearTimeout(again);
     if (loading) return;
@@ -226,7 +238,7 @@
       l.pages.forEach(function (p) {
         p.buttons.forEach(function (b) {
           if (!b.sc) return;
-          ACT[b.sc] = b.id; LABEL[b.id] = b.label;
+          ACT[b.sc] = b.id; LABEL[b.id] = b.label; KEY[b.id] = b.key || "";
           if (b.hold && !b.press_ms) HELD[b.id] = 1;   // Spiel wertet Halten: kurz gedrückt lassen
         });
       });
@@ -243,6 +255,31 @@
   });
   SCLive.panel(GAME, PANEL);
   SCLive.onOpen(loadLayout);   // bei jeder (Wieder-)Verbindung: Belegung und unbelegte Tasten frisch
+  // Einrast-Taste (VoIP): Tipp drückt, nächster Tipp lässt los. Der Hub lässt selbst los, wenn die Seite wegfällt, die
+  // Ansicht am Tablet wechselt, das Spiel endet oder der Hub stoppt; dann kommt onDrop. Den Zustand kennt nur die
+  // Seite, das Spiel meldet ihn nicht.
+  var latched = null;   // {label, id}
+  function setLatch(x) { latched = x; if (lastState) { pending = lastState; schedule(); } }
+  function unlatch() {
+    if (!latched) return;
+    if (!SCLive.isDemo) SCLive.send({ t: "up", id: latched.id, panel: PKEY });
+    U.sent(latched.label, "aus");
+    setLatch(null);
+  }
+  function latch(label, action) {
+    if (latched) { unlatch(); return; }
+    var id = ACT[action];
+    if (!SCLive.isDemo) {
+      if (!layoutOk) { U.sent(label, "Panel lädt noch"); return; }
+      if (!id || UNMAPPED[id]) { U.sent(label, "keine Taste belegt"); return; }
+      // Dauerhaft gedrücktes Alt/Strg/Shift würde alle anderen Tasten verändern (N -> ALT+N)
+      if (/(ALT|CTRL|SHIFT|WIN)/.test(KEY[id])) { U.sent(label, "im Spiel auf eine einzelne Taste legen (jetzt " + KEY[id] + ")"); return; }
+      if (!SCLive.send({ t: "down", id: id, panel: PKEY })) { U.sent(label, "keine Verbindung zum PC"); return; }
+    }
+    U.sent(label, "an – noch ein Tipp schaltet aus");
+    setLatch({ label: label, id: id });
+  }
+  SCLive.onDrop(function () { if (latched && !SCLive.isDemo) setLatch(null); });
   function fire(label, action) {
     if (SCLive.isDemo) { SCLive.press(action); U.sent(label, "Beispiel, nichts gesendet"); return; }
     var id = ACT[action];
@@ -301,10 +338,13 @@
     if (k.r) b.style.gridRow = "span " + k.r;
     b.appendChild(el("span", "n", k.n));
     var foot = el("span", "f");
+    if (k.latch) { st = latched ? ["mic", "offen – alle in der Nähe hören dich"] : ["", "aus"]; b.className = "k " + st[0]; }
     if (st || k.hold) { foot.appendChild(el("i", "lamp")); foot.appendChild(el("span", "s", k.hold ? "halten" : st[1])); }
     if (k.big) foot.appendChild(el("b", "big", k.big(v)));
     b.appendChild(foot);
-    if (k.hold) holdable(b, k.n, k.a); else b.addEventListener("click", function () { fire(k.n, k.a); });
+    if (k.hold) holdable(b, k.n, k.a);
+    else if (k.latch) b.addEventListener("click", function () { latch(k.n, k.a); });
+    else b.addEventListener("click", function () { fire(k.n, k.a); });
     return b;
   }
 
@@ -594,6 +634,12 @@
     if (!handy && SCStrip.render(s, ctx, v)) return;
     s.innerHTML = "";
     s.className = "strip cham";
+    if (handy && ctx === "fuss") {
+      [["Gesundheit", "me.health"], ["Sauerstoff", "me.oxygen"], ["Durst", "me.thirst"]].forEach(function (x) {
+        s.appendChild(ro(x[0], v[x[1]] == null ? "–" : F.pct(v[x[1]]).replace(" %", ""), v[x[1]] == null ? null : "%", pctCls(v[x[1]], .3, .15)));
+      });
+      return;
+    }
     if (handy) {   // Handy: immer dieselben drei Werte, die Tasten bleiben auch ohne Spiel stehen
       var sh = v["pwr.shields"] === false ? "aus" : v["shield.level"] == null ? "–" : F.pct(v["shield.level"]).replace(" %", "");
       s.appendChild(ro("Schild", sh, sh === "aus" || sh === "–" ? null : "%", v["pwr.shields"] === false ? "bad" : pctCls(v["shield.level"])));
@@ -683,14 +729,16 @@
   var B = null, logOpen = false, logSig = "";
   function buildBand() {
     var w = $("band");
-    B = { nom: el("div", "nom"), lamps: el("div", "wls"), chips: el("div", "wls"), log: el("button", "logbtn"), wl: {} };
+    B = { nom: el("div", "nom"), lamps: el("div", "wls"), chips: el("div", "wls"), voip: el("button", "logbtn mic", "VoIP offen"), log: el("button", "logbtn"), wl: {} };
+    B.voip.type = "button"; B.voip.hidden = true;
+    B.voip.addEventListener("click", unlatch);
     B.nom.setAttribute("role", "status");
     Object.keys(WARN).forEach(function (k) {
       var l = el("span", "wl", WARN[k][0]); l.title = WARN[k][1]; B.lamps.appendChild(l); B.wl[k] = l;
     });
     B.log.type = "button";
     B.log.addEventListener("click", function () { logOpen = !logOpen; renderLog(); });
-    [B.nom, B.lamps, B.chips, B.log].forEach(function (x) { w.appendChild(x); });
+    [B.nom, B.lamps, B.chips, B.voip, B.log].forEach(function (x) { w.appendChild(x); });
     // Tipp daneben schließt nur das Fenster: Drücken und Klick kommen bei keiner Taste an
     // (verfällt nach 600 ms, falls auf das Drücken kein Klick folgt)
     var eat = 0;
@@ -725,6 +773,7 @@
       var c = "wl " + (s || (raw === "nominal" ? "ok" : "")) + (/flashing/.test(raw || "") ? " flash" : "");
       if (B.wl[k].className !== c) B.wl[k].className = c;
     });
+    B.voip.hidden = !latched;
     B.lamps.hidden = foot; B.chips.hidden = !foot;
     var fw = foot ? footWarn(v) : [];
     if (foot) {
@@ -936,7 +985,7 @@
     renderQuest(v);
     if (!handy) { SCCol.render(v, info.ctx === "fuss"); renderBand(v, info); renderLog(); }
     renderStrip(info.ctx, v, info);
-    renderKeys(handy ? "handy" : page, v);
+    renderKeys(!handy ? page : info.ctx === "fuss" ? "handyfuss" : "handy", v);
     prev = JSON.parse(JSON.stringify(v));
   }
   if (SCLive.isDemo) { document.body.classList.add("demo"); U.demoMenu(); }

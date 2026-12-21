@@ -15,6 +15,8 @@
   als Quadrat mit vier Dreiecken, daneben „Gleich verteilen“ und Schilde an/aus.
 - **Cockpit Live, Seite Industrie:** Auswahl, Mining (Fraktur/Extraktion, Module, Scan-Fokus, Ladung abwerfen mit
   Halten) und Salvage (Köpfe, Fokus, Gimbal). Mining und Salvage erscheinen von selbst.
+- **Cockpit Live, zu Fuß:** VoIP zum Einrasten mit deutlicher Anzeige; braucht im Spiel eine einzelne Taste statt
+  `LALT+Num+`. Die Gesten sind auf die Handy-Seite umgezogen, die zu Fuß jetzt eigene Tasten zeigt.
 - Aktionen ohne Taste im Spiel (Türen, NAV/SCM, G-Schutz, Mining-Modus …) funktionieren in Cockpit Live jetzt ohne
   eigene Belegung: Der Hub löst sie über die Schnittstelle des Spiels aus, nur auf Tipp.
 - Cockpit Live am Handy: auf schmalen Displays (360 px) ist rechts nichts mehr abgeschnitten.

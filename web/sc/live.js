@@ -199,7 +199,7 @@
     ws.send(JSON.stringify(o));
     return true;
   }
-  var openSubs = [], actSubs = [];
+  var openSubs = [], actSubs = [], dropSubs = [];
   function otherGame(g) {   // anderes Spiel mit Panels läuft: dessen Panel im Panel-Client zeigen
     if (!g || g.id === "star-citizen" || !g.panels || !g.panels.length) return;
     try { localStorage.setItem("game", g.id); } catch (e) {}
@@ -216,6 +216,7 @@
     };
     ws.onmessage = function (ev) {
       var m = JSON.parse(ev.data);
+      if (m.t === "released") { dropSubs.forEach(function (fn) { fn(); }); return; }
       if (m.t === "sc_act") { actSubs.forEach(function (fn) { fn(m.id, m.status); }); return; }
       if (m.t === "hello") {   // Web-Dateien geändert (Update, Hub neu gestartet): neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
@@ -236,6 +237,7 @@
     };
     ws.onclose = function () {
       info.connected = false; info.live = false;
+      dropSubs.forEach(function (fn) { fn(); });
       if (!DEMO) info.status = "off";   // nach dem Neuverbinden gilt der alte Stand erst wieder mit neuen Daten
       if (DEMO) demo(info.scenario); else emit();
       setTimeout(connect, 2000);
@@ -249,6 +251,7 @@
     pin: function (ctx) { info.pinned = ctx === info.auto ? null : { ctx: ctx, from: info.auto }; emit(); },
     demo: demo, press: press, detect: detect, makers: SHIPS, send: send, isDemo: !!DEMO,
     onAct: function (fn) { actSubs.push(fn); },   // Ergebnis einer Aktion über die Schnittstelle des Spiels
+    onDrop: function (fn) { dropSubs.push(fn); },   // Hub hat alle gehaltenen Tasten losgelassen (auch bei Trennung)
     onOpen: function (fn) { openSubs.push(fn); },
     panel: function (game, panel) { panelMsg = { t: "panel", game: game, panel: panel }; send(panelMsg); },
     demoMaker: function (code) { demoMaker = code; if (!info.live) demo(info.scenario); },

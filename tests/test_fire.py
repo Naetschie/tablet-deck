@@ -33,6 +33,24 @@ def make_bridge():
 
 
 class FireTest(unittest.TestCase):
+    def test_spielwechsel_laesst_gehaltenes_los(self):   # eingerastetes VoIP: nie über das Spielende hinaus gedrückt
+        async def run():
+            br, sent = make_bridge(), []
+
+            async def broadcast(m):
+                sent.append(m)
+            br.broadcast = broadcast
+            btn = {"id": "voip", "key": "F13", "hold": True}
+            br.clients = {"ws": {"p/voip": [btn, 1]}}
+            br.fire(btn, True)
+            await br.game_changed()
+            await br.game_changed()                 # nichts mehr gehalten: keine Meldung
+            return br.out.events, sent, br.clients
+        events, sent, clients = asyncio.run(run())
+        self.assertEqual(events, [("press", "voip"), ("release", "voip")])
+        self.assertEqual(sent, [{"t": "released"}])
+        self.assertEqual(clients, {"ws": {}})
+
     def test_pulse_ignores_finger_duration(self):
         async def run():
             br = make_bridge()

@@ -1248,7 +1248,12 @@ class Bridge:
         if n:
             await self.broadcast({"t": "released"})   # Seiten setzen ihren Tastenzustand zurück
 
-    def release_panel_keys(self):
+    async def game_changed(self):
+        """Spiel gestartet, gewechselt oder beendet: gehaltene Panel-Tasten (z. B. eingerastetes VoIP) loslassen."""
+        if self.release_panel_keys("Spiel gewechselt"):
+            await self.broadcast({"t": "released"})
+
+    def release_panel_keys(self, why="Ansicht gewechselt"):
         """Alle von Panel-Clients gehaltenen Tasten loslassen (z. B. Launcher wechselt die Ansicht)."""
         n = 0
         for held in self.clients.values():
@@ -1257,7 +1262,7 @@ class Bridge:
                 n += 1
             held.clear()
         if n:
-            log.warning("Ansicht gewechselt - %d gehaltene Panel-Taste(n) losgelassen", n)
+            log.warning("%s - %d gehaltene Panel-Taste(n) losgelassen", why, n)
         return n
 
     def _macro_done(self, bid, task):
