@@ -707,8 +707,10 @@ class Bridge:
 
     async def set_language(self, lang):
         """Sprache umschalten (Editor): merken und überall sofort anwenden. Offene Seiten laden sich neu."""
+        if not i18n.valid(lang):
+            raise ValueError("unbekannte Sprache")
+        self.dashboards.save_setting("language", lang)   # zuerst: scheitert das, bleibt alles bei der alten Sprache
         i18n.set_lang(lang)
-        self.dashboards.save_setting("language", lang)
         log.info("Sprache: %s", lang)
         await self.reload_profiles()
         await self.broadcast(self.hello_msg())

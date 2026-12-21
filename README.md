@@ -1,149 +1,155 @@
 # Tablet Deck
 
-Android-Tablet als Erweiterung für den Windows-PC, per USB oder WLAN: Bedienpanel (Star Citizen u. a.), Touchpad,
-Medien und Lautstärke, PC-Werte, Karten, Zweitbildschirm (spacedesk) und auf Wunsch Headtracking über die Tablet-Kamera.
-Entwickelt auf einem Lenovo Tab M10 HD (TB-X505F, gerootet als Startbildschirm); andere Tablets und Handys ab Android 8
-laufen ohne Root im [Begleit-Modus](docs/install.md#begleit-modus-ohne-root). Einrichtung des Lenovo: [docs/tablet-setup.md](docs/tablet-setup.md).
+**English** · [Deutsch](README.de.md)
 
-**Bedienung mit Bildern: [docs/guide.md](docs/guide.md)**
+An Android tablet as an extension for your Windows PC, via USB or Wi-Fi: control panels (Star Citizen and others),
+touchpad, media and volume, PC stats, maps, second screen (spacedesk) and, if you like, head tracking with the tablet camera.
+Developed on a Lenovo Tab M10 HD (TB-X505F, rooted, as home screen); other tablets and phones from Android 8 run
+without root in [companion mode](docs/install.en.md#companion-mode-without-root).
 
-Änderungen je Version: [CHANGELOG.md](CHANGELOG.md)
+The interface is available in **English (default) and German**: Editor → Settings → Language.
+More languages can be added with one file, see [CONTRIBUTING.md](CONTRIBUTING.md#sprachen--languages).
 
-![Tablet Deck: links die Leiste, rechts das Star-Citizen-Panel (Montage mit Beispieldaten)](docs/bilder/tablet-gesamt.png)
+**Installation: [docs/install.en.md](docs/install.en.md)**
+
+The other guides are in German: [user guide with pictures](docs/guide.md), [Star Citizen](docs/star-citizen.md),
+[head tracking](docs/headtracking.md), [sensors](docs/sensors.md), [preparing the Lenovo](docs/tablet-setup.md),
+[changelog](CHANGELOG.md). The pictures show the German interface.
+
+![Tablet Deck: the bar on the left, the Star Citizen panel on the right (montage with sample data)](docs/bilder/tablet-gesamt.png)
 
 | | |
 |---|---|
-| ![Web-Kachel](docs/bilder/tablet-web.png) **Web** | ![Karten-Kachel mit einer Karte von Map Genie](docs/bilder/tablet-karten.png) **Karten** (hier: Map Genie) |
-| ![PC-Werte](docs/bilder/tablet-pc-werte.png) **PC-Werte** | ![Panel für DayZ](docs/bilder/panel-dayz.png) **Panels für andere Spiele** (hier: DayZ) |
+| ![Web tile](docs/bilder/tablet-web.png) **Web** | ![Maps tile with a map from Map Genie](docs/bilder/tablet-karten.png) **Maps** (here: Map Genie) |
+| ![PC stats](docs/bilder/tablet-pc-werte.png) **PC stats** | ![Panel for DayZ](docs/bilder/panel-dayz.png) **Panels for other games** (here: DayZ) |
 
-Für Star Citizen gibt es Cockpit Live mit Live-Daten aus dem Spiel:
+For Star Citizen there is Cockpit Live with live data from the game:
 
-![Rundgang durch die Seiten von Cockpit Live (Beispieldaten)](docs/bilder/rundgang.gif)
+![Tour of the Cockpit Live pages (sample data)](docs/bilder/rundgang.gif)
 
-Cockpit Live nimmt die Farben des Schiffsherstellers an ([alle Hersteller](docs/star-citizen.md#farben-des-schiffsherstellers)):
+Cockpit Live takes on the colors of the ship manufacturer ([all manufacturers](docs/star-citizen.md#farben-des-schiffsherstellers)):
 
-![Cockpit Live in den Farben der Hersteller (Beispieldaten)](docs/bilder/herstellerfarben.gif)
+![Cockpit Live in the manufacturers' colors (sample data)](docs/bilder/herstellerfarben.gif)
 
 ```
-Tablet: Launcher-App "Tablet Deck" (Startbildschirm mit Root oder normale App)
-          │  WebViews: Panel /, Touchpad /touchpad/, Ton /ton/  ·  Steuerseite /ctl.html
-          │  USB-Kabel: adb reverse tcp:8765 → PC · ohne Kabel: WLAN mit TLS, Port 8767
-PC:     Hub (python -m bridge)  ── SendInput: Tasten, Maus, Text, Medientasten · Lautstärke (pycaw)
-                                ── Taskleisten-Symbol · Automatik nach laufenden Programmen
+Tablet: launcher app "Tablet Deck" (home screen with root, or a normal app)
+          │  WebViews: panel /, touchpad /touchpad/, sound /ton/  ·  control page /ctl.html
+          │  USB cable: adb reverse tcp:8765 → PC · without cable: Wi-Fi with TLS, port 8767
+PC:     hub (python -m bridge)  ── SendInput: keys, mouse, text, media keys · volume (pycaw)
+                                ── tray icon · automation based on running programs
 ```
 
 ## Installation
-Am einfachsten: **`einrichten.bat`** doppelklicken - die geführte Einrichtung erklärt jeden Schritt, prüft die
-Verbindung zum Tablet und schlägt Betriebsart und Light-Modus passend zum Gerät vor.
-`powershell -ExecutionPolicy Bypass -File .\install.ps1` richtet PC und (angestecktes) Tablet ohne Fragen ein:
-Python (falls es fehlt), Python-Pakete, adb, spacedesk-Treiber, Autostart, Launcher. Die Launcher-App
-(`tablet-deck.apk`) liegt in den [Releases](https://github.com/Naetschie/tablet-deck/releases); das Skript lädt
-sie selbst, wenn sie fehlt, oder nimmt sie mit `-Apk <Pfad>`. Details und Fehlersuche:
-[docs/install.md](docs/install.md).
+The easiest way: double-click **`einrichten.bat`** ("set up"). The guided setup asks for the language, explains every
+step, checks the connection to the tablet and suggests the operating mode and light mode that suit the device.
+`powershell -ExecutionPolicy Bypass -File .\install.ps1` sets up the PC and the (connected) tablet without questions:
+Python (if missing), Python packages, adb, spacedesk driver, autostart, launcher. The launcher app
+(`tablet-deck.apk`) is in the [releases](https://github.com/Naetschie/tablet-deck/releases); the script downloads
+it if it is missing, or takes it from `-Apk <path>`. Details and troubleshooting:
+[docs/install.en.md](docs/install.en.md).
 
 ## Start
-`start.bat` (oder `python -m bridge`). Der Hub
-- liefert die Tablet-Seiten aus und nimmt Eingaben per WebSocket an (`/ws`, Launcher-Steuerung `/ctl`),
-- richtet für jedes angesteckte Tablet `adb reverse` ein, hält es wach, öffnet den Launcher und stellt
-  die Uhrzeit des Tablets (beim Verbinden und stündlich),
-- zeigt ein Taskleisten-Symbol (Modus am Tablet wählen, Seiten neu laden, beenden),
-- wechselt den Tablet-Modus automatisch nach laufenden Programmen (`auto_modes`).
+`start.bat` (or `python -m bridge`). The hub
+- serves the tablet pages and accepts input via WebSocket (`/ws`, launcher control `/ctl`),
+- sets up `adb reverse` for every connected tablet, keeps it awake, opens the launcher and sets the tablet's
+  clock (when connecting and every hour),
+- shows a tray icon (choose the mode on the tablet, reload pages, quit),
+- switches the tablet mode automatically based on running programs (`auto_modes`).
 
-Sicherheit: Verbindung weg → alle gehaltenen Tasten und Maustasten werden losgelassen. Nur Seiten des
-Hubs (Origin-Prüfung, CSP) dürfen Eingaben senden.
+Safety: connection lost → all held keys and mouse buttons are released. Only pages of the hub (origin check, CSP)
+may send input.
 
-## Konfiguration
+## Configuration
 `config.json`:
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `host` / `port` | `127.0.0.1:8765` = nur USB; das WLAN hat einen eigenen Zugang (`wlan`, siehe [docs/install.md](docs/install.md#wlan-betrieb-ohne-kabel)) |
-| `output` | `keyboard` (Panel-Tasten per SendInput) |
-| `tablet_autostart` | beim Anstecken den Launcher in den Vordergrund holen |
-| `tablet_mode` | `home` (Standard: Launcher ist der Startbildschirm, Root) oder `companion` (normale App ohne Root, `install.ps1 -Companion`; siehe [docs/install.md](docs/install.md#begleit-modus-ohne-root)) |
-| `tablet_lights` | Light-Modus für schwache Tablets je Seriennummer (`install.ps1 -Light` oder Editor → Einstellungen; siehe [docs/install.md](docs/install.md#light-modus-schwache-tablets)) |
-| `tablet_theme` | Farbschema für alle Geräte ohne eigene Wahl, z. B. `{"surface": "schwarz", "accent": "violett"}` (Flächen `standard`, `schwarz`, `kontrast`, `hud`; Akzente `blau`, `cyan`, `violett`, `pink`, `weiss`; pro Gerät: Editor → Einstellungen) |
-| `tablet_timezone` | Zeitzone für das Tablet (z. B. `Europe/Berlin`) |
-| `tray` | Taskleisten-Symbol an/aus |
-| `auto_modes` / `auto_default` | z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
-| `headtracking` | Feineinstellung des Headtrackings, siehe [docs/headtracking.md](docs/headtracking.md#feineinstellung) |
-| `holo`, `star_citizen` | Star Citizen: Hologramme (Ablage, aus) und Einrichtung, z. B. `{"starbreaker": "<Pfad>"}`, falls nicht in `tools/`; siehe [docs/star-citizen.md](docs/star-citizen.md) |
-| `tablet_rotation`, `spacedesk_usb`, `spacedesk_silence`, `audio_output`, `web`, `web_proxy_port`, `tablet_sleep_with_pc` | siehe [docs/install.md](docs/install.md#einstellungen-configjson) |
+| `language` | language of editor, tablet and tray menu: `en` (default) or `de`; switch: Editor → Settings → Language |
+| `host` / `port` | `127.0.0.1:8765` = USB only; Wi-Fi has its own access (`wlan`, see [docs/install.en.md](docs/install.en.md#wi-fi-without-cable)) |
+| `output` | `keyboard` (panel keys via SendInput) |
+| `tablet_autostart` | bring the launcher to the front when the tablet is connected |
+| `tablet_mode` | `home` (default: the launcher is the home screen, root) or `companion` (normal app without root, `install.ps1 -Companion`; see [companion mode](docs/install.en.md#companion-mode-without-root)) |
+| `tablet_lights` | light mode for slow tablets per serial number (`install.ps1 -Light` or Editor → Settings; see [light mode](docs/install.en.md#light-mode-slow-tablets)) |
+| `tablet_theme` | color scheme for all devices without a choice of their own, e.g. `{"surface": "schwarz", "accent": "violett"}` (surfaces `standard`, `schwarz` = black, `kontrast` = high contrast, `hud`; accents `blau` = blue, `cyan`, `violett` = violet, `pink`, `weiss` = white; per device: Editor → Settings) |
+| `tablet_timezone` | time zone for the tablet (e.g. `Europe/Berlin`) |
+| `tray` | tray icon on/off |
+| `auto_modes` / `auto_default` | e.g. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
+| `headtracking` | fine-tuning of head tracking, see [docs/headtracking.md](docs/headtracking.md#feineinstellung) |
+| `holo`, `star_citizen` | Star Citizen: holograms (storage, off) and setup, e.g. `{"starbreaker": "<path>"}` if it is not in `tools/`; see [docs/star-citizen.md](docs/star-citizen.md) |
+| `tablet_rotation`, `spacedesk_usb`, `spacedesk_silence`, `audio_output`, `web`, `web_proxy_port`, `tablet_sleep_with_pc` | see [docs/install.en.md](docs/install.en.md#settings-configjson) |
 
-`launcher.json`: Kacheln des Launchers. `web` mit `path` (optional `port` für einen anderen Dienst am PC,
-z. B. ein Dashboard; die Bridge leitet ihn per adb weiter), `app` mit Paketname, `browser` für
-fremde Webseiten. `"start": true` wählt die Kachel beim Start, `"small": true` zeigt sie nur als
-Symbol unten in der Leiste neben dem Ton-Knopf (hochkant nur, wenn es sonst eng wird).
-Änderungen werden live übernommen.
+`launcher.json`: tiles of the launcher. `web` with `path` (optionally `port` for another service on the PC, e.g. a
+dashboard; the bridge forwards it via adb), `app` with a package name, `browser` for other web pages. `"start": true`
+selects the tile at start, `"small": true` shows it only as an icon at the bottom of the bar next to the sound button
+(in portrait only if space gets tight). Changes are applied live. The titles of the default tiles follow the language.
 
-`games.json`: Spiele mit Programmnamen (`exe`, für die Erkennung), Steam-AppID, Reihenfolge der Panels
-und Kartenanbietern. Läuft ein Spiel, zeigt das Panel dessen erstes Panel (Wechsel per Reiter bleibt bis
-zum nächsten Spielwechsel); `"game_panel": false` in config.json schaltet den Kachelwechsel ab.
-Installierte Spiele ohne Eintrag (Steam, Epic, GOG usw.) schlägt der Hub im Hintergrund bei Map Genie nach und
-bietet deren Karten direkt in der Karten-Kachel an (Ergebnis 30 Tage in `mapgenie_cache.json`). Dabei gehen die
-Namen der installierten Spiele an mapgenie.io (eine Anfrage je Spiel und Monat).
+`games.json`: games with program names (`exe`, for detection), Steam AppID, order of the panels and map providers.
+When a game is running, the panel tile shows its first panel (switching by tab lasts until the next change of game);
+`"game_panel": false` in config.json turns off the tile switch. Installed games without an entry (Steam, Epic, GOG
+etc.) are looked up on Map Genie in the background and their maps are offered directly in the maps tile (result
+cached for 30 days in `mapgenie_cache.json`). For this, the names of the installed games go to mapgenie.io (one
+request per game and month).
 
-`profiles/<spiel>/<panel>.json`: ein Panel (Titel, Seiten, Tasten), live neu geladen. `key` =
-Tastenkombination (z. B. `"LALT+F"`), `mode: "hold-confirm"` löst erst nach `holdMs` Halten aus. Tasten
-ohne Belegung sind gestrichelt. Ein altes `layout.json` (frühe Versionen) wird beim ersten Start als
-`profiles/star-citizen/main.json` übernommen; sonst ist für Star Citizen das mitgelieferte Panel **Cockpit Live**
-der Standard (siehe `docs/star-citizen.md`).
+`profiles/<game>/<panel>.json`: a panel (title, pages, buttons), reloaded live. `key` = key combination (e.g.
+`"LALT+F"`), `mode: "hold-confirm"` only fires after holding for `holdMs`. Buttons without a key are dashed. An old
+`layout.json` (early versions) is imported as `profiles/star-citizen/main.json` on first start; otherwise the bundled
+panel **Cockpit Live** is the default for Star Citizen (see `docs/star-citizen.md`). Your own panels are never
+translated; the examples in `profiles/` are labelled in German.
 
-### Star-Citizen-Telemetrie (ab Star Citizen 5.0)
-Das Panel **Cockpit Live** zeigt den Live-Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot,
-verfolgter Auftrag). Der Hub liest ihn über die offizielle lokale Schnittstelle des Spiels (`127.0.0.1:2942`, nur
-dieser PC); sie muss im Spiel eingeschaltet sein (`install.ps1 -StarCitizen` richtet den Rest ein, Einzelheiten in `docs/star-citizen.md`).
-- **Daten:** nur für die Anzeige im Panel - darunter Spielername, Ort, verfolgter Auftrag, Kontostand (aUEC), CrimeStat und
-  Körperwerte. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Die Werte liegen nur im
-  Arbeitsspeicher des Hubs; nichts wird gespeichert, nichts verlässt PC und Tablet. Das Log enthält nur
-  Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
-- **Aktionen:** Das Panel löst nur etwas aus, wenn du tippst - nie automatisch aus der Telemetrie. Normalerweise ist
-  das ein Tastendruck nach deiner Belegung. Hat eine Aktion keine Taste (z. B. Mining-Modus, Türen), löst der Hub sie
-  über dieselbe Schnittstelle des Spiels aus; das geht nur aus dem mitgelieferten Panel Cockpit Live.
-- **Grenzen:** Energiestufen, Munition, eigene Raketen, Ladung und Koordinaten meldet das Spiel nicht.
-- Die Anbindung nutzt Dateien aus dem Star Citizen SDK von RSI; für sie gelten die Star Citizen Developer Terms
-  (nur kostenlos, nicht kommerziell, nur für Star Citizen), siehe `LICENSE-EXCEPTION.md`.
-- Tablet Deck ist ein unabhängiges Projekt und wird weder von Cloud Imperium Games noch von RSI unterstützt.
-- Fragen, Fehler und Datenschutz: [GitHub-Issues](https://github.com/Naetschie/tablet-deck/issues). Dort bitte
-  keine Passphrasen, Logs mit Heimnetz-Daten oder andere vertrauliche Angaben posten.
+`panels/<game>/<name>.json`: **bundled** panels (in Git and in the zip, read-only). They appear with a lock in the
+editor and on the tablet next to your own (`profiles/`), nothing is hidden; internally they are called
+`<game>/std--<name>`. Editing is only possible via "Edit a copy" (saved as `<name>-eigen` in `profiles/`), so updates
+never change anything of yours. If a game has panels of your own, your first one stays the default panel; a bundled one is
+only the fallback. Buttons with `sc` get the real Star Citizen key binding when loading.
 
-### Headtracking über die Tablet-Kamera (optional)
-`install.ps1 -HeadTracking`, dann der Kamera-Knopf am Tablet: Kopf drehen, in Star Citizen umschauen. Bilder gehen nur per
-USB an den eigenen PC und werden nicht gespeichert. Einzelheiten: [docs/headtracking.md](docs/headtracking.md).
+### Star Citizen telemetry (from Star Citizen 5.0)
+The panel **Cockpit Live** shows the live state of the game (ship, shields, power, flight, quantum, pilot, tracked
+contract). The hub reads it through the game's official local interface (`127.0.0.1:2942`, this PC only); it has to be
+turned on in the game (`install.ps1 -StarCitizen` sets up the rest, details in `docs/star-citizen.md`).
+- **Data:** only for display in the panel - including player name, location, tracked contract, balance (aUEC),
+  CrimeStat and body values. The only recipient is your tablet (USB, or encrypted via Wi-Fi). The values only live in
+  the hub's memory; nothing is stored, nothing leaves the PC and tablet. The log only contains changes of state, no
+  values. The game's passphrase is never logged or sent to the tablet.
+- **Actions:** the panel only triggers something when you tap - never automatically from telemetry. Normally that is a
+  key press according to your bindings. If an action has no key (e.g. mining mode, doors), the hub triggers it through
+  the same interface of the game; this only works from the bundled panel Cockpit Live.
+- **Limits:** the game does not report power levels, ammunition, own missiles, cargo or coordinates.
+- The connection uses files from RSI's Star Citizen SDK; they are subject to the Star Citizen Developer Terms (free of
+  charge, non-commercial, for Star Citizen only), see `LICENSE-EXCEPTION.md`.
+- Tablet Deck is an independent project and is not supported by Cloud Imperium Games or RSI.
+- Questions, bugs and privacy: [GitHub issues](https://github.com/Naetschie/tablet-deck/issues). Please do not post
+  passphrases, logs with home network data or other confidential information there.
 
-`panels/<spiel>/<name>.json`: **mitgelieferte** Panels (im Git und im Zip, schreibgeschützt). Sie erscheinen
-im Editor und am Tablet mit Schloss neben den eigenen (`profiles/`), nichts wird verdeckt; intern heißen sie
-`<spiel>/std--<name>`. Bearbeiten geht nur über „Kopie bearbeiten“ (landet als `<name>-eigen` in `profiles/`),
-Updates ändern daher nie etwas Eigenes. Hat ein Spiel eigene Panels, bleibt das erste eigene das Standard-Panel;
-ein mitgeliefertes ist nur der Rückfall. Tasten mit `sc` bekommen beim Laden die echte Star-Citizen-Belegung.
+### Head tracking with the tablet camera (optional)
+`install.ps1 -HeadTracking`, then the camera button on the tablet: turn your head to look around in Star Citizen.
+Images only go to your own PC via USB and are not stored. Details: [docs/headtracking.md](docs/headtracking.md).
 
-## Ton-Feld: Lautstärke, Mixer, Wiedergabe
-Der kleine Lautsprecher-Knopf in der Leiste klappt die Seite `/ton/` über der aktuellen Ansicht auf (kein
-Moduswechsel, gehaltene Tasten bleiben; `SoundPane.java`). Wer lieber eine Kachel möchte: in `launcher.json`
-`{"id": "sound", "title": "Ton", "type": "web", "path": "/ton/"}`.
-Unter dem Gesamt-Regler zeigt die Seite je App einen Regler mit Stumm-Knopf (Apps mit mehreren
-Audio-Sitzungen erscheinen einmal, Systemklänge als „Systemklänge“) und darunter die Wiedergabegeräte; ein Tipp
-stellt die Standard-Ausgabe um. Nachrichten (`/ws`, Details in `bridge/pcinput.py`):
+## Sound: volume, mixer, playback
+The small speaker button in the bar opens the page `/ton/` on top of the current view (no change of mode, held keys
+stay; `SoundPane.java`). If you prefer a tile: in `launcher.json`
+`{"id": "sound", "title": "Sound", "type": "web", "path": "/ton/"}`.
+Below the main slider the page shows a slider with a mute button per app (apps with several audio sessions appear
+once, system sounds as "System sounds") and the playback devices below; one tap switches the default output.
+Messages (`/ws`, details in `bridge/pcinput.py`):
 - Tablet → PC: `{"t":"app_volume","k":"1234","v":0.4}`, `{"t":"app_mute","k":"1234","on":true}`,
-  `{"t":"output","id":"…"}` (`k` = PID als Text oder `"sys"`; nur Geräte-IDs aus der aktuellen Liste gelten)
-- PC → Tablet: `{"t":"mixer","sessions":[{"k","name","v","mute"}],"devices":[{"id","name"}],"default":"id"}`,
-  etwa jede Sekunde, nur bei Änderung; beim Verbinden gleich nach `hello`. Läuft ein Spiel, trägt dessen
-  Prozess den Spielnamen, sonst gilt die Programmbeschreibung der exe.
+  `{"t":"output","id":"…"}` (`k` = PID as text or `"sys"`; only device IDs from the current list are valid)
+- PC → tablet: `{"t":"mixer","sessions":[{"k","name","v","mute"}],"devices":[{"id","name"}],"default":"id"}`,
+  about once a second, only on change; on connect right after `hello`. While a game is running, its process carries the
+  name of the game, otherwise the program description of the exe applies.
 
-## Tablet-Teil
-- Launcher bauen und einrichten: `python android/build.py`, dann `tablet\setup-launcher.ps1`
-- Magisk-Module: `tablet\install-module.ps1 tablet\<modul>\module -Reboot`
-  - `chargectl`: Akku zwischen 45 und 55 % halten
-  - `hardening`: Fabrik-Testdienste aus, Firewall gegen eingehende Verbindungen
-  - `selinux-fix`: vorbereitete SELinux-Regeln (Tablet läuft noch permissive, siehe docs/tablet-setup.md)
-- Werkzeuge (JDK, Android-SDK, platform-tools, Firmware) liegen in `tools/` und sind nicht im Git.
+## Tablet side
+- Build and set up the launcher: `python android/build.py`, then `tablet\setup-launcher.ps1`
+- Magisk modules: `tablet\install-module.ps1 tablet\<module>\module -Reboot`
+  - `chargectl`: keep the battery between 45 and 55 %
+  - `hardening`: factory test services off, firewall against incoming connections
+  - `selinux-fix`: prepared SELinux rules (the tablet still runs permissive, see docs/tablet-setup.md)
+- Tools (JDK, Android SDK, platform-tools, firmware) live in `tools/` and are not in Git.
 
 ## Tests
-`python -m unittest discover -s tests -q`, dazu `python tests/smoke_bridge.py` gegen einen laufenden Hub (sendet nur
-Tasten ohne Belegung). Bilder der Doku neu erzeugen: `python scripts/screenshots.py`.
+`python -m unittest discover -s tests -q`, plus `python tests/smoke_bridge.py` against a running hub (only sends
+buttons without a key). Recreate the pictures of the docs: `python scripts/screenshots.py`.
 
-## Lizenz
-GNU General Public License v3.0, siehe `LICENSE`, mit einer zusätzlichen Erlaubnis für die
-Star-Citizen-Telemetrie (`LICENSE-EXCEPTION.md`): `bridge/sctelemetry/proto/` und der daraus erzeugte Code stehen
-unter den Star Citizen Developer Terms von RSI, nicht unter der GPL. Fremde Bestandteile (Icons, Schriften,
-Abhängigkeiten): `THIRD_PARTY.md`.
+## License
+GNU General Public License v3.0, see `LICENSE`, with an additional permission for the Star Citizen telemetry
+(`LICENSE-EXCEPTION.md`): `bridge/sctelemetry/proto/` and the code generated from it are subject to RSI's Star Citizen
+Developer Terms, not the GPL. Third-party parts (icons, fonts, dependencies): `THIRD_PARTY.md`.

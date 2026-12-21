@@ -558,10 +558,20 @@ public class HomeActivity extends Activity {
         return color & 0xFFFFFF | a << 24;
     }
 
-    /** Vom Hub (config.json language): Sprache merken; feste Texte entstehen beim Aufbau, daher einmal neu aufbauen. */
+    boolean langPending;   // Sprache geändert, während eine andere App vorn war
+
+    /** Vom Hub (config.json language): Sprache merken; feste Texte entstehen beim Aufbau, daher einmal neu aufbauen -
+     *  aber erst, wenn der Launcher vorn ist und die Kamera aus: sonst gingen Rücksprung-Griff und Headtracking verloren. */
     void setLang(String l) {
         if (!Txt.set(this, l)) return;
         Log.i(TAG, "Sprache: " + l);
+        langPending = true;
+        applyLang();
+    }
+
+    void applyLang() {
+        if (!langPending || paused || launchedExternal || camState != CAM_OFF || isDestroyed()) return;
+        langPending = false;
         recreate();
     }
 
@@ -848,6 +858,7 @@ public class HomeActivity extends Activity {
         camState = CAM_OFF;
         updateCamera();
         if (why != null) toast(why);
+        ui.post(this::applyLang);   // Sprachwechsel hat auf die Kamera gewartet
     }
 
     void toast(String s) {
@@ -1494,6 +1505,7 @@ public class HomeActivity extends Activity {
         appState = null;
         if (launchedExternal) report();   // zurück aus einer App: wieder die eigene Ansicht melden
         launchedExternal = false;
+        applyLang();
     }
 
     @Override

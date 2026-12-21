@@ -44,6 +44,20 @@ Nur IDs verwenden, die der Sensor-Helfer kennt (`python -m bridge.sensors --list
 
 ## Code
 Python (Hub), Java (Launcher, ohne Gradle: `python android/build.py`), HTML/JS ohne Frameworks. Vor einem
-Pull Request: `python -m unittest discover -s tests -q`. Kommentare, Texte und Oberfläche auf Deutsch.
+Pull Request: `python -m unittest discover -s tests -q`, bei Java-Änderungen auch
+`python scripts/check_android_api.py` (nach dem Build). Kommentare und Logs auf Deutsch.
+
+## Sprachen / Languages
+Der deutsche Text im Quelltext ist der Schlüssel, die Übersetzung steht daneben; fehlt sie, erscheint der deutsche Text.
+- Seiten (`web/**/*.js`): `T("Seite {0} löschen", titel)`, Eintrag in `bridge/lang/en.json` unter `web`. Texte im HTML und
+  `content: "…"` im CSS übersetzt der Hub beim Ausliefern (`html`).
+- Hub: Meldungen bleiben im Code deutsch, Eintrag unter `hub`; Beschriftungen mitgelieferter Panels, Vorlagen und
+  Dashboards unter `panels`.
+- Launcher-App: `Txt.t("…")` und `Txt.java`. Einrichtung: `scripts/lang.en.json`. Erweiterung: `extension/_locales/`.
+- `tests/test_i18n.py` meldet fehlende Einträge und falsche Platzhalter.
+
+*New language for hub, editor and tablet pages:* copy `bridge/lang/en.json` to `bridge/lang/<code>.json`, translate the values (the German keys
+stay) and add the code to `LANGS` in `bridge/i18n.py` and to the `langSel` list in `web/editor/index.html`. The launcher app
+(`Txt.java`) and the setup script (`install.ps1 -Language`) currently know English and German only.
 
 Mit einem Beitrag stimmst du zu, dass er unter der GPL-3.0 (siehe `LICENSE`) steht.

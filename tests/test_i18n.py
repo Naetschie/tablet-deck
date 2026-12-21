@@ -1,12 +1,18 @@
 """Sprache der Oberfläche (bridge/i18n.py, bridge/lang/*.json): Vollständigkeit, Platzhalter, Übersetzung am Ausgang."""
+import asyncio
 import json
+import os
 import re
 import subprocess
+import sys
+import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from types import SimpleNamespace
 
 from bridge import dashboard, i18n
+from bridge.__main__ import Bridge
 from bridge.layout import validate_layout
 from bridge.profiles import Profiles
 
@@ -209,6 +215,94 @@ class Bundled(LanguageCase):
         prof.scan()
         self.assertTrue(german)
         self.assertNotEqual(german, list(titles()))
+
+
+class Switch(LanguageCase):
+    """Bridge.set_language: erst speichern, dann umschalten und alle Oberflächen nachziehen."""
+    def switch(self, lang, save):
+        sent = []
+
+        async def send(msg):
+            sent.append(msg["t"])
+
+        async def reload():
+            sent.append("profiles")
+        hub = SimpleNamespace(dashboards=SimpleNamespace(save_setting=save), reload_profiles=reload, broadcast=send, ctl_send=send,
+                              hello_msg=lambda: {"t": "hello"}, mixer_msg=lambda: {"t": "mixer"}, mixer_state={}, tiles=[{"id": "a"}],
+                              on_tiles_changed=lambda: sent.append("tray"))
+        asyncio.run(Bridge.set_language(hub, lang))
+        return sent
+
+    def test_switch(self):
+        i18n.set_lang("de")
+        saved = []
+        self.assertEqual(self.switch("en", lambda k, v: saved.append((k, v))), ["profiles", "hello", "lang", "tiles", "tray"])
+        self.assertEqual((saved, i18n.lang()), ([("language", "en")], "en"))
+
+    def test_failed_save_keeps_the_language(self):
+        i18n.set_lang("de")
+
+        def fail(_k, _v):
+            raise OSError("schreibgeschützt")
+        with self.assertRaises(OSError):
+            self.switch("en", fail)
+        with self.assertRaises(ValueError):
+            self.switch("xx", lambda k, v: self.fail("darf nicht speichern"))
+        self.assertEqual(i18n.lang(), "de")
+
+    def test_setting_is_written_to_the_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            cfg.write_text('{"port": 1}', encoding="utf-8")
+            dashboard.Dashboards(tmp, {}, cfg).save_setting("language", "de")
+            self.assertEqual(json.loads(cfg.read_text(encoding="utf-8")), {"port": 1, "language": "de"})
+
+
+class Setup(unittest.TestCase):
+    """Texte der Einrichtung (scripts/lang.ps1, scripts/lang.en.json) und der Browser-Erweiterung."""
+    TABLE = json.loads((ROOT / "scripts" / "lang.en.json").read_text(encoding="utf-8"))
+
+    def test_table(self):
+        self.assertEqual(len({k.lower() for k in self.TABLE}), len(self.TABLE))   # ConvertFrom-Json (PS 5.1) bricht sonst ab
+        for k, v in self.TABLE.items():
+            self.assertEqual(set(re.findall(r"\{\d+\}", k)), set(re.findall(r"\{\d+\}", v)), k)
+
+    def test_plain_texts_of_the_scripts_are_translated(self):
+        call = re.compile(r'(?:\b(?:Step|Ok|Warn|Note|Ask-YesNo|Wait-Enter)|\(Tr) "((?:[^"`]|`.)*)"')
+        missing = set()
+        for f in ("install.ps1", "scripts/install-helpers.ps1", "scripts/install-autostart.ps1", "scripts/install-sensors.ps1",
+                  "tablet/setup-launcher.ps1", "tablet/install-module.ps1"):
+            for text in call.findall((ROOT / f).read_text(encoding="utf-8-sig")):
+                text = text.strip()
+                if "$" not in text and "`" not in text and text not in self.TABLE:
+                    missing.add(f"{f}: {text}")
+        self.assertEqual(sorted(missing - {"install.ps1: Python", "install.ps1: Bridge", "install.ps1: Tablet",
+                                           "install.ps1: adb (Android platform-tools)"}), [])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell")
+    def test_tr(self):
+        cases = [("Alles eingerichtet.", "Everything is set up."), ("   ok: Pakete aktuell", "   ok: Packages up to date"),
+                 ("Launcher eingerichtet und gekoppelt (Tab {0} X1)", "Launcher set up and paired (Tab {0} X1)"),
+                 ("Star Citizen: Alle Tasten von Cockpit Live sind belegt - install.ps1 ausführen",
+                  "Star Citizen: All buttons of Cockpit Live are bound - run install.ps1"),
+                 ("pip install fehlgeschlagen:\nA\nB", "pip install failed:\nA\nB"), ("ganz anderer Text", "ganz anderer Text")]
+        script = ("[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false); . ./scripts/lang.ps1; Set-DeckLanguage en; "
+                  "$c = ConvertFrom-Json $env:CASES; ConvertTo-Json @($c | ForEach-Object { Tr $_ }); "
+                  "foreach ($f in 'install.ps1','scripts/lang.ps1','scripts/install-helpers.ps1','scripts/install-autostart.ps1',"
+                  "'tablet/setup-launcher.ps1','tablet/install-module.ps1') { $e = $null; [void][Management.Automation.Language.Parser]"
+                  "::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$e); if ($e) { throw \"$f $e\" } }")
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], cwd=ROOT,
+                           capture_output=True, env=dict(os.environ, CASES=json.dumps([a for a, _b in cases])))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout.decode("utf-8")), [b for _a, b in cases])
+
+    def test_extension(self):
+        texts = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((ROOT / "extension" / "_locales").glob("*/messages.json"))]
+        self.assertEqual(len(texts), 2)
+        self.assertEqual(texts[0].keys(), texts[1].keys())
+        used = "\n".join((ROOT / "extension" / n).read_text(encoding="utf-8") for n in ("background.js", "options.js", "options.html", "manifest.json"))
+        keys = set(re.findall(r'\bt\("(\w+)"\)|data-t="(\w+)"|__MSG_(\w+)__', used))
+        self.assertEqual({a or b or c for a, b, c in keys}, set(texts[0]))
 
 
 if __name__ == "__main__":

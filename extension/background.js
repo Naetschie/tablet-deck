@@ -3,6 +3,7 @@
 // (Taskleisten-Symbol -> "Schlüssel für Browser-Erweiterung kopieren", in den Optionen einfügen). Der
 // Schlüssel erlaubt nur das Senden von Webseiten, keine Tasten oder Maus.
 const api = typeof browser !== "undefined" ? browser : chrome;
+const t = (id) => api.i18n.getMessage(id);   // Texte: _locales/<sprache>, folgt der Browsersprache
 // Firefox: browser.menus (kann auch den Tab-Kontext), Chrome: chrome.contextMenus
 const menus = api.menus || api.contextMenus;
 
@@ -24,13 +25,13 @@ async function sendUrl(url) {
   try {
     const reply = await new Promise((resolve, reject) => {
       const ws = new WebSocket(`ws://127.0.0.1:${port}/send`);
-      const timer = setTimeout(() => { ws.close(); reject(new Error("Zeitüberschreitung")); }, 5000);
+      const timer = setTimeout(() => { ws.close(); reject(new Error(t("timeout"))); }, 5000);
       ws.onopen = () => {
         ws.send(JSON.stringify({ t: "auth", k: key }));
         ws.send(JSON.stringify({ t: "open", url }));
       };
       ws.onmessage = (ev) => { clearTimeout(timer); ws.close(); resolve(JSON.parse(ev.data)); };
-      ws.onclose = (ev) => { clearTimeout(timer); reject(new Error(ev.code === 4001 ? "Schlüssel falsch" : "Bridge nicht erreichbar")); };
+      ws.onclose = (ev) => { clearTimeout(timer); reject(new Error(ev.code === 4001 ? t("badkey") : t("offline"))); };
       ws.onerror = () => {};
     });
     if (reply.t === "ok") badge("✓", "#3ddc84");
@@ -50,11 +51,11 @@ function createMenus() {
   });
   // Promise-Variante: Firefox (browser.*) kennt keinen Callback, Chrome MV3 liefert ohne Callback ebenfalls eine Promise
   Promise.resolve(menus.removeAll()).then(() => {
-    add({ id: "page", title: "Seite ans Tablet senden", contexts: ["page"] });
-    add({ id: "link", title: "Link ans Tablet senden", contexts: ["link"] });
-    add({ id: "image", title: "Bild ans Tablet senden", contexts: ["image"] });
+    add({ id: "page", title: t("page"), contexts: ["page"] });
+    add({ id: "link", title: t("link"), contexts: ["link"] });
+    add({ id: "image", title: t("image"), contexts: ["image"] });
     // Rechtsklick auf einen Tab gibt es nur in Firefox (Chrome kennt den Kontext "tab" nicht)
-    if (typeof browser !== "undefined") add({ id: "tab", title: "Tab ans Tablet senden", contexts: ["tab"] });
+    if (typeof browser !== "undefined") add({ id: "tab", title: t("tab"), contexts: ["tab"] });
     console.info("Tablet Deck: Menüs angelegt über", api.menus ? "menus" : "contextMenus");
   });
 }

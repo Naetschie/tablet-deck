@@ -1,0 +1,53 @@
+{
+  "name": {
+    "message": "Tablet Deck – An Tablet senden"
+  },
+  "description": {
+    "message": "Seite, Link oder Bild per Rechtsklick an das Tablet schicken (Tablet Deck Bridge am eigenen PC)."
+  },
+  "action": {
+    "message": "Diese Seite ans Tablet senden"
+  },
+  "page": {
+    "message": "Seite ans Tablet senden"
+  },
+  "link": {
+    "message": "Link ans Tablet senden"
+  },
+  "image": {
+    "message": "Bild ans Tablet senden"
+  },
+  "tab": {
+    "message": "Tab ans Tablet senden"
+  },
+  "timeout": {
+    "message": "Zeitüberschreitung"
+  },
+  "badkey": {
+    "message": "Schlüssel falsch"
+  },
+  "offline": {
+    "message": "Bridge nicht erreichbar"
+  },
+  "options": {
+    "message": "Tablet Deck – Einstellungen"
+  },
+  "help": {
+    "message": "Schlüssel am PC holen: Taskleisten-Symbol von Tablet Deck → „Schlüssel für Browser-Erweiterung kopieren“, dann hier einfügen. Er erlaubt nur das Senden von Webseiten ans Tablet."
+  },
+  "key": {
+    "message": "Sende-Schlüssel"
+  },
+  "port": {
+    "message": "Port der Bridge"
+  },
+  "save": {
+    "message": "Speichern"
+  },
+  "badport": {
+    "message": "Port ungültig"
+  },
+  "saved": {
+    "message": "gespeichert"
+  }
+}

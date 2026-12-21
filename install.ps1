@@ -49,13 +49,21 @@
 param([switch]$SkipTablet, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
       [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud,
-      [switch]$HeadTracking)
+      [switch]$HeadTracking, [ValidateSet("", "en", "de")][string]$Language)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 . (Join-Path $root "scripts\install-helpers.ps1")
+. (Join-Path $root "scripts\lang.ps1")
+# Sprache von Einrichtung und Oberfläche: -Language, sonst config.json, sonst Englisch; geführt wird beim ersten Mal gefragt
+if (-not $Language -and $Interactive -and -not $Check -and -not $ListDevices -and
+    -not (Select-String -LiteralPath (Join-Path $root "config.json") -Pattern '"language"\s*:' -Quiet -ErrorAction SilentlyContinue)) {
+    try { $a = Read-Host "   Language / Sprache: [E]nglish, [D]eutsch" } catch { $a = "" }
+    $Language = if ("$a".Trim() -match '^d') { "de" } else { "en" }
+}
+if ($Language) { Set-DeckLanguage $Language }
 # -Apk relativ zum Aufrufort auflösen (gleich danach wechselt das Skript in den Projektordner)
 if ($Apk) {
-    if (-not (Test-Path -LiteralPath $Apk -PathType Leaf)) { throw "APK nicht gefunden: $Apk" }
+    if (-not (Test-Path -LiteralPath $Apk -PathType Leaf)) { throw (Tr "APK nicht gefunden: $Apk") }
     $Apk = (Resolve-Path -LiteralPath $Apk).Path
 }
 # Downloads (adb, Python, APK): TLS 1.2 auch unter Windows PowerShell 5.1
@@ -65,9 +73,9 @@ $env:PYTHONIOENCODING = "utf-8"
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 Set-Location $root
 
-function Step($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
-function Ok($t)   { Write-Host "   ok: $t" -ForegroundColor Green }
-function Warn($t) { Write-Host "   !  $t" -ForegroundColor Yellow }
+function Step($t) { Write-Host "`n== $(Tr $t)" -ForegroundColor Cyan }
+function Ok($t)   { Write-Host "   ok: $(Tr $t)" -ForegroundColor Green }
+function Warn($t) { Write-Host "   !  $(Tr $t)" -ForegroundColor Yellow }
 
 # Externe Programme: stderr nicht als Abbruch werten (PS 5.1), Exit-Code selbst prüfen
 function Run {
@@ -84,12 +92,13 @@ $sensorsDest = Join-Path $env:ProgramFiles "TabletDeck\sensors"
 $callerSerial = $Serial   # -Serial vom Aufruf (der Assistent setzt $Serial später selbst)
 
 # ---------------------------------------------------------------- Geführte Einrichtung (-Interactive)
-function Note($t) { Write-Host "   $t" -ForegroundColor Gray }
+function Note($t) { Write-Host "   $(Tr $t)" -ForegroundColor Gray }
 # Ja/Nein-Frage; ohne Konsole (kein Read-Host möglich) gilt der Vorschlag
 function Ask-YesNo($q, $default) {
     $hint = if ($default) { "J/n" } else { "j/N" }
+    if ($script:DeckLang -ne "de") { $hint = $hint.Replace("J", "Y").Replace("j", "y") }
     while ($true) {
-        try { $a = Read-Host "   $q [$hint]" } catch { return $default }
+        try { $a = Read-Host "   $(Tr $q) [$hint]" } catch { return $default }
         if ($null -eq $a -or -not "$a".Trim()) { return $default }
         if ($a -match '^\s*[jy]') { return $true }
         if ($a -match '^\s*n') { return $false }
@@ -98,14 +107,14 @@ function Ask-YesNo($q, $default) {
 }
 # Ende der Eingabe (umgeleitet und leergelesen) bzw. keine Konsole: "s" (überspringen), nie endlos warten
 function Wait-Enter($q) {
-    try { $a = Read-Host "   $q" } catch { return "s" }
+    try { $a = Read-Host "   $(Tr $q)" } catch { return "s" }
     if ($null -eq $a) { return "s" }
     return $a
 }
 
 if ($Interactive -and -not $Check -and -not $ListDevices) {
     Write-Host ""
-    Write-Host "Tablet Deck - geführte Einrichtung" -ForegroundColor Cyan
+    Write-Host (Tr "Tablet Deck - geführte Einrichtung") -ForegroundColor Cyan
     Note "Richtet den PC ein (Python, adb, Hub mit Autostart) und das Tablet (Launcher-App, Kopplung)."
     Note "Jeder Schritt sagt, was er tut; bei Fragen genügt meist Enter (Vorschlag in Großbuchstaben)."
     Note "Abbrechen jederzeit mit Strg+C - das Skript lässt sich gefahrlos erneut starten."
@@ -244,8 +253,8 @@ if ($Check) {
         }
     }
     Write-Host ""
-    if ($missing) { Write-Host "$missing Punkt(e) offen." -ForegroundColor Yellow; exit 1 }
-    Write-Host "Alles eingerichtet." -ForegroundColor Green
+    if ($missing) { Write-Host (Tr "$missing Punkt(e) offen.") -ForegroundColor Yellow; exit 1 }
+    Write-Host (Tr "Alles eingerichtet.") -ForegroundColor Green
     exit 0
 }
 
@@ -267,7 +276,7 @@ function Show-AdbDevices($list) {
     $i = 0
     $list | ForEach-Object {
         $i++
-        Write-Host ("   {0}) {1,-20} {2,-12} {3,-22} Launcher: {4}" -f $i, $_.Seriennummer, $_.Zustand, $_.Modell, $_.Launcher)
+        Write-Host ("   {0}) {1,-20} {2,-12} {3,-22} Launcher: {4}" -f $i, $_.Seriennummer, $_.Zustand, $_.Modell, (Tr $_.Launcher))
     }
 }
 if ($ListDevices) {
@@ -276,7 +285,7 @@ if ($ListDevices) {
     Step "Angesteckte Geräte"
     $list = Get-AdbDevices
     if (-not $list) { Warn "kein Android-Gerät per USB gefunden (USB-Debugging an? Dialog am Gerät bestätigt?)" }
-    else { Show-AdbDevices $list; Write-Host "`n   Einrichten: .\install.ps1 -Serial <Seriennummer> [-Companion]" }
+    else { Show-AdbDevices $list; Write-Host (Tr "`n   Einrichten: .\install.ps1 -Serial <Seriennummer> [-Companion]") }
     exit 0
 }
 
@@ -288,13 +297,13 @@ if (-not $python) {
     Install-Python -Machine:(-not $SkipSensors)
     $python = Find-Python
     if (-not $python) {
-        throw "Python 3.11 oder neuer nicht gefunden. Von Hand: winget install -e --id Python.Python.3.13 - danach neues Terminal öffnen und install.ps1 erneut starten."
+        throw (Tr "Python 3.11 oder neuer nicht gefunden. Von Hand: winget install -e --id Python.Python.3.13 - danach neues Terminal öffnen und install.ps1 erneut starten.")
     }
     Ok "Python installiert"
 }
 Ok $python
 $r = Run $python -m pip install --user --disable-pip-version-check -q -r (Join-Path $root "requirements.txt")
-if ($r.Code -ne 0) { throw "pip install fehlgeschlagen:`n$($r.Out)" }
+if ($r.Code -ne 0) { throw (Tr "pip install fehlgeschlagen:`n$($r.Out)") }
 Ok "Abhängigkeiten installiert (requirements.txt)"
 
 # ---------------------------------------------------------------- 2. adb
@@ -310,7 +319,7 @@ if (-not (Test-Path $adb)) {
     $sig = Get-AuthenticodeSignature $adb   # Zip selbst ist nicht signiert - adb.exe darin prüfen
     if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "Google") {
         Remove-Item -Recurse -Force (Join-Path $root "tools\platform-tools")
-        throw "adb.exe ist nicht gültig von Google signiert ($($sig.Status)) - abgebrochen"
+        throw (Tr "adb.exe ist nicht gültig von Google signiert ($($sig.Status)) - abgebrochen")
     }
 }
 Ok $adb
@@ -325,7 +334,7 @@ if ($Interactive -and -not $SkipTablet) {
         $ready = @($all | Where-Object Zustand -eq "device")
         if ($ready.Count -eq 1) { $target = $ready[0]; break }
         if ($ready.Count -gt 1) {
-            Write-Host "   Mehrere Geräte angesteckt:"
+            Write-Host (Tr "   Mehrere Geräte angesteckt:")
             Show-AdbDevices $ready
             $pick = Wait-Enter "Welches einrichten? Nummer (s = ohne Tablet weiter)"
             $n = 0
@@ -399,7 +408,7 @@ if (-not $SkipSpacedesk) {
         if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
             Warn "winget fehlt - spacedesk-Treiber von spacedesk.net installieren (oder App Installer aus dem Microsoft Store aktualisieren), dann install.ps1 erneut; ohne Zweitbildschirm: -SkipSpacedesk"
         } else {
-            Write-Host "   Installation per winget (Windows fragt nach Administratorrechten) ..."
+            Write-Host (Tr "   Installation per winget (Windows fragt nach Administratorrechten) ...")
             $r = Run winget install -e --id Datronicsoft.SpacedeskDriver.Server --silent --accept-package-agreements --accept-source-agreements
             $svc = Get-Service spacedeskService -ErrorAction SilentlyContinue
             if (-not $svc) {
@@ -414,7 +423,7 @@ if (-not $SkipSpacedesk -and $svc) {
     $key = "HKLM:\SOFTWARE\datronicsoft\spacedesk\Service"
     $on = (Get-ItemProperty $key -Name AndroidUsbControlEnabled -ErrorAction SilentlyContinue).AndroidUsbControlEnabled
     if ($on -ne 1) {
-        Write-Host "   'USB Cable Android' einschalten (Administratorrechte) ..."
+        Write-Host (Tr "   'USB Cable Android' einschalten (Administratorrechte) ...")
         # New-Item -Force würde einen VORHANDENEN Schlüssel leeren (alle spacedesk-Einstellungen weg)
         $cmd = "if (-not (Test-Path '$key')) { New-Item -Force '$key' | Out-Null }; Set-ItemProperty -Path '$key' -Name AndroidUsbControlEnabled -Value 1 -Type DWord; Restart-Service spacedeskService -Force"
         try {
@@ -430,20 +439,25 @@ if (-not $SkipSpacedesk -and $svc) {
 # launcher.example.json anlegen, atomar; vorhandene Dateien bleiben unberührt. Mit -SkipSpacedesk ohne spacedesk-Kachel.
 $frArgs = @("-m", "bridge.firstrun"); if ($SkipSpacedesk) { $frArgs += "--no-spacedesk" }
 $fr = Run $python @frArgs
-if ($fr.Code -ne 0) { throw "config.json/launcher.json nicht anlegbar: $($fr.Out)" }
+if ($fr.Code -ne 0) { throw (Tr "config.json/launcher.json nicht anlegbar: $($fr.Out)") }
 if ($fr.Out) { $fr.Out -split "`r?`n" | ForEach-Object { Ok $_ } }
 
 # config.json: mit -SkipSpacedesk beide spacedesk-Schalter aus; ohne Schalter nur das MTP-Umschalten
 # wieder an (spacedesk_silence bleibt, wie es ist). Geschrieben wird nur bei Änderung, atomar.
 $cfgPath = Join-Path $root "config.json"
 $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath ($(if ($SkipSpacedesk) { "skip" } else { "use" }))
-if ($r.Code -ne 0) { throw "config.json nicht änderbar: $($r.Out)" }
+if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
 # -Companion: ohne Tablet (-SkipTablet) gilt der Begleit-Modus für alle (tablet_mode). Mit Tablet entscheidet der
 # Tablet-Schritt unten, sobald das Zielgerät feststeht (sonst träfe es bei einer Auswahl auch die anderen).
 $firstDevice = -not (Test-Path (Join-Path $root "devices.json"))
 if ($Companion -and $SkipTablet) {
     $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath "companion"
-    if ($r.Code -ne 0) { throw "config.json nicht änderbar: $($r.Out)" }
+    if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
+}
+
+if ($Language) {
+    $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath "language" $Language
+    if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
 }
 
 # ---------------------------------------------------------------- 3b. Star Citizen
@@ -474,13 +488,13 @@ if ($PSBoundParameters.ContainsKey("HeadTracking") -and -not $HeadTracking) {
     $findOt = { (Run $python -c "import sys; from bridge.headtrack import find_opentrack; sys.exit(not find_opentrack())").Code -eq 0 }
     if (-not (& $findOt)) {
         if (Get-Command winget -ErrorAction SilentlyContinue) {
-            Write-Host "   opentrack per winget (Windows fragt nach Administratorrechten) ..."
+            Write-Host (Tr "   opentrack per winget (Windows fragt nach Administratorrechten) ...")
             Run winget install -e --id opentrack.opentrack --silent --accept-package-agreements --accept-source-agreements | Out-Null
         }
         if (& $findOt) { Ok "opentrack installiert" }
         else { Warn "opentrack nicht installiert - von https://github.com/opentrack/opentrack/releases laden, sonst geht Headtracking nicht" }
     } else { Ok "opentrack vorhanden" }
-    if (-not $headBefore) { Write-Host "   Python-Pakete und Gesichtsmodell laden (400 MB, dauert einige Minuten) ..." }
+    if (-not $headBefore) { Write-Host (Tr "   Python-Pakete und Gesichtsmodell laden (400 MB, dauert einige Minuten) ...") }
     $r = Run $python -m bridge.headtrack.setup
     $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0 -and $_ -notlike "Hinweis:*") { Ok $_ } else { Warn $_ } }
 }
@@ -505,7 +519,7 @@ if (-not $SkipAutostart) {
 }
 $secret = Join-Path $root "secret.key"
 for ($i = 0; $i -lt 30 -and -not (Test-Path $secret); $i++) { Start-Sleep 1 }
-if (-not (Test-Path $secret)) { throw "Bridge startet nicht (kein secret.key) - siehe bridge.log / supervise.log" }
+if (-not (Test-Path $secret)) { throw (Tr "Bridge startet nicht (kein secret.key) - siehe bridge.log / supervise.log") }
 Ok "läuft (Taskleisten-Symbol), Log: bridge.log"
 
 # ---------------------------------------------------------------- 4b. Sensor-Helfer
@@ -513,11 +527,11 @@ if (-not $SkipSensors) {
     Step "Sensor-Helfer (PC-Werte mit Adminrechten)"
     # Token für Hub <-> Helfer: hier ohne Adminrechte anlegen - der Admin-Helfer liest es nur
     $r = Run $python -c "from pathlib import Path; from bridge.sensors.server import load_or_create_token; load_or_create_token(Path('secrets') / 'sensors.key')"
-    if ($r.Code -ne 0) { throw "Token für den Sensor-Helfer nicht anlegbar: $($r.Out)" }
+    if ($r.Code -ne 0) { throw (Tr "Token für den Sensor-Helfer nicht anlegbar: $($r.Out)") }
     # PawnIO: signierter Treiber für LibreHardwareMonitor (Kerntakte, CPU-Temperaturen, Mainboard-Sensoren)
     if (-not (Get-CimInstance Win32_SystemDriver -Filter "Name='PawnIO'" -ErrorAction SilentlyContinue)) {
         if (Get-Command winget -ErrorAction SilentlyContinue) {
-            Write-Host "   PawnIO-Treiber per winget (Windows fragt nach Administratorrechten) ..."
+            Write-Host (Tr "   PawnIO-Treiber per winget (Windows fragt nach Administratorrechten) ...")
             $r = Run winget install -e --id namazso.PawnIO --silent --accept-package-agreements --accept-source-agreements
             if ($r.Code -ne 0) { Warn "PawnIO nicht installiert - ohne ihn fehlen Kerntakte, CPU-Temperaturen und Mainboard-Werte" }
             else { Ok "PawnIO installiert" }
@@ -536,16 +550,16 @@ if (-not $SkipSensors) {
         $srcPaths = "scripts/install-sensors.ps1", "scripts/sensors-run.py", "bridge/sensors"
         if ((Get-Command git -ErrorAction SilentlyContinue) -and (Run git -C $root rev-parse --git-dir).Code -eq 0) {
             $st = Run git -C $root status --porcelain -- @srcPaths
-            if ($st.Code -ne 0) { throw "git status fehlgeschlagen: $($st.Out)" }
+            if ($st.Code -ne 0) { throw (Tr "git status fehlgeschlagen: $($st.Out)") }
             $dirty = $st.Out
             $rev = (Run git -C $root log -1 --format="%h %s" -- @srcPaths).Out
-            if ($rev) { Write-Host "   Quelle: $rev" }
+            if ($rev) { Write-Host (Tr "   Quelle: $rev") }
             if ($dirty -and -not $AllowLocalChanges) {
                 $dirty -split "`r?`n" | ForEach-Object { Warn "geändert: $_" }
-                throw "Nicht eingecheckte Änderungen am Sensor-Helfer - prüfen, einchecken oder install.ps1 -AllowLocalChanges"
+                throw (Tr "Nicht eingecheckte Änderungen am Sensor-Helfer - prüfen, einchecken oder install.ps1 -AllowLocalChanges")
             }
         } else { Warn "kein git bzw. kein git-Repo - Stand der Quelle nicht prüfbar" }
-        Write-Host "   Kopie nach $sensorsDest und geplante Aufgabe (Administratorrechte) ..."
+        Write-Host (Tr "   Kopie nach $sensorsDest und geplante Aufgabe (Administratorrechte) ...")
         # immer Windows PowerShell: install-sensors.ps1 beschränkt PSModulePath auf deren Systemmodule
         $ps = Join-Path $env:windir "System32\WindowsPowerShell\v1.0\powershell.exe"
         $isc = Join-Path $root "scripts\install-sensors.ps1"
@@ -556,7 +570,7 @@ if (-not $SkipSensors) {
         } catch { Warn "Administratorrechte abgelehnt - PC-Werte zeigen nur die Grundwerte" }
         $log = Join-Path $sensorsDest "logs\install.log"
         if (Test-Path $log) {
-            Get-Content $log | Where-Object { $_ -match '^\s+(ok|!)|FEHLER' } | ForEach-Object { Write-Host $_ }
+            Get-Content $log | Where-Object { $_ -match '^\s+(ok|!)|FEHLER' } | ForEach-Object { Write-Host (Tr $_) }
         }
     }
     $src = $null
@@ -578,10 +592,10 @@ if (-not $SkipTablet) {
         $target = $all | Where-Object { $_.Seriennummer -eq $Serial } | Select-Object -First 1
         if (-not $target) { Warn "Gerät $Serial nicht angesteckt. Angesteckt:"; Show-AdbDevices $all }
     } elseif ($all.Count -gt 1) {
-        Write-Host "   Mehrere Android-Geräte angesteckt:"
+        Write-Host (Tr "   Mehrere Android-Geräte angesteckt:")
         Show-AdbDevices $all
         $pick = ""
-        try { $pick = Read-Host "   Welches einrichten? Nummer (Enter = keins)" } catch { }
+        try { $pick = Read-Host (Tr "   Welches einrichten? Nummer (Enter = keins)") } catch { }
         $n = 0
         if ([int]::TryParse("$pick".Trim(), [ref]$n) -and $n -ge 1 -and $n -le $all.Count) { $target = $all[$n - 1] }
         else { Warn "kein Gerät gewählt - später: .\install.ps1 -Serial <Seriennummer>" }
@@ -621,7 +635,7 @@ if (-not $SkipTablet) {
             Ok "Launcher-APK: $Apk"
         } elseif ($canBuild) {
             $r = Run $python (Join-Path $root "android\build.py")
-            if ($r.Code -ne 0) { throw "APK-Build fehlgeschlagen:`n$($r.Out)" }
+            if ($r.Code -ne 0) { throw (Tr "APK-Build fehlgeschlagen:`n$($r.Out)") }
             Ok "Launcher gebaut"
             Remove-Item -LiteralPath $verFile -Force -ErrorAction SilentlyContinue
         } elseif ((Test-Path -LiteralPath $apkPath) -and $ver -and $haveVer -eq $ver) {
@@ -648,10 +662,10 @@ if (-not $SkipTablet) {
             if ($Companion) {
                 $companionDone = $true
                 $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath "device" $target.Seriennummer "companion"
-                if ($r.Code -ne 0) { throw "config.json nicht änderbar: $($r.Out)" }
+                if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
                 if ($soleFirst) {
                     $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath "companion"
-                    if ($r.Code -ne 0) { throw "config.json nicht änderbar: $($r.Out)" }
+                    if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
                     Ok "Begleit-Modus (erstes Gerät: auch Standard für weitere)"
                 } else {
                     Ok "Begleit-Modus nur für $($target.Seriennummer) (tablet_modes in config.json)"
@@ -675,7 +689,7 @@ if (-not $SkipTablet) {
             if ($logFile -and (Test-Path $logFile)) { $logStart = (Get-Item $logFile).Length }   # nur Meldungen danach
             if ($task) { Start-ScheduledTask -TaskName "Tablet Deck Bridge" }
             else { Start-Process (Join-Path (Split-Path $python) "pythonw.exe") -ArgumentList "-m", "bridge.supervise" -WorkingDirectory $root }
-            if ($r.Code -ne 0) { throw "config.json nicht änderbar: $($r.Out)" }
+            if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
             $lightDone = $true
             # warten, bis der Hub wieder antwortet (der Smoke-Test folgt)
             $up = $false
@@ -696,7 +710,7 @@ if (-not $SkipTablet) {
             foreach ($m in "chargectl", "hardening") {
                 & (Join-Path $root "tablet\install-module.ps1") (Join-Path $root "tablet\$m\module") -Serial $target.Seriennummer | ForEach-Object { "   $_" }
             }
-            Write-Host "   Tablet startet neu (Module werden aktiv) ..."
+            Write-Host (Tr "   Tablet startet neu (Module werden aktiv) ...")
             Run $adb @adbSel reboot | Out-Null
         }
     }
@@ -746,7 +760,7 @@ Start-Sleep 2
 $r = Run $python (Join-Path $root "tests\smoke_bridge.py")
 $r.Out -split "`r?`n" | ForEach-Object { "   $_" }
 if ($r.Code -ne 0) { Warn "Smoke-Test meldet Fehler (siehe oben)" } else { Ok "alles grün" }
-Write-Host "`nFertig. Panel-Editor: Taskleisten-Symbol -> 'Panel-Editor öffnen'." -ForegroundColor Cyan
+Write-Host (Tr "`nFertig. Panel-Editor: Taskleisten-Symbol -> 'Panel-Editor öffnen'.") -ForegroundColor Cyan
 if ($Interactive) {
     Note "Der Hub startet ab jetzt mit Windows (Taskleisten-Symbol). Am Tablet die App 'Tablet Deck' öffnen."
     Note "Spiele, Karten und Panels pflegt der Editor; Light-Modus: Editor → Einstellungen → Geräte."

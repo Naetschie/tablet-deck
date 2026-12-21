@@ -1,6 +1,7 @@
 """config.json für install.ps1 anpassen:  python scripts/set_config.py <config.json> use|skip|companion|home
                                           python scripts/set_config.py <config.json> device <serial> companion|home
                                           python scripts/set_config.py <config.json> device <serial> light on|off
+                                          python scripts/set_config.py <config.json> language en|de
 
 skip: spacedesk_usb und spacedesk_silence aus (ohne Zweitbildschirm).
 use:  spacedesk_usb wieder an; spacedesk_silence bleibt, wie der Benutzer es gesetzt hat.
@@ -60,10 +61,12 @@ def main():
         new["spacedesk_silence"] = False
     elif mode == "use":
         new["spacedesk_usb"] = True
+    elif mode == "language" and len(sys.argv) == 4 and sys.argv[3] in ("en", "de"):
+        new["language"] = sys.argv[3]
     elif mode in ("companion", "home"):
         new["tablet_mode"] = mode
     else:
-        sys.exit("Modus: use|skip|companion|home|device <serial> companion|home")
+        sys.exit("Modus: use|skip|companion|home|language en|de|device <serial> companion|home")
     if new == cfg:
         return
     tmp = path + ".tmp"
