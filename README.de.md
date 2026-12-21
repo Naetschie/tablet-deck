@@ -1,5 +1,7 @@
 # Tablet Deck
 
+[English](README.md) · **Deutsch**
+
 Android-Tablet als Erweiterung für den Windows-PC, per USB oder WLAN: Bedienpanel (Star Citizen u. a.), Touchpad,
 Medien und Lautstärke, PC-Werte, Karten, Zweitbildschirm (spacedesk) und auf Wunsch Headtracking über die Tablet-Kamera.
 Entwickelt auf einem Lenovo Tab M10 HD (TB-X505F, gerootet als Startbildschirm); andere Tablets und Handys ab Android 10
@@ -57,6 +59,7 @@ Hubs (Origin-Prüfung, CSP) dürfen Eingaben senden.
 
 | Feld | Bedeutung |
 |---|---|
+| `language` | Sprache von Editor, Tablet und Taskleiste: `en` (Standard) oder `de`; umschalten: Editor → Einstellungen → Sprache |
 | `host` / `port` | `127.0.0.1:8765` = nur USB; das WLAN hat einen eigenen Zugang (`wlan`, siehe [docs/install.md](docs/install.md#wlan-betrieb-ohne-kabel)) |
 | `output` | `keyboard` (Panel-Tasten per SendInput) |
 | `tablet_autostart` | beim Anstecken den Launcher in den Vordergrund holen |

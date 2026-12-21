@@ -2,6 +2,18 @@
 
 ## Unveröffentlicht
 
+### Sprache
+- **Oberfläche auf Englisch und Deutsch, Standard ist Englisch.** Betrifft Tablet-Seiten, Launcher-App, Panel-Editor,
+  Taskleiste, Meldungen, mitgelieferte Panels, Vorlagen und Dashboards sowie die Einrichtung. **Wer von einer älteren
+  Version kommt, sieht nach dem Update Englisch;** zurück auf Deutsch: Editor → Settings → Language, oder
+  `"language": "de"` in `config.json`. Eigene Panels und Dashboards bleiben, wie sie beschriftet sind.
+- Die Launcher-App bekommt die Sprache vom Hub (dafür die neue App installieren, eine ältere bleibt deutsch). Ist gerade
+  ein Spiel vorn oder die Kamera an, wechselt sie erst danach.
+- `install.ps1 -Language en|de`; die geführte Einrichtung fragt beim ersten Mal. Die Browser-Erweiterung (1.3) folgt der
+  Sprache des Browsers.
+- README und Installationsanleitung gibt es auf Englisch (`README.md`, `docs/install.en.md`); die deutsche README heißt jetzt
+  `README.de.md`. Die übrigen Anleitungen und die Logs bleiben deutsch.
+
 ### Doku
 - Übersicht des Tablets mit Leiste, Bilder von Web, Karten und PC-Werten, zweite DayZ-Seite; der Rundgang zeigt nur
   noch Cockpit Live.

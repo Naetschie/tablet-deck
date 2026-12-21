@@ -1,5 +1,7 @@
 # Installation
 
+[English](install.en.md) · **Deutsch**
+
 Zwei Wege, je nach Tablet:
 
 - **Begleit-Modus** (Schnellstart): jedes Android-Tablet, ohne Root. Die Launcher-App läuft als normale App.
@@ -49,6 +51,7 @@ Danach: Taskleisten-Symbol am PC, die App „Tablet Deck“ am Tablet. Weiter mi
 ## Schalter von `install.ps1`
 | Schalter | Wirkung |
 |---|---|
+| `-Language en\|de` | Sprache von Einrichtung und Oberfläche (sonst `config.json`, sonst Englisch; die geführte Einrichtung fragt beim ersten Mal) |
 | `-SkipTablet` | nur den PC einrichten |
 | `-SkipSpacedesk` | ohne Zweitbildschirm: kein Treiber, kein MTP-Umschalten, kein Dialog-Wächter |
 | `-SkipAutostart` | Bridge nur jetzt starten, keine geplante Aufgabe |
@@ -243,7 +246,7 @@ Einschalten:
 ## Farbschema
 Pro Gerät im Editor (**⚙ Einstellungen** → Geräte) oder von Hand in `devices.json`:
 `"theme": { "surface": "schwarz", "accent": "violett" }`. Vorgabe für alle: `"tablet_theme"` in `config.json`
-(Werte: README). Eine ältere Launcher-App färbt nur die Seiten, nicht die Leiste. Nach Änderungen von Hand den Hub
+(Werte: [README](../README.de.md#konfiguration)). Eine ältere Launcher-App färbt nur die Seiten, nicht die Leiste. Nach Änderungen von Hand den Hub
 neu starten.
 
 ## Tablet als Startbildschirm / Root (optional)
@@ -308,6 +311,7 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 
 | Feld | Standard | Bedeutung |
 |---|---|---|
+| `language` | `"en"` | Sprache von Editor, Tablet und Taskleiste, `en` oder `de`. Setzen: Editor → ⚙ Einstellungen → Sprache oder `install.ps1 -Language de` |
 | `tablet_modes` | – | Betriebsart pro Seriennummer, z. B. `{"ABC123": "companion"}`; überschreibt `tablet_mode` für dieses Gerät (siehe Begleit-Modus, mehrere Tablets) |
 | `tablet_mode` | `"home"` | `"home"` = Startbildschirm-Modus (gerootetes Tablet, Launcher ersetzt den Android-Startbildschirm), `"companion"` = Begleit-Modus ohne Root, siehe unten. Ungültige Werte gelten als `home` (mit Logeintrag). Setzen: `install.ps1 -Companion` oder von Hand |
 | `tablet_rotation` | `1` | feste Ausrichtung (0–3 wie Android `user_rotation`). spacedesk schaltet beim Start die automatische Drehung mit Hochformat ein: Der Launcher stellt die Ausrichtung wieder her, sobald er vorn ist (braucht `appops … WRITE_SETTINGS allow`, setzt `setup-launcher.ps1`), die Bridge prüft zusätzlich alle 30 s. `null` = nicht anfassen |
@@ -320,7 +324,7 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | Macht spacedesk seinen virtuellen Lautsprecher zum Standard, stellt die Bridge auf `prefer` zurück (ohne `prefer` bleibt es, wie es ist), z. B. `"Lautsprecher (Realtek USB Audio)"`. Den Gerätenamen findest du unter Windows-Einstellungen → Sound. Wechselst du selbst auf ein anderes Gerät, bleibt das unberührt |
 | `headtracking` | – | Feineinstellung, siehe [headtracking.md](headtracking.md#feineinstellung) |
 
-Weitere Felder stehen in der [README](../README.md#konfiguration).
+Weitere Felder stehen in der [README](../README.de.md#konfiguration).
 
 ## WLAN-Betrieb (ohne Kabel)
 Touchpad, Ton-Feld, Panel, PC-Werte und die Web-Kachel laufen auch über WLAN. PC-Werte laufen über den Hub (Seite `/stats/`). spacedesk hat ein
