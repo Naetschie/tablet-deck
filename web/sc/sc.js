@@ -233,11 +233,11 @@
     clearTimeout(again);
     if (loading) { stale = true; return; }   // Belegung hat sich während des Abrufs geändert: danach noch einmal
     loading = true; stale = false;
-    var ctl = new AbortController(), limit = setTimeout(function () { ctl.abort(); }, 8000);   // hängender Abruf (Hub-Neustart): neu versuchen
-    fetch("/profiles/" + PKEY + ".json", { cache: "no-store", signal: ctl.signal }).then(function (r) {
+    var limit, late = new Promise(function (_, no) { limit = setTimeout(no, 8000); });   // hängender Abruf (Hub-Neustart)
+    Promise.race([late, fetch("/profiles/" + PKEY + ".json", { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.json();
-    }).then(function (l) {
+    })]).then(function (l) {
       ACT = {}; HELD = {}; UNMAPPED = {};
       l.pages.forEach(function (p) {
         p.buttons.forEach(function (b) {

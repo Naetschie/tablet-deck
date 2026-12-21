@@ -80,7 +80,7 @@ class Files(unittest.TestCase):
             self.assertEqual(missing, [], code)
 
     def test_cockpit_has_no_plain_german(self):
-        """Umlaut oder weiches Trennzeichen in einem Text ohne T()."""
+        """Umlaut oder weiches Trennzeichen in einem Text ohne T(). Nur grob: "…" je Zeile."""
         plain = []
         for f in tracked("web/sc/*.js"):
             for line in f.read_text(encoding="utf-8").splitlines():
