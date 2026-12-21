@@ -1,6 +1,10 @@
 # Änderungen
 
-## Unveröffentlicht
+<img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
+
+## 5.7 – 21.12.2026
+
+Tablet Deck auf Englisch und Deutsch, mit Anleitungen und Bildern in beiden Sprachen, und ab Android 8.
 
 ### Tablet
 - **Ab Android 8:** Die App läuft jetzt auch unter Android 8 und 9 (bisher ab 10), getestet mit einem Huawei MediaPad
@@ -17,12 +21,17 @@
   ein Spiel vorn oder die Kamera an, wechselt sie erst danach.
 - `install.ps1 -Language en|de`; die geführte Einrichtung fragt beim ersten Mal. Die Browser-Erweiterung (1.3) folgt der
   Sprache des Browsers.
-- README und Installationsanleitung gibt es auf Englisch (`README.md`, `docs/install.en.md`); die deutsche README heißt jetzt
-  `README.de.md`. Die übrigen Anleitungen und die Logs bleiben deutsch.
+- Logs bleiben deutsch.
 
 ### Doku
+- **Alle Anleitungen und Bilder gibt es auf Englisch und Deutsch,** Umschalter mit Flagge oben auf jeder Seite. Die deutsche
+  README heißt jetzt `README.de.md`. `scripts/screenshots.py` erzeugt die Bilder je Sprache und braucht keinen laufenden Hub mehr.
 - Übersicht des Tablets mit Leiste, Bilder von Web, Karten und PC-Werten, zweite DayZ-Seite; der Rundgang zeigt nur
   noch Cockpit Live.
+
+### Panels und PC-Werte
+- Beispiel-Panels für Gears of War: E-Day und Hogwarts Legacy.
+- Englische Oberfläche: kurze Kernnamen (`P3`) in den Kerntakten, Quelle der Vorlagen im Dialog „Automatisch“ übersetzt.
 
 ## 5.6 – 21.12.2026
 

@@ -1,0 +1,36 @@
+# Changelog
+
+<img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> **English** · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> [Deutsch](CHANGELOG.md)
+
+Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
+
+## 5.7 – December 21, 2026
+
+Tablet Deck in English and German, with guides and pictures in both languages, and from Android 8.
+
+### Tablet
+- **From Android 8:** the app now also runs on Android 8 and 9 (previously from 10), tested with a Huawei MediaPad M5
+  Lite 10. `scripts/check_android_api.py` reports calls that are too new for the oldest supported Android.
+- Devices with a PIN or pattern: the PIN prompt no longer covers the panel.
+- On battery the screen also stays on when the device is locked and when switching from USB to Wi-Fi.
+
+### Language
+- **Interface in English and German, English is the default.** This covers the tablet pages, launcher app, panel editor,
+  tray icon, messages, bundled panels, templates and dashboards, and the setup. **If you come from an older version, you
+  will see English after the update;** back to German: Editor → Settings → Language, or `"language": "de"` in
+  `config.json`. Your own panels and dashboards keep their labels.
+- The launcher app gets the language from the hub (install the new app for this, an older one stays German). If a game is
+  in front or the camera is on, it switches afterwards.
+- `install.ps1 -Language en|de`; the guided setup asks the first time. The browser extension (1.3) follows the language of
+  the browser.
+- Logs stay in German.
+
+### Docs
+- **All guides and pictures are available in English and German,** with a flag switch at the top of every page. The German
+  README is now `README.de.md`. `scripts/screenshots.py` creates the pictures per language and no longer needs a running hub.
+- Overview of the tablet with the bar, pictures of web, maps and PC stats, a second DayZ page; the tour only shows
+  Cockpit Live.
+
+### Panels and PC stats
+- Example panels for Gears of War: E-Day and Hogwarts Legacy (labelled in German).
+- English interface: short core names (`P3`) in the core clocks, source of the templates translated in the "Automatic" dialog.
