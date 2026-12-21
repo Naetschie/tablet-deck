@@ -15,7 +15,11 @@ Das ältere Panel **Handy (hochkant)** (`panels/star-citizen/handy.json`, ohne T
 „Schilde“ mit großem Schildfeld, Energieverteilung und Abwehr, Seite „Komfort“ mit Systemen, Schiff und Pilot.
 
 **Cockpit Live** (`panels/star-citizen/live.json`, Ansicht `web/sc/`) zeigt den Zustand aus dem Spiel
-(Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Start & Landung, Reise, Zu Fuß (Industrie folgt).
+(Telemetrie, unten) und wählt die passende Seite selbst: Kampf, Flug, Start & Landung, Zu Fuß (Industrie folgt).
+- **Start & Landung:** gelandet, Fahrwerk nicht eingefahren oder (nur in NAV) weniger als 300 m über Grund; zurück zu
+  Flug erst über 600 m. **Kampf:** SCM mit eingefahrenem Fahrwerk (das Spiel meldet in SCM immer `combat`).
+- **Flug** zeigt beim Quantumsprung (Quantum-Modus, Ausrichten, Sprung) die Sprungschritte statt der Fluginstrumente.
+
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
 Modi ohne eigene Seite (Scannen, Mining, Salvage, Betanken) lassen die Seite stehen - Scannen im Kampf bleibt
 auf Kampf.
@@ -29,7 +33,7 @@ rechts Schild, Rumpf und eigene Gesundheit. Einblendungen melden z. B. „Quantu
 - Entwurfsmaß 1152 × 800 Pixel. Die Tablet-WebView hat Pixeldichte 1,33 (nur 866 × 600 CSS-Pixel), dort wird die
   ganze Ansicht verkleinert (`zoom`) statt umgebrochen.
 - Ohne Spiel zeigt die Ansicht den Telemetrie-Status und die zuletzt passende Seite; die Tasten gehen trotzdem.
-  `/sc/?demo=kampf` (auch `flug`, `quantum`, `fuss` …) zeigt Beispieldaten, Tipps senden dann nichts.
+  `/sc/?demo=kampf` (auch `flug`, `landung`, `quantum`, `fuss` …) zeigt Beispieldaten, Tipps senden dann nichts.
 - Gefährliche Aktionen (Notausstieg, Schleudersitz, Selbstzerstörung, Respawn) lösen erst nach 1 s Halten aus,
   und nur, wenn der Finger dann noch auf der Taste liegt.
 - Telemetrie kommt bis zu 5-mal pro Sekunde. Solange ein Finger liegt, baut die Ansicht nichts neu (sonst gingen

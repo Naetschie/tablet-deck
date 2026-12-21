@@ -7,15 +7,20 @@
   var CONTEXTS = [
     { id: "standby", label: "Bereit" },
     { id: "fuss", label: "Zu Fuß" },
-    { id: "flug", label: "Flug & Landung" },
+    { id: "flug", label: "Flug" },
+    { id: "landung", label: "Start & Landung" },
     { id: "kampf", label: "Kampf" },
     { id: "quantum", label: "Quantum" }
   ];
   // vorgemerkt, noch ohne eigene Seite. null = Seite bleibt, wie sie ist (Scannen im Kampf soll nicht
-  // nach Start & Landung springen); sonst die nächstliegende Seite.
-  var LATER = { mining: null, salvage: null, scanning: null, refuel: null, turret: "kampf", ground: "flug" };
+  // auf eine andere Seite springen); sonst die nächstliegende Seite.
+  var LATER = { mining: null, salvage: null, scanning: null, refuel: null, turret: "kampf", ground: "landung" };
+  // Start & Landung in Bodennähe: rein unter LOW_IN, raus erst über LOW_OUT Meter über Grund (sonst springt die
+  // Seite an der Grenze hin und her).
+  var LOW_IN = 300, LOW_OUT = 600;
 
-  function detect(v) {
+  // was = bisherige Seite (für LOW_OUT)
+  function detect(v, was) {
     if (v["game.state"] !== "in_game") return "standby";
     if (v["me.move"] === "on_foot" || v["me.move"] === "eva") return "fuss";
     if (v["me.move"] !== "seated") return "standby";
@@ -25,8 +30,12 @@
     if (op === "mining" || op === "salvage" || op === "scanning" || op === "refuel") return LATER[op];
     var qs = v["qt.state"];
     if (op === "quantum_navigation" || qs === "aligning" || qs === "traveling") return "quantum";
-    if (op === "combat" || op === "missile" || v["ship.mode"] === "scm" && !v["flight.landed"]) return "kampf";
-    return "flug";
+    // Gelandet oder Fahrwerk nicht eingefahren: Start & Landung, auch in SCM (das Spiel meldet dort immer "combat")
+    var gear = v["flight.gear"];
+    if (v["flight.landed"] || gear && gear !== "retracted") return "landung";
+    if (op === "combat" || op === "missile" || v["ship.mode"] === "scm") return "kampf";
+    var r = v["flight.ralt"];
+    return r != null && r < (was === "landung" ? LOW_OUT : LOW_IN) ? "landung" : "flug";
   }
 
   // ---------- Demo (ohne Spiel): Werte aus einer echten Aufnahme (Constellation, Arena Commander) ----------
@@ -59,7 +68,9 @@
     fuss: { label: "Zu Fuß", v: mix({ "me.move": "on_foot", "me.role": null, "me.op": null, "me.armistice": true,
       "me.where": ["Stanton", "Crusader", "Orison", "August Dunlow Spaceport"], "me.health": 0.86, "me.oxygen": 1,
       "me.pulse": 92, "me.temp": 36.8, "env.temp": 19, "env.rad": 0.04, "me.drugs": 0 }) },
-    flug: { label: "Landeanflug", v: mix({ "ship.mode": "navigation", "flight.gear": "deploying", "flight.speed": 34.2,
+    flug: { label: "Reiseflug", v: mix({ "ship.mode": "navigation", "flight.speed": 642, "flight.alt": 4210,
+      "flight.ralt": 3870, "flight.vs": 2.4, "flight.heading": 212, "flight.g": 1 }) },
+    landung: { label: "Landeanflug", v: mix({ "ship.mode": "navigation", "flight.gear": "deploying", "flight.speed": 34.2,
       "flight.alt": 1420, "flight.ralt": 182, "flight.vs": -6.4, "ship.lights": true, "me.op": "flight" }) },
     kampf: { label: "Gefecht", v: mix({ "me.op": "combat", "shield.level": 0.41, "shield.faces": [0.12, 0.66, 0.38, 0.51],
       "ship.health": 0.74, "warn.shld": "major_flashing", "warn.hit": "major_on", "warn.misl": "minor_flashing",
@@ -94,8 +105,8 @@
   if (!SHIPS[demoMaker]) demoMaker = "RSI";
 
   function emit() {
-    var a = detect(state);
-    if (a === null) a = info.auto === "kampf" || info.auto === "flug" || info.auto === "quantum" ? info.auto : "flug";
+    var a = detect(state, info.auto);
+    if (a === null) a = info.auto === "fuss" || info.auto === "standby" ? "flug" : info.auto;
     info.auto = a;
     if (info.pinned && info.pinned.from !== info.auto) info.pinned = null;   // Kontextwechsel hebt die Handwahl auf
     info.ctx = info.pinned ? info.pinned.ctx : info.auto;

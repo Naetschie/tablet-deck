@@ -6,6 +6,8 @@
 - **Cockpit Live am Handy:** Im Hochformat zeigt die Ansicht eine feste Seite für ein Handy neben dem HOTAS, mit
   Schildverteilung, Energie, Abwehr, Flug- und Waffensystemen, Quantum-Modus, Landung, Licht und Türen. Sie enthält
   nur Funktionen, die am HOTAS fehlen oder ungünstig liegen. Start-Panel des Handys: `star-citizen/std--live`.
+- **Cockpit Live:** neue Seite **Flug** für den Reiseflug (Instrumente, Energie, Schalter, Treibstoff); die bisherige
+  Seite „Reise“ ist darin aufgegangen. Start & Landung erscheint gelandet, mit ausgefahrenem Fahrwerk oder tief über Grund.
 
 ### Farbschemas
 - Neue Fläche **HUD**: dunkles Blaugrün wie eine Cockpit-Anzeige, passt zum Akzent Cyan.

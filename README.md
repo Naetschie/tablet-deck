@@ -77,7 +77,7 @@ der Standard (siehe `docs/star-citizen.md`).
 Das Panel **Cockpit Live** zeigt den Live-Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot,
 verfolgter Auftrag). Der Hub liest ihn über die offizielle lokale Schnittstelle des Spiels (`127.0.0.1:2942`, nur
 dieser PC); sie muss im Spiel eingeschaltet sein (Einrichtung in `docs/star-citizen.md`).
-- **Daten:** nur für die Anzeige im Panel - darunter Ort, verfolgter Auftrag, Kontostand (aUEC), CrimeStat und
+- **Daten:** nur für die Anzeige im Panel - darunter Spielername, Ort, verfolgter Auftrag, Kontostand (aUEC), CrimeStat und
   Körperwerte. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Die Werte liegen nur im
   Arbeitsspeicher des Hubs; nichts wird gespeichert, nichts verlässt PC und Tablet. Das Log enthält nur
   Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.

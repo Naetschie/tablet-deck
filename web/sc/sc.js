@@ -6,15 +6,17 @@
   var U = SCUI, F = U.fmt, el = U.el;
   var $ = function (id) { return document.getElementById(id); };
 
-  // Feste Reiter. ctx = Kontext aus sc-live.js; Industrie ist vorgemerkt.
+  // Feste Reiter. id = Kontext aus live.js; "quantum" ist die Ansicht des Reiters Flug beim Quantumsprung.
+  // Industrie ist vorgemerkt.
   var TABS = [
     { id: "kampf", label: "Kampf" },
-    { id: "flug", label: "Start & Landung" },
-    { id: "quantum", label: "Reise" },
+    { id: "flug", label: "Flug" },
+    { id: "landung", label: "Start & Landung" },
     { id: "industrie", label: "Industrie", later: true },
     { id: "fuss", label: "Zu Fuß" }
   ];
   var TABNAME = {}; TABS.forEach(function (t) { TABNAME[t.id] = t.label; });
+  function tabOf(ctx) { return ctx === "quantum" ? "flug" : ctx; }
 
   var GEAR = { retracted: "eingefahren", deployed: "ausgefahren", deploying: "fährt aus", retracting: "fährt ein" };
   function onOff(k, on, off) {
@@ -29,6 +31,7 @@
     return [g === "deploying" || g === "retracting" ? "busy" : g === "deployed" ? "on" : "", GEAR[g]];
   }
   function VTOLST(v) { return v["flight.vtol"] == null ? null : v["flight.vtol"] === "deployed" ? ["on", "an"] : ["", "aus"]; }
+  function DECOUPLED(v) { return v["ifcs.coupled"] == null ? null : v["ifcs.coupled"] ? ["", "aus"] : ["on", "an"]; }
   var DOORS = { g: "Türen", cols: 1, rows: 2, items: [
     { n: "Türen", a: "v_toggle_all_doors", st: onOff("ship.doors_open", "offen", "zu") },
     { n: "Verriegelung", a: "v_toggle_all_doorlocks", st: onOff("ship.doors_locked", "verriegelt", "offen") } ] };
@@ -44,7 +47,7 @@
       { g: "Systeme", at: [1, 2, 3, 1], cols: 3, rows: 2, items: [
         { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
         { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
-        { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: function (v) { return v["ifcs.coupled"] == null ? null : v["ifcs.coupled"] ? ["", "aus"] : ["on", "an"]; } },
+        { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
         { n: "Gimbal fest", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", "fest", "frei") },
         { n: "Vorhalt", a: "v_weapon_pip_toggle_lead_lag", c: 2, st: function (v) {
           return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } } ] },
@@ -57,7 +60,21 @@
         { mode: true, c: 3 }, { n: "Ping", a: "v_invoke_ping" }, { n: "Scan-Modus", a: "v_toggle_scan_mode" },
         { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") } ] }
     ],
-    flug: [
+    flug: [   // Energie an derselben Stelle wie bei Kampf
+      { g: "Energieverteilung", at: [1, 4, 1, 2], kind: "energy" },
+      { g: "Schalter", at: [5, 2, 1, 2], cols: 2, rows: 4, items: [
+        { n: "Lichter", a: "v_lights", st: onOff("ship.lights") },
+        { n: "Nachtsicht", a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
+        { n: "Fahrwerk", a: "v_toggle_landing_system", st: GEARST }, { n: "VTOL", a: "v_vtol_toggle", st: VTOLST },
+        { n: "Entkoppeln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
+        { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
+        { n: "Quantum-Modus", a: "v_toggle_quantum_mode", c: 2, st: function (v) {
+          return v["me.op"] == null ? null : v["me.op"] === "quantum_navigation" ? ["on", "an"] : ["", "aus"]; } } ] },
+      { g: "Treibstoff", at: [1, 4, 3, 1], kind: "fuel" },
+      { g: "Flug", at: [5, 2, 3, 1], cols: 2, rows: 2, items: [
+        MODE, { n: "Sternkarte", a: "v_starmap" }, { n: "Lande­erlaubnis", a: "v_atc_request" } ] }
+    ],
+    landung: [
       { g: "Startbereit", at: [1, 2, 1, 2], kind: "check" },
       { g: "Landung", at: [3, 4, 1, 1], cols: 4, rows: 2, items: [
         { n: "Fahrwerk", a: "v_toggle_landing_system", c: 2, r: 2, st: GEARST },
@@ -125,7 +142,7 @@
       { n: "Köder · Salve", a: "v_weapon_countermeasure_decoy_launch" },
       { n: "Störsender", a: "v_weapon_countermeasure_noise_launch", big: function (v) { return F.num(v["cm.noise"]); } } ] },
     { g: "Flug & Waffen", at: [1, 4, 4, 1], cols: 4, rows: 2, items: [
-      { n: "Entkop­peln", a: "v_ifcs_vector_decoupling_toggle", st: function (v) { return v["ifcs.coupled"] == null ? null : v["ifcs.coupled"] ? ["", "aus"] : ["on", "an"]; } },
+      { n: "Entkop­peln", a: "v_ifcs_vector_decoupling_toggle", st: DECOUPLED },
       { n: "G-Schutz", a: "v_ifcs_toggle_gforce_safety", st: onOff("ifcs.gsafe") },
       { n: "ESP", a: "v_ifcs_toggle_esp", st: onOff("ifcs.esp") },
       { n: "Scan-Modus", a: "v_toggle_scan_mode" },
@@ -503,7 +520,7 @@
       s.appendChild(ro("Rumpf", v["ship.health"] == null ? "–" : F.pct(v["ship.health"]).replace(" %", ""),
         v["ship.health"] == null ? null : "%", pctCls(v["ship.health"], .6, .3)));
       var q = v["qt.state"];
-      // "bereit" nur im Quantum-Modus mit Ziel und fertigem Hochfahren und Kalibrieren (wie die Reise-Seite)
+      // "bereit" nur im Quantum-Modus mit Ziel und fertigem Hochfahren und Kalibrieren (wie die Quantum-Ansicht)
       var qm = v["me.op"] === "quantum_navigation";
       s.appendChild(ro("Quantum", q === "traveling" ? F.eta(v["qt.eta"]) : q === "aligning" ? "richtet aus" :
         q === "cooldown" ? "kühlt ab" : !qm ? "–" : !v["qt.dest"] ? "kein Ziel" :
@@ -516,6 +533,11 @@
       s.appendChild(ro("Waffen bereit", (v["wpn.ready"] == null ? "–" : v["wpn.ready"]) + " / " + (v["wpn.count"] || "–")));
       s.appendChild(ro("Wasserstoff", F.pct(v["flight.h2"]).replace(" %", ""), "%", pctCls(v["flight.h2"], .3, .15)));
     } else if (ctx === "flug") {
+      s.appendChild(ro("Tempo", F.num(v["flight.speed"]), "m/s"));
+      s.appendChild(ro("Höhe", v["flight.alt"] == null ? "–" : F.num(v["flight.alt"]), v["flight.alt"] == null ? null : "m"));
+      s.appendChild(ro("Kurs", v["flight.heading"] == null ? "–" : ("00" + v["flight.heading"]).slice(-3), "°"));
+      s.appendChild(ro("Steigrate", v["flight.vs"] == null ? "–" : F.num(v["flight.vs"], 1), "m/s"));
+    } else if (ctx === "landung") {
       var low = v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] !== "deployed";
       s.appendChild(ro("Fahrwerk", GEAR[v["flight.gear"]] || "–", null, /ing$/.test(v["flight.gear"] || "") ? "warn" : ""));
       s.appendChild(ro("Über Grund", v["flight.ralt"] == null ? "–" : F.num(v["flight.ralt"]), "m", low ? "warn" : ""));
@@ -704,17 +726,18 @@
     nav.innerHTML = "";
     if (handy) nav.appendChild(el("b", "htitle", "Cockpit"));   // feste Seite: keine Reiter
     else TABS.forEach(function (t) {
-      var b = el("button", "tab" + (t.id === page ? " on" : ""), t.label);
+      var b = el("button", "tab" + (t.id === tabOf(page) ? " on" : ""), t.label);
       b.type = "button";
       if (t.later) { b.disabled = true; b.appendChild(el("small", null, "kommt")); }
-      else if (t.id === info.auto) b.appendChild(el("small", null, "erkannt"));
-      b.addEventListener("click", function () { SCLive.pin(t.id); });
+      else if (t.id === tabOf(info.auto)) b.appendChild(el("small", null, "erkannt"));
+      // Reiter Flug im Quantumsprung: die Quantum-Ansicht, nicht die Fluginstrumente
+      b.addEventListener("click", function () { SCLive.pin(t.id === tabOf(info.auto) ? info.auto : t.id); });
       nav.appendChild(b);
     });
     var l = $("link");
     l.innerHTML = "";
     if (info.pinned && !handy) {
-      var h = el("button", "hand", "Von Hand · zurück zu " + (TABNAME[info.auto] || "Automatik"));
+      var h = el("button", "hand", "Von Hand · zurück zu " + (TABNAME[tabOf(info.auto)] || "Automatik"));
       h.type = "button";
       h.addEventListener("click", function () { SCLive.pin(info.auto); });
       l.appendChild(h);

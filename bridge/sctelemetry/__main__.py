@@ -25,6 +25,8 @@ class _Print:
         if loop.time() - self.last < 1.0 and m["status"] == self.status:   # Statuswechsel immer zeigen
             return
         self.last, self.status = loop.time(), m["status"]
+        if m["v"].get("me.name"):       # Ausgabe landet leicht in einem Issue: Spielername nicht zeigen
+            m["v"]["me.name"] = "***"
         print(f"[{m['status']}] {len(m['v'])} Werte", json.dumps(m["v"], ensure_ascii=False)[:600],
               "Ereignisse: " + ",".join(m["ev"]) if m.get("ev") else "")
 
