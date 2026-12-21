@@ -269,7 +269,10 @@
     demo: demo, press: press, detect: detect, makers: SHIPS, send: send, isDemo: !!DEMO,
     onAct: function (fn) { actSubs.push(fn); },   // Ergebnis einer Aktion über die Schnittstelle des Spiels
     onDrop: function (fn) { dropSubs.push(fn); },   // Hub hat alle gehaltenen Tasten losgelassen (auch bei Trennung)
-    onOpen: function (fn) { openSubs.push(fn); },
+    onOpen: function (fn) {   // steht die Verbindung schon (sc.js lud langsamer), sofort: sonst bliebe die Belegung ungeladen
+      openSubs.push(fn);
+      if (ws && ws.readyState === 1) fn();
+    },
     panel: function (game, panel) { panelMsg = { t: "panel", game: game, panel: panel }; send(panelMsg); },
     demoMaker: function (code) { demoMaker = code; if (!info.live) demo(info.scenario); },
     maker: function () { return maker; }

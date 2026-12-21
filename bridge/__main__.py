@@ -534,7 +534,7 @@ class Bridge:
                     elif t == "dash_sensors":
                         values, meta, sources = await self.stats.sample()
                         await ws.send(json.dumps({"t": "dash_sensors", "sensors": i18n.fields(dashboard.sensor_list(values, meta), "name"),
-                                                  "sources": sources}))
+                                                  "sources": {k: i18n.tr(v) for k, v in sources.items()}}))
                     elif t == "language":
                         await self.set_language(msg.get("lang"))
                         await ws.send(json.dumps({"t": "language", "lang": i18n.lang()}))

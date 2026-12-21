@@ -79,6 +79,22 @@ class Files(unittest.TestCase):
             missing = sorted({f"{f.relative_to(WEB).as_posix()}: {k}" for f, k in web_keys() if k not in table})
             self.assertEqual(missing, [], code)
 
+    def test_cockpit_has_no_plain_german(self):
+        """Umlaut oder weiches Trennzeichen in einem Text ohne T()."""
+        plain = []
+        for f in tracked("web/sc/*.js"):
+            for line in f.read_text(encoding="utf-8").splitlines():
+                code = STR.sub("", re.split(r"\s//\s", line)[0])
+                plain += [f"{f.name}: {x}" for x in re.findall(r'"([^"]*[äöüßÄÖÜ\u00ad][^"]*)"', code)]
+        self.assertEqual(plain, [])
+
+    def test_sensor_sources(self):
+        i18n.set_lang("en")
+        self.addCleanup(i18n.set_lang, i18n.SOURCE)
+        for text in ("nicht erreichbar", "ungültige Antwort", "Token abgelehnt", "kein Token (secrets/sensors.key)",
+                     "ok (Rückfall)", "Fehler"):
+            self.assertNotEqual(i18n.tr(text), text)
+
     def test_no_unused_web_texts(self):
         source = "\n".join(f.read_text(encoding="utf-8") for f in WEB.rglob("*.js"))
         for code in OTHER:

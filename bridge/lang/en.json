@@ -1,5 +1,13 @@
 {
  "web": {
+  "Andock­ansicht": "Docking view",
+  "Andock­klammern": "Docking clamps",
+  "Positions­lichter": "Position lights",
+  "Entkop­peln": "Decouple",
+  "Auto­landung": "Autoland",
+  "Nacht­sicht": "Night vision",
+  "Verriege­lung": "Door locks",
+  "Wieder­belebung": "Revive",
   "U/min": "rpm",
   "HALTEN": "HOLD",
   "Nochmal tippen": "Tap again",
@@ -1044,6 +1052,12 @@
   " · ohne Belegung": " · no key bindings"
  },
  "hub": {
+  "Fehler": "error",
+  "nicht erreichbar": "not reachable",
+  "ungültige Antwort": "invalid response",
+  "Token abgelehnt": "token rejected",
+  "kein Token (secrets/sensors.key)": "no token (secrets/sensors.key)",
+  "ok (Rückfall)": "ok (fallback)",
   "Gespeichert": "Saved",
   "Entfernt": "Removed",
   "Einstellung gespeichert": "Setting saved",
