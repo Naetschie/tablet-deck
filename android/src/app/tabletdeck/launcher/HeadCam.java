@@ -135,7 +135,7 @@ class HeadCam {
         }
     }
 
-    @SuppressWarnings("deprecation")   // SessionConfiguration bringt hier nichts, minSdk 29
+    @SuppressWarnings("deprecation")   // SessionConfiguration gibt es erst ab API 28, minSdk 26
     private void open(CameraDevice d, boolean manual) {
         try {
             d.createCaptureSession(Collections.singletonList(reader.getSurface()), new CameraCaptureSession.StateCallback() {

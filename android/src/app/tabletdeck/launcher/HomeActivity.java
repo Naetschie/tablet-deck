@@ -99,6 +99,7 @@ public class HomeActivity extends Activity {
     boolean noHubPending;
     int noHubLeft;
     final Runnable ctlWatchdog = this::checkCtl;
+    boolean ctlWatchdogOn;   // läuft (Handler.hasCallbacks gibt es erst ab Android 10)
     int ctlReloads, ctlKills;   // Neuladeversuche / Renderer-Beendigungen seit der letzten Verbindung
 
     void checkCtl() {
@@ -108,7 +109,9 @@ public class HomeActivity extends Activity {
             // baut die WebViews neu auf
             boolean hubUp = link != null
                     && android.os.SystemClock.elapsedRealtime() - link.hubSeen < 10_000;
-            android.webkit.WebViewRenderProcess rp = ctlView.getWebViewRenderProcess();
+            // Android 8/9 kann den Renderer nicht beenden: dort bleibt es beim Neuladen
+            android.webkit.WebViewRenderProcess rp = android.os.Build.VERSION.SDK_INT >= 29
+                    ? ctlView.getWebViewRenderProcess() : null;
             // höchstens 2-mal je Ausfall: bleibt die Seite aus anderem Grund getrennt (WebSocket abgelehnt), sonst
             // alle 60 s Panel, Karten und Web-Kachel mitgerissen (gemeinsamer Renderer)
             if (hubUp && rp != null && ctlKills < 2 && ++ctlReloads >= 3) {
@@ -127,6 +130,8 @@ public class HomeActivity extends Activity {
                     + ", Renderer " + (rp != null) + ")");
             ctlView.reload();
             ui.postDelayed(ctlWatchdog, 20000);
+        } else {
+            ctlWatchdogOn = false;
         }
     }
     TextView statusText;
@@ -184,16 +189,19 @@ public class HomeActivity extends Activity {
         // FLAG_KEEP_SCREEN_ON nur, solange der PC verbunden ist (setStatus). Am USB-Strom hält zusätzlich
         // "svc power stayon true" (Bridge) den Bildschirm an.
         // Panel soll ohne Entsperren bedienbar sein (Sperrbildschirm ist per locksettings ohnehin aus)
-        setShowWhenLocked(true);
+        if (android.os.Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         // Kein setTurnScreenOn: Die Bridge legt das Tablet beim Herunterfahren des PCs schlafen - ein
         // turnScreenOn-Fenster würde es beim nächsten Sichtbarwerden sofort wieder wecken. Aufwecken
         // übernimmt die Bridge beim Verbinden (KEYCODE_WAKEUP).
         getSystemService(KeyguardManager.class).requestDismissKeyguard(this, null);
 
         // Handys mit Notch: Inhalt bis in den Kamera-Ausschnitt (sonst bleibt dort ein schwarzer Balken)
-        WindowManager.LayoutParams wa = getWindow().getAttributes();
-        wa.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        getWindow().setAttributes(wa);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams wa = getWindow().getAttributes();
+            wa.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(wa);
+        }
         loadTheme(getSharedPreferences("deck", MODE_PRIVATE).getString("theme", ""));
         soundHub = getSharedPreferences("deck", MODE_PRIVATE).getBoolean("sound_hub", false);
         root = new LinearLayout(this);
@@ -336,7 +344,8 @@ public class HomeActivity extends Activity {
         ctlView.loadUrl(hub() + CTL_PATH);
         // Watchdog auch beim ersten Laden (fehlt ctl.js, meldet niemand "getrennt")
         ui.removeCallbacks(ctlWatchdog);
-        if (!connected) ui.postDelayed(ctlWatchdog, 20000);
+        ctlWatchdogOn = !connected;
+        if (ctlWatchdogOn) ui.postDelayed(ctlWatchdog, 20000);
     }
 
     // ------------------------------------------------------------------ Kacheln / Modi
@@ -907,8 +916,13 @@ public class HomeActivity extends Activity {
         // Steuerseite hängt (z. B. halb geladen): nach 20 s ohne Verbindung neu laden
         // ctl.js meldet "getrennt" bei jedem gescheiterten Versuch (jede Sekunde) - Watchdog nicht jedes Mal
         // neu aufziehen, sonst feuert er nie
-        if (ok) ui.removeCallbacks(ctlWatchdog);
-        else if (!ui.hasCallbacks(ctlWatchdog)) ui.postDelayed(ctlWatchdog, 20000);
+        if (ok) {
+            ui.removeCallbacks(ctlWatchdog);
+            ctlWatchdogOn = false;
+        } else if (!ctlWatchdogOn) {
+            ctlWatchdogOn = true;
+            ui.postDelayed(ctlWatchdog, 20000);
+        }
         // Rückfall-Abschaltung: erst scharf, wenn seit dem Start schon einmal verbunden
         if (ok) {
             ctlReloads = 0;
@@ -1284,7 +1298,7 @@ public class HomeActivity extends Activity {
     @SuppressWarnings("deprecation")
     void hideSystemBars() {
         if (android.os.Build.VERSION.SDK_INT < 30) {
-            // Android 10 (z. B. Handy als Zusatzgerät): WindowInsetsController gibt es erst ab 11
+            // Android 8 bis 10 (z. B. Handy als Zusatzgerät): WindowInsetsController gibt es erst ab 11
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -1500,7 +1514,7 @@ public class HomeActivity extends Activity {
                     if (paused) ui.postDelayed(showHandle, 1000);   // länger: der Launcher selbst kommt sonst zuerst
                 }
             };
-            // RECEIVER_NOT_EXPORTED ist eine API-33-Konstante (als Zahl einkompiliert); Android 10-12
+            // RECEIVER_NOT_EXPORTED ist eine API-33-Konstante (als Zahl einkompiliert); Android 8-12
             // ignorieren das Flag - kein Absturz, SCREEN_ON ist dort ohnehin ein reiner System-Broadcast
             registerReceiver(screenOnReceiver, new android.content.IntentFilter(Intent.ACTION_SCREEN_ON),
                     RECEIVER_NOT_EXPORTED);

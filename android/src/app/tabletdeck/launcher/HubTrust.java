@@ -144,7 +144,7 @@ final class HubTrust {
             mid = inter;
         }
         try {
-            X509Certificate leaf = sc == null ? null : sc.getX509Certificate();
+            X509Certificate leaf = certOf(sc);
             if (leaf == null || host == null) return false;
             tm.checkServerTrusted(new X509Certificate[]{leaf, mid}, "ECDHE_ECDSA");   // PKIX inkl. NameConstraints
             return hasIp(leaf, host);
@@ -152,6 +152,15 @@ final class HubTrust {
             Log.w(HomeActivity.TAG, "Hub-Zertifikat abgelehnt: " + e);
             return false;
         }
+    }
+
+    /** SslCertificate.getX509Certificate gibt es erst ab Android 10; der gespeicherte Zustand enthält es schon vorher. */
+    private static X509Certificate certOf(SslCertificate sc) throws Exception {
+        android.os.Bundle b = sc == null ? null : SslCertificate.saveState(sc);
+        byte[] der = b == null ? null : b.getByteArray("x509-certificate");
+        if (der == null) return null;
+        return (X509Certificate) CertificateFactory.getInstance("X.509")
+                .generateCertificate(new ByteArrayInputStream(der));
     }
 
     /** Steht host als IP-Adresse (SAN-Typ 7) im Zertifikat? */
