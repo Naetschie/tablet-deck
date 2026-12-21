@@ -135,7 +135,7 @@ async def refresh_profile(root, exe, channel, version, runner=run):
     """Kopie der Standardbelegung aus dem Spiel neu erzeugen und erst nach Prüfung austauschen."""
     dst, work = Path(root) / PROFILE, Path(root) / "tools" / "sc" / "neu"
     shutil.rmtree(work, ignore_errors=True)
-    work.mkdir(parents=True)
+    work.mkdir(parents=True, exist_ok=True)     # noch gesperrt: Rest eines abgebrochenen Laufs
     try:
         await runner([str(exe), "p4k", "extract", "--p4k", str(channel / "Data.p4k"), "-o", str(work),
                       "--filter", IN_P4K], 120)
@@ -186,11 +186,16 @@ def bind(user, profile, pairs, is_running=running):
     maps = {}
     for am in ET.parse(profile).getroot().iter("actionmap"):
         for a in am.iter("action"):
-            maps.setdefault(a.get("name"), []).append(am.get("name"))
+            maps.setdefault(a.get("name"), []).append((am.get("name"), (a.get("keyboard") or "").strip()))
     done = []
     for act, key in pairs:
         wrote = False
-        for name in maps.get(act, []):
+        for name, default in maps.get(act, []):
+            mine = [rb.get("input", "") for x in prof.findall("actionmap") if x.get("name") == name
+                    for a in x.findall("action") if a.get("name") == act for rb in a.findall("rebind")]
+            if any(i.startswith("kb1_") and i.strip() != "kb1_" for i in mine) or default and "kb1_" not in [
+                    i.strip() for i in mine]:
+                continue                    # in diesem Bereich schon belegt (selbst oder ab Werk): nie anfassen
             am = next((x for x in prof.findall("actionmap") if x.get("name") == name), None)
             if am is None:
                 am = ET.SubElement(prof, "actionmap", name=name)
@@ -199,9 +204,7 @@ def bind(user, profile, pairs, is_running=running):
                 a = ET.SubElement(am, "action", name=act)
             for rb in a.findall("rebind"):
                 if rb.get("input", "").strip() == "kb1_":
-                    a.remove(rb)            # leerer Eintrag = Taste entfernt
-            if any(rb.get("input", "").startswith("kb1_") for rb in a.findall("rebind")):
-                continue                    # in diesem Bereich schon belegt: nie anfassen
+                    a.remove(rb)            # leerer Eintrag = Taste entfernt; die alte Taste kommt nicht zurück
             ET.SubElement(a, "rebind", input="kb1_" + key_to_sc(key))
             wrote = True
         if wrote:
@@ -217,17 +220,22 @@ def bind(user, profile, pairs, is_running=running):
     return done
 
 
+def remember(root, done):
+    """Eingetragene Aktionen merken: Was der Spieler danach entfernt, belegt der Hub nicht noch einmal."""
+    if done:
+        memo = Path(root) / "sc_keys.json"
+        write_atomic(memo, json.dumps({"bound": {**read_json(memo).get("bound", {}), **dict(done)}}, indent=1).encode())
+
+
 def bind_missing(root, channel, is_running=running):
     """Fehlende Tasten eintragen, jede Aktion höchstens einmal. -> [(Aktion, Taste)]"""
     root, user = Path(root), channel / USER_FILE
     if not user.is_file():
         return []                           # Spiel noch nie gestartet
-    memo = root / "sc_keys.json"
-    known = read_json(memo).get("bound", {})
+    known = read_json(root / "sc_keys.json").get("bound", {})
     acts, free = missing(root, user)
     done = bind(user, root / PROFILE, list(zip([a for a in acts if a not in known], free)), is_running)
-    if done:
-        write_atomic(memo, json.dumps({"bound": {**known, **dict(done)}}, indent=1).encode())
+    remember(root, done)
     return done
 
 
@@ -331,7 +339,8 @@ def main(argv):
             for act, key in bind_missing(root, channel):
                 print(f"belegt: {act} = {key}")
         except Exception as e:  # noqa: BLE001
-            print(f"Tasten nicht eingetragen: {e}")
+            print(f"Tasten noch nicht eingetragen: {e}")
+            ok = False
     left = missing(root, channel / USER_FILE)[0]
     print(f"Ohne Taste: {', '.join(left)}" if left else "Alle Tasten von Cockpit Live sind belegt")
     if not profile_current(root, version):

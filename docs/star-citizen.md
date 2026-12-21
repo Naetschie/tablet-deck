@@ -103,7 +103,8 @@ Einmal `install.ps1 -StarCitizen` (oder die Frage in `einrichten.bat`), danach h
 
 Eigene Änderungen gehen immer vor; ersetzt wird nur unsere Kopie der Standardbelegung. Mit `-BindKeys`
 (`"star_citizen": {"auto_bind": true}` in `config.json`) schreibt der Hub in die `actionmaps.xml` des Spiels: nur bei
-beendetem Spiel, mit Sicherung `actionmaps.backup-<zeit>.xml` daneben, nie über eine vorhandene Taste. Wer eine so
+beendetem Spiel, mit Sicherung `actionmaps.backup-<zeit>.xml` daneben, nie über eine vorhandene Taste. Auch eine Aktion, deren Standardtaste man selbst gelöscht hat (z. B. weil sie auf dem
+Joystick liegt), bekommt so eine freie Kombination; die gelöschte Taste bleibt gelöscht. Wer eine so
 belegte Taste im Spiel wieder entfernt, bekommt sie nicht zurück (`sc_keys.json`). Aktionen, die das Spiel über seine
 Schnittstelle annimmt, brauchen keine Taste und werden nicht belegt.
 Fehlt trotzdem etwas, ist die Taste auf dem Tablet grau („keine Taste“) und oben steht „1 Taste fehlt“ mit Liste.

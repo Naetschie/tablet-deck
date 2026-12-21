@@ -58,9 +58,10 @@
   }
   // Hologramm: der Hub meldet mit ship.holo die Spielversion des Modells, sobald es eines gibt. Bis dahin Silhouette.
   var model = "", retry = 0, fails = 0, ship3 = "";   // nach drei Ladefehlern bis zum nächsten Schiff nicht mehr versuchen
+  SCLive.onOpen(function () { retry = fails = 0; });   // neu verbunden: wieder versuchen
   function hologram(v) {
-    var c = v["ship.class"];
-    if (c !== ship3) { ship3 = c; retry = fails = 0; }
+    var c = v["ship.class"], id = c + v["ship.holo"];
+    if (id !== ship3) { ship3 = id; retry = fails = 0; }
     var want = S.holo && c && v["ship.holo"] && Date.now() > retry ? "/holo/" + c + ".bin?v=" + v["ship.holo"] : "";
     if (want !== model) {
       model = want; S.box.classList.remove("m3");

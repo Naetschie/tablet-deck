@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from bridge.layout import save_layout  # noqa: E402
-from bridge.starcitizen import bind  # noqa: E402
+from bridge.starcitizen import bind, remember  # noqa: E402
 
 DEFAULT_PROFILE = ROOT / "tools/sc/Data/Libs/Config/defaultProfile.plain.xml"
 from bridge.bindings.cryengine import (  # noqa: E402  (gemeinsam mit dem Panel-Generator)
@@ -43,6 +43,7 @@ def apply_to_game(user_path, default_path, layout_path, eff, free):
         done = bind(user_path, default_path, list(zip(wanted, free)))
     except RuntimeError as e:
         sys.exit(str(e))
+    remember(ROOT, done)
     for act, key in done:
         print(f"  {act:48} {key}")
     print(f"{len(done)} Belegungen eingetragen. Wirksam beim nächsten Spielstart.")

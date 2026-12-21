@@ -72,6 +72,15 @@ class BindTest(Base):
         self.assertEqual([p.read_text(encoding="utf-8") for p in saved], [USER])
         self.assertEqual(sc.missing(self.root, self.user)[0], [])
 
+    def test_mehrere_bereiche(self):
+        # "both" ist zu Fuß gelöscht, im Schiff gilt weiter die Standardtaste: die darf nicht ersetzt werden
+        self.put(sc.PROFILE, profile().replace('name="both" keyboard=""', 'name="both" keyboard="lalt+x"'))
+        self.user.write_text(USER.replace(' </ActionProfiles>', '<actionmap name="foot"><action name="both">'
+                             '<rebind input="kb1_ "/></action></actionmap></ActionProfiles>'), encoding="utf-8")
+        self.assertIn("both", [a for a, _ in sc.bind_missing(self.root, self.channel, lambda: False)])
+        self.assertNotIn(("ship", "both"), self.binds())
+        self.assertEqual(self.binds()[("foot", "both")], ["kb1_rctrl+np_4"])
+
     def test_vom_spieler_entfernt_kommt_nicht_wieder(self):
         sc.bind_missing(self.root, self.channel, lambda: False)
         self.user.write_text(USER, encoding="utf-8")
