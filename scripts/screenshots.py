@@ -201,7 +201,9 @@ async def shoot(names):
             await page.send("Page.navigate", url=HUB + path)
             await page.wait(2.5)
             if len(game) > 1 and game[1]:
-                await page("Runtime.evaluate", expression=TAB % game[1])
+                r = await page("Runtime.evaluate", expression=TAB % game[1])
+                if "exceptionDetails" in r:
+                    raise SystemExit(f"{name}: Seite {game[1]} gibt es nicht")
                 await page.wait(.6)
             png = await page("Page.captureScreenshot", format="png")
             out = OUT / f"{name}.png"

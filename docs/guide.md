@@ -187,7 +187,7 @@ Eigene Panels sind JSON-Dateien in `profiles/<spiel>/`. Wer eins beisteuern möc
 ![Karten-Kachel mit einer S.T.A.L.K.E.R.-2-Karte von Map Genie](bilder/tablet-karten.png)
 
 Die Kachel **Karten** zeigt Ingame-Karten fremder Anbieter. Oben links wählst du Spiel und Karte, oben rechts
-geht es zu Neu laden und Vollbild (ein Tipp auf die Karte blendet beides ein). Läuft ein Spiel, springt die Kachel auf dessen Karte.
+geht es zu Neu laden und Vollbild (eine Berührung der Karte blendet beides ein). Läuft ein Spiel, springt die Kachel auf dessen Karte.
 
 - **Woher die Karten kommen:** mitgelieferte Spiele aus `games.json`; für alle anderen installierten Spiele
   (Steam, Epic, GOG …) sucht der Hub im Hintergrund bei Map Genie und bietet jede Karte direkt an.
