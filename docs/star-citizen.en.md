@@ -125,8 +125,8 @@ they do not belong in panels.
 **Never right Shift:** up to 5.7 the hub also assigned `right Ctrl + right Shift + F…`. The game additionally evaluates
 the right Shift key on its own, and its factory setting is "lock rotation" (`v_lock_rotation`, a toggle): after pressing
 such a button the ship could no longer turn (December 22, 2026, 5.0.205; one tap on right Shift releases it). With
-`auto_bind` the hub replaces such entries by itself while the game is closed (`replace_old_keys`): with the default key if
-there is one, otherwise with a free combination.
+`auto_bind` the hub replaces such entries (including ones you set yourself) with a free combination while the game is
+closed (`replace_old_keys`), the only exception to "never over an existing key".
 If something is still missing, the button on the tablet is gray ("no key") and the top shows "1 key missing" with a
 list. The hub only sees whether a key is bound, not whether the game reacts to it. Check on the PC:
 `python -m bridge.starcitizen --check`.

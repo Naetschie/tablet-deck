@@ -108,13 +108,22 @@ class BindTest(Base):
             sc.replace_old_keys(self.root, self.channel, lambda: True)
         self.assertEqual(self.user.read_text(encoding="utf-8"), old)      # Spiel läuft: nichts geändert
         done = sc.replace_old_keys(self.root, self.channel, lambda: False)
-        self.assertEqual(dict(done), {"gear": "N", "light": "T", "both": "RCTRL+NUMPAD2"})
-        self.assertEqual(self.binds(), {                                  # Joystick und eigene Tasten bleiben
-            ("ship", "gear"): ["js2_button18"], ("ship", "shield"): ["js2_button20"], ("ship", "other"): ["kb1_rctrl+np_1"],
-            ("ship", "gone"): ["kb1_rshift+f2"], ("ship", "both"): ["kb1_rctrl+np_2"], ("foot", "both"): ["kb1_rctrl+np_2"]})
-        self.assertEqual(sc.read_json(self.root / "sc_keys.json")["bound"], {"both": "RCTRL+NUMPAD2", "x": "RCTRL+F1"})
+        self.assertEqual(dict(done), {"gear": "RCTRL+NUMPAD2", "light": "RCTRL+NUMPAD3", "both": "RCTRL+NUMPAD4"})
+        self.assertEqual(self.binds(), {   # gelöschte Standardtasten kommen nicht zurück, Joystick und eigene Tasten bleiben
+            ("ship", "gear"): ["kb1_rctrl+np_2", "js2_button18"], ("ship", "light"): ["kb1_rctrl+np_3"], ("ship", "shield"): ["js2_button20"], ("ship", "other"): ["kb1_rctrl+np_1"],
+            ("ship", "gone"): ["kb1_rshift+f2"], ("ship", "both"): ["kb1_rctrl+np_4"], ("foot", "both"): ["kb1_rctrl+np_4"]})
+        self.assertEqual(sc.read_json(self.root / "sc_keys.json")["bound"],
+                         {"gear": "RCTRL+NUMPAD2", "both": "RCTRL+NUMPAD4", "x": "RCTRL+F1"})
         self.assertEqual([p.read_text(encoding="utf-8") for p in self.user.parent.glob("actionmaps.backup-*.xml")], [old])
         self.assertEqual(sc.replace_old_keys(self.root, self.channel, lambda: False), [])   # nur einmal
+
+    def test_alte_kombination_ohne_ersatz(self):
+        self.user.write_text(USER.replace("kb1_k", "kb1_rctrl+rshift+f5"), encoding="utf-8")
+        self.put("sc_keys.json", json.dumps({"bound": {"light": "RCTRL+RSHIFT+F5"}}))
+        with mock.patch.object(sc, "FREE_POOL", []):
+            self.assertEqual(sc.replace_old_keys(self.root, self.channel, lambda: False), [("light", "")])
+        self.assertEqual(self.binds()[("ship", "light")], ["kb1_ "])
+        self.assertIn("light", [a for a, _ in sc.bind_missing(self.root, self.channel, lambda: False)])   # später frei: belegt
 
     def test_vergibt_nie_shift(self):
         self.assertFalse([k for k in sc.FREE_POOL if "SHIFT" in k])

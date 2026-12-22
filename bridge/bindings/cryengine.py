@@ -27,12 +27,13 @@ MULTI_MODES = {"double_tap", "double_tap_nonblocking"}
 PRESS_MARGIN_MS = 100   # Reserve auf die Mindest-Haltezeit des Spiels (Bildrate, Eingabeabfrage)
 LONG_MARGIN_MS = 300    # ab 0,5 s mehr (Ruckler); darunter nicht, sonst löste eine 0,5-s-Aktion auf derselben Taste mit aus
 PRESS_MAX_MS = 3000
-# Vorschläge für Aktionen ohne Tastaturbelegung (rechte Strg + Ziffernblock/F-Tasten: im Spiel kaum belegt).
+# Vorschläge für Aktionen ohne Tastaturbelegung (rechte Strg + Ziffernblock, F-Tasten, Einfg-Block: im Spiel kaum belegt).
 # Nie mit Shift rechts: Das Spiel wertet sie auch in einer Kombination einzeln, ab Werk "Drehung sperren"
 # (v_lock_rotation, Umschalter) - das Schiff lässt sich danach nicht mehr drehen (am Spiel beobachtet, 5.0.205).
 _POOL_KEYS = ["NUMPAD1", "NUMPAD2", "NUMPAD3", "NUMPAD4", "NUMPAD5", "NUMPAD6", "NUMPAD7", "NUMPAD8",
               "NUMPAD9", "NUMPAD0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
-              "INSERT", "DELETE", "HOME", "END", "PGUP", "PGDN"]
+              "INSERT", "DELETE", "NUMPADADD", "NUMPADSUBTRACT", "NUMPADMULTIPLY", "NUMPADDIVIDE", "NUMPADDECIMAL",
+              "NUMPADENTER", "HOME", "END", "PGUP", "PGDN"]   # die letzten vier haben zu Fuß/Kamera allein eine Funktion
 FREE_POOL = [f"RCTRL+{k}" for k in _POOL_KEYS]
 
 

@@ -10,7 +10,7 @@ Die Belegung eines Spielers besteht aus zwei Teilen: der Standardbelegung (steck
 - liest die HUD-Farben der Schiffshersteller aus dem Spiel (tools/sc/makers.json, Hersteller-Look in themes.py),
 - trägt für Aktionen von Cockpit Live, die gar keine Tastaturtaste haben, eine freie Kombination in actionmaps.xml ein.
   Nur mit config.json "star_citizen": {"auto_bind": true}, nur bei beendetem Spiel (es überschreibt die Datei sonst),
-  immer mit Sicherung daneben, nie über eine vorhandene Belegung. Entfernt der Spieler eine solche Taste wieder,
+  immer mit Sicherung daneben, nie über eine vorhandene Belegung (Ausnahme: replace_old_keys). Entfernt der Spieler eine solche Taste wieder,
   kommt sie nicht zurück (sc_keys.json merkt sich, was schon eingetragen wurde).
 """
 import asyncio
@@ -296,41 +296,32 @@ OLD_POOL = re.compile(r"kb1_rctrl\+rshift\+f\d{1,2}", re.I)
 
 
 def replace_old_keys(root, channel, is_running=running):
-    """Bis 5.7 vergebene Kombinationen mit Shift rechts ersetzen (sperren die Drehung, siehe FREE_POOL). Hat die Aktion
-    eine Standardtaste, gilt wieder die, sonst eine freie Kombination. -> [(Aktion, Taste oder "" ohne Ersatz)]"""
+    """Bis 5.7 vergebene Kombinationen mit Shift rechts durch freie ersetzen (sperren die Drehung, siehe FREE_POOL).
+    Nie die Standardtaste: bind() hat hier nur belegt, wenn der Spieler sie gelöscht hatte. Ist keine Kombination frei,
+    bleibt die Aktion ohne Taste ("kb1_ "). -> [(Aktion, Taste oder "")]"""
     root, user = Path(root), channel / USER_FILE
     if not user.is_file():
         return []
     before = user.read_bytes()
     tree = ET.ElementTree(ET.fromstring(before))
     prof = tree.getroot().find("ActionProfiles")
-    old = [(am, a, rb) for am in (prof.findall("actionmap") if prof is not None else []) for a in am.findall("action")
+    old = [(a, rb) for am in (prof.findall("actionmap") if prof is not None else []) for a in am.findall("action")
            for rb in a.findall("rebind") if OLD_POOL.fullmatch(rb.get("input", "").strip())]
     if not old:
         return []
-    default = {(am.get("name"), a.get("name")): sc_to_key(a.get("keyboard") or "")
-               for am in ET.parse(root / PROFILE).getroot().iter("actionmap") for a in am.iter("action")}
-    free, new, back = missing(root, user, [])[1], {}, {}
-    for am, a, rb in old:
+    free, new = missing(root, user, [])[1], {}
+    for a, rb in old:
         act = a.get("name")
-        if default.get((am.get("name"), act)):
-            back[act] = default[(am.get("name"), act)]
-        else:
-            if act not in new:
-                new[act] = free.pop(0) if free else ""
-            if new[act]:
-                rb.set("input", "kb1_" + key_to_sc(new[act]))
-                continue
-        a.remove(rb)
-        if not len(a):
-            am.remove(a)
+        if act not in new:
+            new[act] = free.pop(0) if free else ""
+        rb.set("input", "kb1_" + (key_to_sc(new[act]) if new[act] else " "))
     save_user(user, before, tree, is_running)
     memo = root / "sc_keys.json"
     bound = read_json(memo).get("bound", {})
-    if bound:                               # Standardtaste zurück: gilt nicht mehr als vom Hub belegt
-        bound = {k: new.get(k) or v for k, v in bound.items() if k not in back or k in new}
+    if bound:                               # ohne Ersatz: vergessen, damit bind_missing sie später belegen kann
+        bound = {k: new.get(k, v) for k, v in bound.items() if new.get(k, v)}
         write_atomic(memo, json.dumps({"bound": bound}, indent=1).encode())
-    return list({**back, **new}.items())
+    return list(new.items())
 
 
 def remember(root, done):
