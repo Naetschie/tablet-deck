@@ -203,7 +203,7 @@ class ActionsTest(unittest.TestCase):
     def test_actions_use_binding_and_strip_position(self):
         with tempfile.TemporaryDirectory() as d:
             root = self.make_root(d)
-            entry = {"id": "spiel", "bindings": {"adapter": "cryengine", "default": "def.xml"}}
+            entry = {"id": "spiel", "bindings": {"adapter": "cryengine", "default": "def.xml", "user": ""}}
             tpls, source = actions(root, entry)
         self.assertEqual(len(tpls), 1)
         self.assertEqual([p["id"] for p in tpls[0]["pages"]], ["p1", "p2"])    # Seite nur mit Link entfällt

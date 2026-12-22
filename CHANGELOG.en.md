@@ -4,6 +4,11 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Unreleased
+
+- Cockpit Live: **Flight Ready** also works when the power is already on; it then switches the thrusters on. In the game
+  itself, Flight Ready only works while the power is off.
+
 ## 5.7 – December 21, 2026
 
 Tablet Deck in English and German, with guides and pictures in both languages, and from Android 8.

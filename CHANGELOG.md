@@ -2,6 +2,11 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Unveröffentlicht
+
+- Cockpit Live: **Flight Ready** wirkt auch, wenn der Strom schon an ist, und schaltet dann die Triebwerke ein. Im Spiel
+  selbst geht Flight Ready nur bei ausgeschaltetem Strom.
+
 ## 5.7 – 21.12.2026
 
 Tablet Deck auf Englisch und Deutsch, mit Anleitungen und Bildern in beiden Sprachen, und ab Android 8.

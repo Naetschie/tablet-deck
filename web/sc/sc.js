@@ -196,7 +196,7 @@
       { n: "Quantum", a: "v_toggle_quantum_mode", st: function (v) {
         return v["me.op"] == null ? null : v["me.op"] === "quantum_navigation" ? ["on", T("an")] : ["", T("aus")]; } } ] },
     { g: T("Landung & Schiff"), at: [1, 4, 5, 1], cols: 4, rows: 2, items: [
-      { n: T("Lande­erlaubnis"), a: "v_atc_request" }, { n: "Flight Ready", a: "v_flightready" },
+      { n: T("Lande­erlaubnis"), a: "v_atc_request" }, { n: "Flight Ready", a: "v_flightready", ready: true },
       { n: T("Auto­landung"), a: "v_autoland" }, { n: T("Andocken"), a: "v_toggle_docking_request" },
       { n: T("Lichter"), a: "v_lights", st: onOff("ship.lights") },
       { n: T("Nacht­sicht"), a: "v_light_amplification_toggle", st: onOff("flight.nightvision") },
@@ -372,6 +372,23 @@
       if (fire(label, action)) poweredAt[action] = now;
     });
   }
+  // Flight Ready wirkt im Spiel nur bei ausgeschaltetem Strom (am Spiel geprüft, 5.0.205; auch per HOTAS). Ist der
+  // Strom schon an, fehlen höchstens die Triebwerke: dann deren Schalter nehmen. Ohne Meldung vom Spiel: das Original.
+  function readyAction(v) {
+    if (v["pwr.plant"] !== true || v["pwr.engines"] == null) return "v_flightready";
+    return v["pwr.engines"] ? null : "v_power_toggle_thrusters";
+  }
+  function flightReady() {
+    var info = lastState && lastState[1];
+    var act = readyAction(info && (info.live || info.demo) ? lastState[0] : {});   // alter Stand könnte ausschalten
+    if (!act) { U.sent("Flight Ready", T("läuft schon")); return; }
+    var now = performance.now();
+    if (now - (poweredAt[act] || -1e9) < 2000) { U.sent("Flight Ready", T("schon gesendet")); return; }
+    if (!fire("Flight Ready", act)) return;
+    // Bis das Spiel den neuen Stand meldet, würden die Einzelschalter wieder ausschalten: mit sperren
+    poweredAt[act] = poweredAt.v_power_toggle_thrusters = now;
+    if (act === "v_flightready") poweredAt.v_power_toggle = now;
+  }
   function key(k, v) {
     if (k.mode) {
       var s = el("div", "rocker");
@@ -402,6 +419,7 @@
     }
     if (k.hold) holdable(b, k.n, k.a);
     else if (k.pw) power(b, k.n, k.a, v[k.pw]);
+    else if (k.ready) b.addEventListener("click", flightReady);
     else if (k.latch) b.addEventListener("click", function () { latch(k.n, k.a); });
     else b.addEventListener("click", function () { fire(k.n, k.a); });
     return b;
@@ -602,9 +620,11 @@
     var fr = el("button", "k fready " + (ready ? "on" : ""));   // unbekannt zählt nicht als bereit
     fr.type = "button";
     fr.appendChild(el("span", "n", "Flight Ready"));
-    var f = el("span", "f"); f.appendChild(el("i", "lamp")); f.appendChild(el("span", "s", ready ? T("alles bereit") : T("fährt alles hoch")));
+    var next = readyAction(v), hint = ready ? T("alles bereit") : !next ? T("läuft schon") :
+      next === "v_flightready" ? T("fährt alles hoch") : T("Antrieb an");
+    var f = el("span", "f"); f.appendChild(el("i", "lamp")); f.appendChild(el("span", "s", hint));
     fr.appendChild(f);
-    fr.addEventListener("click", function () { fire("Flight Ready", "v_flightready"); });
+    fr.addEventListener("click", flightReady);
     var krow = el("div", "krow");
     krow.appendChild(key({ n: T("Strom"), a: "v_power_toggle", pw: "pwr.plant", st: onOff("pwr.plant") }, v));
     krow.appendChild(key({ n: T("Triebwerke"), a: "v_power_toggle_thrusters", pw: "pwr.engines", st: onOff("pwr.engines") }, v));
