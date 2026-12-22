@@ -43,7 +43,17 @@ test("Tastatur (Klick ohne Zeiger) ja; rechte Maustaste und gesperrte Taste nein
   assert.equal(b.n, 1);
 });
 
+function clicks(code) {   // vollständige Klick-Listener, auch mehrzeilige (bis zur schließenden Klammer)
+  return code.split('addEventListener("click",').slice(1).map((rest) => {
+    let depth = 1, i = 0;
+    for (; depth && i < rest.length; i++) depth += rest[i] === "(" ? 1 : rest[i] === ")" ? -1 : 0;
+    return rest.slice(0, i);
+  });
+}
+const PLAYS = /\b(fire|latch|unlatch|flightReady)\b/;
+
 test("keine Spieltaste hängt am Klick", () => {
+  assert.ok(PLAYS.test(clicks('b.addEventListener("click", function () {\n  if (x()) return;\n  fire(a);\n});')[0]), "mehrzeilig erkannt");
   for (const f of ["sc.js", "column.js", "strip.js"])
-    assert.doesNotMatch(read(f), /addEventListener\("click",[^\n]*\b(fire|latch|unlatch|flightReady)\b/, f);
+    for (const c of clicks(read(f))) assert.doesNotMatch(c, PLAYS, f);
 });
