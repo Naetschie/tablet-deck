@@ -6,6 +6,9 @@
 
 - Cockpit Live: **Flight Ready** wirkt auch, wenn der Strom schon an ist, und schaltet dann die Triebwerke ein. Im Spiel
   selbst geht Flight Ready nur bei ausgeschaltetem Strom.
+- **Schiff ließ sich nach manchen Tasten nicht mehr drehen (z. B. NAV/SCM, Kabinenlicht):** Vom Hub vergebene
+  Kombinationen enthielten Shift rechts, im Spiel „Drehung sperren“. Der Hub vergibt sie nicht mehr und ersetzt
+  vorhandene, sobald das Spiel beendet ist (nur mit automatischer Belegung). Sofort hilft ein Tipp auf Shift rechts.
 
 ## 5.7 – 21.12.2026
 

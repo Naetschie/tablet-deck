@@ -121,6 +121,11 @@ Schnittstelle annimmt, brauchen keine Taste und werden nicht belegt.
 Aktionen mit `keyboard=""` in der Standardbelegung sind gesperrt: Das Spiel wirft einen Eintrag beim Start wieder weg
 (am 21.12.2026 mit `toggle_ar_mode` beobachtet; belegbare Aktionen ohne Taste haben dort `" "`). Der Hub lässt sie aus,
 in Panels gehören sie nicht.
+**Nie Shift rechts:** Bis 5.7 vergab der Hub auch `Strg rechts + Shift rechts + F…`. Das Spiel wertet die rechte
+Shift-Taste dabei zusätzlich einzeln, und dort liegt ab Werk „Drehung sperren“ (`v_lock_rotation`, Umschalter): Nach dem
+Tastendruck ließ sich das Schiff nicht mehr drehen (22.12.2026, 5.0.205, ein Tipp auf Shift rechts löst es). Mit `auto_bind`
+ersetzt der Hub solche Einträge bei beendetem Spiel von selbst (`replace_old_keys`): durch die Standardtaste, falls es
+eine gibt, sonst durch eine freie Kombination.
 Fehlt trotzdem etwas, ist die Taste auf dem Tablet grau („keine Taste“) und oben steht „1 Taste fehlt“ mit Liste.
 Der Hub sieht nur, ob eine Taste belegt ist, nicht ob das Spiel darauf reagiert. Prüfen am PC:
 `python -m bridge.starcitizen --check`.

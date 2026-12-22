@@ -8,6 +8,9 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
 - Cockpit Live: **Flight Ready** also works when the power is already on; it then switches the thrusters on. In the game
   itself, Flight Ready only works while the power is off.
+- **The ship could no longer turn after some buttons (e.g. NAV/SCM, cabin lights):** combinations assigned by the hub
+  contained right Shift, which is "lock rotation" in the game. The hub no longer assigns them and replaces existing ones
+  once the game is closed (only with automatic binding). A tap on right Shift helps right away.
 
 ## 5.7 – December 21, 2026
 

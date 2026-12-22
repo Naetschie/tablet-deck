@@ -272,15 +272,65 @@ def bind(user, profile, pairs, is_running=running):
             wrote = True
         if wrote:
             done.append((act, key))
-    if not done:
-        return []
+    if done:
+        save_user(user, before, tree, is_running)
+    return done
+
+
+def save_user(user, before, tree, is_running):
+    """actionmaps.xml mit Sicherung ersetzen; RuntimeError, wenn das Spiel läuft oder sie inzwischen geändert hat."""
     ET.indent(tree, space=" ")
     data = ET.tostring(tree.getroot(), encoding="utf-8")
     if is_running() or user.read_bytes() != before:
         raise RuntimeError("Star Citizen läuft, Tasten werden nach dem Beenden eingetragen")
-    shutil.copy2(user, user.with_name(f"actionmaps.backup-{time.strftime('%Y%m%d-%H%M%S')}.xml"))
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    backup = user.with_name(f"actionmaps.backup-{stamp}.xml")
+    while backup.exists():                  # zwei Änderungen in einer Sekunde: die erste Sicherung bleibt
+        n += 1
+        backup = user.with_name(f"actionmaps.backup-{stamp}-{n}.xml")
+    shutil.copy2(user, backup)
     write_atomic(user, data)
-    return done
+
+
+OLD_POOL = re.compile(r"kb1_rctrl\+rshift\+f\d{1,2}", re.I)
+
+
+def replace_old_keys(root, channel, is_running=running):
+    """Bis 5.7 vergebene Kombinationen mit Shift rechts ersetzen (sperren die Drehung, siehe FREE_POOL). Hat die Aktion
+    eine Standardtaste, gilt wieder die, sonst eine freie Kombination. -> [(Aktion, Taste oder "" ohne Ersatz)]"""
+    root, user = Path(root), channel / USER_FILE
+    if not user.is_file():
+        return []
+    before = user.read_bytes()
+    tree = ET.ElementTree(ET.fromstring(before))
+    prof = tree.getroot().find("ActionProfiles")
+    old = [(am, a, rb) for am in (prof.findall("actionmap") if prof is not None else []) for a in am.findall("action")
+           for rb in a.findall("rebind") if OLD_POOL.fullmatch(rb.get("input", "").strip())]
+    if not old:
+        return []
+    default = {(am.get("name"), a.get("name")): sc_to_key(a.get("keyboard") or "")
+               for am in ET.parse(root / PROFILE).getroot().iter("actionmap") for a in am.iter("action")}
+    free, new, back = missing(root, user, [])[1], {}, {}
+    for am, a, rb in old:
+        act = a.get("name")
+        if default.get((am.get("name"), act)):
+            back[act] = default[(am.get("name"), act)]
+        else:
+            if act not in new:
+                new[act] = free.pop(0) if free else ""
+            if new[act]:
+                rb.set("input", "kb1_" + key_to_sc(new[act]))
+                continue
+        a.remove(rb)
+        if not len(a):
+            am.remove(a)
+    save_user(user, before, tree, is_running)
+    memo = root / "sc_keys.json"
+    bound = read_json(memo).get("bound", {})
+    if bound:                               # Standardtaste zurück: gilt nicht mehr als vom Hub belegt
+        bound = {k: new.get(k) or v for k, v in bound.items() if k not in back or k in new}
+        write_atomic(memo, json.dumps({"bound": bound}, indent=1).encode())
+    return list({**back, **new}.items())
 
 
 def remember(root, done):
@@ -365,6 +415,9 @@ class Keeper:
                 log.warning("Herstellerfarben nicht aktualisiert: %s", e or e.__class__.__name__)
         if not self.auto or not (self.root / PROFILE).is_file() or await loop.run_in_executor(None, self.is_running):
             return
+        moved = await loop.run_in_executor(None, replace_old_keys, self.root, channel, self.is_running)
+        if moved:
+            log.info("%d Taste(n) ohne Shift rechts neu belegt: %s", len(moved), ", ".join(f"{a} = {k or '-'}" for a, k in moved))
         done = await loop.run_in_executor(None, bind_missing, self.root, channel, self.is_running)
         if done:
             log.info("%d fehlende Taste(n) im Spiel belegt: %s", len(done), ", ".join(f"{a} = {k}" for a, k in done))
@@ -457,6 +510,8 @@ def main(argv):
         return 1
     if a.setup and (cfg.get("star_citizen") or {}).get("auto_bind") is True:
         try:
+            for act, key in replace_old_keys(root, channel):
+                print(f"neu belegt (ohne Shift rechts): {act} = {key or 'keine Taste frei'}")
             for act, key in bind_missing(root, channel):
                 print(f"belegt: {act} = {key}")
         except Exception as e:  # noqa: BLE001

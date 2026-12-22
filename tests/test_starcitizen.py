@@ -93,6 +93,33 @@ class BindTest(Base):
         self.assertEqual(sc.bind_missing(self.root, self.channel, lambda: False), [])
         self.assertEqual(self.user.read_text(encoding="utf-8"), USER)
 
+    def test_alte_kombinationen_ohne_shift_rechts(self):
+        old = USER.replace('<action name="gone"><rebind input="kb1_ "/></action>', """
+   <action name="gear"><rebind input="kb1_rctrl+rshift+f4"/><rebind input="js2_button18"/></action>
+   <action name="light"><rebind input="kb1_rctrl+rshift+f5"/></action>
+   <action name="both"><rebind input="kb1_rctrl+rshift+f12"/></action>
+   <action name="gone"><rebind input="kb1_rshift+f2"/></action>""").replace(
+            '<action name="light"><rebind input="kb1_k"/></action>', "").replace(
+            " </ActionProfiles>", '<actionmap name="foot"><action name="both"><rebind input="kb1_rctrl+rshift+f12"/>'
+            "</action></actionmap></ActionProfiles>")
+        self.user.write_text(old, encoding="utf-8")
+        self.put("sc_keys.json", json.dumps({"bound": {"gear": "RCTRL+RSHIFT+F4", "both": "RCTRL+RSHIFT+F12", "x": "RCTRL+F1"}}))
+        with self.assertRaises(RuntimeError):
+            sc.replace_old_keys(self.root, self.channel, lambda: True)
+        self.assertEqual(self.user.read_text(encoding="utf-8"), old)      # Spiel läuft: nichts geändert
+        done = sc.replace_old_keys(self.root, self.channel, lambda: False)
+        self.assertEqual(dict(done), {"gear": "N", "light": "T", "both": "RCTRL+NUMPAD2"})
+        self.assertEqual(self.binds(), {                                  # Joystick und eigene Tasten bleiben
+            ("ship", "gear"): ["js2_button18"], ("ship", "shield"): ["js2_button20"], ("ship", "other"): ["kb1_rctrl+np_1"],
+            ("ship", "gone"): ["kb1_rshift+f2"], ("ship", "both"): ["kb1_rctrl+np_2"], ("foot", "both"): ["kb1_rctrl+np_2"]})
+        self.assertEqual(sc.read_json(self.root / "sc_keys.json")["bound"], {"both": "RCTRL+NUMPAD2", "x": "RCTRL+F1"})
+        self.assertEqual([p.read_text(encoding="utf-8") for p in self.user.parent.glob("actionmaps.backup-*.xml")], [old])
+        self.assertEqual(sc.replace_old_keys(self.root, self.channel, lambda: False), [])   # nur einmal
+
+    def test_vergibt_nie_shift(self):
+        self.assertFalse([k for k in sc.FREE_POOL if "SHIFT" in k])
+        self.assertEqual([sc.sc_to_key(sc.key_to_sc(k)) for k in sc.FREE_POOL], sc.FREE_POOL)
+
     def test_laufendes_spiel_aendert_nichts(self):
         with self.assertRaises(RuntimeError):
             sc.bind_missing(self.root, self.channel, lambda: True)
