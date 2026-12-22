@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 824" width="1100" height="824" role="img" aria-label="Architektur von Tablet Deck: Tastendrücke gehen vom Tablet über den Hub am PC an das Spiel, Live-Daten und PC-Werte zurück" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#9AA6B2"/></marker><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4FB3FF"/></marker></defs>
+<rect width="1100" height="824" rx="16" fill="#0E1114"/>
+<rect x="14" y="20" width="282" height="784" rx="14" fill="#161A1F" stroke="#3A4654"/>
+<path d="M450 20H716a14 14 0 0 1 14 14V178a14 14 0 0 0 14 14H1072a14 14 0 0 1 14 14V790a14 14 0 0 1 -14 14H450a14 14 0 0 1 -14 -14V34a14 14 0 0 1 14 -14Z" fill="#161A1F" stroke="#3A4654"/>
+<text x="34" y="50" font-size="18" font-weight="700" fill="#E8ECF0" text-anchor="start">Tablet oder Handy</text>
+<text x="34" y="74" font-size="14" font-weight="500" fill="#4FB3FF" text-anchor="start">Launcher-App „Tablet Deck“</text>
+<text x="456" y="50" font-size="18" font-weight="700" fill="#E8ECF0" text-anchor="start">Windows-PC</text>
+<text x="366" y="44" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">USB: adb reverse</text>
+<text x="366" y="63" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">oder WLAN: TLS</text>
+<rect x="446" y="60" width="264" height="534" rx="12" fill="#1A2733" stroke="#4FB3FF"/>
+<text x="456" y="86" font-size="14" font-weight="600" fill="#4FB3FF" text-anchor="start">Hub (python -m bridge)</text>
+<rect x="34" y="104" width="242" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="48" y="131.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Web und Karten</text>
+<text x="48" y="151.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">fremde Webseiten,</text>
+<text x="48" y="170.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">getrennt vom Hub</text>
+<rect x="34" y="204" width="242" height="280" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="48" y="302.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Seiten vom Hub</text>
+<text x="48" y="322.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Panels für Spiele</text>
+<text x="48" y="341.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Cockpit Live (Star Citizen)</text>
+<text x="48" y="360.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Touchpad</text>
+<text x="48" y="379.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">PC-Werte</text>
+<text x="48" y="398.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Ton: Lautstärke, Mixer</text>
+<rect x="34" y="504" width="242" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="48" y="531.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Leiste mit Kacheln</text>
+<text x="48" y="551.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">wechselt die Ansicht,</text>
+<text x="48" y="570.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">wählt USB oder WLAN</text>
+<rect x="34" y="604" width="242" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="48" y="640.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Kamera</text>
+<text x="48" y="660.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, nur nach Tipp</text>
+<rect x="34" y="704" width="242" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="48" y="740.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">spacedesk</text>
+<text x="48" y="760.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, eigene App</text>
+<rect x="456" y="104" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="470" y="131.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Web-Proxy</text>
+<text x="470" y="151.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Internet über das Kabel,</text>
+<text x="470" y="170.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Heimnetz gesperrt</text>
+<rect x="456" y="204" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="470" y="231.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Eingaben</text>
+<text x="470" y="251.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">prüft Taste und Panel,</text>
+<text x="470" y="270.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">drückt und lässt los</text>
+<rect x="456" y="304" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="470" y="331.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Live-Daten</text>
+<text x="470" y="351.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">verdichtet, höchstens</text>
+<text x="470" y="370.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">5-mal pro Sekunde</text>
+<rect x="456" y="404" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="470" y="431.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">PC-Werte und Ton</text>
+<text x="470" y="451.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Last, Temperatur, FPS,</text>
+<text x="470" y="470.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Lautstärke je Programm</text>
+<rect x="456" y="504" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="470" y="531.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Steuerung</text>
+<text x="470" y="551.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Spielerkennung, Editor,</text>
+<text x="470" y="570.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Taskleisten-Symbol</text>
+<rect x="456" y="604" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="470" y="640.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Headtracking</text>
+<text x="470" y="660.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, eigener Prozess</text>
+<rect x="456" y="704" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="470" y="740.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">spacedesk-Treiber</text>
+<text x="470" y="760.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">läuft ohne den Hub</text>
+<rect x="846" y="94" width="218" height="66" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="860" y="133.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Internet</text>
+<rect x="846" y="204" width="218" height="180" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="860" y="262.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Spiel</text>
+<text x="860" y="282.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">bekommt Tasten wie von</text>
+<text x="860" y="301.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">einer echten Tastatur;</text>
+<text x="860" y="320.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Star Citizen meldet</text>
+<text x="860" y="339.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">seinen Zustand zurück</text>
+<rect x="846" y="404" width="218" height="37" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="860" y="428.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Sensor-Helfer</text>
+<rect x="846" y="447" width="218" height="37" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="860" y="471.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Windows-Ton</text>
+<rect x="846" y="504" width="218" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="860" y="531.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Dateien am PC</text>
+<text x="860" y="551.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Panels, Einstellungen,</text>
+<text x="860" y="570.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Tasten der Spiele</text>
+<rect x="846" y="604" width="218" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="860" y="640.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">opentrack</text>
+<text x="860" y="660.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">gibt den Blick ans Spiel</text>
+<line x1="281" y1="144.0" x2="451" y2="144.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="366.0" y="135.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Webseiten</text>
+<text x="366.0" y="163.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">nur über USB</text>
+<line x1="281" y1="244.0" x2="451" y2="244.0" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="366.0" y="235.0" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">Tasten, Maus, Text</text>
+<text x="366.0" y="263.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">WebSocket</text>
+<line x1="451" y1="344.0" x2="281" y2="344.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="366.0" y="335.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Spielzustand</text>
+<line x1="281" y1="444.0" x2="451" y2="444.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="366.0" y="435.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Werte, Lautstärke</text>
+<line x1="281" y1="544.0" x2="451" y2="544.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="366.0" y="535.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Modus, Kacheln</text>
+<text x="366.0" y="563.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">Steuerkanal</text>
+<line x1="281" y1="644.0" x2="451" y2="644.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="366.0" y="635.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Kamerabild</text>
+<text x="366.0" y="663.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">nur über USB</text>
+<line x1="451" y1="744.0" x2="281" y2="744.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="366.0" y="735.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Zweitbildschirm</text>
+<line x1="705" y1="127" x2="841" y2="127" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="773.0" y="118" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">öffentliche Seiten</text>
+<line x1="705" y1="244.0" x2="841" y2="244.0" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="773.0" y="235.0" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">SendInput</text>
+<line x1="841" y1="344.0" x2="705" y2="344.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="773.0" y="335.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Telemetrie</text>
+<text x="773.0" y="363.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">lokal, gRPC</text>
+<line x1="841" y1="422" x2="705" y2="422" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="773.0" y="413" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Messwerte</text>
+<line x1="705" y1="466" x2="841" y2="466" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="773.0" y="457" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Lautstärke</text>
+<line x1="705" y1="544.0" x2="841" y2="544.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="773.0" y="535.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">liest, speichert</text>
+<line x1="705" y1="644.0" x2="841" y2="644.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="773.0" y="635.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Blickrichtung</text>
+</svg>

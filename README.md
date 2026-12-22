@@ -31,13 +31,9 @@ Cockpit Live takes on the colors of the ship manufacturer ([all manufacturers](d
 
 ![Cockpit Live in the manufacturers' colors (sample data)](docs/bilder/en/herstellerfarben.gif)
 
-```
-Tablet: launcher app "Tablet Deck" (home screen with root, or a normal app)
-          │  WebViews: panel /, touchpad /touchpad/, sound /ton/  ·  control page /ctl.html
-          │  USB cable: adb reverse tcp:8765 → PC · without cable: Wi-Fi with TLS, port 8767
-PC:     hub (python -m bridge)  ── SendInput: keys, mouse, text, media keys · volume (pycaw)
-                                ── tray icon · automation based on running programs
-```
+How the parts work together (blue: the path of a key press). Over Wi-Fi, web and maps go straight to the internet:
+
+![Architecture: the tablet sends key presses to the hub on the PC, which passes them to the game; live data and PC stats come back](docs/bilder/en/architektur.svg)
 
 ## Installation
 The easiest way: double-click **`einrichten.bat`** ("set up"). The guided setup asks for the language, explains every

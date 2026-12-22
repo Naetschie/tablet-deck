@@ -26,13 +26,9 @@ Cockpit Live nimmt die Farben des Schiffsherstellers an ([alle Hersteller](docs/
 
 ![Cockpit Live in den Farben der Hersteller (Beispieldaten)](docs/bilder/herstellerfarben.gif)
 
-```
-Tablet: Launcher-App "Tablet Deck" (Startbildschirm mit Root oder normale App)
-          │  WebViews: Panel /, Touchpad /touchpad/, Ton /ton/  ·  Steuerseite /ctl.html
-          │  USB-Kabel: adb reverse tcp:8765 → PC · ohne Kabel: WLAN mit TLS, Port 8767
-PC:     Hub (python -m bridge)  ── SendInput: Tasten, Maus, Text, Medientasten · Lautstärke (pycaw)
-                                ── Taskleisten-Symbol · Automatik nach laufenden Programmen
-```
+So arbeiten die Teile zusammen (blau: der Weg eines Tastendrucks). Im WLAN gehen Web und Karten direkt ins Internet:
+
+![Architektur: Das Tablet schickt Tastendrücke an den Hub am PC, der gibt sie ans Spiel; Live-Daten und PC-Werte kommen zurück](docs/bilder/architektur.svg)
 
 ## Installation
 Am einfachsten: **`einrichten.bat`** doppelklicken - die geführte Einrichtung erklärt jeden Schritt, prüft die
