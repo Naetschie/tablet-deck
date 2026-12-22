@@ -1,4 +1,5 @@
-"""Architekturbild für die README, je Sprache: docs/bilder/architektur.svg (Deutsch) und docs/bilder/en/architektur.svg.
+"""Architekturbilder, je Sprache in docs/bilder/ (Deutsch) und docs/bilder/en/: architektur.svg (Überblick, README) und
+architektur-detail.svg (Prozesse, Ports, Module; docs/architecture.md).
 
     python scripts/architecture.py
 
@@ -36,6 +37,38 @@ class Svg:
         if room and f.getlength(text) * SPARE > room:
             raise SystemExit(f"zu breit ({f.getlength(text) * SPARE:.0f} > {room}): {text}")
         self.out.append(f'<text x="{x}" y="{yy}" font-size="{size}" font-weight="{weight}" fill="{color}" text-anchor="{anchor}">{escape(text)}</text>')
+
+    def mono(self, x, yy, text, room, size=12):
+        """Dateinamen; feste Breite je Zeichen, deshalb gerechnet statt gemessen."""
+        if len(text) * size * .605 > room:
+            raise SystemExit(f"zu breit ({len(text) * size * .605:.0f} > {room}): {text}")
+        self.out.append(f'<text x="{x}" y="{yy}" font-size="{size}" fill="{AC}" font-family="ui-monospace, Consolas, Menlo, monospace">{escape(text)}</text>')
+
+    def part(self, x0, y0, x1, y1, title, files, *lines, dash=False):
+        """Kasten im Detailbild: Überschrift, Dateien, Zeilen."""
+        self.rect(x0, y0, x1, y1, dash=dash)
+        room, yy = x1 - x0 - 22, y0 + 23
+        self.text(x0 + 12, yy, title, 15, 650, TX, room=room)
+        if files:
+            yy += 18
+            self.mono(x0 + 12, yy, files, room)
+        for line in lines:
+            yy += 18
+            self.text(x0 + 12, yy, line, 13, room=room)
+        if yy + 9 > y1:
+            raise SystemExit(f"zu hoch: {self.t(title)}")
+
+    def line(self, x0, y0, x1, y1, both=False, main=False):
+        c, w, m = (AC, 2.5, "m") if main else (DIM, 1.5, "a")
+        self.out.append(f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y1}" stroke="{c}" stroke-width="{w}" marker-end="url(#{m})"'
+                        + (f' marker-start="url(#{m})"' if both else "") + "/>")
+
+    def done(self, width, height, label):
+        marker = "".join(f'<marker id="{i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="{n}" markerHeight="{n}" orient="auto-start-reverse">'
+                         f'<path d="M0 0L10 5L0 10Z" fill="{c}"/></marker>' for i, c, n in (("a", DIM, 7), ("m", AC, 5.5)))
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" '
+                f'aria-label="{escape(self.t(label))}" font-family="Inter, \'Segoe UI\', Roboto, \'Helvetica Neue\', Arial, sans-serif">\n'
+                f'<defs>{marker}</defs>\n<rect width="{width}" height="{height}" rx="16" fill="{BG}"/>\n' + "\n".join(self.out) + "\n</svg>\n")
 
     def rect(self, x0, y0, x1, y1, fill=BOX, stroke=LINE, dash=False, r=10):
         self.out.append(f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="{r}" fill="{fill}" stroke="{stroke}"'
@@ -124,16 +157,129 @@ def draw(lang):
     right(y(4) + ROW / 2, ("liest, speichert", "reads, saves"), both=True)
     right(y(5) + ROW / 2, ("Blickrichtung", "View direction"))
 
-    label = s.t(("Architektur von Tablet Deck: Tastendrücke gehen vom Tablet über den Hub am PC an das Spiel, Live-Daten und PC-Werte zurück",
-                 "Architecture of Tablet Deck: key presses go from the tablet through the hub on the PC to the game, live data and PC stats come back"))
-    marker = "".join(f'<marker id="{i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="{n}" markerHeight="{n}" orient="auto-start-reverse">'
-                     f'<path d="M0 0L10 5L0 10Z" fill="{c}"/></marker>' for i, c, n in (("a", DIM, 7), ("m", AC, 5.5)))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" height="{height}" role="img" aria-label="{escape(label)}" '
-            f'font-family="Inter, \'Segoe UI\', Roboto, \'Helvetica Neue\', Arial, sans-serif">\n<defs>{marker}</defs>\n'
-            f'<rect width="{W}" height="{height}" rx="16" fill="{BG}"/>\n' + "\n".join(s.out) + "\n</svg>\n")
+    return s.done(W, height, ("Architektur von Tablet Deck: Tastendrücke gehen vom Tablet über den Hub am PC an das Spiel, Live-Daten und PC-Werte zurück",
+                              "Architecture of Tablet Deck: key presses go from the tablet through the hub on the PC to the game, live data and PC stats come back"))
+
+
+def detail(lang):
+    """Eine Ebene tiefer. Spalten 1-3: Hub, 4-5: andere Prozesse; Kanäle vom Tablet stehen über ihrem Ziel."""
+    s = Svg(lang)
+    c = [(22, 218), (230, 426), (438, 634), (734, 930), (982, 1178)]
+    h, a = 98, 414                                      # Kastenhöhe, erste Reihe im PC
+
+    def row(n):
+        return a + n * 122
+
+    def part(col, n, *args, to=None, rows=1, **k):
+        s.part(c[col][0], row(n), c[to if to is not None else col][1], row(n + rows - 1) + h, *args, **k)
+
+    # Tablet
+    s.rect(10, 14, 1190, 232, FRAME, r=14)
+    s.text(22, 42, ("Tablet oder Handy: Launcher-App „Tablet Deck“", "Tablet or phone: launcher app “Tablet Deck”"), 17, 700, TX, room=600)
+    top = [(("Web und Karten", "Web and maps"), "BrowserPane, MapPane", ("fremde Seiten, ohne", "third-party pages, no"), ("Zugriff auf den Hub", "access to the hub")),
+           (("Seiten vom Hub", "Pages from the hub"), "/ /sc/ /touchpad/", ("je Kachel eine WebView,", "one WebView per tile,"), ("bleibt im Speicher", "stays in memory")),
+           (("Steuerseite", "Control page"), "/ctl.html, DeckJs", ("unsichtbar, schaltet", "invisible, switches"), ("Ansicht und Kacheln", "view and tiles")),
+           (("Kopplung", "Pairing"), "PairingReceiver", ("nimmt nur Befehle der", "only takes commands"), ("ADB-Shell an", "from the ADB shell")),
+           (("Kamera", "Camera"), "HeadCam", ("640 × 480, 30 Bilder/s,", "640 × 480, 30 fps,"), ("speichert nichts", "stores nothing"))]
+    for (x0, x1), t in zip(c, top):
+        s.part(x0, 56, x1, 56 + h, *t, dash=t[1] == "HeadCam")
+    s.rect(c[1][0], 168, c[2][1], 220)
+    s.text(c[1][0] + 12, 190, ("Verbindungsweg", "Connection path"), 15, 650, TX, room=200)
+    s.mono(c[1][0] + 190, 190, "HubLink, HubTrust", 200)
+    s.text(c[1][0] + 12, 209, ("USB zuerst; ist es 6 s weg, WLAN mit geprüftem Zertifikat", "USB first; after 6 s without it, Wi-Fi with verified cert"), 13, room=390)
+
+    # PC mit Aussparung unten rechts (Internet und Legende liegen außerhalb)
+    end, notch = row(5) + h + 44, row(3) + h + 12
+    s.out.append(f'<path d="M24 340H1176a14 14 0 0 1 14 14V{notch - 14}a14 14 0 0 1 -14 14H674a14 14 0 0 0 -14 14V{end - 14}a14 14 0 0 1 -14 14H24'
+                 f'a14 14 0 0 1 -14 -14V354a14 14 0 0 1 14 -14Z" fill="{FRAME}" stroke="{LINE}"/>')
+    s.rect(14, 350, 644, row(4) + h + 10, HUB, AC, r=12)
+    s.text(26, 374, ("Hub", "Hub"), 17, 700, TX)
+    s.mono(66, 374, "python -m bridge", 200)
+    s.text(26, 396, ("ein Prozess; supervise.py (geplante Aufgabe) startet ihn und nach einem Absturz neu",
+                     "one process; supervise.py (scheduled task) starts it, and again after a crash"), 13, room=606)
+    s.text(770, 374, ("Andere Prozesse am PC", "Other PC processes"), 17, 700, TX, room=222)
+
+    # Kanäle Tablet - PC
+    wifi = ("WLAN: 8767, TLS", "Wi-Fi: 8767, TLS")
+    usb = ("nur über USB", "USB only")
+    for i, (t1, t2, t3, kind) in enumerate((
+            (("HTTP-Proxy", "HTTP proxy"), "USB: 8766", usb, "down"),
+            ("WebSocket /ws", "USB: 8765", wifi, "main"),
+            ("WebSocket /ctl", "USB: 8765", wifi, "both"),
+            ("adb shell", ("Geheimnis, Zertifikat,", "secret, certificate,"), ("Betriebsart, Uhrzeit", "mode, clock"), "up"),
+            (("TCP, JPEG-Bilder", "TCP, JPEG images"), "USB: 8769", usb, "down"))):
+        x, y0, y1 = c[i][0] + 14, 236, (346 if i < 3 else a - 5)
+        s.line(x, *((y1, x, y0) if kind == "up" else (y0, x, y1)), both=kind in ("both", "main"), main=kind == "main")
+        for k, (t, size, w, col) in enumerate(((t1, 14, 600, TX), (t2, 13, 400, DIM), (t3, 13, 400, DIM))):
+            s.text(x + 14, 264 + 19 * k, t, size, w, col, room=172)
+
+    # Hub: rechts in jeder Reihe das Modul mit Verbindung nach draußen
+    part(0, 0, ("Web-Proxy", "Web proxy"), "proxy.py", ("nur öffentliche Adressen,", "public addresses only,"), ("Ports 80 und 443", "ports 80 and 443"))
+    part(1, 0, ("Zugang", "Access"), "__main__.py, tls.py", ("prüft je Verbindung Kopplungs-Cookie und Herkunft;", "checks pairing cookie and origin per connection;"),
+         ("liefert die Seiten aus, verteilt die Nachrichten", "serves the pages, passes the messages on"), to=2)
+    part(0, 1, ("Maus, Text, Medien", "Mouse, text, media"), "pcinput.py", ("Touchpad, Makros,", "touchpad, macros,"), ("Medientasten", "media keys"))
+    part(1, 1, ("Ton", "Sound"), "audio.py", ("Lautstärke, Mixer,", "volume, mixer,"), ("Ausgabegerät", "output device"))
+    part(2, 1, ("Tasten", "Keys"), "outputs.py, keys.py", ("Impuls 80 ms oder Halten;", "80 ms pulse or hold;"), ("getrennt: alles loslassen", "disconnect: release all"))
+    part(0, 2, ("Spielerkennung", "Game detection"), "games.py, library.py", ("Prozessliste und", "process list and"), ("installierte Spiele", "installed games"))
+    part(1, 2, ("Panels, Belegung", "Panels, bindings"), "profiles.py, bindings/", ("setzt die Tasten aus der", "takes the keys from the"), ("Belegung des Spielers", "player's own bindings"))
+    part(2, 2, ("Telemetrie", "Telemetry"), "sctelemetry/, holo/", ("nur Star Citizen,", "Star Citizen only,"), ("höchstens 5-mal/s weiter", "sent on at most 5 times/s"))
+    part(0, 3, ("Geräte, Aussehen", "Devices, look"), "devices.py, themes.py", ("je Tablet Betriebsart,", "mode, colors and tiles"), ("Farben, Kacheln", "per tablet"))
+    part(1, 3, ("Taskleiste, Sitzung", "Tray, session"), "tray.py, session.py", ("Tablet schläft und wacht", "tablet sleeps and wakes"), ("mit dem PC", "with the PC"))
+    part(2, 3, ("PC-Werte", "PC stats"), "stats.py, dashboard.py", ("jede Sekunde; ordnet sie", "every second; arranged"), ("in Dashboards an", "in dashboards"))
+    part(0, 4, "Editor", "layout.py, generate.py", ("baut Panels, auch", "builds panels, also"), ("aus Vorlagen", "from templates"))
+    part(1, 4, ("Web-Startseite", "Web start page"), "webhome.py", ("Lesezeichen, Verlauf,", "bookmarks, history,"), ("vom PC Gesendetes", "pages sent by the PC"))
+    part(2, 4, ("Karten und KI", "Maps and AI"), "mapgenie.py, ai_*.py", ("sucht Karten; KI nur", "finds maps; AI only"), ("mit eigenem Schlüssel", "with your own key"))
+    s.line(c[2][0] + 98, row(0) + h + 1, c[2][0] + 98, row(1) - 2, main=True)
+
+    # andere Prozesse
+    part(3, 0, ("adb-Server", "adb server"), "adb.exe", ("USB-Tunnel und Befehle", "USB tunnel, commands"), ("ans Tablet", "to the tablet"))
+    part(4, 0, ("Headtracking", "Head tracking"), "headtrack/worker.py", ("MediaPipe: Bild wird", "MediaPipe: image to"), ("Kopfhaltung", "head pose"), dash=True)
+    part(3, 1, ("Spiel, Programme", "Game, programs"), None, ("Das aktive Fenster", "The active window"), ("bekommt die Tasten.", "gets the keys."), "",
+         ("Star Citizen bietet dazu", "Star Citizen also offers"), ("seine Telemetrie an,", "its telemetry, on"), "127.0.0.1:2942.", rows=2)
+    part(4, 1, "opentrack", None, ("gibt den Blick als", "passes the view on"), ("TrackIR ans Spiel", "to the game as TrackIR"), dash=True)
+    part(3, 3, ("Sensor-Helfer", "Sensor helper"), "bridge/sensors", ("geplante Aufgabe mit", "scheduled task with"), ("Adminrechten, Token", "admin rights, token"), dash=True)
+    part(4, 3, ("Messquellen", "Sources"), None, "LibreHardwareMonitor,", "NVIDIA NVML,", ("PresentMon (FPS)", "PresentMon (FPS)"), dash=True)
+
+    def out(n, over, under=None, dy=0, **k):
+        pts = (644, c[3][0]) if not k.pop("back", False) else (c[3][0], 644)
+        s.arrow(*pts, row(n) + h / 2 + dy, over, under, **k)
+
+    out(0, ("alle 3 s", "every 3 s"), ("prüfen", "check"))
+    out(1, "SendInput", main=True)
+    out(2, "gRPC", ("lokal", "local"), both=True)
+    out(3, "HTTP 8768", ("lokal", "local"), back=True)
+    s.arrow(c[4][0], c[3][1], row(1) + h / 2, ("Blick", "View"))
+    s.arrow(c[4][0], c[3][1], row(3) + h / 2, ("Werte", "Data"))
+    s.line(c[4][0] + 20, row(0) + h + 2, c[4][0] + 20, row(1) - 3)
+    s.text(c[4][0] + 34, row(1) - 7, "UDP 4242", 13, 500, TX)
+
+    # Internet und Legende
+    s.part(c[3][0], row(4) + 14, c[4][1], row(4) + h - 4, "Internet", None, ("Webseiten, Map Genie, KI-Anbieter (optional);", "websites, Map Genie, AI provider (optional);"),
+           ("Tablet Deck selbst hat keinen Server", "Tablet Deck itself has no server"))
+    s.arrow(644, c[3][0], row(4) + 54, "HTTP(S)")
+    ly = row(5) + 40
+    s.line(740, ly, 790, ly, main=True)
+    s.text(804, ly + 5, ("Weg eines Tastendrucks", "path of a key press"), 13)
+    s.rect(740, ly + 18, 790, ly + 38, dash=True, r=5)
+    s.text(804, ly + 33, ("optional, läuft auch ohne", "optional, works without it"), 13)
+    s.mono(740, ly + 63, "name.py", 60)
+    s.text(804, ly + 63, ("Quelltext: bridge/, am Tablet android/ und web/", "source: bridge/, on the tablet android/ and web/"), 13)
+
+    # Unter dem Hub: wer ihn am PC bedient, was er liest und speichert
+    f = row(5) + 32
+    s.part(c[0][0], f, c[0][1], f + h, ("Browser am PC", "Browser on the PC"), "/edit, /send", ("Editor mit Token,", "editor with token,"), ("„An Tablet senden“", "“Send to tablet”"))
+    s.part(c[1][0], f, c[1][1], f + h, ("Eigene Dateien", "Your files"), "config.json, profiles/", ("Kacheln, Karten,", "tiles, maps,"), ("Dashboards, Geräte", "dashboards, devices"))
+    s.part(c[2][0], f, c[2][1], f + h, ("Geheimnisse", "Secrets"), "secret.key, tls/", ("nie im Git und nie", "never in Git, never"), ("im Log", "in the log"))
+    for i, both in ((0, True), (1, True), (2, False)):
+        x = c[i][0] + 98
+        s.line(x, f - 2 if i != 1 else row(4) + h + 12, x, row(4) + h + 12 if i != 1 else f - 2, both=both)
+    return s.done(1200, end + 14, ("Aufbau von Tablet Deck im Detail: Teile der Launcher-App, Kanäle mit Ports, Module des Hubs, weitere Prozesse und Dateien am PC",
+                                   "Tablet Deck in detail: parts of the launcher app, channels with ports, modules of the hub, other processes and files on the PC"))
 
 
 if __name__ == "__main__":
-    for i, path in enumerate((OUT / "architektur.svg", OUT / "en" / "architektur.svg")):
-        path.write_text(draw(i), encoding="utf-8", newline="\n")
-        print(path.relative_to(ROOT))
+    for lang, folder in enumerate((OUT, OUT / "en")):
+        for name, make in (("architektur", draw), ("architektur-detail", detail)):
+            path = folder / f"{name}.svg"
+            path.write_text(make(lang), encoding="utf-8", newline="\n")
+            print(path.relative_to(ROOT))

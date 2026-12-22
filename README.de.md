@@ -30,6 +30,8 @@ So arbeiten die Teile zusammen (blau: der Weg eines Tastendrucks). Im WLAN gehen
 
 ![Architektur: Das Tablet schickt Tastendrücke an den Hub am PC, der gibt sie ans Spiel; Live-Daten und PC-Werte kommen zurück](docs/bilder/architektur.svg)
 
+Prozesse, Ports und Module im Detail: [docs/architecture.md](docs/architecture.md)
+
 ## Installation
 Am einfachsten: **`einrichten.bat`** doppelklicken - die geführte Einrichtung erklärt jeden Schritt, prüft die
 Verbindung zum Tablet und schlägt Betriebsart und Light-Modus passend zum Gerät vor.

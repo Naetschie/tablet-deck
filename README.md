@@ -35,6 +35,8 @@ How the parts work together (blue: the path of a key press). Over Wi-Fi, web and
 
 ![Architecture: the tablet sends key presses to the hub on the PC, which passes them to the game; live data and PC stats come back](docs/bilder/en/architektur.svg)
 
+Processes, ports and modules in detail: [docs/architecture.en.md](docs/architecture.en.md)
+
 ## Installation
 The easiest way: double-click **`einrichten.bat`** ("set up"). The guided setup asks for the language, explains every
 step, checks the connection to the tablet and suggests the operating mode and light mode that suit the device.

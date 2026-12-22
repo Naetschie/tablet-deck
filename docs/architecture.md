@@ -1,0 +1,36 @@
+# Architektur
+
+<img src="bilder/flaggen/gb.svg" alt="" width="20"> [English](architecture.en.md) · <img src="bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
+
+Einen Überblick gibt das Bild in der [README](../README.de.md). Hier folgt eine Ebene tiefer: welche Prozesse laufen,
+über welche Ports sie sprechen und welche Datei was macht.
+
+![Aufbau im Detail: oben die Launcher-App, darunter die Kanäle mit Ports, der Hub mit seinen Modulen und die weiteren Prozesse am PC](bilder/architektur-detail.svg)
+
+## Weg eines Tastendrucks
+
+1. Die Seite am Tablet schickt beim Berühren `down` mit Taste und Panel über `/ws`, beim Loslassen `up`.
+2. Der Hub sucht die Taste im Panel und merkt sich ihre Belegung bis zum Loslassen, auch wenn das Panel inzwischen
+   geändert wird.
+3. Normale Tasten drückt er 80 ms lang, egal wie lange der Finger liegt. Tasten mit `hold` hält er so lange wie der Finger.
+4. Windows bekommt den Druck per `SendInput` als Scancode, das aktive Fenster empfängt ihn wie von einer Tastatur.
+5. Bricht die Verbindung ab, wechselt die Ansicht oder endet das Spiel, lässt der Hub alles Gehaltene los.
+
+## Ports
+
+Tablet Deck öffnet außer 8767 nur Ports auf 127.0.0.1, also nur für den PC selbst. Das Tablet erreicht sie über das
+Kabel (`adb reverse`). 2942 gehört zum Spiel, 4242 zu opentrack.
+
+| Port | Dienst | Schutz |
+|---|---|---|
+| 8765 | Hub: Seiten, `/ws`, `/ctl`, `/edit`, `/send` | Kopplungs-Cookie, Herkunft; Editor und Senden mit eigenem Schlüssel |
+| 8766 | Web-Proxy fürs Tablet | nur öffentliche Adressen, Ports 80 und 443 |
+| 8767 | Hub im WLAN (abschaltbar) | TLS mit eigenem Zertifikat, Kopplungs-Cookie |
+| 8768 | Sensor-Helfer | Token |
+| 8769 | Kamerabilder fürs Headtracking | Einmal-Token, nur über USB |
+| 2942 | Telemetrie von Star Citizen (vom Spiel) | Passphrase des Spiels |
+| 4242 (UDP) | opentrack | – |
+
+Im WLAN geht das Tablet für Web und Karten direkt ins Internet, der Web-Proxy wird dann nicht benutzt.
+
+Die Bilder erzeugt `python scripts/architecture.py` in beiden Sprachen.

@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1180" width="1200" height="1180" role="img" aria-label="Tablet Deck in detail: parts of the launcher app, channels with ports, modules of the hub, other processes and files on the PC" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#9AA6B2"/></marker><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4FB3FF"/></marker></defs>
+<rect width="1200" height="1180" rx="16" fill="#0E1114"/>
+<rect x="10" y="14" width="1180" height="218" rx="14" fill="#161A1F" stroke="#3A4654"/>
+<text x="22" y="42" font-size="17" font-weight="700" fill="#E8ECF0" text-anchor="start">Tablet or phone: launcher app “Tablet Deck”</text>
+<rect x="22" y="56" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="79" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Web and maps</text>
+<text x="34" y="97" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">BrowserPane, MapPane</text>
+<text x="34" y="115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">third-party pages, no</text>
+<text x="34" y="133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">access to the hub</text>
+<rect x="230" y="56" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="79" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Pages from the hub</text>
+<text x="242" y="97" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">/ /sc/ /touchpad/</text>
+<text x="242" y="115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">one WebView per tile,</text>
+<text x="242" y="133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">stays in memory</text>
+<rect x="438" y="56" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="79" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Control page</text>
+<text x="450" y="97" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">/ctl.html, DeckJs</text>
+<text x="450" y="115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">invisible, switches</text>
+<text x="450" y="133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">view and tiles</text>
+<rect x="734" y="56" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="746" y="79" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Pairing</text>
+<text x="746" y="97" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">PairingReceiver</text>
+<text x="746" y="115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">only takes commands</text>
+<text x="746" y="133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">from the ADB shell</text>
+<rect x="982" y="56" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="994" y="79" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Camera</text>
+<text x="994" y="97" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">HeadCam</text>
+<text x="994" y="115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">640 × 480, 30 fps,</text>
+<text x="994" y="133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">stores nothing</text>
+<rect x="230" y="168" width="404" height="52" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="190" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Connection path</text>
+<text x="420" y="190" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">HubLink, HubTrust</text>
+<text x="242" y="209" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB first; after 6 s without it, Wi-Fi with verified cert</text>
+<path d="M24 340H1176a14 14 0 0 1 14 14V876a14 14 0 0 1 -14 14H674a14 14 0 0 0 -14 14V1152a14 14 0 0 1 -14 14H24a14 14 0 0 1 -14 -14V354a14 14 0 0 1 14 -14Z" fill="#161A1F" stroke="#3A4654"/>
+<rect x="14" y="350" width="630" height="660" rx="12" fill="#1A2733" stroke="#4FB3FF"/>
+<text x="26" y="374" font-size="17" font-weight="700" fill="#E8ECF0" text-anchor="start">Hub</text>
+<text x="66" y="374" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">python -m bridge</text>
+<text x="26" y="396" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">one process; supervise.py (scheduled task) starts it, and again after a crash</text>
+<text x="770" y="374" font-size="17" font-weight="700" fill="#E8ECF0" text-anchor="start">Other PC processes</text>
+<line x1="36" y1="236" x2="36" y2="346" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="50" y="264" font-size="14" font-weight="600" fill="#E8ECF0" text-anchor="start">HTTP proxy</text>
+<text x="50" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB: 8766</text>
+<text x="50" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB only</text>
+<line x1="244" y1="236" x2="244" y2="346" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)" marker-start="url(#m)"/>
+<text x="258" y="264" font-size="14" font-weight="600" fill="#E8ECF0" text-anchor="start">WebSocket /ws</text>
+<text x="258" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB: 8765</text>
+<text x="258" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Wi-Fi: 8767, TLS</text>
+<line x1="452" y1="236" x2="452" y2="346" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="466" y="264" font-size="14" font-weight="600" fill="#E8ECF0" text-anchor="start">WebSocket /ctl</text>
+<text x="466" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB: 8765</text>
+<text x="466" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Wi-Fi: 8767, TLS</text>
+<line x1="748" y1="409" x2="748" y2="236" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="762" y="264" font-size="14" font-weight="600" fill="#E8ECF0" text-anchor="start">adb shell</text>
+<text x="762" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">secret, certificate,</text>
+<text x="762" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">mode, clock</text>
+<line x1="996" y1="236" x2="996" y2="409" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1010" y="264" font-size="14" font-weight="600" fill="#E8ECF0" text-anchor="start">TCP, JPEG images</text>
+<text x="1010" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB: 8769</text>
+<text x="1010" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB only</text>
+<rect x="22" y="414" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="437" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Web proxy</text>
+<text x="34" y="455" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">proxy.py</text>
+<text x="34" y="473" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">public addresses only,</text>
+<text x="34" y="491" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">ports 80 and 443</text>
+<rect x="230" y="414" width="404" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="437" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Access</text>
+<text x="242" y="455" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">__main__.py, tls.py</text>
+<text x="242" y="473" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">checks pairing cookie and origin per connection;</text>
+<text x="242" y="491" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">serves the pages, passes the messages on</text>
+<rect x="22" y="536" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Mouse, text, media</text>
+<text x="34" y="577" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">pcinput.py</text>
+<text x="34" y="595" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">touchpad, macros,</text>
+<text x="34" y="613" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">media keys</text>
+<rect x="230" y="536" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Sound</text>
+<text x="242" y="577" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">audio.py</text>
+<text x="242" y="595" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">volume, mixer,</text>
+<text x="242" y="613" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">output device</text>
+<rect x="438" y="536" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Keys</text>
+<text x="450" y="577" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">outputs.py, keys.py</text>
+<text x="450" y="595" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">80 ms pulse or hold;</text>
+<text x="450" y="613" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">disconnect: release all</text>
+<rect x="22" y="658" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="681" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Game detection</text>
+<text x="34" y="699" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">games.py, library.py</text>
+<text x="34" y="717" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">process list and</text>
+<text x="34" y="735" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">installed games</text>
+<rect x="230" y="658" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="681" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Panels, bindings</text>
+<text x="242" y="699" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">profiles.py, bindings/</text>
+<text x="242" y="717" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">takes the keys from the</text>
+<text x="242" y="735" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">player&#x27;s own bindings</text>
+<rect x="438" y="658" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="681" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Telemetry</text>
+<text x="450" y="699" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">sctelemetry/, holo/</text>
+<text x="450" y="717" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Star Citizen only,</text>
+<text x="450" y="735" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">sent on at most 5 times/s</text>
+<rect x="22" y="780" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="803" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Devices, look</text>
+<text x="34" y="821" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">devices.py, themes.py</text>
+<text x="34" y="839" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">mode, colors and tiles</text>
+<text x="34" y="857" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">per tablet</text>
+<rect x="230" y="780" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="803" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Tray, session</text>
+<text x="242" y="821" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">tray.py, session.py</text>
+<text x="242" y="839" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">tablet sleeps and wakes</text>
+<text x="242" y="857" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">with the PC</text>
+<rect x="438" y="780" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="803" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">PC stats</text>
+<text x="450" y="821" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">stats.py, dashboard.py</text>
+<text x="450" y="839" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">every second; arranged</text>
+<text x="450" y="857" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">in dashboards</text>
+<rect x="22" y="902" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="925" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Editor</text>
+<text x="34" y="943" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">layout.py, generate.py</text>
+<text x="34" y="961" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">builds panels, also</text>
+<text x="34" y="979" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">from templates</text>
+<rect x="230" y="902" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="925" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Web start page</text>
+<text x="242" y="943" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">webhome.py</text>
+<text x="242" y="961" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">bookmarks, history,</text>
+<text x="242" y="979" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">pages sent by the PC</text>
+<rect x="438" y="902" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="925" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Maps and AI</text>
+<text x="450" y="943" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">mapgenie.py, ai_*.py</text>
+<text x="450" y="961" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">finds maps; AI only</text>
+<text x="450" y="979" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">with your own key</text>
+<line x1="536" y1="513" x2="536" y2="534" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
+<rect x="734" y="414" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="746" y="437" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">adb server</text>
+<text x="746" y="455" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">adb.exe</text>
+<text x="746" y="473" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB tunnel, commands</text>
+<text x="746" y="491" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">to the tablet</text>
+<rect x="982" y="414" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="994" y="437" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Head tracking</text>
+<text x="994" y="455" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">headtrack/worker.py</text>
+<text x="994" y="473" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">MediaPipe: image to</text>
+<text x="994" y="491" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">head pose</text>
+<rect x="734" y="536" width="196" height="220" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="746" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Game, programs</text>
+<text x="746" y="577" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">The active window</text>
+<text x="746" y="595" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">gets the keys.</text>
+<text x="746" y="613" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start"></text>
+<text x="746" y="631" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Star Citizen also offers</text>
+<text x="746" y="649" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">its telemetry, on</text>
+<text x="746" y="667" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">127.0.0.1:2942.</text>
+<rect x="982" y="536" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="994" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">opentrack</text>
+<text x="994" y="577" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">passes the view on</text>
+<text x="994" y="595" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">to the game as TrackIR</text>
+<rect x="734" y="780" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="746" y="803" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Sensor helper</text>
+<text x="746" y="821" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">bridge/sensors</text>
+<text x="746" y="839" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">scheduled task with</text>
+<text x="746" y="857" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">admin rights, token</text>
+<rect x="982" y="780" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="994" y="803" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Sources</text>
+<text x="994" y="821" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">LibreHardwareMonitor,</text>
+<text x="994" y="839" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">NVIDIA NVML,</text>
+<text x="994" y="857" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">PresentMon (FPS)</text>
+<line x1="649" y1="463.0" x2="729" y2="463.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="689.0" y="454.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">every 3 s</text>
+<text x="689.0" y="482.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">check</text>
+<line x1="649" y1="585.0" x2="729" y2="585.0" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="689.0" y="576.0" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">SendInput</text>
+<line x1="649" y1="707.0" x2="729" y2="707.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="689.0" y="698.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">gRPC</text>
+<text x="689.0" y="726.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">local</text>
+<line x1="729" y1="829.0" x2="649" y2="829.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="689.0" y="820.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">HTTP 8768</text>
+<text x="689.0" y="848.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">local</text>
+<line x1="977" y1="585.0" x2="935" y2="585.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="956.0" y="576.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">View</text>
+<line x1="977" y1="829.0" x2="935" y2="829.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="956.0" y="820.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Data</text>
+<line x1="1002" y1="514" x2="1002" y2="533" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1016" y="529" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="start">UDP 4242</text>
+<rect x="734" y="916" width="444" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="746" y="939" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Internet</text>
+<text x="746" y="957" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">websites, Map Genie, AI provider (optional);</text>
+<text x="746" y="975" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Tablet Deck itself has no server</text>
+<line x1="649" y1="956" x2="729" y2="956" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="689.0" y="947" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">HTTP(S)</text>
+<line x1="740" y1="1064" x2="790" y2="1064" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="804" y="1069" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">path of a key press</text>
+<rect x="740" y="1082" width="50" height="20" rx="5" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="804" y="1097" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, works without it</text>
+<text x="740" y="1127" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">name.py</text>
+<text x="804" y="1127" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">source: bridge/, on the tablet android/ and web/</text>
+<rect x="22" y="1056" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="1079" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Browser on the PC</text>
+<text x="34" y="1097" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">/edit, /send</text>
+<text x="34" y="1115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">editor with token,</text>
+<text x="34" y="1133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">“Send to tablet”</text>
+<rect x="230" y="1056" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="1079" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Your files</text>
+<text x="242" y="1097" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">config.json, profiles/</text>
+<text x="242" y="1115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">tiles, maps,</text>
+<text x="242" y="1133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">dashboards, devices</text>
+<rect x="438" y="1056" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="1079" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Secrets</text>
+<text x="450" y="1097" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">secret.key, tls/</text>
+<text x="450" y="1115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">never in Git, never</text>
+<text x="450" y="1133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">in the log</text>
+<line x1="120" y1="1054" x2="120" y2="1012" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="328" y1="1012" x2="328" y2="1054" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="536" y1="1054" x2="536" y2="1012" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>

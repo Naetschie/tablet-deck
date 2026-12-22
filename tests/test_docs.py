@@ -5,7 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAIRS = [("README.de.md", "README.md"), ("CONTRIBUTING.md", "CONTRIBUTING.en.md"), ("CHANGELOG.md", "CHANGELOG.en.md")] + [
-    (f"docs/{n}.md", f"docs/{n}.en.md") for n in ("install", "guide", "headtracking", "sensors", "star-citizen", "tablet-setup")]
+    (f"docs/{n}.md", f"docs/{n}.en.md") for n in ("install", "guide", "headtracking", "sensors", "star-citizen",
+                                                                 "tablet-setup", "architecture")]
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img src=\"([^\"]+)\"")
 
 
