@@ -63,6 +63,8 @@ stays.
   shows sample data; taps then send nothing.
 - Dangerous actions (emergency exit, eject, self-destruct, respawn) only trigger after holding for 1 s, and only if the
   finger is still on the button by then.
+- All other game buttons fire on touch (`SCUI.tap`), not via `click`: that would only come on release, be lost when the
+  finger slips, and only come from the first finger. Tabs and menus stay with `click`.
 - Telemetry arrives up to 5 times per second. While a finger is down, the view rebuilds nothing (otherwise taps and
   holds would be lost), afterwards it catches up with the latest state. Buttons are only rebuilt when their appearance
   changes. Without a connection a tap reports "no connection to the PC"; after every reconnect the view reloads the

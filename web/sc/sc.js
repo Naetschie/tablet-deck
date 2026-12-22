@@ -367,7 +367,7 @@
   var poweredAt = {}, LOCK_MS = 4000;
   function power(b, label, action, on) {
     if (on !== false && !keyless(action)) { holdable(b, label, action, on ? T("zum Ausschalten halten") : T("eine Sekunde halten")); return; }
-    b.addEventListener("click", function () {
+    U.tap(b, function () {
       var now = performance.now();
       if (now - (poweredAt[action] || -1e9) < LOCK_MS) { U.sent(label, T("schon gesendet")); return; }
       if (fire(label, action)) poweredAt[action] = now;
@@ -401,7 +401,7 @@
       [["NAV", "v_master_mode_set_nav", "navigation"], ["SCM", "v_master_mode_set_scm", "scm"]].forEach(function (p) {
         var b = el("button", v["ship.mode"] === p[2] ? "on" : "", p[0]);
         b.type = "button";
-        b.addEventListener("click", function () { fire(T("Master-Mode {0}", p[0]), p[1]); });
+        U.tap(b, function () { fire(T("Master-Mode {0}", p[0]), p[1]); });
         s.appendChild(b);
       });
       return s;
@@ -419,14 +419,14 @@
     b.appendChild(foot);
     if (keyless(k.ready ? readyAction(readyState()) || k.a : k.a)) {   // Tipp erklärt nur, warum nichts passiert
       b.className = "k nokey"; foot.innerHTML = ""; foot.appendChild(el("span", "s", T("keine Taste")));
-      b.addEventListener("click", k.ready ? flightReady : function () { fire(k.n, k.a); });
+      U.tap(b, k.ready ? flightReady : function () { fire(k.n, k.a); });
       return b;
     }
     if (k.hold) holdable(b, k.n, k.a);
     else if (k.pw) power(b, k.n, k.a, v[k.pw]);
-    else if (k.ready) b.addEventListener("click", flightReady);
-    else if (k.latch) b.addEventListener("click", function () { latch(k.n, k.a); });
-    else b.addEventListener("click", function () { fire(k.n, k.a); });
+    else if (k.ready) U.tap(b, flightReady);
+    else if (k.latch) U.tap(b, function () { latch(k.n, k.a); });
+    else U.tap(b, function () { fire(k.n, k.a); });
     return b;
   }
 
@@ -442,7 +442,7 @@
     b.type = "button";
     b.setAttribute("aria-label", label);
     if (typeof content === "string") b.appendChild(el("span", "n", content)); else b.appendChild(content);
-    b.addEventListener("click", function () { fire(label, action); });
+    U.tap(b, function () { fire(label, action); });
     return b;
   }
   function energy(box, v) {
@@ -496,7 +496,7 @@
       g.appendChild(a); g.appendChild(b);
       if (!dis) {
         g.setAttribute("role", "button");
-        g.addEventListener("click", function () { fire(T("Schild {0} stärken", d[1]), "v_shield_raise_level_" + d[0]); });
+        U.tap(g, function () { fire(T("Schild {0} stärken", d[1]), "v_shield_raise_level_" + d[0]); });
       }
       s.appendChild(g);
     });
@@ -554,7 +554,7 @@
       ft.appendChild(el("b", "big", x == null ? "–" : off ? T("aus") : Math.round(x * 100) + " %"));
       b.appendChild(ft);
       if (x == null) b.disabled = true;
-      b.addEventListener("click", function () { fire(T("Schild {0} stärken", label), "v_shield_raise_level_" + id); });
+      U.tap(b, function () { fire(T("Schild {0} stärken", label), "v_shield_raise_level_" + id); });
       return b;
     }
     box.appendChild(side("forward", T("Vorn"), "f"));
@@ -564,7 +564,7 @@
     var rs = el("button", "k reset");
     rs.type = "button";
     rs.appendChild(el("span", "n", T("Zurücksetzen")));
-    rs.addEventListener("click", function () { fire(T("Schilde zurücksetzen"), "v_shield_reset_level"); });
+    U.tap(rs, function () { fire(T("Schilde zurücksetzen"), "v_shield_reset_level"); });
     mid.appendChild(rs);
     box.appendChild(mid);
     box.appendChild(side("right", T("Rechts"), "r"));
@@ -629,7 +629,7 @@
       !next ? T("läuft schon") : next === "v_flightready" ? T("fährt alles hoch") : T("Antrieb ein");
     var f = el("span", "f"); f.appendChild(el("i", "lamp")); f.appendChild(el("span", "s", hint));
     fr.appendChild(f);
-    fr.addEventListener("click", flightReady);
+    U.tap(fr, flightReady);
     var krow = el("div", "krow");
     krow.appendChild(key({ n: T("Strom"), a: "v_power_toggle", pw: "pwr.plant", st: onOff("pwr.plant") }, v));
     krow.appendChild(key({ n: T("Triebwerke"), a: "v_power_toggle_thrusters", pw: "pwr.engines", st: onOff("pwr.engines") }, v));
@@ -800,7 +800,7 @@
     }
     var all = el("button", "mini", T("Alle Aufträge"));
     all.type = "button";
-    all.addEventListener("click", function () { fire(T("Alle Aufträge (mobiGlas)"), "mobiglas"); });
+    U.tap(all, function () { fire(T("Alle Aufträge (mobiGlas)"), "mobiglas"); });
     q.appendChild(all);
   }
   // ---------- Fehlerspeicher: jede Warnung mit Uhrzeit; bleibt stehen, bis man ihn leert ----------
@@ -832,7 +832,7 @@
     var w = $("band");
     B = { nom: el("div", "nom"), lamps: el("div", "wls"), chips: el("div", "wls"), voip: el("button", "logbtn mic", T("VoIP offen")), log: el("button", "logbtn"), wl: {} };
     B.voip.type = "button"; B.voip.hidden = true;
-    B.voip.addEventListener("click", unlatch);
+    U.tap(B.voip, unlatch);
     B.nom.setAttribute("role", "status");
     Object.keys(WARN).forEach(function (k) {
       var l = el("span", "wl", WARN[k][0]); l.title = WARN[k][1]; B.lamps.appendChild(l); B.wl[k] = l;
@@ -1057,8 +1057,8 @@
   fit();
   addEventListener("resize", fit);
 
-  // Solange ein Finger liegt und kurz danach (click folgt dem pointerup), wird nichts neu gebaut - sonst gehen
-  // Tipps und Halten verloren. Der neueste Zustand wird danach nachgeholt. Fehlt ein pointerup (Kachel
+  // Solange ein Finger liegt und kurz danach (click der Reiter und Menüs folgt dem pointerup), wird nichts neu gebaut -
+  // sonst gehen Tipps und Halten verloren. Der neueste Zustand wird danach nachgeholt. Fehlt ein pointerup (Kachel
   // ausgeblendet, Bildschirm aus), verfällt der Finger nach STALE_MS, damit die Ansicht nie einfriert.
   var STALE_MS = 3000, QUIET_MS = 350;
   var fingers = {}, quietUntil = 0, pending = null, flushT = 0;

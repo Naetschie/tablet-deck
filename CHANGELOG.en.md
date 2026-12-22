@@ -6,6 +6,8 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+- Cockpit Live: **buttons fire on touch, not on release.** Until now they arrived late by the length of the press and
+  were lost if the finger slipped a little or another finger was already on the glass.
 - Cockpit Live: **Flight Ready** also works when the power is already on; it then switches the thrusters on. In the game
   itself, Flight Ready only works while the power is off.
 - **The ship could no longer turn after some buttons (e.g. NAV/SCM, cabin lights):** combinations assigned by the hub

@@ -1,6 +1,8 @@
 /* SC-Live-Ansicht (web/sc/). Farben nur aus den Tokens (/lib/theme.css).
    --mk = Herstellerfarbe, gibt es nur mit Hersteller-Look: Rahmen, Überschriften, Hologramm. Nie für Zustände. */
 html, body { touch-action: manipulation; }
+/* Spieltasten: rutscht der Finger, gehört er weiter der Taste (sonst bricht der Browser Tipp und Halten ab) */
+.k, .rx, .rocker button, .fz { touch-action: none; }
 body { font-variant-numeric: tabular-nums; }
 ::selection { background: var(--acSoft); color: var(--tx); }
 button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }

@@ -62,6 +62,8 @@ sie, die Mitte nimmt keinen Tipp an; daneben „Gleich verteilen“ und der Stro
   `/sc/?demo=kampf` (auch `flug`, `landung`, `quantum`, `fuss` …) zeigt Beispieldaten, Tipps senden dann nichts.
 - Gefährliche Aktionen (Notausstieg, Schleudersitz, Selbstzerstörung, Respawn) lösen erst nach 1 s Halten aus,
   und nur, wenn der Finger dann noch auf der Taste liegt.
+- Alle anderen Spieltasten lösen beim Berühren aus (`SCUI.tap`), nicht über `click`: Der käme erst beim Loslassen, fiele
+  beim Rutschen des Fingers weg und käme nur vom ersten Finger. Reiter und Menüs bleiben bei `click`.
 - Telemetrie kommt bis zu 5-mal pro Sekunde. Solange ein Finger liegt, baut die Ansicht nichts neu (sonst gingen
   Tipps und Halten verloren), danach holt sie den neuesten Stand nach. Tasten werden nur neu gebaut, wenn sich ihre
   Darstellung ändert. Ohne Verbindung meldet ein Tipp „keine Verbindung zum PC“; nach jedem Neuverbinden lädt die

@@ -106,7 +106,7 @@
     var last = el("div", "last"), b = el("button", "k");
     last.appendChild(el("span", "lbl", T("Letztes Schiff"))); M.ship = el("b"); last.appendChild(M.ship);
     b.type = "button"; b.appendChild(el("span", "n", T("Schiff rufen")));
-    b.addEventListener("click", function () { fire(T("Schiff rufen"), "ship_recall"); });
+    U.tap(b, function () { fire(T("Schiff rufen"), "ship_recall"); });
     last.appendChild(b); c.appendChild(last);
   }
   // Zu Fuß meldet das Spiel kein Schiff: das zuletzt gesehene merken

@@ -4,6 +4,8 @@
 
 ## Unveröffentlicht
 
+- Cockpit Live: **Tasten lösen beim Berühren aus, nicht erst beim Loslassen.** Bisher kamen sie um die Dauer des Drucks
+  verzögert an und gingen verloren, wenn der Finger dabei etwas rutschte oder schon ein zweiter auf dem Glas lag.
 - Cockpit Live: **Flight Ready** wirkt auch, wenn der Strom schon an ist, und schaltet dann die Triebwerke ein. Im Spiel
   selbst geht Flight Ready nur bei ausgeschaltetem Strom.
 - **Schiff ließ sich nach manchen Tasten nicht mehr drehen (z. B. NAV/SCM, Kabinenlicht):** Vom Hub vergebene

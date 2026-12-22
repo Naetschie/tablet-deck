@@ -89,6 +89,13 @@
     toastT = setTimeout(function () { toast.classList.remove("on"); }, 1600);
   }
 
+  // Spieltaste: löst beim Berühren aus wie im normalen Panel. "click" käme erst beim Loslassen, fiele weg, sobald der
+  // Finger beim Tippen etwas rutscht, und käme nur vom ersten Finger auf dem Glas. Klick ohne Zeiger = Tastatur.
+  function tap(b, fn) {
+    b.addEventListener("pointerdown", function (e) { if (!e.button && !b.disabled) fn(); });
+    b.addEventListener("click", function (e) { if (!e.detail) fn(); });
+  }
+
   // Demo-Menü: Szenario und Hersteller durchschalten (nur ohne Live-Daten)
   function demoMenu() {
     var btn = el("button", "mk-demo-btn", "Demo"), sheet = el("div", "mk-demo");
@@ -124,5 +131,5 @@
     document.body.appendChild(btn);
   }
 
-  window.SCUI = { txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, demoMenu: demoMenu };
+  window.SCUI = { txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, tap: tap, demoMenu: demoMenu };
 })();
