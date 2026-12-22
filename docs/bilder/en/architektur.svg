@@ -7,7 +7,7 @@
 <text x="34" y="74" font-size="14" font-weight="500" fill="#4FB3FF" text-anchor="start">Launcher app “Tablet Deck”</text>
 <text x="456" y="50" font-size="18" font-weight="700" fill="#E8ECF0" text-anchor="start">Windows PC</text>
 <text x="366" y="44" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">USB: adb reverse</text>
-<text x="366" y="63" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">or Wi-Fi: TLS</text>
+<text x="366" y="63" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">Wi-Fi: TLS, 8767</text>
 <rect x="446" y="60" width="264" height="534" rx="12" fill="#1A2733" stroke="#4FB3FF"/>
 <text x="456" y="86" font-size="14" font-weight="600" fill="#4FB3FF" text-anchor="start">Hub (python -m bridge)</text>
 <rect x="34" y="104" width="242" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
@@ -56,7 +56,7 @@
 <text x="470" y="660.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, own process</text>
 <rect x="456" y="704" width="244" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
 <text x="470" y="740.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">spacedesk driver</text>
-<text x="470" y="760.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">works without the hub</text>
+<text x="470" y="760.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">not through the hub</text>
 <rect x="846" y="94" width="218" height="66" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="860" y="133.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Internet</text>
 <rect x="846" y="204" width="218" height="180" rx="10" fill="#1E242B" stroke="#3A4654"/>
@@ -98,7 +98,7 @@
 <text x="773.0" y="118" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">public pages</text>
 <line x1="705" y1="244.0" x2="841" y2="244.0" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
 <text x="773.0" y="235.0" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">SendInput</text>
-<line x1="841" y1="344.0" x2="705" y2="344.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="705" y1="344.0" x2="841" y2="344.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="773.0" y="335.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Telemetry</text>
 <text x="773.0" y="363.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">local, gRPC</text>
 <line x1="841" y1="422" x2="705" y2="422" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>

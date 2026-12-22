@@ -72,8 +72,8 @@ def draw(lang):
     s.text(34, 50, ("Tablet oder Handy", "Tablet or phone"), 18, 700, TX, room=250)
     s.text(34, 74, ("Launcher-App „Tablet Deck“", "Launcher app “Tablet Deck”"), 14, 500, AC, room=250)
     s.text(456, 50, ("Windows-PC", "Windows PC"), 18, 700, TX, room=250)
-    s.text(366, 44, ("USB: adb reverse", "USB: adb reverse"), 13, 600, TX, "middle", 134)
-    s.text(366, 63, ("oder WLAN: TLS", "or Wi-Fi: TLS"), 13, 400, DIM, "middle", 134)
+    s.text(366, 44, "USB: adb reverse", 13, 600, TX, "middle", 134)
+    s.text(366, 63, ("WLAN: TLS, 8767", "Wi-Fi: TLS, 8767"), 13, 400, DIM, "middle", 134)
     # Hub = ein Prozess, fünf Aufgaben
     s.rect(446, 60, 710, y(4) + ROW + 10, HUB, AC, r=12)
     s.text(456, 86, ("Hub (python -m bridge)", "Hub (python -m bridge)"), 14, 600, AC, room=244)
@@ -91,7 +91,7 @@ def draw(lang):
     s.box(HUBX, y(3), y(3) + ROW, ("PC-Werte und Ton", "PC stats and sound"), ("Last, Temperatur, FPS,", "load, temperature, FPS,"), ("Lautstärke je Programm", "volume per program"))
     s.box(HUBX, y(4), y(4) + ROW, ("Steuerung", "Control"), ("Spielerkennung, Editor,", "game detection, editor,"), ("Taskleisten-Symbol", "tray icon"))
     s.box(HUBX, y(5), y(5) + ROW, ("Headtracking", "Head tracking"), ("optional, eigener Prozess", "optional, own process"), dash=True)
-    s.box(HUBX, y(6), y(6) + ROW, ("spacedesk-Treiber", "spacedesk driver"), ("läuft ohne den Hub", "works without the hub"), dash=True)
+    s.box(HUBX, y(6), y(6) + ROW, ("spacedesk-Treiber", "spacedesk driver"), ("nicht über den Hub", "not through the hub"), dash=True)
 
     s.box(RIGHT, y(0) - 10, y(0) + ROW - 24, "Internet", dash=False)
     s.box(RIGHT, y(1), y(2) + ROW, ("Spiel", "Game"), ("bekommt Tasten wie von", "gets keys as if from a"), ("einer echten Tastatur;", "real keyboard;"),
@@ -118,7 +118,7 @@ def draw(lang):
     left(6, ("Zweitbildschirm", "Second screen"), back=True)
     right(y(0) + 23, ("öffentliche Seiten", "public pages"))
     right(y(1) + ROW / 2, "SendInput", main=True)
-    right(y(2) + ROW / 2, ("Telemetrie", "Telemetry"), ("lokal, gRPC", "local, gRPC"), back=True)
+    right(y(2) + ROW / 2, ("Telemetrie", "Telemetry"), ("lokal, gRPC", "local, gRPC"), both=True)
     right(y(3) + 18, ("Messwerte", "Readings"), back=True)
     right(y(3) + 62, ("Lautstärke", "Volume"), both=True)
     right(y(4) + ROW / 2, ("liest, speichert", "reads, saves"), both=True)
