@@ -186,7 +186,7 @@ def detail(lang):
     s.rect(c[1][0], 168, c[2][1], 220)
     s.text(c[1][0] + 12, 190, ("Verbindungsweg", "Connection path"), 15, 650, TX, room=200)
     s.mono(c[1][0] + 190, 190, "HubLink, HubTrust", 200)
-    s.text(c[1][0] + 12, 209, ("USB zuerst; ist es 6 s weg, WLAN mit geprüftem Zertifikat", "USB first; after 6 s without it, Wi-Fi with verified cert"), 13, room=390)
+    s.text(c[1][0] + 12, 209, ("USB zuerst; nach etwa 9 s ohne: WLAN mit Zertifikat", "USB first; about 9 s without it: Wi-Fi, verified cert"), 13, room=390)
 
     # PC mit Aussparung unten rechts (Internet und Legende liegen außerhalb)
     end, notch = row(5) + h + 44, row(3) + h + 12
@@ -206,7 +206,7 @@ def detail(lang):
             (("HTTP-Proxy", "HTTP proxy"), "USB: 8766", usb, "down"),
             ("WebSocket /ws", "USB: 8765", wifi, "main"),
             ("WebSocket /ctl", "USB: 8765", wifi, "both"),
-            ("adb shell", ("Geheimnis, Zertifikat,", "secret, certificate,"), ("Betriebsart, Uhrzeit", "mode, clock"), "up"),
+            ("adb shell", ("Zertifikat, Uhrzeit, Modus;", "certificate, clock, mode;"), ("Einrichtung: Geheimnis", "setup: secret"), "up"),
             (("TCP, JPEG-Bilder", "TCP, JPEG images"), "USB: 8769", usb, "down"))):
         x, y0, y1 = c[i][0] + 14, 236, (346 if i < 3 else a - 5)
         s.line(x, *((y1, x, y0) if kind == "up" else (y0, x, y1)), both=kind in ("both", "main"), main=kind == "main")
@@ -215,11 +215,11 @@ def detail(lang):
 
     # Hub: rechts in jeder Reihe das Modul mit Verbindung nach draußen
     part(0, 0, ("Web-Proxy", "Web proxy"), "proxy.py", ("nur öffentliche Adressen,", "public addresses only,"), ("Ports 80 und 443", "ports 80 and 443"))
-    part(1, 0, ("Zugang", "Access"), "__main__.py, tls.py", ("prüft je Verbindung Kopplungs-Cookie und Herkunft;", "checks pairing cookie and origin per connection;"),
+    part(1, 0, ("Zugang", "Access"), "__main__.py, tls.py", ("/ws und /ctl nur mit Kopplungs-Cookie und Herkunft;", "/ws and /ctl only with pairing cookie and own origin;"),
          ("liefert die Seiten aus, verteilt die Nachrichten", "serves the pages, passes the messages on"), to=2)
     part(0, 1, ("Maus, Text, Medien", "Mouse, text, media"), "pcinput.py", ("Touchpad, Makros,", "touchpad, macros,"), ("Medientasten", "media keys"))
     part(1, 1, ("Ton", "Sound"), "audio.py", ("Lautstärke, Mixer,", "volume, mixer,"), ("Ausgabegerät", "output device"))
-    part(2, 1, ("Tasten", "Keys"), "outputs.py, keys.py", ("Impuls 80 ms oder Halten;", "80 ms pulse or hold;"), ("getrennt: alles loslassen", "disconnect: release all"))
+    part(2, 1, ("Tasten", "Keys"), "outputs.py, keys.py", ("Impuls ab 80 ms, Halten;", "pulse from 80 ms, hold;"), ("lässt bei Trennung los", "releases on disconnect"))
     part(0, 2, ("Spielerkennung", "Game detection"), "games.py, library.py", ("Prozessliste und", "process list and"), ("installierte Spiele", "installed games"))
     part(1, 2, ("Panels, Belegung", "Panels, bindings"), "profiles.py, bindings/", ("setzt die Tasten aus der", "takes the keys from the"), ("Belegung des Spielers", "player's own bindings"))
     part(2, 2, ("Telemetrie", "Telemetry"), "sctelemetry/, holo/", ("nur Star Citizen,", "Star Citizen only,"), ("höchstens 5-mal/s weiter", "sent on at most 5 times/s"))
@@ -255,7 +255,7 @@ def detail(lang):
 
     # Internet und Legende
     s.part(c[3][0], row(4) + 14, c[4][1], row(4) + h - 4, "Internet", None, ("Webseiten, Map Genie, KI-Anbieter (optional);", "websites, Map Genie, AI provider (optional);"),
-           ("Tablet Deck selbst hat keinen Server", "Tablet Deck itself has no server"))
+           ("Tablet Deck betreibt keinen eigenen Cloud-Dienst", "Tablet Deck runs no cloud service of its own"))
     s.arrow(644, c[3][0], row(4) + 54, "HTTP(S)")
     ly = row(5) + 40
     s.line(740, ly, 790, ly, main=True)
@@ -268,7 +268,7 @@ def detail(lang):
     # Unter dem Hub: wer ihn am PC bedient, was er liest und speichert
     f = row(5) + 32
     s.part(c[0][0], f, c[0][1], f + h, ("Browser am PC", "Browser on the PC"), "/edit, /send", ("Editor mit Token,", "editor with token,"), ("„An Tablet senden“", "“Send to tablet”"))
-    s.part(c[1][0], f, c[1][1], f + h, ("Eigene Dateien", "Your files"), "config.json, profiles/", ("Kacheln, Karten,", "tiles, maps,"), ("Dashboards, Geräte", "dashboards, devices"))
+    s.part(c[1][0], f, c[1][1], f + h, ("Eigene Dateien", "Your files"), "*.json, profiles/", ("Einstellungen, Kacheln,", "settings, tiles, maps,"), ("Karten, Geräte, Panels", "devices, panels"))
     s.part(c[2][0], f, c[2][1], f + h, ("Geheimnisse", "Secrets"), "secret.key, tls/", ("nie im Git und nie", "never in Git, never"), ("im Log", "in the log"))
     for i, both in ((0, True), (1, True), (2, False)):
         x = c[i][0] + 98

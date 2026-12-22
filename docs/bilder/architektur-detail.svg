@@ -31,7 +31,7 @@
 <rect x="230" y="168" width="404" height="52" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="242" y="190" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Verbindungsweg</text>
 <text x="420" y="190" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">HubLink, HubTrust</text>
-<text x="242" y="209" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB zuerst; ist es 6 s weg, WLAN mit geprüftem Zertifikat</text>
+<text x="242" y="209" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB zuerst; nach etwa 9 s ohne: WLAN mit Zertifikat</text>
 <path d="M24 340H1176a14 14 0 0 1 14 14V876a14 14 0 0 1 -14 14H674a14 14 0 0 0 -14 14V1152a14 14 0 0 1 -14 14H24a14 14 0 0 1 -14 -14V354a14 14 0 0 1 14 -14Z" fill="#161A1F" stroke="#3A4654"/>
 <rect x="14" y="350" width="630" height="660" rx="12" fill="#1A2733" stroke="#4FB3FF"/>
 <text x="26" y="374" font-size="17" font-weight="700" fill="#E8ECF0" text-anchor="start">Hub</text>
@@ -52,8 +52,8 @@
 <text x="466" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">WLAN: 8767, TLS</text>
 <line x1="748" y1="409" x2="748" y2="236" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="762" y="264" font-size="14" font-weight="600" fill="#E8ECF0" text-anchor="start">adb shell</text>
-<text x="762" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Geheimnis, Zertifikat,</text>
-<text x="762" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Betriebsart, Uhrzeit</text>
+<text x="762" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Zertifikat, Uhrzeit, Modus;</text>
+<text x="762" y="302" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Einrichtung: Geheimnis</text>
 <line x1="996" y1="236" x2="996" y2="409" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="1010" y="264" font-size="14" font-weight="600" fill="#E8ECF0" text-anchor="start">TCP, JPEG-Bilder</text>
 <text x="1010" y="283" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB: 8769</text>
@@ -66,7 +66,7 @@
 <rect x="230" y="414" width="404" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="242" y="437" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Zugang</text>
 <text x="242" y="455" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">__main__.py, tls.py</text>
-<text x="242" y="473" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">prüft je Verbindung Kopplungs-Cookie und Herkunft;</text>
+<text x="242" y="473" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">/ws und /ctl nur mit Kopplungs-Cookie und Herkunft;</text>
 <text x="242" y="491" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">liefert die Seiten aus, verteilt die Nachrichten</text>
 <rect x="22" y="536" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="34" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Maus, Text, Medien</text>
@@ -81,8 +81,8 @@
 <rect x="438" y="536" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="450" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Tasten</text>
 <text x="450" y="577" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">outputs.py, keys.py</text>
-<text x="450" y="595" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Impuls 80 ms oder Halten;</text>
-<text x="450" y="613" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">getrennt: alles loslassen</text>
+<text x="450" y="595" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Impuls ab 80 ms, Halten;</text>
+<text x="450" y="613" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">lässt bei Trennung los</text>
 <rect x="22" y="658" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="34" y="681" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Spielerkennung</text>
 <text x="34" y="699" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">games.py, library.py</text>
@@ -181,7 +181,7 @@
 <rect x="734" y="916" width="444" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="746" y="939" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Internet</text>
 <text x="746" y="957" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Webseiten, Map Genie, KI-Anbieter (optional);</text>
-<text x="746" y="975" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Tablet Deck selbst hat keinen Server</text>
+<text x="746" y="975" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Tablet Deck betreibt keinen eigenen Cloud-Dienst</text>
 <line x1="649" y1="956" x2="729" y2="956" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="689.0" y="947" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">HTTP(S)</text>
 <line x1="740" y1="1064" x2="790" y2="1064" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
@@ -197,9 +197,9 @@
 <text x="34" y="1133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">„An Tablet senden“</text>
 <rect x="230" y="1056" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="242" y="1079" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Eigene Dateien</text>
-<text x="242" y="1097" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">config.json, profiles/</text>
-<text x="242" y="1115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Kacheln, Karten,</text>
-<text x="242" y="1133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Dashboards, Geräte</text>
+<text x="242" y="1097" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">*.json, profiles/</text>
+<text x="242" y="1115" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Einstellungen, Kacheln,</text>
+<text x="242" y="1133" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Karten, Geräte, Panels</text>
 <rect x="438" y="1056" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="450" y="1079" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Geheimnisse</text>
 <text x="450" y="1097" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">secret.key, tls/</text>

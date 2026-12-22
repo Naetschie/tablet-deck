@@ -9,27 +9,31 @@ Einen Überblick gibt das Bild in der [README](../README.de.md). Hier folgt eine
 
 ## Weg eines Tastendrucks
 
-1. Die Seite am Tablet schickt beim Berühren `down` mit Taste und Panel über `/ws`, beim Loslassen `up`.
+1. Die Seite am Tablet schickt beim Berühren `down` mit Taste und Panel über `/ws`, beim Loslassen `up`. Gesicherte
+   Tasten senden erst nach dem Halten bzw. dem zweiten Tipp.
 2. Der Hub sucht die Taste im Panel und merkt sich ihre Belegung bis zum Loslassen, auch wenn das Panel inzwischen
    geändert wird.
 3. Normale Tasten drückt er 80 ms lang, egal wie lange der Finger liegt. Tasten mit `hold` hält er so lange wie der Finger.
+   Wertet das Spiel nur lange Drücke (`press_ms`), hält er beide mindestens so lange.
 4. Windows bekommt den Druck per `SendInput` als Scancode, das aktive Fenster empfängt ihn wie von einer Tastatur.
-5. Bricht die Verbindung ab, wechselt die Ansicht oder endet das Spiel, lässt der Hub alles Gehaltene los.
+5. Bricht die Verbindung ab, lässt der Hub alles los, was dieses Tablet hält. Beim Wechsel der Ansicht lässt er alles
+   Gehaltene los, beim Ende des Spiels die Tasten der Panels.
 
 ## Ports
 
-Tablet Deck öffnet außer 8767 nur Ports auf 127.0.0.1, also nur für den PC selbst. Das Tablet erreicht sie über das
-Kabel (`adb reverse`). 2942 gehört zum Spiel, 4242 zu opentrack.
+Tablet Deck öffnet außer 8767 nur Ports auf 127.0.0.1, also nur für den PC selbst. Über das
+Kabel (`adb reverse`) erreicht das Tablet davon 8765, 8766 und 8769 sowie Ports eigener Kacheln (`launcher.json`), den
+Sensor-Helfer nicht. 2942 gehört zum Spiel, 4242 zu opentrack.
 
 | Port | Dienst | Schutz |
 |---|---|---|
-| 8765 | Hub: Seiten, `/ws`, `/ctl`, `/edit`, `/send` | Kopplungs-Cookie, Herkunft; Editor und Senden mit eigenem Schlüssel |
+| 8765 | Hub: Seiten, `/ws`, `/ctl`, `/edit`, `/send` | `/ws`, `/ctl`: Kopplungs-Cookie und Herkunft; `/edit`, `/send`: eigener Schlüssel; Seiten und Panels lesen: am PC und über das Kabel offen |
 | 8766 | Web-Proxy fürs Tablet | nur öffentliche Adressen, Ports 80 und 443 |
-| 8767 | Hub im WLAN (abschaltbar) | TLS mit eigenem Zertifikat, Kopplungs-Cookie |
+| 8767 | Hub im WLAN (abschaltbar) | TLS mit eigenem Zertifikat; Daten und Tasten nur mit Kopplungs-Cookie |
 | 8768 | Sensor-Helfer | Token |
-| 8769 | Kamerabilder fürs Headtracking | Einmal-Token, nur über USB |
+| 8769 | Kamerabilder fürs Headtracking | Token je Kamerastart, nur über USB |
 | 2942 | Telemetrie von Star Citizen (vom Spiel) | Passphrase des Spiels |
-| 4242 (UDP) | opentrack | – |
+| 4242 (UDP) | opentrack | keiner durch Tablet Deck |
 
 Im WLAN geht das Tablet für Web und Karten direkt ins Internet, der Web-Proxy wird dann nicht benutzt.
 
