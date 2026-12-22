@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, "../../web/sc/sc.js"), "utf8").
 const from = src.indexOf("  function readyAction"), to = src.indexOf("  function key(k, v)", from);
 
 function page(v, info) {
-  const box = { sent: [], said: [], now: 10000, poweredAt: {}, lastState: v && [v, info || { live: true }], T: (x) => x };
+  const box = { sent: [], said: [], now: 10000, poweredAt: {}, LOCK_MS: 4000, lastState: v && [v, info || { live: true }], T: (x) => x };
   box.performance = { now: () => box.now };
   box.U = { sent: (label, text) => box.said.push(text) };
   box.fire = (label, act) => { if (box.offline) return; box.sent.push(act); return true; };
@@ -30,7 +30,7 @@ test("Strom aus: echtes Flight Ready, danach Einzelschalter gesperrt", () => {
 
 test("Strom an, Triebwerke aus: Triebwerke, Doppeltipp schaltet nicht wieder aus", () => {
   const b = page(st(true, false));
-  b.flightReady(); b.now += 1000; b.flightReady();
+  b.flightReady(); b.now += 3500; b.flightReady();   // Stand steht bis zu 3 s still und gilt noch als live
   assert.deepEqual(b.sent, ["v_power_toggle_thrusters"]);
   assert.deepEqual(b.said, ["schon gesendet"]);
 });
@@ -47,6 +47,18 @@ test("Zustand unbekannt oder veraltet: echtes Flight Ready", () => {
     b.flightReady();
     assert.deepEqual(b.sent, ["v_flightready"]);
   }
+});
+
+test("Einzelschalter gerade benutzt: nichts nachschieben", () => {
+  const b = page(st(true, false)), c = page(st(false, false));
+  b.poweredAt.v_power_toggle_thrusters = c.poweredAt.v_power_toggle = 9000;
+  b.flightReady(); c.flightReady();
+  assert.deepEqual([b.sent, c.sent], [[], []]);
+});
+
+test("Anzeige und Aktion nehmen denselben Stand", () => {
+  assert.equal((src.match(/readyAction\(readyState\(\)\)/g) || []).length, 3);
+  assert.equal(page(st(true, false), { live: false }).readyAction({}), "v_flightready");
 });
 
 test("nicht gesendet: keine Sperre", () => {

@@ -363,12 +363,13 @@
   // Stromschalter: Einschalten per Tipp, Ausschalten nur durch Halten (sonst sind im Kampf die Schilde weg)
   // Ohne Meldung vom Spiel (null) ebenfalls halten. Nach dem Einschalten kurz gesperrt: Bis das Spiel den neuen Stand
   // meldet, würde ein zweiter Tipp sonst wieder ausschalten.
-  var poweredAt = {};
+  // Länger als ein stehender Stand noch als "live" gilt (STALE_S = 3 s in bridge/sctelemetry/client.py).
+  var poweredAt = {}, LOCK_MS = 4000;
   function power(b, label, action, on) {
     if (on !== false && !keyless(action)) { holdable(b, label, action, on ? T("zum Ausschalten halten") : T("eine Sekunde halten")); return; }
     b.addEventListener("click", function () {
       var now = performance.now();
-      if (now - (poweredAt[action] || -1e9) < 2000) { U.sent(label, T("schon gesendet")); return; }
+      if (now - (poweredAt[action] || -1e9) < LOCK_MS) { U.sent(label, T("schon gesendet")); return; }
       if (fire(label, action)) poweredAt[action] = now;
     });
   }
@@ -378,12 +379,16 @@
     if (v["pwr.plant"] !== true || v["pwr.engines"] == null) return "v_flightready";
     return v["pwr.engines"] ? null : "v_power_toggle_thrusters";
   }
-  function flightReady() {
+  function readyState() {   // nur ein frischer Stand zählt: mit einem alten könnte der Umschalter ausschalten
     var info = lastState && lastState[1];
-    var act = readyAction(info && (info.live || info.demo) ? lastState[0] : {});   // alter Stand könnte ausschalten
+    return info && (info.live || info.demo) ? lastState[0] : {};
+  }
+  function flightReady() {
+    var act = readyAction(readyState());
     if (!act) { U.sent("Flight Ready", T("läuft schon")); return; }
     var now = performance.now();
-    if (now - (poweredAt[act] || -1e9) < 2000) { U.sent("Flight Ready", T("schon gesendet")); return; }
+    var sent = Math.max(poweredAt[act] || -1e9, act === "v_flightready" && poweredAt.v_power_toggle || -1e9);
+    if (now - sent < LOCK_MS) { U.sent("Flight Ready", T("schon gesendet")); return; }
     if (!fire("Flight Ready", act)) return;
     // Bis das Spiel den neuen Stand meldet, würden die Einzelschalter wieder ausschalten: mit sperren
     poweredAt[act] = poweredAt.v_power_toggle_thrusters = now;
@@ -412,9 +417,9 @@
     if (st || k.hold) { foot.appendChild(el("i", "lamp")); foot.appendChild(el("span", "s", k.hold ? T("halten") : st[1])); }
     if (k.big) foot.appendChild(el("b", "big", k.big(v)));
     b.appendChild(foot);
-    if (keyless(k.a)) {   // Tipp erklärt nur, warum nichts passiert
+    if (keyless(k.ready ? readyAction(readyState()) || k.a : k.a)) {   // Tipp erklärt nur, warum nichts passiert
       b.className = "k nokey"; foot.innerHTML = ""; foot.appendChild(el("span", "s", T("keine Taste")));
-      b.addEventListener("click", function () { fire(k.n, k.a); });
+      b.addEventListener("click", k.ready ? flightReady : function () { fire(k.n, k.a); });
       return b;
     }
     if (k.hold) holdable(b, k.n, k.a);
@@ -620,8 +625,8 @@
     var fr = el("button", "k fready " + (ready ? "on" : ""));   // unbekannt zählt nicht als bereit
     fr.type = "button";
     fr.appendChild(el("span", "n", "Flight Ready"));
-    var next = readyAction(v), hint = ready ? T("alles bereit") : !next ? T("läuft schon") :
-      next === "v_flightready" ? T("fährt alles hoch") : T("Antrieb an");
+    var next = readyAction(readyState()), hint = next && keyless(next) ? T("keine Taste") : ready && !next ? T("alles bereit") :
+      !next ? T("läuft schon") : next === "v_flightready" ? T("fährt alles hoch") : T("Antrieb ein");
     var f = el("span", "f"); f.appendChild(el("i", "lamp")); f.appendChild(el("span", "s", hint));
     fr.appendChild(f);
     fr.addEventListener("click", flightReady);
