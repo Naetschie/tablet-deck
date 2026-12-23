@@ -12,8 +12,8 @@ Korrekturen für Star Citizen (Cockpit Live): Tasten reagieren sofort, und das S
   vorhandene, sobald das Spiel beendet ist (nur mit automatischer Belegung). Sofort hilft ein Tipp auf Shift rechts.
 - Cockpit Live: **Tasten lösen beim Berühren aus, nicht erst beim Loslassen.** Bisher kamen sie um die Dauer des Drucks
   verzögert an und gingen verloren, wenn der Finger dabei etwas rutschte oder schon ein zweiter auf dem Glas lag.
-- Cockpit Live: **Flight Ready** wirkt auch, wenn der Strom schon an ist, und schaltet dann die Triebwerke ein. Im Spiel
-  selbst geht Flight Ready nur bei ausgeschaltetem Strom.
+- Cockpit Live: **Flight Ready** wirkt auch, wenn der Strom schon an ist, und schaltet dann die Triebwerke ein (mit
+  eingeschalteter Telemetrie im Spiel). Im Spiel selbst geht Flight Ready nur bei ausgeschaltetem Strom.
 
 ### Doku
 - Architekturbild im README, dazu `docs/architecture.md` mit Prozessen, Ports und Modulen im Detail.

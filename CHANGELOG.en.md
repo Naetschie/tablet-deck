@@ -14,8 +14,8 @@ Fixes for Star Citizen (Cockpit Live): buttons respond immediately, and the ship
   once the game is closed (only with automatic binding). A tap on right Shift helps right away.
 - Cockpit Live: **buttons fire on touch, not on release.** Until now they arrived late by the length of the press and
   were lost if the finger slipped a little or another finger was already on the glass.
-- Cockpit Live: **Flight Ready** also works when the power is already on; it then switches the thrusters on. In the game
-  itself, Flight Ready only works while the power is off.
+- Cockpit Live: **Flight Ready** also works when the power is already on; it then switches the thrusters on (with
+  telemetry enabled in the game). In the game itself, Flight Ready only works while the power is off.
 
 ### Docs
 - Architecture picture in the README, plus `docs/architecture.en.md` with processes, ports and modules in detail.
