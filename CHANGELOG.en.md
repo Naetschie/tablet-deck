@@ -4,15 +4,25 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Unreleased
+## 5.7.1 – December 23, 2026
 
+Fixes for Star Citizen (Cockpit Live): buttons respond immediately, and the ship can still turn after NAV/SCM.
+
+### Star Citizen
+- **The ship could no longer turn after some buttons (e.g. NAV/SCM, cabin lights):** combinations assigned by the hub
+  contained right Shift, which is "lock rotation" in the game. The hub no longer assigns them and replaces existing ones
+  once the game is closed (only with automatic binding). A tap on right Shift helps right away.
 - Cockpit Live: **buttons fire on touch, not on release.** Until now they arrived late by the length of the press and
   were lost if the finger slipped a little or another finger was already on the glass.
 - Cockpit Live: **Flight Ready** also works when the power is already on; it then switches the thrusters on. In the game
   itself, Flight Ready only works while the power is off.
-- **The ship could no longer turn after some buttons (e.g. NAV/SCM, cabin lights):** combinations assigned by the hub
-  contained right Shift, which is "lock rotation" in the game. The hub no longer assigns them and replaces existing ones
-  once the game is closed (only with automatic binding). A tap on right Shift helps right away.
+
+### Docs
+- Architecture picture in the README, plus `docs/architecture.en.md` with processes, ports and modules in detail.
+
+### Updating
+- Update the project folder (`git pull` or a new zip), close Star Citizen and restart the hub.
+- Apart from the version number, the launcher app is unchanged.
 
 ## 5.7 – December 21, 2026
 

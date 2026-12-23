@@ -2,15 +2,25 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Unveröffentlicht
+## 5.7.1 – 23.12.2026
 
+Korrekturen für Star Citizen (Cockpit Live): Tasten reagieren sofort, und das Schiff bleibt nach NAV/SCM drehbar.
+
+### Star Citizen
+- **Schiff ließ sich nach manchen Tasten nicht mehr drehen (z. B. NAV/SCM, Kabinenlicht):** Vom Hub vergebene
+  Kombinationen enthielten Shift rechts, im Spiel „Drehung sperren“. Der Hub vergibt sie nicht mehr und ersetzt
+  vorhandene, sobald das Spiel beendet ist (nur mit automatischer Belegung). Sofort hilft ein Tipp auf Shift rechts.
 - Cockpit Live: **Tasten lösen beim Berühren aus, nicht erst beim Loslassen.** Bisher kamen sie um die Dauer des Drucks
   verzögert an und gingen verloren, wenn der Finger dabei etwas rutschte oder schon ein zweiter auf dem Glas lag.
 - Cockpit Live: **Flight Ready** wirkt auch, wenn der Strom schon an ist, und schaltet dann die Triebwerke ein. Im Spiel
   selbst geht Flight Ready nur bei ausgeschaltetem Strom.
-- **Schiff ließ sich nach manchen Tasten nicht mehr drehen (z. B. NAV/SCM, Kabinenlicht):** Vom Hub vergebene
-  Kombinationen enthielten Shift rechts, im Spiel „Drehung sperren“. Der Hub vergibt sie nicht mehr und ersetzt
-  vorhandene, sobald das Spiel beendet ist (nur mit automatischer Belegung). Sofort hilft ein Tipp auf Shift rechts.
+
+### Doku
+- Architekturbild im README, dazu `docs/architecture.md` mit Prozessen, Ports und Modulen im Detail.
+
+### Aktualisieren
+- Projektordner aktualisieren (`git pull` oder neues Zip), Star Citizen beenden und den Hub neu starten.
+- Die Launcher-App ist bis auf die Versionsnummer gleich.
 
 ## 5.7 – 21.12.2026
 
