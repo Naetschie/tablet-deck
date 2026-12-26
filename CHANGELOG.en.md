@@ -4,6 +4,17 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## 5.7.2 – December 26, 2026
+
+Fix for the maps tile: swiping on Map Genie now works in the bottom left as well.
+
+### Maps
+- **Map Genie ignored swipes and taps in the bottom left:** with the sidebar collapsed, the page's empty, invisible ad
+  slot was lying on top of the map there (about 15% of the area) and caught the touches. It now lets them through to the map.
+
+### Updating
+- Install the new launcher app. Nothing changes on the hub.
+
 ## 5.7.1 – December 23, 2026
 
 Fixes for Star Citizen (Cockpit Live): buttons respond immediately, and the ship can still turn after NAV/SCM.

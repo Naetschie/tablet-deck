@@ -2,6 +2,17 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## 5.7.2 – 26.12.2026
+
+Korrektur für die Karten-Kachel: Wischen geht bei Map Genie auch unten links.
+
+### Karten
+- **Map Genie nahm Wischen und Tippen unten links nicht an:** Über der Karte lag dort bei eingeklappter Seitenleiste
+  der leere, unsichtbare Werbeplatz der Seite (etwa 15 % der Fläche) und fing die Berührungen ab. Er lässt sie jetzt zur Karte durch.
+
+### Aktualisieren
+- Neue Launcher-App installieren. Am Hub ändert sich nichts.
+
 ## 5.7.1 – 23.12.2026
 
 Korrekturen für Star Citizen (Cockpit Live): Tasten reagieren sofort, und das Schiff bleibt nach NAV/SCM drehbar.
