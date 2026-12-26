@@ -44,6 +44,13 @@ public class BrowserPane extends LinearLayout {
     static final String LOW_DPR_JS = "(function(){try{if(window.devicePixelRatio!==1){"
             + "Object.defineProperty(window,'devicePixelRatio',{get:function(){return 1},configurable:true});"
             + "window.dispatchEvent(new Event('resize'));}}catch(e){}})()";
+    /** Karten-Kachel, Map Genie: Der Werbeplatz unten links (#blobby-left, 300x250) liegt über der Karte. Ohne Werbung
+     *  (AD_HOSTS) ist er leer und unsichtbar, fängt aber Berührungen ab - Wischen und Tippen gehen dort verloren.
+     *  Nur bei eingeklappter Seitenleiste durchlässig: ausgeklappt liegen Kategorien der Liste verdeckt darunter. */
+    static final String AD_SLOT_JS = "(function(){try{if(!/(^|[.])mapgenie[.]io$/.test(location.hostname)"
+            + "||document.getElementById('td-adslots'))return;var s=document.createElement('style');s.id='td-adslots';"
+            + "s.textContent='.sidebar.closed [id^=\"blobby-\"],.sidebar.closed [id^=\"blobby-\"] *{pointer-events:none!important}';"
+            + "(document.head||document.documentElement).appendChild(s);}catch(e){}})()";
     long lastGone;   // letzter Renderer-Absturz (elapsedRealtime)
     /** Neuladen nach einem Verbindungsfehler (z. B. USB-Weiterleitung zum Proxy kurz weg): Versuche, letzter Fehler. */
     int netRetries;
@@ -163,6 +170,12 @@ public class BrowserPane extends LinearLayout {
         String h = host.toLowerCase(java.util.Locale.ROOT).replaceAll("[.]+$", "");
         for (String d : AD_HOSTS) if (h.equals(d) || h.endsWith("." + d)) return true;
         return false;
+    }
+
+    /** Anpassungen an fremden Seiten; je Seitenaufbau mehrmals aufgerufen (früh und zur Sicherheit am Ende). */
+    void pageScripts(WebView view) {
+        if (lowDpr) view.evaluateJavascript(LOW_DPR_JS, null);
+        if (!chrome) view.evaluateJavascript(AD_SLOT_JS, null);
     }
 
     /** Light-Modus an/aus: geladene Seite neu laden (die Dichte gilt ab dem Seitenaufbau). */
@@ -302,7 +315,7 @@ public class BrowserPane extends LinearLayout {
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
-                if (lowDpr) view.evaluateJavascript(LOW_DPR_JS, null);
+                pageScripts(view);
             }
 
             @Override
@@ -336,13 +349,13 @@ public class BrowserPane extends LinearLayout {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 // so früh wie möglich (die Karte liest die Dichte beim Aufbau); später erneut, falls zu früh
-                if (lowDpr) view.evaluateJavascript(LOW_DPR_JS, null);
+                pageScripts(view);
                 if (!address.hasFocus() && url != null && !url.equals("about:blank")) address.setText(url);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (lowDpr) view.evaluateJavascript(LOW_DPR_JS, null);
+                pageScripts(view);
                 HomeActivity.flushCookies();   // frischer Login übersteht auch ein sofortiges Ausschalten
                 // Verlauf (am PC): nur echte Seiten der Web-Kachel, nicht die Karten-Kachel
                 // nicht melden, wenn inzwischen die Startseite gezeigt wird (⌂ während des Ladens)
