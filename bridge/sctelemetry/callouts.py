@@ -33,7 +33,7 @@ class Callouts:
         """Keine Daten oder anderes Schiff: alles entschärfen."""
         self.armed, self.said_at = set(), {}
         self.last, self.ship = None, None       # last = (Vorrang, Zeitpunkt)
-        self.gear_left = 0                      # verbleibende Ansagen „Fahrwerk“ in diesem Anflug
+        self.gear_left = None                   # verbleibende Ansagen „Fahrwerk“ im Anflug; None = noch nie hoch genug
 
     def update(self, s):
         """-> Name der Ansage ("height.100", "sink", ...) oder None."""
@@ -49,7 +49,8 @@ class Callouts:
             if self.last and now - self.last[1] < HOLD_S and RANK[kind] >= self.last[0]:
                 return None                     # bleibt scharf und kommt danach, falls es dann noch stimmt
             self.armed.discard(key)
-            self.gear_left -= kind == "gear"
+            if kind == "gear":
+                self.gear_left -= 1
             self.said_at[key], self.last = now, (RANK[kind], now)
             return key
         return None
@@ -91,12 +92,13 @@ class Callouts:
         if down and -vs > SOFT and max(0, r) / -vs < BAD_S:
             due.append("sink")
         slow = down and (gear != "retracted" or (s.get("flight.speed") or 0) < SLOW)
-        # nur im Anflug, also von oben kommend: nach dem Start, beim Schweben und im Hangar nicht
+        # nur im Anflug, also von oben kommend: nach dem Start, beim Schweben und im Hangar nicht. Danach erst wieder nach
+        # einem Steigflug, sonst zählte jeder Sprung der Radarhöhe über einem Gebäude als neuer Anflug
         if not air:
-            self.gear_left = 0
-        elif r > GEAR_M * 1.25:
+            self.gear_left = None
+        elif r > GEAR_M * 1.25 and (self.gear_left is None or vs > .5):
             self.gear_left = GEAR_TIMES
-        if slow and r < GEAR_M and gear == "retracted" and self.gear_left > 0:
+        if slow and r < GEAR_M and gear == "retracted" and self.gear_left:
             due.append("gear")
         # Fenster statt Grenze: „Hundert“ bei 60 m wäre falsch, eine verpasste Höhe entfällt
         for h in HEIGHTS:

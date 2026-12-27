@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,6 +20,8 @@ log = logging.getLogger("joysticks")
 FILE = "sc_joysticks.json"
 READ_MAX = 1_000_000        # die Zeilen standen in 98 Logs immer in den ersten 164 KB
 WAIT_S = 45                 # ... und spätestens 23 s nach dem Start; vorher hieße „keine Zeile“ noch nichts
+POLL_S = 5
+TRIES = 60                  # so lange auf ein neues Log warten (5 min), dann aufgeben
 LINE = re.compile(r"^<[^>]*> - Connected joystick(\d+): (.*?)\s*\{([0-9A-Fa-f-]{36})\}", re.M)
 HEAD = re.compile(r"<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)Z>")
 
@@ -33,6 +36,24 @@ def parse(text):
     for d in out.values():
         d["nums"].sort()
     return out
+
+
+def readable(text):
+    """False, wenn das Spiel die Zeilen anders schreibt als bekannt: dann nichts behaupten statt „alles fehlt“."""
+    return text.count("- Connected joystick") == len(LINE.findall(text))
+
+
+def running_game():
+    """(Ordner, Startzeit als Unix-Zeit) des laufenden Spiels oder None."""
+    import psutil
+    from .sctelemetry.client import channel_root, running_exe
+    exe = running_exe()
+    if not exe:
+        return None
+    for p in psutil.process_iter(["name", "create_time"]):      # Name: der Pfad kann gesperrt sein
+        if (p.info["name"] or "").lower() == Path(exe).name.lower() and p.info["create_time"]:
+            return channel_root(exe), p.info["create_time"]
+    return None
 
 
 def compare(known, now):
@@ -66,15 +87,17 @@ def valid(d):
 
 
 class Joysticks:
-    def __init__(self, root, channel, wait=WAIT_S, now=lambda: datetime.now(timezone.utc)):
+    def __init__(self, root, game=running_game, wait=WAIT_S, poll=POLL_S, now=time.time):
         self.path = Path(root) / FILE
-        self.channel, self.wait, self.now = channel, wait, now    # channel() -> Ordner des laufenden Spiels oder None
+        self.game, self.wait, self.poll, self.now = game, wait, poll, now
         self.missing, self.moved = [], []
+        self.current = {}               # Geräte im laufenden Spiel
+        self.checked = False            # False: noch kein Ergebnis, die Seite lässt ihre Hinweise stehen
         self.on_change = None           # async (Nachricht) -> offene Seiten informieren
         self.task = None
 
     def message(self, new=False):
-        return {"t": "sc_sticks", "new": new, "moved": self.moved,
+        return {"t": "sc_sticks", "checked": self.checked, "new": new, "moved": self.moved,
                 "missing": [{"id": short(g), "name": n, "count": c} for g, n, c in self.missing]}
 
     def set_game(self, was, gid):
@@ -84,7 +107,8 @@ class Joysticks:
             self.task.cancel()
             self.task = None
         had = self.missing or self.moved
-        self.missing, self.moved = [], []
+        self.missing, self.moved, self.current = [], [], {}
+        self.checked = gid != "star-citizen"
         if had and self.on_change:          # Spiel beendet: Hinweis auf offenen Seiten erledigt
             asyncio.ensure_future(self.on_change(self.message()))
         if gid == "star-citizen":
@@ -97,27 +121,37 @@ class Joysticks:
             log.warning("Joystick-Prüfung: %s", e.__class__.__name__)
 
     async def check(self):
-        # erst warten, dann lesen: direkt nach dem Start liegt noch das Log der letzten Sitzung da
-        await asyncio.sleep(self.wait)
         loop = asyncio.get_running_loop()
-        folder = await loop.run_in_executor(None, self.channel)
-        if folder is None:
-            return
-        for _ in range(5):
-            text = await loop.run_in_executor(None, self._read, Path(folder) / "Game.log")
-            m = HEAD.match(text)
-            if not m:
-                return                  # unbekanntes Format: nichts behaupten
-            age = (self.now() - datetime.fromisoformat(m[1]).replace(tzinfo=timezone.utc)).total_seconds()
-            if age >= self.wait:
+        for _ in range(TRIES):
+            found = await loop.run_in_executor(None, self._look)
+            if found:
                 break
-            await asyncio.sleep(max(1, min(self.wait - age, self.wait)))
+            await asyncio.sleep(self.poll)
         else:
             return
-        self.apply(m[1], parse(text))
+        if not readable(found[1]):
+            log.warning("Joysticks: unbekanntes Zeilenformat in Game.log, keine Prüfung")
+            return
+        self.apply(found[0], parse(found[1]))
         log.info("Joysticks: %d fehlt, %d verschoben", len(self.missing), len(self.moved))
         if self.on_change and (self.missing or self.moved):
             await self.on_change(self.message(new=True))
+
+    def _look(self):
+        """(Beginn des Logs, Text), sobald das Log zum laufenden Spiel gehört und alt genug ist, sonst None."""
+        game = self.game()
+        if not game or not game[0]:
+            return None
+        try:
+            text = self._read(Path(game[0]) / "Game.log")
+        except OSError:
+            return None
+        m = HEAD.match(text)
+        if not m:
+            return None
+        begin = datetime.fromisoformat(m[1]).replace(tzinfo=timezone.utc).timestamp()
+        # kurz nach dem Start liegt noch das Log der letzten Sitzung da
+        return (m[1], text) if begin >= game[1] - 2 and self.now() - begin >= self.wait else None
 
     @staticmethod
     def _read(path):
@@ -128,14 +162,18 @@ class Joysticks:
         d = read_json(self.path)
         known = valid(d.get("devices"))
         self.missing, self.moved = compare(known, now)
+        self.current, self.checked = now, True
         if d.get("session") == session:         # Hub im laufenden Spiel neu gestartet: Verschiebung ist schon gelernt
             old = d.get("moved")
             self.moved = [x for x in old if isinstance(x, str)] if isinstance(old, list) and not self.missing else self.moved
         self._save(learn(known, now), session)
 
     def _save(self, devices, session):
-        write_atomic(self.path, json.dumps({"session": session, "moved": self.moved, "devices": devices},
-                                           ensure_ascii=False, indent=1).encode("utf-8"))
+        try:
+            write_atomic(self.path, json.dumps({"session": session, "moved": self.moved, "devices": devices},
+                                               ensure_ascii=False, indent=1).encode("utf-8"))
+        except OSError as e:            # Hinweis trotzdem zeigen; gemerkt wird es dann beim nächsten Start
+            log.warning("%s nicht gespeichert: %s", FILE, e.__class__.__name__)
 
     def forget(self, sid):
         """„Benutze ich nicht mehr“: fehlendes Gerät streichen. Kommt es wieder, wird es neu aufgenommen."""
@@ -150,5 +188,8 @@ class Joysticks:
             if not devices[guid]["nums"]:
                 del devices[guid]
         self.missing = [m for m in self.missing if m is not hit[0]]
+        if not self.missing:                # jetzt gilt der Aufbau: sofort sagen, wenn die übrigen verrutscht sind
+            self.moved = compare(devices, self.current)[1]
+            devices = learn(devices, self.current)
         self._save(devices, d.get("session"))
         return True

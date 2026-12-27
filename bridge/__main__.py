@@ -44,7 +44,7 @@ from .headtrack import Headtrack
 from .holo import Holo
 from .joysticks import Joysticks
 from .starcitizen import Keeper, starbreaker_exe
-from .sctelemetry.client import SCTelemetry, channel_root, find_roots, running_exe
+from .sctelemetry.client import SCTelemetry, find_roots
 from . import dashboard
 from . import i18n, themes
 from .tray import Tray
@@ -173,7 +173,7 @@ class Bridge:
         self.api_running, self.api_tasks = set(), set()   # laufende Spielaktionen (_trigger)
         self.sc_keys = Keeper(ROOT, cfg)       # Belegung: Standard aktuell halten, fehlende Tasten eintragen
         self.sc_keys.on_makers = self.sc_look
-        self.sticks = Joysticks(ROOT, lambda: channel_root(running_exe()))   # fehlt beim Spielstart ein Joystick?
+        self.sticks = Joysticks(ROOT)   # fehlt beim Spielstart ein Joystick?
         self.sticks.on_change = self.broadcast
         self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)

@@ -29,7 +29,7 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   Beginn in eine Datenlücke fällt. Endet der Sprung mit mehr als 5 s Restzeit, meldet die Warnleiste „Sprung
   abgebrochen“ mit der Restentfernung, sonst „Angekommen“; liegt das Ende in einer Datenlücke, kommt keine Meldung.
 - **Joystick-Prüfung:** Fehlt beim Spielstart ein Joystick, der sonst da ist, oder hat sich die Reihenfolge geändert, steht
-  das (etwa 45 s nach dem Start) in der Warnleiste und im Fehlerspeicher. Das gilt für jedes Gerät. Der Hub liest dafür den
+  das (etwa 45 s nach dem Start) in der Warnleiste und im Fehlerspeicher (am Handy nur als kurze Meldung). Das gilt für jedes Gerät. Der Hub liest dafür den
   Anfang von `Game.log` und schreibt nie in Spieldateien. Neue Geräte nimmt er still auf; „Benutze ich nicht mehr“ streicht
   ein fehlendes. Was erst im laufenden Spiel aus- oder eingesteckt wird, sieht er nicht.
 

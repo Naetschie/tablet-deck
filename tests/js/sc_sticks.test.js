@@ -9,18 +9,20 @@ const vm = require("node:vm");
 const src = fs.readFileSync(path.join(__dirname, "../../web/sc/sc.js"), "utf8").replace(/\r\n/g, "\n");
 const from = src.indexOf("  function trackSticks(m)"), to = src.indexOf("\n  }\n", from) + 5;
 
-test("Joystick fehlt: ein Eintrag, eine Meldung, danach behoben", () => {
+test("Joystick fehlt: ein Eintrag, eine Meldung, danach weg", () => {
   const said = [], box = { faults: [], T: (x, y) => x.replace("{0}", y), clock: () => "12:00", renderLog() {}, redraw() {},
     notify: (t) => said.push(t) };
   vm.createContext(box);
   vm.runInContext(src.slice(from, to), box);
   const stick = { id: "a", name: "Stick", count: 1 };
-  box.trackSticks({ new: true, missing: [stick], moved: [] });
-  box.trackSticks({ new: false, missing: [stick], moved: [] });          // Seite verbindet sich neu
+  const got = (o) => box.trackSticks(Object.assign({ checked: true, new: false, missing: [], moved: [] }, o));
+  got({ new: true, missing: [stick] });
+  got({ missing: [stick] });          // Seite verbindet sich neu
+  got({ checked: false });            // Hub neu gestartet, noch nicht geprüft
   assert.equal(box.faults.length, 1);
   assert.deepEqual(said, ["Joystick: Stick fehlt"]);
-  box.trackSticks({ new: false, missing: [], moved: [] });
-  assert.equal(box.faults[0].active, false);
-  box.trackSticks({ new: true, missing: [], moved: ["Stick", "Schubregler"] });
-  assert.equal(box.faults.filter((f) => f.active).length, 1);
+  got({});
+  assert.equal(box.faults.length, 0);
+  got({ new: true, moved: ["Stick", "Schubregler"] });
+  assert.equal(box.faults.length, 1);
 });

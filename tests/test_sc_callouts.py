@@ -57,6 +57,13 @@ class CalloutTest(unittest.TestCase):
         self.assertIsNone(self.say(.5, **hard))
         self.assertEqual(self.say(3, **hard), "sink")
 
+    def test_gear_over_buildings_twice_only(self):
+        up = {"flight__gear": "retracted", "flight__vs": -2}
+        said = [self.say(5, flight__ralt=190 if i % 2 else 140, **up) for i in range(1, 40)]
+        self.assertEqual(said.count("gear"), 2)
+        self.say(flight__gear="retracted", flight__ralt=300, flight__vs=8)   # durchgestartet
+        self.assertEqual(self.say(9, flight__ralt=140, **up), "gear")
+
     def test_no_gear_after_takeoff_or_hovering(self):
         self.say()
         self.say(flight__landed=True, flight__ralt=3)

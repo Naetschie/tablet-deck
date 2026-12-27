@@ -874,17 +874,17 @@
       faults.unshift({ k: "hull", sev: "major", t: clock(), active: true });
       notify(T("Rumpf unter 50 %"), "HULL", "bad");
     }
-    faults = faults.slice(0, 30);
+    faults = faults.filter(function (f, i) { return i < 30 || f.k === "joy"; });
   }
   // Joysticks: beim Spielstart fehlt einer oder die Reihenfolge ist anders (der Hub liest es aus Game.log)
   function trackSticks(m) {
+    if (!m.checked) return;   // Hub hat noch nicht geprüft (gerade gestartet): nichts ändern
     var now = m.missing.map(function (x) { return { id: x.id, text: T("{0} fehlt", x.name) }; });
     if (m.moved.length) now.push({ id: "", text: T("Reihenfolge der Joysticks geändert – Belegung prüfen") });
-    faults.forEach(function (f) {
-      if (f.k === "joy" && f.active) f.active = now.some(function (x) { return x.id === f.id; });
-    });
+    // Erledigtes fällt ganz weg: „fehlt · behoben“ stimmte nach dem Streichen oder dem Spielende nicht
+    faults = faults.filter(function (f) { return f.k !== "joy" || now.some(function (x) { return x.id === f.id; }); });
     now.forEach(function (x) {
-      if (faults.some(function (f) { return f.k === "joy" && f.active && f.id === x.id; })) return;
+      if (faults.some(function (f) { return f.k === "joy" && f.id === x.id; })) return;
       faults.unshift({ k: "joy", id: x.id, text: x.text, sev: "minor", t: clock(), active: true });
       if (m.new) notify(T("Joystick: {0}", x.text), "JOY", "bad");
     });
@@ -950,7 +950,9 @@
     var fresh = info.demo || info.connected && info.status === "live";
     document.body.classList.toggle("stale", !fresh);
     // Reihenfolge: keine Daten, kritische Warnung, kurze Meldung (z. B. „Quantum bereit“), Warnung, normal
-    if (!fresh) setBand("nom", !info.connected ? T("Keine Verbindung zum PC") : T("Keine Daten aus dem Spiel"));
+    var joy = faults.filter(function (f) { return f.k === "joy"; })[0];
+    if (!fresh && info.connected && joy) setBand("nom minor", T("Joystick: {0}", joy.text));   // Spiel lädt noch
+    else if (!fresh) setBand("nom", !info.connected ? T("Keine Verbindung zum PC") : T("Keine Daten aus dem Spiel"));
     else if (!foot && major.length) setBand("nom major", T("{0} kritisch", major.join(" · ")));
     else if (foot && fw[0] && fw[0][0] === "major") setBand("nom major", fw[0][1]);
     else if (msg) setBand("nom " + (msg.cls === "bad" ? "major" : "info"), msg.text);
@@ -960,7 +962,6 @@
     else if (minor.length) setBand("nom minor", T("Warnung: {0}", minor.join(" · ")));
     else if (known) setBand("nom ok", T("Alle Systeme normal"));
     else {
-      var joy = faults.filter(function (f) { return f.k === "joy" && f.active; })[0];   // im Menü lässt es sich noch beheben
       setBand(joy ? "nom minor" : "nom", joy ? T("Joystick: {0}", joy.text) : T("Im Menü"));
     }
     var n = faults.filter(function (f) { return f.active; }).length;
@@ -1003,7 +1004,7 @@
       li.appendChild(el("time", null, f.t));
       li.appendChild(el("code", null, f.k === "joy" ? "JOY" : f.k === "hull" ? "HULL" : WARN[f.k][0]));
       li.appendChild(el("span", null, faultText(f) + (f.active ? "" : T(" · behoben"))));
-      if (f.k === "joy" && f.id && f.active) {
+      if (f.k === "joy" && f.id) {
         var x = el("button", "mini", T("Benutze ich nicht mehr")); x.type = "button";
         x.addEventListener("click", function () { SCLive.send({ t: "sc_stick_forget", id: f.id }); });
         li.appendChild(x);

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 from bridge import joysticks as J
 
@@ -54,7 +55,9 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.hub()
 
     def hub(self):
-        self.j = J.Joysticks(self.dir, lambda: self.dir, wait=0, now=lambda: datetime(2026, 1, 3, tzinfo=timezone.utc))
+        self.began = 0
+        self.j = J.Joysticks(self.dir, lambda: (self.dir, self.began), poll=.01,
+                             now=lambda: datetime(2026, 1, 3, tzinfo=timezone.utc).timestamp())
 
         async def got(m):
             self.sent.append(m)
@@ -74,7 +77,33 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(A, json.dumps(self.sent))                       # GUID bleibt am PC
         self.assertTrue(self.j.forget(m["missing"][0]["id"]))
         self.assertEqual(self.j.message()["missing"], [])
-        self.assertEqual((await self.start(text((0, "Schubregler", B), t="2026-01-02T13:00:00.000")))["missing"], [])
+        self.assertEqual(self.j.message()["moved"], ["Schubregler"])     # rutscht von 1 auf 0: gleich sagen ...
+        m = await self.start(text((0, "Schubregler", B), t="2026-01-02T13:00:00.000"))
+        self.assertEqual((m["missing"], m["moved"]), ([], []))           # ... und nicht erst beim nächsten Start
+        self.assertEqual([x["name"] for x in (await self.start(text(t="2026-01-02T14:00:00.000")))["missing"]], ["Schubregler"])
+
+    async def test_old_log_does_not_count(self):
+        await self.start(text(*BOTH))
+        self.began = datetime(2026, 1, 2, 12, tzinfo=timezone.utc).timestamp()
+        (self.dir / "Game.log").write_text(text(), encoding="utf-8")     # 10 Uhr: Sitzung davor
+        task = asyncio.ensure_future(self.j.check())
+        await asyncio.sleep(.05)
+        self.assertFalse(task.done())
+        (self.dir / "Game.log").write_text(text(*BOTH, t="2026-01-02T12:00:05.000"), encoding="utf-8")
+        await asyncio.wait_for(task, 5)
+        self.assertEqual(self.sent, [])
+
+    async def test_unknown_line_format_claims_nothing(self):
+        await self.start(text(*BOTH))
+        m = await self.start(text(t="2026-01-02T12:00:00.000") + "<x> - Connected joystick0: Stick [neu]\n")
+        self.assertEqual(m["missing"], [])
+
+    async def test_save_error_keeps_the_notice(self):
+        await self.start(text(*BOTH))
+        with mock.patch.object(J, "write_atomic", side_effect=PermissionError):
+            m = await self.start(text((0, "Schubregler", B), t="2026-01-02T12:00:00.000"))
+            self.assertEqual(len(m["missing"]), 1)
+            self.assertTrue(self.j.forget(m["missing"][0]["id"]))
 
     async def test_order_reported_once_and_after_hub_restart(self):
         await self.start(text(*BOTH))
@@ -89,11 +118,13 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.start(text(*BOTH)))["missing"], [])
         self.assertFalse(self.j.forget("x"))
         before = (self.dir / J.FILE).read_bytes()
-        await self.start("kein Zeitstempel\n")
+        with mock.patch.object(J, "TRIES", 2):
+            await self.start("kein Zeitstempel\n")
         self.assertEqual((self.dir / J.FILE).read_bytes(), before)
 
     async def test_game_change(self):
-        self.j.wait = 60
+        self.j.poll = 60
+        self.assertFalse(self.j.message()["checked"])
         self.j.set_game(None, "star-citizen")
         task = self.j.task
         self.j.set_game("star-citizen", "star-citizen")
@@ -102,6 +133,7 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         self.assertTrue(task.cancelled() or task.cancelling())
         self.assertIsNone(self.j.task)
+        self.assertTrue(self.j.message()["checked"])
 
 
 if __name__ == "__main__":

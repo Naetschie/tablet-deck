@@ -29,7 +29,7 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   ends with more than 5 s to go, the warning bar shows "Jump interrupted" with the remaining distance, otherwise
   "Arrived"; if the jump ends during a gap in the data, nothing is shown.
 - **Joystick check:** if a joystick that is usually there is missing when the game starts, or the order has changed, the
-  warning bar and the fault log say so (about 45 s after the start). This works for any device. The hub reads the beginning
+  warning bar and the fault log say so (about 45 s after the start; on a phone only as a short message). This works for any device. The hub reads the beginning
   of `Game.log` for this and never writes to game files. New devices are added silently; "I no longer use it" removes a
   missing one. It does not see what is plugged in or out while the game is running.
 
