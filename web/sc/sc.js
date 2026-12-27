@@ -316,6 +316,7 @@
     U.sent(label, T("an – noch ein Tipp schaltet aus"));
     setLatch({ label: label, id: id });
   }
+  SCLive.onSticks(trackSticks);
   SCLive.onDrop(function () { if (latched && !SCLive.isDemo) setLatch(null); });
   function fire(label, action) {
     if (SCLive.isDemo) { SCLive.press(action); U.sent(label, T("Beispiel, nichts gesendet")); return true; }
@@ -875,6 +876,21 @@
     }
     faults = faults.slice(0, 30);
   }
+  // Joysticks: beim Spielstart fehlt einer oder die Reihenfolge ist anders (der Hub liest es aus Game.log)
+  function trackSticks(m) {
+    var now = m.missing.map(function (x) { return { id: x.id, text: T("{0} fehlt", x.name) }; });
+    if (m.moved.length) now.push({ id: "", text: T("Reihenfolge der Joysticks geändert – Belegung prüfen") });
+    faults.forEach(function (f) {
+      if (f.k === "joy" && f.active) f.active = now.some(function (x) { return x.id === f.id; });
+    });
+    now.forEach(function (x) {
+      if (faults.some(function (f) { return f.k === "joy" && f.active && f.id === x.id; })) return;
+      faults.unshift({ k: "joy", id: x.id, text: x.text, sev: "minor", t: clock(), active: true });
+      if (m.new) notify(T("Joystick: {0}", x.text), "JOY", "bad");
+    });
+    renderLog(); redraw();
+  }
+  function faultText(f) { return f.k === "joy" ? f.text : f.k === "hull" ? T("Rumpf unter 50 %") : WARN[f.k][1]; }
   // Warnleiste: Zustand in Worten, zehn Lampen, Knopf für den Fehlerspeicher (öffnet als Fenster)
   var B = null, logOpen = false, logSig = "";
   function buildBand() {
@@ -943,7 +959,10 @@
       v["env.air"] ? T("Luft atembar") : T("keine Atemluft")].filter(Boolean).join(" · ") || T("Zu Fuß"));
     else if (minor.length) setBand("nom minor", T("Warnung: {0}", minor.join(" · ")));
     else if (known) setBand("nom ok", T("Alle Systeme normal"));
-    else setBand("nom", T("Im Menü"));
+    else {
+      var joy = faults.filter(function (f) { return f.k === "joy" && f.active; })[0];   // im Menü lässt es sich noch beheben
+      setBand(joy ? "nom minor" : "nom", joy ? T("Joystick: {0}", joy.text) : T("Im Menü"));
+    }
     var n = faults.filter(function (f) { return f.active; }).length;
     B.log.textContent = T("Fehler {0}", faults.length);
     B.log.className = "logbtn" + (n ? " has" : "");
@@ -982,8 +1001,13 @@
     faults.forEach(function (f) {
       var li = el("li", f.sev + (f.active ? " active" : " gone"));
       li.appendChild(el("time", null, f.t));
-      li.appendChild(el("code", null, f.k === "hull" ? "HULL" : WARN[f.k][0]));
-      li.appendChild(el("span", null, (f.k === "hull" ? T("Rumpf unter 50 %") : WARN[f.k][1]) + (f.active ? "" : T(" · behoben"))));
+      li.appendChild(el("code", null, f.k === "joy" ? "JOY" : f.k === "hull" ? "HULL" : WARN[f.k][0]));
+      li.appendChild(el("span", null, faultText(f) + (f.active ? "" : T(" · behoben"))));
+      if (f.k === "joy" && f.id && f.active) {
+        var x = el("button", "mini", T("Benutze ich nicht mehr")); x.type = "button";
+        x.addEventListener("click", function () { SCLive.send({ t: "sc_stick_forget", id: f.id }); });
+        li.appendChild(x);
+      }
       ol.appendChild(li);
     });
     b.appendChild(ol);

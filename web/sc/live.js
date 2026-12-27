@@ -216,7 +216,7 @@
     ws.send(JSON.stringify(o));
     return true;
   }
-  var openSubs = [], actSubs = [], dropSubs = [];
+  var openSubs = [], actSubs = [], dropSubs = [], stickSubs = [];
   function otherGame(g) {   // anderes Spiel mit Panels läuft: dessen Panel im Panel-Client zeigen
     if (!g || g.id === "star-citizen" || !g.panels || !g.panels.length) return;
     try { localStorage.setItem("game", g.id); } catch (e) {}
@@ -236,6 +236,7 @@
       if (m.t === "released") { dropSubs.forEach(function (fn) { fn(); }); return; }
       if (m.t === "profiles") { openSubs.forEach(function (fn) { fn(); }); return; }   // Belegung im Spiel geändert
       if (m.t === "sc_look") { look++; loadTheme(); return; }   // Hersteller-Look im Editor umgeschaltet
+      if (m.t === "sc_sticks") { if (!DEMO) stickSubs.forEach(function (fn) { fn(m); }); return; }   // fehlende Joysticks
       if (m.t === "sc_act") { actSubs.forEach(function (fn) { fn(m.id, m.status); }); return; }
       if (m.t === "hello") {   // Web-Dateien geändert (Update, Hub neu gestartet): neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
@@ -270,6 +271,7 @@
     pin: function (ctx) { info.pinned = ctx === info.auto ? null : { ctx: ctx, from: info.auto }; emit(); },
     demo: demo, press: press, detect: detect, makers: SHIPS, send: send, isDemo: !!DEMO,
     onAct: function (fn) { actSubs.push(fn); },   // Ergebnis einer Aktion über die Schnittstelle des Spiels
+    onSticks: function (fn) { stickSubs.push(fn); },
     onDrop: function (fn) { dropSubs.push(fn); },   // Hub hat alle gehaltenen Tasten losgelassen (auch bei Trennung)
     onOpen: function (fn) {   // steht die Verbindung schon (sc.js lud langsamer), sofort: sonst bliebe die Belegung ungeladen
       openSubs.push(fn);

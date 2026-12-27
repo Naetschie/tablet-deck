@@ -1,0 +1,108 @@
+"""Joystick-Prüfung (bridge/joysticks.py) mit nachgestellten Logs; Geräte und Kennungen sind erfunden."""
+import asyncio
+import json
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from bridge import joysticks as J
+
+A, B, C = (f"{x * 8}-0000-0000-0000-504944564944" for x in "ABC")
+T0 = "2026-01-02T10:00:00.000"
+
+
+def line(n, name, guid):
+    return f"<2026-01-02T10:00:08.000Z> - Connected joystick{n}: {name}  {{{guid}}}\n"
+
+
+def text(*devs, t=T0):
+    return f"<{t}Z> BackupNameAttachment\n" + "".join(line(n, nm, g) for n, nm, g in devs) + "<x> Rest\n"
+
+
+BOTH = ((0, "Stick", A), (1, "Schubregler", B))
+
+
+class ParseTest(unittest.TestCase):
+    def test_lines(self):
+        self.assertEqual(J.parse(text(*BOTH)), {A: {"name": "Stick", "nums": [0]}, B: {"name": "Schubregler", "nums": [1]}})
+        self.assertEqual(J.parse(f"<x> Stick  {{{A}}}\tjoystick1 (1)\tEnabled Connected\n"), {})
+        self.assertEqual(J.parse(text((0, "Zwilling", A), (1, "Zwilling", A)))[A]["nums"], [0, 1])
+
+    def test_compare(self):
+        both = J.parse(text(*BOTH))
+        self.assertEqual(J.compare(both, both), ([], []))
+        self.assertEqual(J.compare(both, J.parse(text((0, "Schubregler", B)))), ([(A, "Stick", 1)], []))
+        self.assertEqual(J.compare(both, {}), ([(A, "Stick", 1), (B, "Schubregler", 1)], []))
+        self.assertEqual(J.compare(both, J.parse(text((0, "Schubregler", B), (1, "Stick", A)))), ([], ["Stick", "Schubregler"]))
+        self.assertEqual(J.compare(both, J.parse(text(*BOTH, (2, "Neu", C)))), ([], []))
+        twins = J.parse(text((0, "Zwilling", A), (1, "Zwilling", A)))
+        self.assertEqual(J.compare(twins, J.parse(text((0, "Zwilling", A)))), ([(A, "Zwilling", 1)], []))
+
+    def test_missing_device_keeps_usual_numbers(self):
+        both = J.parse(text(*BOTH))
+        known = J.learn(both, J.parse(text((0, "Schubregler", B))))
+        self.assertEqual(known, both)
+        self.assertEqual(J.compare(known, both), ([], []))              # wieder eingesteckt: alles wie sonst
+
+
+class HubTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir, self.sent = Path(tmp.name), []
+        self.hub()
+
+    def hub(self):
+        self.j = J.Joysticks(self.dir, lambda: self.dir, wait=0, now=lambda: datetime(2026, 1, 3, tzinfo=timezone.utc))
+
+        async def got(m):
+            self.sent.append(m)
+        self.j.on_change = got
+
+    async def start(self, body):
+        (self.dir / "Game.log").write_text(body, encoding="utf-8")
+        await self.j.check()
+        return self.j.message()
+
+    async def test_first_start_is_silent_then_missing(self):
+        self.assertEqual((await self.start(text(*BOTH)))["missing"], [])
+        self.assertEqual(self.sent, [])
+        m = await self.start(text((0, "Schubregler", B), t="2026-01-02T12:00:00.000"))
+        self.assertEqual([x["name"] for x in m["missing"]], ["Stick"])
+        self.assertTrue(self.sent[0]["new"])
+        self.assertNotIn(A, json.dumps(self.sent))                       # GUID bleibt am PC
+        self.assertTrue(self.j.forget(m["missing"][0]["id"]))
+        self.assertEqual(self.j.message()["missing"], [])
+        self.assertEqual((await self.start(text((0, "Schubregler", B), t="2026-01-02T13:00:00.000")))["missing"], [])
+
+    async def test_order_reported_once_and_after_hub_restart(self):
+        await self.start(text(*BOTH))
+        swapped = ((0, "Schubregler", B), (1, "Stick", A))
+        self.assertEqual((await self.start(text(*swapped, t="2026-01-02T12:00:00.000")))["moved"], ["Stick", "Schubregler"])
+        self.hub()
+        self.assertEqual((await self.start(text(*swapped, t="2026-01-02T12:00:00.000")))["moved"], ["Stick", "Schubregler"])
+        self.assertEqual((await self.start(text(*swapped, t="2026-01-02T14:00:00.000")))["moved"], [])
+
+    async def test_broken_files(self):
+        (self.dir / J.FILE).write_text('{"devices": {"x": 1, "y": {"name": "N", "nums": []}}, "moved": 3}', encoding="utf-8")
+        self.assertEqual((await self.start(text(*BOTH)))["missing"], [])
+        self.assertFalse(self.j.forget("x"))
+        before = (self.dir / J.FILE).read_bytes()
+        await self.start("kein Zeitstempel\n")
+        self.assertEqual((self.dir / J.FILE).read_bytes(), before)
+
+    async def test_game_change(self):
+        self.j.wait = 60
+        self.j.set_game(None, "star-citizen")
+        task = self.j.task
+        self.j.set_game("star-citizen", "star-citizen")
+        self.assertIs(self.j.task, task)
+        self.j.set_game("star-citizen", None)
+        await asyncio.sleep(0)
+        self.assertTrue(task.cancelled() or task.cancelling())
+        self.assertIsNone(self.j.task)
+
+
+if __name__ == "__main__":
+    unittest.main()

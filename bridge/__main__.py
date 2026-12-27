@@ -42,8 +42,9 @@ from .pcinput import PcInput
 from .stats import Stats
 from .headtrack import Headtrack
 from .holo import Holo
+from .joysticks import Joysticks
 from .starcitizen import Keeper, starbreaker_exe
-from .sctelemetry.client import SCTelemetry, find_roots
+from .sctelemetry.client import SCTelemetry, channel_root, find_roots, running_exe
 from . import dashboard
 from . import i18n, themes
 from .tray import Tray
@@ -172,6 +173,8 @@ class Bridge:
         self.api_running, self.api_tasks = set(), set()   # laufende Spielaktionen (_trigger)
         self.sc_keys = Keeper(ROOT, cfg)       # Belegung: Standard aktuell halten, fehlende Tasten eintragen
         self.sc_keys.on_makers = self.sc_look
+        self.sticks = Joysticks(ROOT, lambda: channel_root(running_exe()))   # fehlt beim Spielstart ein Joystick?
+        self.sticks.on_change = self.broadcast
         self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(i18n.fields(m, "msg"))))   # Tablet-Kamera (optional)
@@ -1266,6 +1269,11 @@ class Bridge:
                     continue
                 if t == "sc_sub":
                     self.sc.subscribe(ws)
+                    await ws.send(json.dumps(self.sticks.message()))
+                    continue
+                if t == "sc_stick_forget":       # „Benutze ich nicht mehr“ im Fehlerspeicher
+                    if isinstance(msg.get("id"), str) and self.sticks.forget(msg["id"]):
+                        await self.broadcast(self.sticks.message())
                     continue
                 if t == "sc_unsub":
                     self.sc.unsubscribe(ws)

@@ -95,9 +95,10 @@ Das Panel **Cockpit Live** zeigt den Live-Zustand des Spiels (Schiff, Schilde, E
 verfolgter Auftrag). Der Hub liest ihn über die offizielle lokale Schnittstelle des Spiels (`127.0.0.1:2942`, nur
 dieser PC); sie muss im Spiel eingeschaltet sein (`install.ps1 -StarCitizen` richtet den Rest ein, Einzelheiten in `docs/star-citizen.md`).
 - **Daten:** nur für die Anzeige im Panel - darunter Spielername, Ort, verfolgter Auftrag, Kontostand (aUEC), CrimeStat und
-  Körperwerte. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Der Hub liest
-  mit, solange das Spiel läuft, auch ohne offenes Panel. Die Werte liegen nur im Arbeitsspeicher des Hubs; nichts wird
-  gespeichert, nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
+  Körperwerte. Empfänger ist allein dein Tablet (USB oder verschlüsselt im WLAN). Der Hub liest mit, solange
+  das Spiel läuft, auch ohne offenes Panel. Die Werte liegen nur im Arbeitsspeicher des Hubs; gespeichert wird nur die
+  Liste deiner Joysticks (für den Hinweis, wenn einer fehlt), nichts verlässt PC und Tablet. Das Log enthält nur
+  Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
 - **Aktionen:** Das Panel löst nur etwas aus, wenn du tippst - nie automatisch aus der Telemetrie. Normalerweise ist
   das ein Tastendruck nach deiner Belegung. Hat eine Aktion keine Taste (z. B. Mining-Modus, Türen), löst der Hub sie
   über dieselbe Schnittstelle des Spiels aus; das geht nur aus dem mitgelieferten Panel Cockpit Live.

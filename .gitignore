@@ -76,4 +76,5 @@ PRODUCT.md
 holo_cache/
 # vom Hub im Spiel eingetragene Tasten
 sc_keys.json
+sc_joysticks.json
 docs/bilder/web-start.png

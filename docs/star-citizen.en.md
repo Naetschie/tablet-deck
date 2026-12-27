@@ -28,6 +28,10 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   hub starts in the middle of a jump or the beginning falls into a gap in the data. If the jump
   ends with more than 5 s to go, the warning bar shows "Jump interrupted" with the remaining distance, otherwise
   "Arrived"; if the jump ends during a gap in the data, nothing is shown.
+- **Joystick check:** if a joystick that is usually there is missing when the game starts, or the order has changed, the
+  warning bar and the fault log say so (about 45 s after the start). This works for any device. The hub reads the beginning
+  of `Game.log` for this and never writes to game files. New devices are added silently; "I no longer use it" removes a
+  missing one. It does not see what is plugged in or out while the game is running.
 
 The order of the tabs stays fixed; a tab chosen by hand applies until the game context changes ("Manual · back to …").
 **Industry:** `me.op` = `mining` or `salvage` (takes precedence over all other rules, not yet tested in the game); the
@@ -192,7 +196,8 @@ independent project and is not endorsed by Cloud Imperium Games or RSI.
 The hub reads along while the game is running, even without an open panel (to turn it off: *Game Telemetry: No* in the
 game).
 **Data:** the sole purpose is the display in the panel. The only recipient is your tablet (via USB or encrypted over
-Wi-Fi). The values exist only in the hub's memory and are gone when it exits; nothing is stored, nothing leaves the PC
+Wi-Fi). The values exist only in the hub's memory and are gone when it exits; only the list
+of your joysticks is stored (name, ID, number; `sc_joysticks.json`, stays on the PC), nothing leaves the PC
 and tablet. The log only contains status changes (e.g. "live", "wait (UNAVAILABLE)"), no values.
 Questions, bugs and privacy: the project's GitHub issues.
 

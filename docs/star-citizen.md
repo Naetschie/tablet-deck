@@ -28,6 +28,10 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   Gesamtstrecke merkt sich der Hub beim Beginn des Sprungs; sie fehlt nur, wenn der Hub erst mittendrin startet oder der
   Beginn in eine Datenlücke fällt. Endet der Sprung mit mehr als 5 s Restzeit, meldet die Warnleiste „Sprung
   abgebrochen“ mit der Restentfernung, sonst „Angekommen“; liegt das Ende in einer Datenlücke, kommt keine Meldung.
+- **Joystick-Prüfung:** Fehlt beim Spielstart ein Joystick, der sonst da ist, oder hat sich die Reihenfolge geändert, steht
+  das (etwa 45 s nach dem Start) in der Warnleiste und im Fehlerspeicher. Das gilt für jedes Gerät. Der Hub liest dafür den
+  Anfang von `Game.log` und schreibt nie in Spieldateien. Neue Geräte nimmt er still auf; „Benutze ich nicht mehr“ streicht
+  ein fehlendes. Was erst im laufenden Spiel aus- oder eingesteckt wird, sieht er nicht.
 
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
 **Industrie:** `me.op` = `mining` oder `salvage` (geht vor allen anderen Regeln, am Spiel noch nicht geprüft); der Reiter
@@ -192,8 +196,8 @@ liest darüber den Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, 
 SC-Panel. Er liest mit, solange das Spiel läuft, auch ohne offenes Panel (abschalten: im Spiel *Game Telemetry: No*).
 Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noch von RSI unterstützt.
 **Daten:** Zweck ist allein die Anzeige im Panel. Empfänger ist nur dein Tablet (per USB oder verschlüsselt im
-WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden weg; nichts wird gespeichert,
-nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.
+WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden weg; gespeichert wird nur die
+Liste deiner Joysticks (Name, Kennung, Nummer; `sc_joysticks.json`, bleibt am PC), nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.
 Fragen, Fehler und Datenschutz: GitHub-Issues des Projekts.
 
 **Einrichten (einmal, im Spiel):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes** und
