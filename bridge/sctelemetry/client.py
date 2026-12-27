@@ -341,6 +341,7 @@ class SCTelemetry:
         self.contract, self.contract_rev = {}, None
         self.status, self.last_frame = "off", 0.0
         self.watch = None               # Funktion(me.move) je Frame (Headtracking)
+        self.on_state = None            # Funktion(Zustand) je Frame, None = keine Daten (Ansagen)
         self.jump, self.trends = JumpTracker(clock), Trends(clock)
         self._wake = asyncio.Event()
         self._logged = None
@@ -375,6 +376,8 @@ class SCTelemetry:
             if status != "live":
                 self.jump.gap()
                 self.trends.gap()
+                if self.on_state:
+                    self.on_state(None)
                 # sonst meldete eine später geöffnete Seite das Ende eines alten Sprungs
                 self.state = {k: v for k, v in self.state.items() if not k.startswith("qt.end")}
             if status == "off":
@@ -400,6 +403,8 @@ class SCTelemetry:
         self.last_frame = self.clock()
         if self.watch:
             self.watch(state.get("me.move"))
+        if self.on_state:
+            self.on_state(state)
         if self.status != "live":
             self._set_status("live")
         if state != self.state or events:

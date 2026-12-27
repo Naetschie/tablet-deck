@@ -265,6 +265,20 @@
     schwere 3D-Karten nicht von selbst gewählt. Farbschema: Fläche und Akzent. Warn- und Zustandsfarben bleiben immer
     gleich. Beides wirkt sofort am Gerät.</p>
   <ul id="devList"></ul>
+  <h3>Star Citizen: Ansagen</h3>
+  <p class="hint">Gesprochene Hinweise auf Englisch: Höhe, Sinkrate und Fahrwerk beim Landen, Ankunft beim Quantumsprung, Rakete,
+    Schild und Köder im Kampf. PC heißt: das Standardgerät von Windows. Tablet heißt: nur das Hauptgerät.</p>
+  <div class="row">
+    <label>Ausgabe <select id="voOut"><option value="off">Aus</option><option value="pc">PC</option><option value="tablet">Tablet</option></select></label>
+    <label>Lautstärke <input id="voVol" type="range" min="10" max="100" step="10"></label>
+    <button id="voTest" class="ghost">Test</button>
+  </div>
+  <div class="row" id="voGroups">
+    <label class="inline"><input type="checkbox" value="landing"> Landung</label>
+    <label class="inline"><input type="checkbox" value="quantum"> Quantum</label>
+    <label class="inline"><input type="checkbox" value="combat"> Kampf</label>
+  </div>
+  <p id="voState" class="hint" role="status"></p>
   <h3>KI für Panel-Erzeugung und Tastensuche</h3>
   <p class="hint">Für „Mit KI erstellen“ und „Mit KI suchen“. Dafür brauchst du einen eigenen API-Schlüssel des Anbieters
     (Anthropic: console.anthropic.com → API Keys; OpenAI: platform.openai.com → API keys); jede Nutzung kostet etwas

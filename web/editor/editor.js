@@ -79,6 +79,10 @@
         devicesShow(m.devices || [], m.themes);
       } else if (m.t === "error" && (m.req === "device_light" || m.req === "device_theme" || m.req === "device_maker")) {
         status(m.msg, "err"); send({ t: "devices" });   // Auswahl wieder auf den echten Stand
+      } else if (m.t === "callouts") {
+        voiceShow(m);
+      } else if (m.t === "error" && (m.req === "callouts_set" || m.req === "callouts_test")) {
+        status(m.msg, "err"); send({ t: "callouts" });
       } else if (m.t === "ai_key") {
         aiKeyShow(m);
       } else if (m.t === "bind_status") {
@@ -318,6 +322,23 @@
     else if (m.msg) aiKeyMsg(base + " (" + m.msg + ")", aiKeySet ? "ok" : "");
     else aiKeyMsg(base, aiKeySet ? "ok" : "");
   }
+  // ---------------------------------------------------------------- Einstellungen: Ansagen (Star Citizen)
+  function voiceShow(m) {
+    $("voOut").value = m.output; $("voVol").value = m.volume;
+    var off = m.output === "off";
+    $("voVol").disabled = $("voTest").disabled = off;
+    $("voGroups").querySelectorAll("input").forEach(function (x) { x.checked = m.groups.indexOf(x.value) >= 0; x.disabled = off; });
+    $("voState").textContent = m.output === "tablet" && !m.tablet ? T("Tablet nicht verbunden – die Ansagen bleiben stumm.")
+      : m.said === false ? T("Ausgabe nicht möglich.") : "";
+  }
+  function voiceSet(o) { o.t = "callouts_set"; send(o); }
+  $("voOut").onchange = function () { voiceSet({ output: $("voOut").value }); };
+  $("voVol").onchange = function () { voiceSet({ volume: +$("voVol").value }); };
+  $("voTest").onclick = function () { send({ t: "callouts_test" }); };
+  $("voGroups").onchange = function () {
+    voiceSet({ groups: Array.prototype.map.call($("voGroups").querySelectorAll("input:checked"), function (x) { return x.value; }) });
+  };
+
   // ---------------------------------------------------------------- Einstellungen: Geräte (Light-Modus, Farbschema)
   // Farbschema: Fläche als Auswahl, Akzent als Farbpunkte; wirkt sofort am Gerät
   var themeFocus = null;   // die Liste wird nach jeder Änderung neu gebaut: Tastaturfokus wiederherstellen
@@ -384,7 +405,7 @@
   }
 
   function openSettings() {
-    send({ t: "devices" });
+    send({ t: "devices" }); send({ t: "callouts" });
     $("aiKeyIn").value = ""; aiProvTouched = false; aiKeyMsg(T("Wird geladen …")); send({ t: "ai_key_status" });
     if (!$("setDlg").open) $("setDlg").showModal();
     $("aiKeyIn").focus();

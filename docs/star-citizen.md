@@ -36,6 +36,10 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
 - **Hinweise aus dem Spiel-Log:** „Hangar bereit“, „Warteschlange für den Hangar“ und „Quantum-Ziel verdeckt“ erscheinen kurz
   in der Warnleiste (am Handy als Einblendung). Sie stehen nicht in der Telemetrie; der Hub liest dafür `Game.log` mit (nur lesend) und gibt nichts
   anderes daraus weiter. Nur mit englischer Spielsprache.
+- **Ansagen** (Vorgabe: aus): gesprochene Hinweise auf Englisch - Höhe, Sinkrate und Fahrwerk beim Landen, Ankunft beim
+  Quantumsprung, Rakete, Schild, Köder und Treibstoff. Einstellen im Editor unter **⚙ Einstellungen → Star Citizen:
+  Ansagen**: Ausgabe am PC (Standardgerät von Windows) oder am Tablet (nur Hauptgerät), Lautstärke und Gruppen. Es spricht
+  immer nur ein Ort; ist das Tablet nicht verbunden, bleibt es stumm. Funktioniert auch ohne offenes Panel.
 - **Joystick-Prüfung:** Fehlt beim Spielstart ein Joystick, der sonst da ist, oder hat sich die Reihenfolge geändert, steht
   das (etwa 45 s nach dem Start) in der Warnleiste und im Fehlerspeicher (am Handy nur als kurze Meldung). Das gilt für jedes Gerät. Der Hub liest dafür den
   Anfang von `Game.log` und schreibt nie in Spieldateien. Neue Geräte nimmt er still auf; „Benutze ich nicht mehr“ streicht

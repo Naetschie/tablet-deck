@@ -48,6 +48,7 @@ from .starcitizen import Keeper, starbreaker_exe
 from .sctelemetry.client import SCTelemetry, find_roots
 from . import dashboard
 from . import i18n, themes
+from .voice import Voice
 from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
@@ -83,6 +84,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "connect-src 'self' ws://localhost:8765 ws://127.0.0.1:8765; frame-src 'none'; object-src 'none'; "
        "base-uri 'none'; form-action 'self'")
 log = logging.getLogger("bridge")
+mimetypes.add_type("audio/wav", ".wav")      # Ansagen; Windows kennt sonst je nach Registry audio/x-wav
 mimetypes.add_type("font/woff2", ".woff2")   # fehlt in Pythons Liste; nosniff verlangt den richtigen Typ
 
 
@@ -182,6 +184,8 @@ class Bridge:
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(i18n.fields(m, "msg"))))   # Tablet-Kamera (optional)
         self.sc.watch = self.head.on_move
+        self.voice = Voice(ROOT, cfg, self.dashboards.save_setting, self.say_tablet)   # Ansagen (Vorgabe: aus)
+        self.sc.on_state = self.voice.frame
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
         self._audio_pending = {}   # Schlüssel -> wartender Befehl (siehe run_audio)
@@ -564,6 +568,11 @@ class Bridge:
                             raise ValueError("Gerät unbekannt oder Datei devices.json fehlerhaft")
                         await self.sc_look()
                         await ws.send(json.dumps(self.devices_info(), ensure_ascii=False))
+                    elif t in ("callouts", "callouts_set", "callouts_test"):
+                        if t == "callouts_set":
+                            self.voice.change(msg)
+                        said = await self.voice.say("test") if t == "callouts_test" else None
+                        await ws.send(json.dumps(dict(self.voice.info(bool(self.send_targets())), said=said)))
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
                     elif isinstance(t, str) and t.startswith("dash_"):
@@ -612,6 +621,17 @@ class Bridge:
             return list(self.ctl_clients)
         main = self.devices.main()
         return [ws for ws in self.ctl_clients if self.ctl_device.get(ws) == main]
+
+    async def say_tablet(self, msg):
+        """Ansage an das Hauptgerät; Zahl der erreichten Launcher."""
+        n, data = 0, json.dumps(msg)
+        for ws in self.send_targets():
+            try:
+                await ws.send(data)
+                n += 1
+            except Exception:  # noqa: BLE001 - Tablet gerade weg
+                pass
+        return n
 
     async def broadcast_web(self):
         await self.broadcast(dict(self.web.data(), t="web"))

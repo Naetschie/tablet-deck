@@ -54,6 +54,16 @@ class TrendTest(unittest.TestCase):
         self.assertLess(first, 90)
         self.assertNotIn(None, seen[first:])
 
+    def test_hydrogen_after_a_break(self):
+        self.up(flight__h2=.8)
+        self.up(flight__h2=.799)                                    # eine Stufe, dann gelandet
+        self.burn(.799, 0, 300)
+        h2, seen = .799, []
+        for _ in range(60):
+            h2, left = self.burn(h2, .01, 1)
+            seen.append((left or 0) - h2 / .01)
+        self.assertLess(max(seen), 15)
+
     def test_hydrogen_rate_change_shows_nothing_wrong(self):
         h2, left = self.burn(.3, .0001, 120)
         h2, left = self.burn(h2, .00005, 200)                       # sehr sparsam: nicht auf dem alten Wert stehen bleiben

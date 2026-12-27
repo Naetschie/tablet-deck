@@ -53,6 +53,8 @@ class Trends:
             h.clear()
             self.left = None
             return None
+        if len(h) == 1 and now - h[0][0] > WINDOW_S:    # einzelner alter Punkt: eine Flugpause nicht mitmessen
+            h.clear()
         if x < was:
             h.append((now, x))
         while len(h) > 1 and now - h[1][0] >= WINDOW_S:     # mindestens das ganze Fenster, sonst blinkt die Anzeige

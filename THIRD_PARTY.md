@@ -9,6 +9,7 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | Schrift [Inter](https://github.com/rsms/inter) | `web/lib/fonts/inter-latin-var.woff2` | SIL Open Font License 1.1 | `web/lib/fonts/OFL-Inter.txt` |
 | Schrift [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | `web/lib/fonts/space-grotesk-latin-var.woff2` | SIL Open Font License 1.1 | `web/lib/fonts/OFL-SpaceGrotesk.txt` |
 | Star-Citizen-Telemetrie-Protos aus dem [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk) (unverändert) und daraus erzeugter Code (`api_pb2.py`, `types_pb2.py`; geändert: Kopfzeilen und relativer Import von `types_pb2`, siehe `scripts/gen_sc_proto.py`) | `bridge/sctelemetry/` | Star Citizen Developer Terms and Licence (nur kostenlos, nicht kommerziell, nur für Star Citizen); Verhältnis zur GPL: `LICENSE-EXCEPTION.md` | `bridge/sctelemetry/proto/LICENSE` |
+| Ansagen `*.wav`, erzeugt mit [Piper](https://github.com/OHF-Voice/piper1-gpl), Stimme [northern_english_male](https://huggingface.co/rhasspy/piper-voices) aus dem Datensatz [OpenSLR 83](http://www.openslr.org/83/) (Google); Klang bearbeitet (`scripts/make_callouts.py`) | `web/sc/voice/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (gilt nur für diese Tondateien) | `web/sc/voice/LICENSE.txt` |
 
 ## Bei der Installation geladen (nicht im Repo)
 | Bestandteil | Woher | Lizenz |

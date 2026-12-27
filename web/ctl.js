@@ -15,6 +15,16 @@
   // vom Launcher: Kamera-Knopf in der Leiste (Headtracking)
   window.deckCamera = function (on) { send({ t: "camera", on: !!on }); };
 
+  // Ansagen von Cockpit Live (bridge/voice.py): eine neue unterbricht die laufende
+  var voice = null;
+  function say(id, gain) {
+    if (voice) voice.pause();
+    voice = new Audio("/sc/voice/" + id + ".wav");
+    voice.volume = Math.max(0, Math.min(1, +gain || 0));
+    var p = voice.play();
+    if (p && p.catch) p.catch(function () {});   // unterbrochen, bevor sie anlief
+  }
+
   function connect() {
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ctl");
     ws.onopen = function () { lastPong = Date.now(); Deck.setStatus(true); send({ t: "state", mode: Deck.getMode() }); };
@@ -36,6 +46,7 @@
       else if (m.t === "theme" && m.colors && Deck.setTheme) Deck.setTheme(JSON.stringify(m.colors));
       else if (m.t === "camera" && typeof m.state === "string" && Deck.setCamera) Deck.setCamera(JSON.stringify(m));
       else if (m.t === "lang" && typeof m.lang === "string" && Deck.setLang) Deck.setLang(m.lang);
+      else if (m.t === "say" && /^[a-z]+(\.\d+)?$/.test(m.id)) say(m.id, m.gain);
       else if (m.t === "reload") Deck.reload();
       else if (m.t === "home") Deck.home();
     };

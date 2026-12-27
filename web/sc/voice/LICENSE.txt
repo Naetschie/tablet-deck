@@ -1,0 +1,8 @@
+The *.wav files in this folder are licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+Generated with Piper, voice "en_GB-northern_english_male-medium" (https://huggingface.co/rhasspy/piper-voices),
+trained on "Crowdsourced high-quality UK and Ireland English Dialect speech data set" by Google
+(OpenSLR 83, http://www.openslr.org/83/, CC BY-SA 4.0).
+Changes: synthetic speech generated from the voice, then equalized, chorus and short echo added, loudness normalized
+(scripts/make_callouts.py). No endorsement by the original authors is implied.

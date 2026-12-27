@@ -77,4 +77,6 @@ holo_cache/
 # vom Hub im Spiel eingetragene Tasten
 sc_keys.json
 sc_joysticks.json*
+# Ansagen in der eingestellten Lautstärke (bridge/voice.py)
+voice_cache/
 docs/bilder/web-start.png
