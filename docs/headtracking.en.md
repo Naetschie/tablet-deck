@@ -20,7 +20,7 @@ Or answer the question "Set up head tracking?" in `einrichten.bat` with Yes. Thi
 
 In the game, under Options → Comms, FOIP, VR & Head Tracking, choose **TrackIR** as the source.
 
-To remove it (turn the camera off first): `.\install.ps1 -HeadTracking:$false`. This deletes `tools\headtrack`, the profile
+To remove it (turn the camera off first): `.\install.ps1 -RemoveHeadTracking`. This deletes `tools\headtrack`, the profile
 `tablet-deck.ini` (including your own changes) and the game entry, and takes the camera permission away from the app; the
 app closes briefly when that happens, in companion mode open it again. opentrack itself stays
 (`winget uninstall opentrack.opentrack`).

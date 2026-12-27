@@ -186,7 +186,7 @@ the Magisk app, run the script again.
 - In pure ADB mode (after a tablet restart) the driver does nothing. So on connect the bridge
   sets `svc usb setFunctions mtp` (config `spacedesk_usb`, on with `install.ps1 -Spacedesk`).
   Side effect: The tablet shows up in Windows Explorer as an MTP device ("Lenovo TB-X505F"). That is
-  intended; if you no longer use spacedesk, turn it off with `install.ps1 -Spacedesk:$false`.
+  intended; if you no longer use spacedesk, turn it off with `install.ps1 -RemoveSpacedesk`.
 - When switching MTP → accessory, the tablet briefly re-registers on USB. The bridge only sets up a tablet
   completely again after more than 15 s of absence, otherwise the HOME start would push spacedesk out.
 

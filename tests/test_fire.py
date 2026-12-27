@@ -135,6 +135,34 @@ class FireTest(unittest.TestCase):
         sent, m = asyncio.run(run())
         self.assertEqual(sent, [(m, "runter"), (m, "hoch")])
 
+    def test_press_ms_zwei_halter_und_abgelehnt(self):
+        async def run(deny):
+            br = make_bridge()
+            br.out, sent = real_out()
+            b = {"id": "h", "key": "M", "hold": True, "press_ms": 60}
+            br.out.deny = deny
+            br.fire(b, True)                        # erster Halter, evtl. abgelehnt
+            br.out.deny = ()
+            br.fire(b, True)
+            br.fire(b, False)
+            br.fire(b, False)                       # beide vor Ablauf losgelassen
+            await asyncio.sleep(0.1)
+            self.assertEqual([d for _, d in sent], ["runter", "hoch"])
+            self.assertEqual((+br.out.held, +br.refused), ({}, {}))
+            br.out.deny = deny
+            br.fire(b, True)
+            br.fire(b, False)
+            br.out.deny = ()
+            br.fire(b, True)                        # innerhalb der Mindestdauer: muss wirklich drücken
+            self.assertEqual(sent[-1][1], "runter")
+            br.fire(b, False)
+            await asyncio.sleep(0.1)
+            self.assertEqual(sent[-1][1], "hoch")
+            self.assertEqual((+br.out.held, +br.refused), ({}, {}))
+        asyncio.run(run(()))
+        with self.assertLogs("bridge", "ERROR"):
+            asyncio.run(run(True))
+
     def test_press_ms_erneuter_druck_laesst_am_ende_los(self):
         async def run():
             br = make_bridge()
@@ -230,12 +258,11 @@ class FireTest(unittest.TestCase):
         self.assertEqual(end, [("press", "h"), ("release", "h")])
 
     def test_press_ms_second_release_and_repress(self):
-        # zwei Loslassen vor Ablauf: nur ein Termin; erneuter Druck dazwischen hebt ihn auf
+        # erneuter Druck vor Ablauf hebt den Termin auf
         async def run():
             br = make_bridge()
             btn = {"id": "h", "key": "M", "hold": True, "press_ms": 300}
             br.fire(btn, True)
-            br.fire(btn, False)
             br.fire(btn, False)
             br.fire(btn, True)                      # wieder gedrückt: bleibt gedrückt
             await asyncio.sleep(0.4)

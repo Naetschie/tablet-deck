@@ -8,9 +8,9 @@
 #                                 Startbildschirm; setzt tablet_mode in config.json (ohne Schalter unverändert)
 #   .\install.ps1 -Spacedesk      Tablet zusätzlich als Zweitbildschirm (spacedesk: Treiber, UAC-Abfrage). Ist es einmal
 #                                 eingerichtet, bleibt es bei weiteren Läufen auch ohne den Schalter
-#   .\install.ps1 -Spacedesk:$false  Zweitbildschirm abschalten: Kachel weg, spacedesk-App am Tablet deaktiviert (der
-#                                 Treiber am PC bleibt installiert). -SkipSpacedesk lässt ihn nur bei diesem Lauf weg
-#                                 und schaltet das USB-Umschalten aus
+#   .\install.ps1 -RemoveSpacedesk  Zweitbildschirm abschalten: Kachel weg, spacedesk-App am Tablet deaktiviert (der
+#                                 Treiber am PC bleibt installiert)
+#   .\install.ps1 -SkipSpacedesk  nur USB-Umschalten und Dialog-Wächter aus (bis zum nächsten -Spacedesk), Rest bleibt
 #   .\install.ps1 -SkipSensors    ohne Sensor-Helfer (PC-Werte dann nur Grundwerte, keine UAC-Abfrage)
 #   .\install.ps1 -Check          nur prüfen und melden, was fehlt (ändert nichts)
 #   .\install.ps1 -AllowLocalChanges  Sensor-Helfer auch mit nicht eingecheckten Änderungen einrichten
@@ -22,7 +22,7 @@
 #   .\install.ps1 -StarCitizen -Hud       zusätzlich HUD-Look für alle Geräte ohne eigenes Farbschema
 #   .\install.ps1 -HeadTracking   Headtracking über die Tablet-Kamera (Star Citizen): opentrack (winget, UAC-Abfrage) und
 #                                 eigene Python-Umgebung (400 MB, tools\headtrack). Spätere Läufe halten es aktuell
-#   .\install.ps1 -HeadTracking:$false  Headtracking wieder entfernen (opentrack selbst bleibt)
+#   .\install.ps1 -RemoveHeadTracking  Headtracking wieder entfernen (opentrack selbst bleibt)
 #   .\install.ps1 -ListDevices    angesteckte Android-Geräte mit Seriennummer und Modell anzeigen (ändert nichts)
 #   .\install.ps1 -Serial <Nr>    nur dieses Gerät einrichten (weiteres Gerät, mehrere angesteckt). Sind mehrere
 #                                 angesteckt und fehlt -Serial, fragt das Skript, welches. Mit -Companion gilt der
@@ -53,7 +53,8 @@
 param([switch]$SkipTablet, [switch]$Spacedesk, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
       [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud,
-      [switch]$HeadTracking, [ValidateSet("", "en", "de")][string]$Language)
+      [switch]$HeadTracking, [switch]$RemoveSpacedesk, [switch]$RemoveHeadTracking,
+      [ValidateSet("", "en", "de")][string]$Language)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 . (Join-Path $root "scripts\install-helpers.ps1")
@@ -83,14 +84,20 @@ function Warn($t) { Write-Host "   !  $(Tr $t)" -ForegroundColor Yellow }
 
 # Zweitbildschirm (spacedesk) nur auf Wunsch. Ohne Schalter gilt, was schon eingerichtet ist: Treiber da und das
 # USB-Umschalten in config.json nicht ausgeschaltet. Danach zählt nur noch $SkipSpacedesk.
+# -Remove...: eigene Schalter, weil "powershell -File install.ps1 -Spacedesk:$false" unter Windows PowerShell 5.1 abbricht
+if ($RemoveHeadTracking) { $HeadTracking = $false; $PSBoundParameters["HeadTracking"] = $false }
+if ($RemoveSpacedesk) { $Spacedesk = $false; $PSBoundParameters["Spacedesk"] = $false }
 $sdGiven = $PSBoundParameters.ContainsKey("Spacedesk")
-$sdRemove = $sdGiven -and -not $Spacedesk             # -Spacedesk:$false
+$sdRemove = $sdGiven -and -not $Spacedesk
 $sdAdd = $sdGiven -and $Spacedesk -and -not $SkipSpacedesk
 $sdOpen = -not $sdGiven -and -not $SkipSpacedesk      # nichts vorgegeben: geführt wird gefragt
+$sdOrphan = $false                                    # in config.json an, aber der Treiber fehlt: melden, nichts ändern
 if ($sdOpen) {
     $c = $null
     try { $c = Get-Content (Join-Path $root "config.json") -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json } catch { }
-    $Spacedesk = [bool]($c -and $c.spacedesk_usb -ne $false -and (Get-Service spacedeskService -ErrorAction SilentlyContinue))
+    $on = [bool]($c -and $c.spacedesk_usb -ne $false)
+    $Spacedesk = $on -and [bool](Get-Service spacedeskService -ErrorAction SilentlyContinue)
+    $sdOrphan = $on -and -not $Spacedesk
 }
 $SkipSpacedesk = $SkipSpacedesk -or -not $Spacedesk
 
@@ -165,6 +172,7 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
         Note "Treiber, Windows fragt nach Administratorrechten). Die App belegt am Tablet dauerhaft Speicher (250 MB)."
         $sdAdd = Ask-YesNo "Zweitbildschirm einrichten?" $false
         $SkipSpacedesk = -not $sdAdd
+        $sdOpen = $sdOrphan = $false      # beantwortet
     }
     Note "PC-Werte: Temperaturen, Lüfter und Takte brauchen einen kleinen Helfer mit Administratorrechten"
     Note "(einmalige UAC-Abfrage). Ohne ihn zeigt die Kachel nur CPU-Last, RAM, Netz und NVIDIA-GPU."
@@ -230,8 +238,8 @@ if ($Check) {
     Need (Test-Path (Join-Path $root "tools\platform-tools\adb.exe")) "adb vorhanden" "adb fehlt - install.ps1 ausführen"
     Need (Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue) "Autostart 'Tablet Deck Bridge'" "Autostart fehlt - install.ps1 ausführen"
     Need (@(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge( |$)').Count -gt 0) "Bridge läuft" "Bridge läuft nicht - Start-ScheduledTask -TaskName 'Tablet Deck Bridge'"
-    if (-not $SkipSpacedesk) {
-        Need (Get-Service spacedeskService -ErrorAction SilentlyContinue) "spacedesk-Treiber" "spacedesk-Treiber fehlt - install.ps1 -Spacedesk ausführen"
+    if (-not $SkipSpacedesk -or $sdOrphan) {
+        Need (Get-Service spacedeskService -ErrorAction SilentlyContinue) "spacedesk-Treiber" "spacedesk-Treiber fehlt - install.ps1 -Spacedesk ausführen (nicht mehr gewünscht: -RemoveSpacedesk)"
     }
     if (-not $SkipSensors) {
         Need (Get-CimInstance Win32_SystemDriver -Filter "Name='PawnIO'" -ErrorAction SilentlyContinue) "PawnIO-Treiber" "PawnIO fehlt (Kerntakte/Temperaturen/Mainboard) - install.ps1 ausführen oder: winget install -e --id namazso.PawnIO"
@@ -461,7 +469,7 @@ if (-not $SkipSpacedesk -and $svc) {
 
 # config.json und launcher.json sind PC-gebunden (nicht im Git): beim ersten Mal aus config.example.json bzw.
 # launcher.example.json anlegen, atomar; vorhandene Dateien bleiben unberührt. Nur ein ausdrückliches
-# -Spacedesk bzw. -Spacedesk:$false ändert die Kachel "Bildschirm" auch in einer vorhandenen launcher.json.
+# -Spacedesk bzw. -RemoveSpacedesk ändert die Kachel "Bildschirm" auch in einer vorhandenen launcher.json.
 $frArgs = @("-m", "bridge.firstrun")
 if ($sdRemove) { $frArgs += "--spacedesk=remove" } elseif ($sdAdd) { $frArgs += "--spacedesk=add" } elseif (-not $SkipSpacedesk) { $frArgs += "--spacedesk=new" }
 $fr = Run $python @frArgs
@@ -469,11 +477,15 @@ if ($fr.Code -ne 0) { throw (Tr "config.json/launcher.json nicht anlegbar: $($fr
 if ($fr.Out) { $fr.Out -split "`r?`n" | ForEach-Object { Ok $_ } }
 
 # config.json: ohne Zweitbildschirm beide spacedesk-Schalter aus, sonst das MTP-Umschalten
-# an (spacedesk_silence bleibt, wie es ist). Geschrieben wird nur bei Änderung, atomar.
+# an (spacedesk_silence bleibt, wie es ist). Ohne Schalter bleibt ein ausgeschalteter Stand unangetastet (z. B.
+# spacedesk nur über WLAN mit eigenem spacedesk_silence). Geschrieben wird nur bei Änderung, atomar.
 $cfgPath = Join-Path $root "config.json"
 $cfgBefore = [IO.File]::ReadAllText($cfgPath)
-$r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath ($(if ($SkipSpacedesk) { "skip" } else { "use" }))
-if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
+if ($sdOrphan) { Warn "spacedesk-Treiber fehlt - install.ps1 -Spacedesk ausführen (nicht mehr gewünscht: -RemoveSpacedesk)" }
+if (-not ($sdOpen -and $SkipSpacedesk)) {
+    $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath ($(if ($SkipSpacedesk) { "skip" } else { "use" }))
+    if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
+}
 $sdChanged = $cfgBefore -cne [IO.File]::ReadAllText($cfgPath)   # laufende Bridge liest config.json nur beim Start
 # -Companion: ohne Tablet (-SkipTablet) gilt der Begleit-Modus für alle (tablet_mode). Mit Tablet entscheidet der
 # Tablet-Schritt unten, sobald das Zielgerät feststeht (sonst träfe es bei einer Auswahl auch die anderen).
@@ -731,7 +743,7 @@ if (-not $SkipTablet) {
             $has = (Run $adb @adbSel shell pm list packages ph.spacedesk.beta).Out
             if ($has -notmatch "ph.spacedesk.beta") { Warn "spacedesk-App fehlt auf dem Tablet - siehe docs\install.md (Abschnitt spacedesk)" }
             else {
-                # nach -Spacedesk:$false deaktiviert
+                # nach -RemoveSpacedesk deaktiviert
                 if ((Run $adb @adbSel shell pm list packages -d ph.spacedesk.beta).Out -match "ph.spacedesk.beta") {
                     Run $adb @adbSel shell pm enable --user 0 ph.spacedesk.beta | Out-Null
                 }

@@ -1522,11 +1522,15 @@ class Bridge:
         min_s = btn.get("press_ms", 0) / 1000
         late = self.late_release.pop(target, None)
         if late:
-            late[0].cancel()   # verzögertes Loslassen ersetzt (erneuter Druck oder neuer Termin)
+            late[0].cancel()
+            if not down:       # zweiter Halter derselben Taste: das wartende Loslassen ausführen, sonst fehlte es am Ende
+                self._press_release(late[1], False, target)
         if down:
             self.hold_since[target] = time.monotonic()
             if late:
-                return             # noch gedrückt: der neue Druck übernimmt sie (sonst zählte sie doppelt und bliebe hängen)
+                if self.refused[target] <= 0:
+                    return         # noch gedrückt: der neue Druck übernimmt sie (sonst zählte sie doppelt und bliebe hängen)
+                self.refused[target] -= 1   # der alte Druck kam nie an: verrechnen und neu drücken
         elif min_s:
             # Spiel wertet erst lange Drücke: frühestens nach press_ms loslassen
             rest = min_s - (time.monotonic() - self.hold_since.get(target, 0))

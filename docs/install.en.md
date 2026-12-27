@@ -61,8 +61,8 @@ files are in German.
 | `-Language en\|de` | language of setup and interface (otherwise `config.json`, otherwise English; the guided setup asks the first time) |
 | `-SkipTablet` | only set up the PC |
 | `-Spacedesk` | tablet also as a second screen: driver (UAC prompt), "Screen" tile, MTP switching, dialog watcher. Once set up, it stays in later runs without the switch. The Android app permanently uses memory on the tablet (about 250 MB) |
-| `-Spacedesk:$false` | turn the second screen off again: tile removed, spacedesk app disabled on the connected tablet, no MTP switching. The driver on the PC stays installed (`winget uninstall Datronicsoft.SpacedeskDriver.Server`) |
-| `-SkipSpacedesk` | as without second screen, even if it is already set up: driver, tile and app stay, MTP switching and dialog watcher are turned off |
+| `-RemoveSpacedesk` | turn the second screen off again: tile removed, spacedesk app disabled on the connected tablet, no MTP switching. The driver on the PC stays installed (`winget uninstall Datronicsoft.SpacedeskDriver.Server`) |
+| `-SkipSpacedesk` | turn off MTP switching and the dialog watcher, even if the second screen is already set up; driver, tile and app stay. Applies until you pass `-Spacedesk` again |
 | `-SkipAutostart` | only start the bridge now, no scheduled task |
 | `-SkipSensors` | without sensor helper: no UAC prompt for it, PC stats only show the basic values (CPU load, RAM, network, NVIDIA GPU) |
 | `-AllowLocalChanges` | set up the sensor helper even with uncommitted changes to its files |
@@ -73,7 +73,7 @@ files are in German.
 | `-StarCitizen` | set up Star Citizen: download StarBreaker, read key bindings from the game, packages for the holograms; later runs keep it up to date without the switch ([details](star-citizen.en.md#key-bindings-automatically-up-to-date)) |
 | `-BindKeys` | also bind missing keys in the game automatically (with a backup, never over existing ones) |
 | `-Hud` | also the HUD look (surface HUD, accent cyan) for all devices without their own color scheme |
-| `-HeadTracking` | [head tracking with the tablet camera](headtracking.en.md): opentrack (UAC prompt) and its own Python environment in `tools\headtrack` (400 MB); later runs keep it up to date. `-HeadTracking:$false` removes it |
+| `-HeadTracking` | [head tracking with the tablet camera](headtracking.en.md): opentrack (UAC prompt) and its own Python environment in `tools\headtrack` (400 MB); later runs keep it up to date. `-RemoveHeadTracking` removes it |
 | `-ListDevices` | show connected Android devices with serial number and model, change nothing |
 | `-Serial <no.>` | only set up this device (additional device, several connected; without the switch the script asks) |
 | `-Modules` | also the Magisk modules `chargectl` (battery 45–55 %) and `hardening`, then restart the tablet |

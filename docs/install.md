@@ -61,8 +61,8 @@ ihre Beschriftung. Die Launcher-App bekommt die Sprache vom Hub (englisch bis zu
 | `-Language en\|de` | Sprache von Einrichtung und Oberfläche (sonst `config.json`, sonst Englisch; die geführte Einrichtung fragt beim ersten Mal) |
 | `-SkipTablet` | nur den PC einrichten |
 | `-Spacedesk` | Tablet zusätzlich als Zweitbildschirm: Treiber (UAC-Abfrage), Kachel „Bildschirm“, MTP-Umschalten, Dialog-Wächter. Einmal eingerichtet, bleibt er bei späteren Läufen ohne den Schalter. Die Android-App belegt am Tablet dauerhaft Speicher (rund 250 MB) |
-| `-Spacedesk:$false` | Zweitbildschirm wieder abschalten: Kachel weg, spacedesk-App am angesteckten Tablet deaktiviert, kein MTP-Umschalten. Der Treiber am PC bleibt installiert (`winget uninstall Datronicsoft.SpacedeskDriver.Server`) |
-| `-SkipSpacedesk` | wie ohne Zweitbildschirm, auch wenn er schon eingerichtet ist: Treiber, Kachel und App bleiben, MTP-Umschalten und Dialog-Wächter gehen aus |
+| `-RemoveSpacedesk` | Zweitbildschirm wieder abschalten: Kachel weg, spacedesk-App am angesteckten Tablet deaktiviert, kein MTP-Umschalten. Der Treiber am PC bleibt installiert (`winget uninstall Datronicsoft.SpacedeskDriver.Server`) |
+| `-SkipSpacedesk` | MTP-Umschalten und Dialog-Wächter aus, auch wenn der Zweitbildschirm schon eingerichtet ist; Treiber, Kachel und App bleiben. Gilt, bis du wieder `-Spacedesk` angibst |
 | `-SkipAutostart` | Bridge nur jetzt starten, keine geplante Aufgabe |
 | `-SkipSensors` | ohne Sensor-Helfer: keine UAC-Abfrage dafür, PC-Werte zeigen nur die Grundwerte (CPU-Last, RAM, Netz, NVIDIA-GPU) |
 | `-AllowLocalChanges` | Sensor-Helfer auch mit nicht eingecheckten Änderungen an seinen Dateien einrichten |
@@ -73,7 +73,7 @@ ihre Beschriftung. Die Launcher-App bekommt die Sprache vom Hub (englisch bis zu
 | `-StarCitizen` | Star Citizen einrichten: StarBreaker laden, Tastenbelegung aus dem Spiel lesen, Pakete für die Hologramme; spätere Läufe halten es ohne Schalter aktuell ([Details](star-citizen.md#tastenbelegung-automatisch-aktuell)) |
 | `-BindKeys` | dazu fehlende Tasten im Spiel automatisch belegen (mit Sicherung, nie über vorhandene) |
 | `-Hud` | dazu der HUD-Look (Fläche HUD, Akzent Cyan) für alle Geräte ohne eigenes Farbschema |
-| `-HeadTracking` | [Headtracking über die Tablet-Kamera](headtracking.md): opentrack (UAC-Abfrage) und eigene Python-Umgebung in `tools\headtrack` (400 MB); spätere Läufe halten es aktuell. `-HeadTracking:$false` entfernt es |
+| `-HeadTracking` | [Headtracking über die Tablet-Kamera](headtracking.md): opentrack (UAC-Abfrage) und eigene Python-Umgebung in `tools\headtrack` (400 MB); spätere Läufe halten es aktuell. `-RemoveHeadTracking` entfernt es |
 | `-ListDevices` | angesteckte Android-Geräte mit Seriennummer und Modell anzeigen, nichts ändern |
 | `-Serial <Nr>` | nur dieses Gerät einrichten (weiteres Gerät, mehrere angesteckt; ohne den Schalter fragt das Skript) |
 | `-Modules` | zusätzlich die Magisk-Module `chargectl` (Akku 45–55 %) und `hardening`, danach Tablet-Neustart |
