@@ -6,7 +6,11 @@
 #   .\install.ps1 -Modules        zusätzlich Magisk-Module aufs Tablet (Akku, Härtung), danach Neustart
 #   .\install.ps1 -Companion      Begleit-Modus (Tablet ohne Root): Launcher als normale App, nicht als
 #                                 Startbildschirm; setzt tablet_mode in config.json (ohne Schalter unverändert)
-#   .\install.ps1 -SkipSpacedesk  ohne Zweitbildschirm (kein Treiber, kein MTP-Umschalten)
+#   .\install.ps1 -Spacedesk      Tablet zusätzlich als Zweitbildschirm (spacedesk: Treiber, UAC-Abfrage). Ist es einmal
+#                                 eingerichtet, bleibt es bei weiteren Läufen auch ohne den Schalter
+#   .\install.ps1 -Spacedesk:$false  Zweitbildschirm abschalten: Kachel weg, spacedesk-App am Tablet deaktiviert (der
+#                                 Treiber am PC bleibt installiert). -SkipSpacedesk lässt ihn nur bei diesem Lauf weg
+#                                 und schaltet das USB-Umschalten aus
 #   .\install.ps1 -SkipSensors    ohne Sensor-Helfer (PC-Werte dann nur Grundwerte, keine UAC-Abfrage)
 #   .\install.ps1 -Check          nur prüfen und melden, was fehlt (ändert nichts)
 #   .\install.ps1 -AllowLocalChanges  Sensor-Helfer auch mit nicht eingecheckten Änderungen einrichten
@@ -35,7 +39,7 @@
 #   1. Python prüfen (>= 3.11; fehlt es: per winget bzw. python.org installieren - für alle Benutzer mit
 #      UAC-Abfrage, mit -SkipSensors nur für diesen Benutzer), Abhängigkeiten installieren (pip --user)
 #   2. adb (Android platform-tools) nach tools\platform-tools laden, falls nicht vorhanden
-#   3. spacedesk-Treiber per winget + "USB Cable Android" einschalten (UAC-Abfrage)
+#   3. nur mit -Spacedesk: spacedesk-Treiber per winget + "USB Cable Android" einschalten (UAC-Abfrage)
 #   4. Autostart (geplante Aufgabe "Tablet Deck Bridge") einrichten und Bridge starten
 #   4b. Sensor-Helfer: PawnIO-Treiber (winget), Kopie nach %ProgramFiles%\TabletDeck\sensors, PresentMon,
 #       geplante Aufgabe "Tablet Deck Sensors" mit höchsten Rechten (UAC, scripts\install-sensors.ps1)
@@ -46,7 +50,7 @@
 #      als Startbildschirm setzen und mit dem PC koppeln (tablet\setup-launcher.ps1)
 #   6. optional Magisk-Module
 #   7. Smoke-Test gegen die laufende Bridge
-param([switch]$SkipTablet, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
+param([switch]$SkipTablet, [switch]$Spacedesk, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
       [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud,
       [switch]$HeadTracking, [ValidateSet("", "en", "de")][string]$Language)
@@ -76,6 +80,19 @@ Set-Location $root
 function Step($t) { Write-Host "`n== $(Tr $t)" -ForegroundColor Cyan }
 function Ok($t)   { Write-Host "   ok: $(Tr $t)" -ForegroundColor Green }
 function Warn($t) { Write-Host "   !  $(Tr $t)" -ForegroundColor Yellow }
+
+# Zweitbildschirm (spacedesk) nur auf Wunsch. Ohne Schalter gilt, was schon eingerichtet ist: Treiber da und das
+# USB-Umschalten in config.json nicht ausgeschaltet. Danach zählt nur noch $SkipSpacedesk.
+$sdGiven = $PSBoundParameters.ContainsKey("Spacedesk")
+$sdRemove = $sdGiven -and -not $Spacedesk             # -Spacedesk:$false
+$sdAdd = $sdGiven -and $Spacedesk -and -not $SkipSpacedesk
+$sdOpen = -not $sdGiven -and -not $SkipSpacedesk      # nichts vorgegeben: geführt wird gefragt
+if ($sdOpen) {
+    $c = $null
+    try { $c = Get-Content (Join-Path $root "config.json") -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json } catch { }
+    $Spacedesk = [bool]($c -and $c.spacedesk_usb -ne $false -and (Get-Service spacedeskService -ErrorAction SilentlyContinue))
+}
+$SkipSpacedesk = $SkipSpacedesk -or -not $Spacedesk
 
 # Externe Programme: stderr nicht als Abbruch werten (PS 5.1), Exit-Code selbst prüfen
 function Run {
@@ -143,9 +160,12 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
     } else { Ok $root }
 
     Step "Auswahl"
-    Note "Zweitbildschirm: Das Tablet kann per USB zusätzlich als Bildschirm dienen (spacedesk, installiert einen"
-    Note "Treiber, Windows fragt nach Administratorrechten)."
-    if (-not $SkipSpacedesk) { $SkipSpacedesk = -not (Ask-YesNo "Zweitbildschirm einrichten?" $true) }
+    if ($sdOpen -and $SkipSpacedesk) {
+        Note "Zweitbildschirm: Das Tablet kann per USB zusätzlich als Bildschirm dienen (spacedesk, installiert einen"
+        Note "Treiber, Windows fragt nach Administratorrechten). Die App belegt am Tablet dauerhaft Speicher (250 MB)."
+        $sdAdd = Ask-YesNo "Zweitbildschirm einrichten?" $false
+        $SkipSpacedesk = -not $sdAdd
+    }
     Note "PC-Werte: Temperaturen, Lüfter und Takte brauchen einen kleinen Helfer mit Administratorrechten"
     Note "(einmalige UAC-Abfrage). Ohne ihn zeigt die Kachel nur CPU-Last, RAM, Netz und NVIDIA-GPU."
     if (-not $SkipSensors) { $SkipSensors = -not (Ask-YesNo "Alle PC-Werte einrichten?" $true) }
@@ -211,7 +231,7 @@ if ($Check) {
     Need (Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue) "Autostart 'Tablet Deck Bridge'" "Autostart fehlt - install.ps1 ausführen"
     Need (@(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge( |$)').Count -gt 0) "Bridge läuft" "Bridge läuft nicht - Start-ScheduledTask -TaskName 'Tablet Deck Bridge'"
     if (-not $SkipSpacedesk) {
-        Need (Get-Service spacedeskService -ErrorAction SilentlyContinue) "spacedesk-Treiber" "spacedesk-Treiber fehlt - install.ps1 ausführen oder -SkipSpacedesk"
+        Need (Get-Service spacedeskService -ErrorAction SilentlyContinue) "spacedesk-Treiber" "spacedesk-Treiber fehlt - install.ps1 -Spacedesk ausführen"
     }
     if (-not $SkipSensors) {
         Need (Get-CimInstance Win32_SystemDriver -Filter "Name='PawnIO'" -ErrorAction SilentlyContinue) "PawnIO-Treiber" "PawnIO fehlt (Kerntakte/Temperaturen/Mainboard) - install.ps1 ausführen oder: winget install -e --id namazso.PawnIO"
@@ -406,17 +426,21 @@ if (-not $SkipSpacedesk) {
     $svc = Get-Service spacedeskService -ErrorAction SilentlyContinue
     if (-not $svc) {
         if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-            Warn "winget fehlt - spacedesk-Treiber von spacedesk.net installieren (oder App Installer aus dem Microsoft Store aktualisieren), dann install.ps1 erneut; ohne Zweitbildschirm: -SkipSpacedesk"
+            Warn "winget fehlt - spacedesk-Treiber von spacedesk.net installieren (oder App Installer aus dem Microsoft Store aktualisieren), dann install.ps1 -Spacedesk erneut ausführen"
         } else {
             Write-Host (Tr "   Installation per winget (Windows fragt nach Administratorrechten) ...")
             $r = Run winget install -e --id Datronicsoft.SpacedeskDriver.Server --silent --accept-package-agreements --accept-source-agreements
             $svc = Get-Service spacedeskService -ErrorAction SilentlyContinue
             if (-not $svc) {
                 # z. B. Code 3010 / "Neustart erforderlich": Dienst gibt es erst nach dem Neustart
-                Warn "spacedesk-Treiber noch nicht aktiv (winget-Code $($r.Code)) - PC neu starten und install.ps1 erneut ausführen"
+                Warn "spacedesk-Treiber noch nicht aktiv (winget-Code $($r.Code)) - PC neu starten und install.ps1 -Spacedesk erneut ausführen"
             }
         }
     }
+}
+if ($sdRemove -and (Get-Service spacedeskService -ErrorAction SilentlyContinue)) {
+    Step "Zweitbildschirm abschalten"
+    Ok "Der spacedesk-Treiber bleibt installiert - entfernen mit: winget uninstall Datronicsoft.SpacedeskDriver.Server"
 }
 if (-not $SkipSpacedesk -and $svc) {
     Ok "Treiber installiert"
@@ -436,17 +460,21 @@ if (-not $SkipSpacedesk -and $svc) {
 }
 
 # config.json und launcher.json sind PC-gebunden (nicht im Git): beim ersten Mal aus config.example.json bzw.
-# launcher.example.json anlegen, atomar; vorhandene Dateien bleiben unberührt. Mit -SkipSpacedesk ohne spacedesk-Kachel.
-$frArgs = @("-m", "bridge.firstrun"); if ($SkipSpacedesk) { $frArgs += "--no-spacedesk" }
+# launcher.example.json anlegen, atomar; vorhandene Dateien bleiben unberührt. Nur ein ausdrückliches
+# -Spacedesk bzw. -Spacedesk:$false ändert die Kachel "Bildschirm" auch in einer vorhandenen launcher.json.
+$frArgs = @("-m", "bridge.firstrun")
+if ($sdRemove) { $frArgs += "--spacedesk=remove" } elseif ($sdAdd) { $frArgs += "--spacedesk=add" } elseif (-not $SkipSpacedesk) { $frArgs += "--spacedesk=new" }
 $fr = Run $python @frArgs
 if ($fr.Code -ne 0) { throw (Tr "config.json/launcher.json nicht anlegbar: $($fr.Out)") }
 if ($fr.Out) { $fr.Out -split "`r?`n" | ForEach-Object { Ok $_ } }
 
-# config.json: mit -SkipSpacedesk beide spacedesk-Schalter aus; ohne Schalter nur das MTP-Umschalten
-# wieder an (spacedesk_silence bleibt, wie es ist). Geschrieben wird nur bei Änderung, atomar.
+# config.json: ohne Zweitbildschirm beide spacedesk-Schalter aus, sonst das MTP-Umschalten
+# an (spacedesk_silence bleibt, wie es ist). Geschrieben wird nur bei Änderung, atomar.
 $cfgPath = Join-Path $root "config.json"
+$cfgBefore = [IO.File]::ReadAllText($cfgPath)
 $r = Run $python (Join-Path $root "scripts\set_config.py") $cfgPath ($(if ($SkipSpacedesk) { "skip" } else { "use" }))
 if ($r.Code -ne 0) { throw (Tr "config.json nicht änderbar: $($r.Out)") }
+$sdChanged = $cfgBefore -cne [IO.File]::ReadAllText($cfgPath)   # laufende Bridge liest config.json nur beim Start
 # -Companion: ohne Tablet (-SkipTablet) gilt der Begleit-Modus für alle (tablet_mode). Mit Tablet entscheidet der
 # Tablet-Schritt unten, sobald das Zielgerät feststeht (sonst träfe es bei einer Auswahl auch die anderen).
 $firstDevice = -not (Test-Path (Join-Path $root "devices.json"))
@@ -506,8 +534,8 @@ $bridgeRunning = { @(Get-CimInstance Win32_Process -Filter "Name like 'python%'"
 if (-not $SkipAutostart) {
     & (Join-Path $root "scripts\install-autostart.ps1") -Python $python | ForEach-Object { "   $_" }
     if (-not (& $bridgeRunning)) { Start-ScheduledTask -TaskName "Tablet Deck Bridge" }
-    elseif ($headChanged) {
-        # Aufgabe beenden/starten: Hub liest den neuen Stand, das Tablet verbindet sich neu (Kamera-Knopf)
+    elseif ($headChanged -or $sdChanged) {
+        # Aufgabe beenden/starten: Hub liest den neuen Stand (Headtracking, Zweitbildschirm), das Tablet verbindet sich neu (Kamera-Knopf)
         Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
         @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge(\.supervise)?\s*$') |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -702,7 +730,17 @@ if (-not $SkipTablet) {
         if (-not $SkipSpacedesk) {
             $has = (Run $adb @adbSel shell pm list packages ph.spacedesk.beta).Out
             if ($has -notmatch "ph.spacedesk.beta") { Warn "spacedesk-App fehlt auf dem Tablet - siehe docs\install.md (Abschnitt spacedesk)" }
-            else { Ok "spacedesk-App vorhanden" }
+            else {
+                # nach -Spacedesk:$false deaktiviert
+                if ((Run $adb @adbSel shell pm list packages -d ph.spacedesk.beta).Out -match "ph.spacedesk.beta") {
+                    Run $adb @adbSel shell pm enable --user 0 ph.spacedesk.beta | Out-Null
+                }
+                Ok "spacedesk-App vorhanden"
+            }
+        } elseif ($sdRemove -and (Run $adb @adbSel shell pm list packages -e ph.spacedesk.beta).Out -match "ph.spacedesk.beta") {
+            $r = Run $adb @adbSel shell pm disable-user --user 0 ph.spacedesk.beta
+            if ($r.Out -match "disabled") { Ok "spacedesk-App am Tablet deaktiviert (wieder an: install.ps1 -Spacedesk)" }
+            else { Warn "spacedesk-App am Tablet nicht deaktiviert - in den Android-Einstellungen unter Apps abschalten" }
         }
         if ($Modules -and $Companion) {
             Warn "-Modules im Begleit-Modus übersprungen: Die Magisk-Module (hardening, chargectl) brauchen Root."

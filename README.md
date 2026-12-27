@@ -3,7 +3,7 @@
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> **English** · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> [Deutsch](README.de.md)
 
 An Android tablet as an extension for your Windows PC, via USB or Wi-Fi: control panels (Star Citizen and others),
-touchpad, media and volume, PC stats, maps, second screen (spacedesk) and, if you like, head tracking with the tablet camera.
+touchpad, media and volume, PC stats, maps and, if you like, a second screen (spacedesk) and head tracking with the tablet camera.
 Developed on a Lenovo Tab M10 HD (TB-X505F, rooted, as home screen); other tablets and phones from Android 8 run
 without root in [companion mode](docs/install.en.md#companion-mode-without-root).
 
@@ -41,7 +41,7 @@ Processes, ports and modules in detail: [docs/architecture.en.md](docs/architect
 The easiest way: double-click **`einrichten.bat`** ("set up"). The guided setup asks for the language, explains every
 step, checks the connection to the tablet and suggests the operating mode and light mode that suit the device.
 `powershell -ExecutionPolicy Bypass -File .\install.ps1` sets up the PC and the (connected) tablet without questions:
-Python (if missing), Python packages, adb, spacedesk driver, autostart, launcher. The launcher app
+Python (if missing), Python packages, adb, autostart, launcher (with `-Spacedesk` also the second screen). The launcher app
 (`tablet-deck.apk`) is in the [releases](https://github.com/Naetschie/tablet-deck/releases); the script downloads
 it if it is missing, or takes it from `-Apk <path>`. Details and troubleshooting:
 [docs/install.en.md](docs/install.en.md).

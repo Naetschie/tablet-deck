@@ -13,8 +13,8 @@
     "avoid": "spacedesk",
     "prefer": null
   },
-  "spacedesk_usb": true,
-  "spacedesk_silence": true,
+  "spacedesk_usb": false,
+  "spacedesk_silence": false,
   "tablet_rotation": 1,
   "wlan": {
     "enabled": true,

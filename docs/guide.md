@@ -31,7 +31,7 @@ Links am Tablet sitzt die Leiste mit den Kacheln (einstellbar in `launcher.json`
 
 | Kachel | Wozu |
 |---|---|
-| **Bildschirm** | Tablet als Zweitbildschirm (spacedesk per USB) |
+| **Bildschirm** | nur mit `install.ps1 -Spacedesk`: Tablet als Zweitbildschirm (spacedesk per USB) |
 | **Web** | Webseiten im Tablet-Browser; Seiten lassen sich vom PC ans Tablet schicken |
 | **Panel** | Spiel-Panel des laufenden Spiels |
 | **Karten** | Spielkarten (Map Genie zuerst, wo vorhanden), siehe [Karten](#9-karten) |

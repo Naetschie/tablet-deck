@@ -110,26 +110,48 @@ class FirstRunTest(unittest.TestCase):
         self.assertFalse(cfg["audio_output"]["prefer"])
         self.assertEqual(cfg["auto_modes"], [])
         tiles = json.loads((ROOT / "launcher.example.json").read_text(encoding="utf-8"))["tiles"]
-        self.assertIn("ph.spacedesk.beta", [t.get("pkg") for t in tiles])
+        self.assertNotIn("ph.spacedesk.beta", [t.get("pkg") for t in tiles])      # nur auf Wunsch
+        self.assertFalse(cfg["spacedesk_usb"] or cfg["spacedesk_silence"])
         self.assertNotIn("mobro", json.dumps(tiles).lower())
 
     def test_legt_an_und_ueberschreibt_nie(self):
-        self.assertEqual(firstrun.ensure_all(self.d), ["config.json", "launcher.json"])
+        self.assertEqual(firstrun.ensure_all(self.d), ["config.json angelegt", "launcher.json angelegt"])
         self.assertEqual((self.d / "config.json").read_bytes(), (ROOT / "config.example.json").read_bytes())
         (self.d / "config.json").write_text('{"port": 1}', encoding="utf-8")
         self.assertEqual(firstrun.ensure_all(self.d), [])
         self.assertEqual((self.d / "config.json").read_text(encoding="utf-8"), '{"port": 1}')
         self.assertEqual(sorted(p.name for p in self.d.iterdir() if p.name.endswith(".tmp")), [])
 
-    def test_ohne_spacedesk(self):
-        firstrun.ensure_all(self.d, drop_spacedesk=True)
-        tiles = json.loads((self.d / "launcher.json").read_text(encoding="utf-8"))["tiles"]
-        self.assertNotIn("ph.spacedesk.beta", [t.get("pkg") for t in tiles])
-        self.assertIn("settings", [t["id"] for t in tiles])
+    def test_spacedesk_nur_auf_wunsch(self):
+        p = self.d / "launcher.json"
+
+        def ids():
+            return [t["id"] for t in json.loads(p.read_text(encoding="utf-8"))["tiles"]]
+        firstrun.ensure_all(self.d)
+        before = p.read_text(encoding="utf-8")
+        self.assertNotIn("screen", ids())
+        self.assertEqual(firstrun.ensure_all(self.d, "new"), [])            # vorhandene Datei: nur auf ausdrücklichen Wunsch
+        self.assertEqual(firstrun.ensure_all(self.d, "remove"), [])
+        self.assertEqual(p.read_text(encoding="utf-8"), before)
+        self.assertEqual(len(firstrun.ensure_all(self.d, "add")), 1)
+        self.assertEqual(ids()[0], "screen")
+        self.assertEqual(firstrun.ensure_all(self.d, "add"), [])            # nicht doppelt
+        self.assertEqual(len(firstrun.ensure_all(self.d, "remove")), 1)
+        self.assertEqual(json.loads(p.read_text(encoding="utf-8")), json.loads(before))
+        p.unlink()
+        firstrun.ensure_all(self.d, "new")
+        self.assertIn("screen", ids())
+
+    def test_spacedesk_laesst_eigenes_stehen(self):
+        p = self.d / "launcher.json"
+        own = {"x": 1, "tiles": [{"id": "a", "title": "Ä", "type": "maps"}, {"id": "s", "type": "app", "pkg": "ph.spacedesk.beta"}]}
+        p.write_text(json.dumps(own), encoding="utf-8")
+        self.assertTrue(firstrun.set_spacedesk(p, False))
+        self.assertEqual(json.loads(p.read_text(encoding="utf-8")), {"x": 1, "tiles": own["tiles"][:1]})
 
     def test_fehlendes_beispiel_ist_kein_fehler(self):
         (self.d / "config.example.json").unlink()
-        self.assertEqual(firstrun.ensure_all(self.d), ["launcher.json"])
+        self.assertEqual(firstrun.ensure_all(self.d), ["launcher.json angelegt"])
 
 
 class ActionmapsTest(unittest.TestCase):

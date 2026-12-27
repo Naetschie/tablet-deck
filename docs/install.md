@@ -36,13 +36,13 @@ Ohne Fragen, im Projektordner (bzw. im entpackten Zip, siehe [Weitergabe als Zip
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Companion
 ```
 
-Ohne Zweitbildschirm per spacedesk zusätzlich `-SkipSpacedesk`. Das Skript lässt sich beliebig oft ausführen;
+Soll das Tablet auch als Zweitbildschirm dienen (spacedesk), zusätzlich `-Spacedesk`. Das Skript lässt sich beliebig oft ausführen;
 was schon eingerichtet ist, überspringt es. `.\install.ps1 -Check` ändert nichts und listet auf, was fehlt.
 
 Beim ersten Mal legt das Skript (bzw. der erste Start der Bridge) `config.json` und `launcher.json` aus
 `config.example.json` und `launcher.example.json` an. Diese beiden Dateien gehören zu deinem PC und stehen nicht
-im Git; vorhandene Dateien werden nie überschrieben. Mit `-SkipSpacedesk` fehlt in `launcher.json` die
-spacedesk-Kachel. Das WLAN-Zertifikat schickt der Hub bei jedem Anstecken per USB ans Tablet (siehe „WLAN-Betrieb“).
+im Git; vorhandene Dateien werden nie überschrieben. Die Kachel „Bildschirm“ gibt es nur
+mit `-Spacedesk`. Das WLAN-Zertifikat schickt der Hub bei jedem Anstecken per USB ans Tablet (siehe „WLAN-Betrieb“).
 
 Danach: Taskleisten-Symbol am PC, die App „Tablet Deck“ am Tablet. Weiter mit
 [Begleit-Modus](#begleit-modus-ohne-root) (was anders ist als im Startbildschirm-Modus), WLAN ohne Kabel
@@ -60,13 +60,15 @@ ihre Beschriftung. Die Launcher-App bekommt die Sprache vom Hub (englisch bis zu
 |---|---|
 | `-Language en\|de` | Sprache von Einrichtung und Oberfläche (sonst `config.json`, sonst Englisch; die geführte Einrichtung fragt beim ersten Mal) |
 | `-SkipTablet` | nur den PC einrichten |
-| `-SkipSpacedesk` | ohne Zweitbildschirm: kein Treiber, kein MTP-Umschalten, kein Dialog-Wächter |
+| `-Spacedesk` | Tablet zusätzlich als Zweitbildschirm: Treiber (UAC-Abfrage), Kachel „Bildschirm“, MTP-Umschalten, Dialog-Wächter. Einmal eingerichtet, bleibt er bei späteren Läufen ohne den Schalter. Die Android-App belegt am Tablet dauerhaft Speicher (rund 250 MB) |
+| `-Spacedesk:$false` | Zweitbildschirm wieder abschalten: Kachel weg, spacedesk-App am angesteckten Tablet deaktiviert, kein MTP-Umschalten. Der Treiber am PC bleibt installiert (`winget uninstall Datronicsoft.SpacedeskDriver.Server`) |
+| `-SkipSpacedesk` | wie ohne Zweitbildschirm, auch wenn er schon eingerichtet ist: Treiber, Kachel und App bleiben, MTP-Umschalten und Dialog-Wächter gehen aus |
 | `-SkipAutostart` | Bridge nur jetzt starten, keine geplante Aufgabe |
 | `-SkipSensors` | ohne Sensor-Helfer: keine UAC-Abfrage dafür, PC-Werte zeigen nur die Grundwerte (CPU-Last, RAM, Netz, NVIDIA-GPU) |
 | `-AllowLocalChanges` | Sensor-Helfer auch mit nicht eingecheckten Änderungen an seinen Dateien einrichten |
 | `-Check` | nichts ändern, nur prüfen und auflisten, was fehlt (Exit-Code 1, wenn etwas offen ist) |
 | `-Companion` | Begleit-Modus ohne Root: kein Startbildschirm. Gilt für das eingerichtete Gerät (`tablet_modes`); beim allerersten Gerät zusätzlich als Standard für alle (`tablet_mode`), mit `-SkipTablet` nur als Standard (siehe unten) |
-| `-Interactive` | geführte Einrichtung mit Erklärungen und Verbindungstest (wie `einrichten.bat`); vorgegebene Schalter (`-Companion`, `-Light`, `-SkipSpacedesk`, `-SkipSensors`) gelten als schon beantwortet |
+| `-Interactive` | geführte Einrichtung mit Erklärungen und Verbindungstest (wie `einrichten.bat`); vorgegebene Schalter (`-Companion`, `-Light`, `-Spacedesk`, `-SkipSpacedesk`, `-SkipSensors`) gelten als schon beantwortet |
 | `-Light` | [Light-Modus](#light-modus-schwache-tablets) für das angesteckte Gerät (schwache Tablets); startet die Bridge neu |
 | `-StarCitizen` | Star Citizen einrichten: StarBreaker laden, Tastenbelegung aus dem Spiel lesen, Pakete für die Hologramme; spätere Läufe halten es ohne Schalter aktuell ([Details](star-citizen.md#tastenbelegung-automatisch-aktuell)) |
 | `-BindKeys` | dazu fehlende Tasten im Spiel automatisch belegen (mit Sicherung, nie über vorhandene) |
@@ -86,7 +88,7 @@ ihre Beschriftung. Die Launcher-App bekommt die Sprache vom Hub (englisch bis zu
    aktuellen Benutzer. Ein neues Terminal ist nicht nötig.
 2. adb (Android platform-tools) nach `tools\platform-tools` laden, falls es dort fehlt. Die Google-Signatur
    von `adb.exe` wird geprüft.
-3. spacedesk-Treiber per `winget` installieren und „USB Cable Android“ einschalten. Windows fragt dabei
+3. Nur mit `-Spacedesk` (oder wenn schon eingerichtet): spacedesk-Treiber per `winget` installieren und „USB Cable Android“ einschalten. Windows fragt dabei
    nach Administratorrechten.
    Mit `-StarCitizen` bzw. `-HeadTracking` (oder wenn schon eingerichtet) folgen StarBreaker und Tastenbelegung
    ([star-citizen.md](star-citizen.md#tastenbelegung-automatisch-aktuell)) bzw. opentrack und die Kopferkennung
@@ -274,7 +276,7 @@ werden nicht automatisch gemacht, die genaue Abfolge steht in [tablet-setup.md](
 Bootloader entsperren, vbmeta, GSI flashen, Magisk-Boot-Image, `fastboot oem off-mode-charge 0`.
 Danach in den Entwickleroptionen USB-Debugging einschalten und den PC einmal am Tablet bestätigen.
 
-### spacedesk-App
+### spacedesk-App (nur für den Zweitbildschirm)
 Die Android-App `ph.spacedesk.beta` gibt es ohne Play Store nur als XAPK (z. B. APKPure). Entpacken und
 die Teile gemeinsam installieren:
 
@@ -329,8 +331,8 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 | `tablet_modes` | – | Betriebsart pro Seriennummer, z. B. `{"ABC123": "companion"}`; überschreibt `tablet_mode` für dieses Gerät (siehe Begleit-Modus, mehrere Tablets) |
 | `tablet_mode` | `"home"` | `"home"` = Startbildschirm-Modus (gerootetes Tablet, Launcher ersetzt den Android-Startbildschirm), `"companion"` = Begleit-Modus ohne Root, siehe unten. Ungültige Werte gelten als `home` (mit Logeintrag). Setzen: `install.ps1 -Companion` oder von Hand |
 | `tablet_rotation` | `1` | feste Ausrichtung (0–3 wie Android `user_rotation`). spacedesk schaltet beim Start die automatische Drehung mit Hochformat ein: Der Launcher stellt die Ausrichtung wieder her, sobald er vorn ist (braucht `appops … WRITE_SETTINGS allow`, setzt `setup-launcher.ps1`), die Bridge prüft zusätzlich alle 30 s. `null` = nicht anfassen |
-| `spacedesk_usb` | `true` | Tablet beim Verbinden auf MTP+ADB stellen, damit der spacedesk-Treiber es übernehmen kann. Dadurch erscheint das Tablet im Explorer als Gerät |
-| `spacedesk_silence` | `true` | den Dialog „spacedesk Connection Notification“ ausblenden, der sonst bei jedem Anstecken mitten auf dem Hauptmonitor erscheint |
+| `spacedesk_usb` | `false` (mit `-Spacedesk`: `true`) | Tablet beim Verbinden auf MTP+ADB stellen, damit der spacedesk-Treiber es übernehmen kann. Dadurch erscheint das Tablet im Explorer als Gerät |
+| `spacedesk_silence` | `false` (mit `-Spacedesk`: `true`) | den Dialog „spacedesk Connection Notification“ ausblenden, der sonst bei jedem Anstecken mitten auf dem Hauptmonitor erscheint |
 | `web` / `web_proxy_port` | `true` / `8766` | Web-Kachel: Internet für das Tablet über einen Proxy der Bridge (per USB). Erreichbar ist nur das öffentliche Internet, nicht das Heimnetz oder der PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | WLAN-Zugang mit TLS, siehe oben |
 | `auto_modes` / `auto_default` | `[]` / `null` | Tablet-Modus nach laufenden Programmen wechseln, z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |

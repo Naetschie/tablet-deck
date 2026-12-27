@@ -184,9 +184,9 @@ die Magisk-App entfernt, das Skript erneut laufen lassen.
   (`accessory,adb`, ADB bleibt nutzbar). Einmalig fragt Android nach der USB-Berechtigung. Danach
   öffnet die Launcher-Kachel „Bildschirm“ den Windows-Desktop ohne weitere Abfrage.
 - Im reinen ADB-Modus (nach einem Tablet-Neustart) macht der Treiber nichts. Die Bridge stellt beim
-  Verbinden deshalb `svc usb setFunctions mtp` ein (config `spacedesk_usb`, Standard an).
+  Verbinden deshalb `svc usb setFunctions mtp` ein (config `spacedesk_usb`, an mit `install.ps1 -Spacedesk`).
   Nebenwirkung: Das Tablet taucht im Windows-Explorer als MTP-Gerät auf („Lenovo TB-X505F“). Das ist
-  gewollt; wer spacedesk nicht nutzt, setzt `"spacedesk_usb": false` in `config.json`.
+  gewollt; wer spacedesk nicht mehr nutzt, schaltet es mit `install.ps1 -Spacedesk:$false` ab.
 - Beim Wechsel MTP → Zubehör meldet sich das Tablet kurz neu am USB an. Die Bridge richtet ein Tablet
   erst nach mehr als 15 s Abwesenheit wieder komplett ein, sonst würde der HOME-Start spacedesk verdrängen.
 

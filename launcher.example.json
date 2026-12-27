@@ -1,6 +1,5 @@
 {
   "tiles": [
-    { "id": "screen",   "title": "Bildschirm", "type": "app", "pkg": "ph.spacedesk.beta" },
     { "id": "web",      "title": "Web",        "type": "browser" },
     { "id": "touchpad", "title": "Touchpad",   "type": "web", "path": "/touchpad/", "small": true },
     { "id": "panel",    "title": "Panel",      "type": "web", "path": "/" },

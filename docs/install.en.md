@@ -35,12 +35,12 @@ Without questions, in the project folder (or the unpacked zip, see [Sharing as a
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Companion
 ```
 
-Without a second screen via spacedesk, add `-SkipSpacedesk`. The script can be run as often as you like; it skips what
+If the tablet should also serve as a second screen (spacedesk), add `-Spacedesk`. The script can be run as often as you like; it skips what
 is already set up. `.\install.ps1 -Check` changes nothing and lists what is missing.
 
 On the first run the script (or the first start of the bridge) creates `config.json` and `launcher.json` from
 `config.example.json` and `launcher.example.json`. These two files belong to your PC and are not in Git; existing
-files are never overwritten. With `-SkipSpacedesk`, `launcher.json` has no spacedesk tile. The hub sends the Wi-Fi
+files are never overwritten. The "Screen" tile only exists with `-Spacedesk`. The hub sends the Wi-Fi
 certificate to the tablet every time it is connected via USB (see [Wi-Fi](#wi-fi-without-cable)).
 
 Afterwards: tray icon on the PC, the app "Tablet Deck" on the tablet. Continue with
@@ -60,13 +60,15 @@ files are in German.
 |---|---|
 | `-Language en\|de` | language of setup and interface (otherwise `config.json`, otherwise English; the guided setup asks the first time) |
 | `-SkipTablet` | only set up the PC |
-| `-SkipSpacedesk` | without second screen: no driver, no MTP switching, no dialog watcher |
+| `-Spacedesk` | tablet also as a second screen: driver (UAC prompt), "Screen" tile, MTP switching, dialog watcher. Once set up, it stays in later runs without the switch. The Android app permanently uses memory on the tablet (about 250 MB) |
+| `-Spacedesk:$false` | turn the second screen off again: tile removed, spacedesk app disabled on the connected tablet, no MTP switching. The driver on the PC stays installed (`winget uninstall Datronicsoft.SpacedeskDriver.Server`) |
+| `-SkipSpacedesk` | as without second screen, even if it is already set up: driver, tile and app stay, MTP switching and dialog watcher are turned off |
 | `-SkipAutostart` | only start the bridge now, no scheduled task |
 | `-SkipSensors` | without sensor helper: no UAC prompt for it, PC stats only show the basic values (CPU load, RAM, network, NVIDIA GPU) |
 | `-AllowLocalChanges` | set up the sensor helper even with uncommitted changes to its files |
 | `-Check` | change nothing, only check and list what is missing (exit code 1 if something is open) |
 | `-Companion` | companion mode without root: no home screen. Applies to the device being set up (`tablet_modes`); for the very first device also as the default for all (`tablet_mode`), with `-SkipTablet` only as the default (see below) |
-| `-Interactive` | guided setup with explanations and connection test (like `einrichten.bat`); switches you pass (`-Companion`, `-Light`, `-SkipSpacedesk`, `-SkipSensors`) count as already answered |
+| `-Interactive` | guided setup with explanations and connection test (like `einrichten.bat`); switches you pass (`-Companion`, `-Light`, `-Spacedesk`, `-SkipSpacedesk`, `-SkipSensors`) count as already answered |
 | `-Light` | [light mode](#light-mode-slow-tablets) for the connected device (slow tablets); restarts the bridge |
 | `-StarCitizen` | set up Star Citizen: download StarBreaker, read key bindings from the game, packages for the holograms; later runs keep it up to date without the switch ([details](star-citizen.en.md#key-bindings-automatically-up-to-date)) |
 | `-BindKeys` | also bind missing keys in the game automatically (with a backup, never over existing ones) |
@@ -86,7 +88,7 @@ files are in German.
    only for the current user. No new terminal needed.
 2. Download adb (Android platform-tools) to `tools\platform-tools` if missing. The Google signature of `adb.exe` is
    checked.
-3. Install the spacedesk driver via `winget` and turn on "USB Cable Android". Windows asks for administrator rights.
+3. Only with `-Spacedesk` (or if already set up): install the spacedesk driver via `winget` and turn on "USB Cable Android". Windows asks for administrator rights.
    With `-StarCitizen` or `-HeadTracking` (or if already set up), StarBreaker and key bindings
    ([star-citizen.en.md](star-citizen.en.md#key-bindings-automatically-up-to-date)) or opentrack and head detection
    ([headtracking.en.md](headtracking.en.md)) follow.
@@ -271,7 +273,7 @@ These steps erase the tablet and are not done automatically; the exact sequence 
 `fastboot oem off-mode-charge 0`. Then turn on USB debugging in the developer options and confirm the PC once on the
 tablet.
 
-### spacedesk app
+### spacedesk app (only for the second screen)
 Without the Play Store the Android app `ph.spacedesk.beta` is only available as an XAPK (e.g. APKPure). Unpack it and
 install the parts together:
 
@@ -324,8 +326,8 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 | `tablet_modes` | – | operating mode per serial number, e.g. `{"ABC123": "companion"}`; overrides `tablet_mode` for this device |
 | `tablet_mode` | `"home"` | `"home"` = home screen mode (rooted tablet, the launcher replaces the Android home screen), `"companion"` = companion mode without root. Invalid values count as `home` (with a log entry). Set it with `install.ps1 -Companion` or manually |
 | `tablet_rotation` | `1` | fixed orientation (0–3 like Android's `user_rotation`). spacedesk turns on auto-rotation with portrait when it starts: the launcher restores the orientation as soon as it is in front (needs `appops … WRITE_SETTINGS allow`, set by `setup-launcher.ps1`), the bridge also checks every 30 s. `null` = leave alone |
-| `spacedesk_usb` | `true` | switch the tablet to MTP+ADB on connect so the spacedesk driver can take over. The tablet then appears as a device in Explorer |
-| `spacedesk_silence` | `true` | hide the dialog "spacedesk Connection Notification", which otherwise appears in the middle of the main monitor every time the tablet is connected |
+| `spacedesk_usb` | `false` (with `-Spacedesk`: `true`) | switch the tablet to MTP+ADB on connect so the spacedesk driver can take over. The tablet then appears as a device in Explorer |
+| `spacedesk_silence` | `false` (with `-Spacedesk`: `true`) | hide the dialog "spacedesk Connection Notification", which otherwise appears in the middle of the main monitor every time the tablet is connected |
 | `web` / `web_proxy_port` | `true` / `8766` | web tile: internet for the tablet through a proxy of the bridge (via USB). Only the public internet is reachable, not the home network or the PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | Wi-Fi access with TLS, see below |
 | `auto_modes` / `auto_default` | `[]` / `null` | switch the tablet mode based on running programs, e.g. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |

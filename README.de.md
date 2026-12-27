@@ -3,7 +3,7 @@
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](README.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
 Android-Tablet als Erweiterung für den Windows-PC, per USB oder WLAN: Bedienpanel (Star Citizen u. a.), Touchpad,
-Medien und Lautstärke, PC-Werte, Karten, Zweitbildschirm (spacedesk) und auf Wunsch Headtracking über die Tablet-Kamera.
+Medien und Lautstärke, PC-Werte, Karten, auf Wunsch Zweitbildschirm (spacedesk) und Headtracking über die Tablet-Kamera.
 Entwickelt auf einem Lenovo Tab M10 HD (TB-X505F, gerootet als Startbildschirm); andere Tablets und Handys ab Android 8
 laufen ohne Root im [Begleit-Modus](docs/install.md#begleit-modus-ohne-root). Einrichtung des Lenovo: [docs/tablet-setup.md](docs/tablet-setup.md).
 
@@ -36,7 +36,7 @@ Prozesse, Ports und Module im Detail: [docs/architecture.md](docs/architecture.m
 Am einfachsten: **`einrichten.bat`** doppelklicken - die geführte Einrichtung erklärt jeden Schritt, prüft die
 Verbindung zum Tablet und schlägt Betriebsart und Light-Modus passend zum Gerät vor.
 `powershell -ExecutionPolicy Bypass -File .\install.ps1` richtet PC und (angestecktes) Tablet ohne Fragen ein:
-Python (falls es fehlt), Python-Pakete, adb, spacedesk-Treiber, Autostart, Launcher. Die Launcher-App
+Python (falls es fehlt), Python-Pakete, adb, Autostart, Launcher (mit `-Spacedesk` auch den Zweitbildschirm). Die Launcher-App
 (`tablet-deck.apk`) liegt in den [Releases](https://github.com/Naetschie/tablet-deck/releases); das Skript lädt
 sie selbst, wenn sie fehlt, oder nimmt sie mit `-Apk <Pfad>`. Details und Fehlersuche:
 [docs/install.md](docs/install.md).

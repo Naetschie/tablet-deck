@@ -4,7 +4,7 @@
                                           python scripts/set_config.py <config.json> language en|de
 
 skip: spacedesk_usb und spacedesk_silence aus (ohne Zweitbildschirm).
-use:  spacedesk_usb wieder an; spacedesk_silence bleibt, wie der Benutzer es gesetzt hat.
+use:  spacedesk_usb an; war es bisher aus, auch spacedesk_silence (sonst bleibt es, wie der Benutzer es gesetzt hat).
 companion / home: tablet_mode setzen (Begleit-Modus ohne Root bzw. Startbildschirm-Modus).
 Ohne diese Modi bleibt tablet_mode unverändert.
 device <serial> companion|home: Betriebsart nur dieses Geräts (tablet_modes[serial]); andere bleiben, wie sie sind.
@@ -60,6 +60,8 @@ def main():
         new["spacedesk_usb"] = False
         new["spacedesk_silence"] = False
     elif mode == "use":
+        if cfg.get("spacedesk_usb") is False:
+            new["spacedesk_silence"] = True
         new["spacedesk_usb"] = True
     elif mode == "language" and len(sys.argv) == 4 and sys.argv[3] in ("en", "de"):
         new["language"] = sys.argv[3]

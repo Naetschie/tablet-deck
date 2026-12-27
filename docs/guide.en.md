@@ -31,7 +31,7 @@ The bar with the tiles is on the left of the tablet (configurable in `launcher.j
 
 | Tile | What for |
 |---|---|
-| **Screen** | tablet as a second screen (spacedesk via USB) |
+| **Screen** | only with `install.ps1 -Spacedesk`: tablet as a second screen (spacedesk via USB) |
 | **Web** | web pages in the tablet browser; pages can be sent from the PC to the tablet |
 | **Panel** | panel of the running game |
 | **Maps** | game maps (Map Genie first, where available), see [Maps](#9-maps) |
