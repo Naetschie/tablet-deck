@@ -70,10 +70,10 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_first_start_is_silent_then_missing(self):
         self.assertEqual((await self.start(text(*BOTH)))["missing"], [])
-        self.assertEqual(self.sent, [])
+        self.assertEqual([m["missing"] for m in self.sent], [[]])        # sagt den Seiten nur: geprüft
         m = await self.start(text((0, "Schubregler", B), t="2026-01-02T12:00:00.000"))
         self.assertEqual([x["name"] for x in m["missing"]], ["Stick"])
-        self.assertTrue(self.sent[0]["new"])
+        self.assertTrue(self.sent[-1]["new"])
         self.assertNotIn(A, json.dumps(self.sent))                       # GUID bleibt am PC
         self.assertTrue(self.j.forget(m["missing"][0]["id"]))
         self.assertEqual(self.j.message()["missing"], [])
@@ -91,7 +91,7 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(task.done())
         (self.dir / "Game.log").write_text(text(*BOTH, t="2026-01-02T12:00:05.000"), encoding="utf-8")
         await asyncio.wait_for(task, 5)
-        self.assertEqual(self.sent, [])
+        self.assertEqual([m["missing"] for m in self.sent], [[], []])
 
     async def test_unknown_line_format_claims_nothing(self):
         await self.start(text(*BOTH))
@@ -121,6 +121,14 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(J, "TRIES", 2):
             await self.start("kein Zeitstempel\n")
         self.assertEqual((self.dir / J.FILE).read_bytes(), before)
+
+    async def test_hub_start_without_game_clears_old_notice(self):
+        self.j.idle("star-citizen")
+        self.assertFalse(self.j.checked)
+        for _ in range(3):
+            self.j.idle(None)
+        await asyncio.sleep(0)
+        self.assertEqual([m["checked"] for m in self.sent], [True])
 
     async def test_game_change(self):
         self.j.poll = 60

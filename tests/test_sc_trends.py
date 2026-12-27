@@ -27,6 +27,16 @@ class TrendTest(unittest.TestCase):
         self.assertIsNone(left)                                     # noch zu kurz
         h2, left = self.burn(h2, .01, 20)
         self.assertAlmostEqual(left, h2 / .01, delta=10)
+        for rate in (.001, .0005, .0003):                           # ruhig und auf etwa 15 % genau
+            self.x.gap()
+            seen, h2 = [], .77
+            for _ in range(90):
+                h2, left = self.burn(h2, rate, 1)
+                seen.append(left)
+            seen = [x for i, x in enumerate(seen) if x is not None or i > 30]
+            self.assertNotIn(None, seen)
+            self.assertLessEqual(len(set(seen)), 4, (rate, seen))
+            self.assertAlmostEqual(seen[-1], h2 / rate, delta=.15 * h2 / rate)
         self.assertIsNone(self.up(flight__h2=.9).get("flight.h2_left"))   # getankt
         self.assertIsNone(self.burn(.9, .0001, 30)[1])              # kaum Verbrauch: keine Aussage
 
@@ -35,11 +45,11 @@ class TrendTest(unittest.TestCase):
         self.assertIsNotNone(left)
         self.assertIsNone(self.burn(h2, 0, 25)[1])
 
-    def jump(self, before, after, **kw):
+    def jump(self, before, after, end="arrived", **kw):
         self.up(flight__qf=before, **kw)
         self.up(flight__qf=before, qt__state="traveling", **kw)
         self.up(flight__qf=after, qt__state="traveling", **kw)
-        return self.up(flight__qf=after, qt__state="cooldown", **kw).get("flight.qf_jumps")
+        return self.up(flight__qf=after, qt__state="cooldown", qt__end=end, **kw).get("flight.qf_jumps")
 
     def test_jumps_left(self):
         self.assertNotIn("flight.qf_jumps", self.up())
@@ -47,6 +57,10 @@ class TrendTest(unittest.TestCase):
         self.assertEqual(self.jump(.8, .5), 2)                      # Mittel 0,2
         self.assertEqual(self.up(flight__qf=1.0)["flight.qf_jumps"], 5)   # getankt
         self.assertNotIn("flight.qf_jumps", self.up(ship__class="Y"))
+
+    def test_jumps_rounding_and_abort(self):
+        self.assertEqual(self.jump(.05, .04), 4)
+        self.assertEqual(self.jump(.04, .035, end="aborted"), 3)    # zählt nicht als ganzer Sprung
 
     def test_jump_with_gap_or_missed_start_does_not_count(self):
         self.up(flight__qf=.9, qt__state="traveling")
@@ -63,6 +77,7 @@ class TrendTest(unittest.TestCase):
         out = self.up(60, me__uec=6000)
         self.assertEqual((out["me.earned"], out.get("me.earned_h")), (5000, None))
         self.assertEqual(self.up(1740, me__uec=61000)["me.earned_h"], 120000)
+        self.assertEqual(self.up(me__uec=0)["me.earned"], -1000)    # alles ausgegeben
         self.x.gap()                                                # Verbindung weg: Sitzung läuft weiter
         self.assertEqual(self.up(me__uec=500)["me.earned"], -500)
         self.x.reset()

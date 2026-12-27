@@ -316,7 +316,6 @@
     U.sent(label, T("an – noch ein Tipp schaltet aus"));
     setLatch({ label: label, id: id });
   }
-  SCLive.onSticks(trackSticks);
   SCLive.onDrop(function () { if (latched && !SCLive.isDemo) setLatch(null); });
   function fire(label, action) {
     if (SCLive.isDemo) { SCLive.press(action); U.sent(label, T("Beispiel, nichts gesendet")); return true; }
@@ -1167,6 +1166,7 @@
   buildBand();
   SCCol.build($("col"), fire);
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
+  SCLive.onSticks(trackSticks);   // kann sofort aufrufen: erst, wenn oben alles angelegt ist
   SCLive.on(function (v, info) {   // immer der neueste Stand; gezeigt wird, sobald niemand tippt
     pending = lastState = [v, info];
     if (busy()) schedule(); else flush();

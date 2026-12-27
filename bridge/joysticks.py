@@ -106,13 +106,22 @@ class Joysticks:
         if self.task:
             self.task.cancel()
             self.task = None
-        had = self.missing or self.moved
         self.missing, self.moved, self.current = [], [], {}
         self.checked = gid != "star-citizen"
-        if had and self.on_change:          # Spiel beendet: Hinweis auf offenen Seiten erledigt
-            asyncio.ensure_future(self.on_change(self.message()))
         if gid == "star-citizen":
             self.task = asyncio.ensure_future(self._guard())
+        else:
+            self._tell()                    # Spiel beendet: Hinweis auf offenen Seiten erledigt
+
+    def idle(self, gid):
+        """Nach jeder Spielerkennung: läuft Star Citizen nach einem Hub-Start gar nicht, sind alte Hinweise erledigt."""
+        if not self.checked and gid != "star-citizen":
+            self.checked = True
+            self._tell()
+
+    def _tell(self):
+        if self.on_change:
+            asyncio.ensure_future(self.on_change(self.message()))
 
     async def _guard(self):
         try:
@@ -134,7 +143,7 @@ class Joysticks:
             return
         self.apply(found[0], parse(found[1]))
         log.info("Joysticks: %d fehlt, %d verschoben", len(self.missing), len(self.moved))
-        if self.on_change and (self.missing or self.moved):
+        if self.on_change:                  # auch ohne Befund: eine Seite kann noch einen alten Hinweis zeigen
             await self.on_change(self.message(new=True))
 
     def _look(self):

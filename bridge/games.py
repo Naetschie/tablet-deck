@@ -160,6 +160,7 @@ async def watch_games(bridge, cfg, interval=3):
             misses = 0 if gid else misses + 1
             if gid is None and bridge.game is not None and misses < NONE_RUNS:
                 gid = bridge.game      # Entprellung: "kein Spiel" erst nach zwei Durchläufen
+            bridge.sticks.idle(gid)
             if gid != bridge.game:
                 was, bridge.game = bridge.game, gid
                 info = bridge.profiles.summary(gid) if gid else None

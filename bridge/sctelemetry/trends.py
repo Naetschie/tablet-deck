@@ -4,9 +4,10 @@ Quantum-Treibstoff, und wie sich der Kontostand seit Spielstart verändert hat. 
 import time
 from collections import deque
 
-WINDOW_S = 20           # Verbrauch über so viele Sekunden mitteln
+WINDOW_S = 60           # Verbrauch über höchstens so viele Sekunden mitteln
 MIN_S = 5               # vorher ist es Rauschen
 MIN_DROP = .005         # das Spiel meldet Tausendstel
+STEADY = .1             # die Anzeige erst ab so viel Abweichung ändern, sonst flackert sie
 MAX_LEFT_S = 3600       # länger ist keine brauchbare Aussage
 JUMP_MIN = .002         # weniger Verbrauch: kein echter Sprung
 HOUR_AFTER_S = 600      # je Stunde erst nach zehn Minuten hochrechnen
@@ -24,13 +25,13 @@ class Trends:
         self._new_ship()
 
     def _new_ship(self):
-        self.h2 = deque()               # (Zeit, Füllstand), höchstens zwei je Sekunde
+        self.h2, self.level, self.left = deque(), None, None    # Wertwechsel (Zeit, Füllstand), letzter Füllstand, Anzeige
         self.before, self.travel = None, False      # Quantum-Treibstoff vor dem laufenden Sprung
         self.jumps = []                 # Verbrauch je Sprung in dieser Sitzung
 
     def gap(self):
         """Keine Daten: Verbrauch neu messen, ein angefangener Sprung zählt nicht."""
-        self.h2.clear()
+        self._h2(None)
         self.before = None
 
     def update(self, s):
@@ -41,22 +42,33 @@ class Trends:
         return {k: v for k, v in out.items() if v is not None}
 
     def _h2(self, x):
-        now, h = self.clock(), self.h2
-        if x is None:
+        """Gemessen wird zwischen Wertwechseln: der Füllstand kommt in Stufen, dazwischen sagt die Uhr nichts aus."""
+        now, h, was = self.clock(), self.h2, self.level
+        self.level = x
+        if x is None or was is None or x > was:     # keine Daten, erster Wert, getankt
             h.clear()
+            self.left = None
             return None
-        if h and x > h[-1][1]:
-            h.clear()                   # getankt oder nachgesammelt
-        if not h or now - h[-1][0] >= .5:
+        if x < was:
             h.append((now, x))
-        while now - h[0][0] > WINDOW_S:
+        while h and now - h[0][0] > WINDOW_S:
             h.popleft()
-        t, drop = now - h[0][0], h[0][1] - x
-        if t < MIN_S or drop < MIN_DROP:
+        if len(h) < 2:
+            self.left = None
             return None
+        t, drop = h[-1][0] - h[0][0], h[0][1] - h[-1][1]
+        if now - h[-1][0] > 2 * t / (len(h) - 1) + 2:   # länger keine Stufe als bisher üblich: Verbrauch hat aufgehört
+            h.clear()
+            self.left = None
+            return None
+        if t < MIN_S or drop < MIN_DROP - 1e-6:
+            return self.left
         left = x * t / drop
-        # grob runden, sonst flackert die Zahl
-        return None if left > MAX_LEFT_S else round(left / 10) * 10 if left < 120 else round(left / 60) * 60
+        if left > MAX_LEFT_S:
+            self.left = None
+        elif self.left is None or abs(left - self.left) > STEADY * self.left:
+            self.left = round(left / 10) * 10 if left < 120 else round(left / 60) * 60
+        return self.left
 
     def _qf(self, s):
         x, state = s.get("flight.qf"), s.get("qt.state")
@@ -66,17 +78,18 @@ class Trends:
         if state == "traveling":
             self.travel = True
         else:
-            if self.before is not None and self.travel and self.before - x >= JUMP_MIN:
+            if (self.before is not None and self.travel and self.before - x >= JUMP_MIN
+                    and s.get("qt.end") != "aborted"):      # jump.py läuft im selben Frame davor
                 self.jumps.append(self.before - x)
             self.before, self.travel = x, False
         if not self.jumps:
             return None
-        return int(x / (sum(self.jumps) / len(self.jumps)))
+        return int(x / (sum(self.jumps) / len(self.jumps)) + 1e-6)     # 0,04 / 0,01 ist als Kommazahl knapp unter 4
 
     def _money(self, s):
         # bis der Server Name und Konto schickt, steht hier 0; Arena Commander hat ein eigenes Konto
         uec, now = s.get("me.uec"), self.clock()
-        if not uec or not s.get("me.name") or s.get("game.mode") not in (None, "SC_Default"):
+        if uec is None or not uec and self.money is None or not s.get("me.name") or s.get("game.mode") not in (None, "SC_Default"):
             return {}
         if self.money is None:
             self.money = (uec, now)

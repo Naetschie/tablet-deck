@@ -26,3 +26,8 @@ test("Joystick fehlt: ein Eintrag, eine Meldung, danach weg", () => {
   got({ new: true, moved: ["Stick", "Schubregler"] });
   assert.equal(box.faults.length, 1);
 });
+
+test("angemeldet wird erst, wenn alles angelegt ist (die Antwort kann sofort kommen)", () => {
+  const at = src.indexOf("SCLive.onSticks(trackSticks)");
+  for (const s of ["var faults =", "\n  buildBand();", "SCCol.build("]) assert.ok(src.indexOf(s) > 0 && src.indexOf(s) < at, s);
+});

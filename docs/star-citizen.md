@@ -29,7 +29,8 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   Beginn in eine Datenlücke fällt. Endet der Sprung mit mehr als 5 s Restzeit, meldet die Warnleiste „Sprung
   abgebrochen“ mit der Restentfernung, sonst „Angekommen“; liegt das Ende in einer Datenlücke, kommt keine Meldung.
 - **Reichweite:** Beim Treibstoff steht, wie lange der Wasserstoff bei diesem Verbrauch noch reicht und für etwa wie viele
-  Sprünge der Quantum-Treibstoff. Beides schätzt der Hub aus dem eigenen Verbrauch; ohne genug Daten steht dort nichts.
+  Sprünge der Quantum-Treibstoff. Beides schätzt der Hub aus dem eigenen Verbrauch; ohne genug Daten steht dort nichts
+  (am Handy nicht angezeigt).
 - **Joystick-Prüfung:** Fehlt beim Spielstart ein Joystick, der sonst da ist, oder hat sich die Reihenfolge geändert, steht
   das (etwa 45 s nach dem Start) in der Warnleiste und im Fehlerspeicher (am Handy nur als kurze Meldung). Das gilt für jedes Gerät. Der Hub liest dafür den
   Anfang von `Game.log` und schreibt nie in Spieldateien. Neue Geräte nimmt er still auf; „Benutze ich nicht mehr“ streicht
@@ -252,7 +253,7 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 | Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m); vom Hub abgeleitet (`jump.py`): `qt.from`, `qt.total` (m), nach dem Sprung 10 s lang `qt.end` (arrived, aborted), `qt.end_dist`, `qt.end_dest` |
 | Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (Zielmarke Lag statt Lead), `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
 | Pilot | `me.name` (Spielername; fehlt, bis der Server ihn schickt), `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (Liste: System … Ort), `me.law`, `me.armistice` |
-| Vom Hub geschätzt (`trends.py`) | `flight.h2_left` (s, aus dem Verbrauch der letzten 20 s), `flight.qf_jumps` (Sprünge, aus dem Mittel der eigenen Sprünge mit diesem Schiff), `me.earned` (aUEC seit Spielstart, auch Ausgaben), `me.earned_h` (je Stunde, ab zehn Minuten); noch nicht angezeigt: die beiden letzten |
+| Vom Hub geschätzt (`trends.py`) | `flight.h2_left` (s, aus dem Verbrauch der letzten 60 s), `flight.qf_jumps` (Sprünge, aus dem Mittel der eigenen Sprünge mit diesem Schiff), `me.earned` (aUEC seit Spielstart bzw. Hub-Start, auch Ausgaben), `me.earned_h` (je Stunde, ab zehn Minuten); noch nicht angezeigt: die beiden letzten |
 | Umgebung | `env.temp`, `env.rad`, `env.air` |
 | Auftrag | `contract.title`, `contract.goal`, `contract.done`, `contract.total`, `contract.ends` (UTC ms) |
 
