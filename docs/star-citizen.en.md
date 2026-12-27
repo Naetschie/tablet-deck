@@ -32,7 +32,7 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   the quantum fuel is enough. The hub estimates both from your own consumption; without enough data nothing is shown
   (not displayed on a phone).
 - **Notes from the game log:** "Hangar ready", "In the hangar queue" and "Quantum destination obstructed" appear briefly in
-  the warning bar. They are not part of the telemetry; the hub reads along in `Game.log` for this (read only) and passes
+  the warning bar (on a phone as an overlay). They are not part of the telemetry; the hub reads along in `Game.log` for this (read only) and passes
   on nothing else from it. Only with the game language set to English.
 - **Joystick check:** if a joystick that is usually there is missing when the game starts, or the order has changed, the
   warning bar and the fault log say so (about 45 s after the start; on a phone only as a short message). This works for any device. The hub reads the beginning

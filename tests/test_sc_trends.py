@@ -45,6 +45,15 @@ class TrendTest(unittest.TestCase):
         self.assertIsNotNone(left)
         self.assertIsNone(self.burn(h2, 0, 25)[1])
 
+    def test_hydrogen_economical_flight_does_not_blink(self):
+        h2, seen = .2, []
+        for _ in range(600):
+            h2, left = self.burn(h2, .00009, 1)
+            seen.append(left)
+        first = next(i for i, x in enumerate(seen) if x is not None)
+        self.assertLess(first, 90)
+        self.assertNotIn(None, seen[first:])
+
     def test_hydrogen_rate_change_shows_nothing_wrong(self):
         h2, left = self.burn(.3, .0001, 120)
         h2, left = self.burn(h2, .00005, 200)                       # sehr sparsam: nicht auf dem alten Wert stehen bleiben

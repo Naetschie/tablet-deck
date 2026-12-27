@@ -32,7 +32,7 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   Sprünge der Quantum-Treibstoff. Beides schätzt der Hub aus dem eigenen Verbrauch; ohne genug Daten steht dort nichts
   (am Handy nicht angezeigt).
 - **Hinweise aus dem Spiel-Log:** „Hangar bereit“, „Warteschlange für den Hangar“ und „Quantum-Ziel verdeckt“ erscheinen kurz
-  in der Warnleiste. Sie stehen nicht in der Telemetrie; der Hub liest dafür `Game.log` mit (nur lesend) und gibt nichts
+  in der Warnleiste (am Handy als Einblendung). Sie stehen nicht in der Telemetrie; der Hub liest dafür `Game.log` mit (nur lesend) und gibt nichts
   anderes daraus weiter. Nur mit englischer Spielsprache.
 - **Joystick-Prüfung:** Fehlt beim Spielstart ein Joystick, der sonst da ist, oder hat sich die Reihenfolge geändert, steht
   das (etwa 45 s nach dem Start) in der Warnleiste und im Fehlerspeicher (am Handy nur als kurze Meldung). Das gilt für jedes Gerät. Der Hub liest dafür den

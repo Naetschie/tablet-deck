@@ -4,7 +4,7 @@ Quantum-Treibstoff, und wie sich der Kontostand seit Spielstart verändert hat. 
 import time
 from collections import deque
 
-WINDOW_S = 60           # Verbrauch über höchstens so viele Sekunden mitteln
+WINDOW_S = 60           # Verbrauch über etwa so viele Sekunden mitteln
 MIN_S = 5               # vorher ist es Rauschen
 MIN_DROP = .005         # das Spiel meldet Tausendstel
 STEADY = .1             # die Anzeige erst ab so viel Abweichung ändern, sonst flackert sie
@@ -55,7 +55,7 @@ class Trends:
             return None
         if x < was:
             h.append((now, x))
-        while h and now - h[0][0] > WINDOW_S:
+        while len(h) > 1 and now - h[1][0] >= WINDOW_S:     # mindestens das ganze Fenster, sonst blinkt die Anzeige
             h.popleft()
         if len(h) < 2:
             self.left = None
