@@ -137,7 +137,7 @@
 
   function emit() {
     var a = detect(state, info.auto);
-    if (a === null) a = info.auto === "fuss" || info.auto === "standby" ? "flug" : info.auto;
+    if (a === null) a = /^(fuss|standby|geschuetz)$/.test(info.auto) ? "flug" : info.auto;
     info.auto = a;
     if (info.pinned && info.pinned.from !== info.auto) info.pinned = null;   // Kontextwechsel hebt die Handwahl auf
     info.ctx = info.pinned ? info.pinned.ctx : info.auto;

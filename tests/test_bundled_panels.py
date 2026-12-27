@@ -56,6 +56,8 @@ class BundledPanelsTest(unittest.TestCase):
         self.assertEqual(lay.get("view"), "sc-live")
         have = {b["sc"] for p in lay["pages"] for b in p["buttons"] if b.get("sc")}
         self.assertTrue(used)
+        leave = [b for p in lay["pages"] for b in p["buttons"] if b.get("sc") == "turret_remote_exit"]
+        self.assertEqual([b.get("press_ms") for b in leave], [1000])     # Y muss gehalten werden, sonst nur 80 ms
         self.assertEqual(sorted(used - have), [])
 
 

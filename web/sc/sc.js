@@ -83,9 +83,9 @@
         { n: T("Platz wechseln"), a: "turret_change_position" }, { n: T("Zentrieren"), a: "turret_recenter" },
         { n: T("Kreisel"), a: "turret_gyromode" }, { n: T("Mausmodus"), a: "turret_mouse_mode_cycle" },
         { n: T("Nachtsicht"), a: "v_light_amplification_toggle", c: 2, st: onOff("turret.nightvision") } ] },
-      // ms: Aussteigen verlangt im Spiel gehaltenes Y, das Profil nennt keine Dauer
+      // Aussteigen verlangt im Spiel gehaltenes Y, das Profil nennt keine Dauer: press_ms in live.json
       { g: T("Verlassen"), at: [8, 5, 3, 1], cols: 1, rows: 1, items: [
-        { n: T("Geschütz verlassen"), a: "turret_remote_exit", hold: true, ms: 1000 } ] }
+        { n: T("Geschütz verlassen"), a: "turret_remote_exit", hold: true } ] }
     ],
     flug: [   // Energie an derselben Stelle wie bei Kampf
       { g: T("Energieverteilung"), at: [1, 7, 1, 2], kind: "energy" },
@@ -330,7 +330,7 @@
     setLatch({ label: label, id: id });
   }
   SCLive.onDrop(function () { if (latched && !SCLive.isDemo) setLatch(null); });
-  function fire(label, action, ms) {   // ms = Taste so lange gedrückt lassen
+  function fire(label, action) {
     if (SCLive.isDemo) { SCLive.press(action); U.sent(label, T("Beispiel, nichts gesendet")); return true; }
     var id = ACT[action];
     if (!layoutOk) { U.sent(label, T("Panel lädt noch")); return; }
@@ -338,7 +338,7 @@
     // Ein Tipp = Drücken und Loslassen; Mindestdruck (press_ms) hält der Hub selbst.
     // Bricht die Verbindung zwischen down und up ab, lässt der Hub die Taste selbst los.
     if (!SCLive.send({ t: "down", id: id, panel: PKEY })) { U.sent(label, T("keine Verbindung zum PC")); return; }
-    if (ms || HELD[id]) setTimeout(function () { SCLive.send({ t: "up", id: id, panel: PKEY }); }, ms || 300);
+    if (HELD[id]) setTimeout(function () { SCLive.send({ t: "up", id: id, panel: PKEY }); }, 300);
     else SCLive.send({ t: "up", id: id, panel: PKEY });
     U.sent(label, T("gesendet"));
     return true;
@@ -352,7 +352,7 @@
   }
   document.addEventListener("pointerup", disarm, true);
   document.addEventListener("pointercancel", disarm, true);
-  function holdable(b, label, action, hint, ms) {
+  function holdable(b, label, action, hint) {
     var t = 0, down = false;
     function stop() {
       if (down) U.sent(label, hint || T("zu kurz gehalten"));
@@ -368,7 +368,7 @@
       t = setTimeout(function () {
         var ok = down && b.isConnected;
         down = false; stop();
-        if (ok) fire(label, action, ms);
+        if (ok) fire(label, action);
       }, 1000);
     });
     b.addEventListener("pointerleave", stop);
@@ -435,7 +435,7 @@
       U.tap(b, k.ready ? flightReady : function () { fire(k.n, k.a); });
       return b;
     }
-    if (k.hold) holdable(b, k.n, k.a, null, k.ms);
+    if (k.hold) holdable(b, k.n, k.a);
     else if (k.pw) power(b, k.n, k.a, v[k.pw]);
     else if (k.ready) U.tap(b, flightReady);
     else if (k.latch) U.tap(b, function () { latch(k.n, k.a); });
@@ -998,6 +998,7 @@
   function renderLog() {
     var b = $("log");
     b.hidden = !logOpen;
+    b.classList.toggle("wide", logOpen === "wpn" && !!lastState && lastState[0]["wpn.count"] > 6);   // zweispaltig
     if (!logOpen) { logSig = ""; return; }
     var keys = logOpen === "keys", guns = logOpen === "wpn", sv = lastState ? lastState[0] : {};
     var sig = JSON.stringify(guns ? [sv["wpn.list"], sv["wpn.preset"]] : keys ? noKey : faults);
@@ -1199,6 +1200,7 @@
   SCStrip.open = function (what) { logOpen = what; logSig = ""; renderLog(); };
   SCCol.build($("col"), fire);
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
+  if (!PAGES[lastPage]) lastPage = "flug";
   // Meldungen, die nur im Log des Spiels stehen (bridge/gamelog.py)
   var NOTES = { hangar_ready: [T("Hangar bereit"), ""], hangar_queue: [T("Warteschlange für den Hangar"), ""],
     qt_blocked: [T("Quantum-Ziel verdeckt"), T("erst woandershin springen")] };
@@ -1213,7 +1215,7 @@
   });
   function update(v, info) {
     if (info.ctx !== "standby") {
-      lastPage = info.ctx;
+      lastPage = info.ctx === "geschuetz" ? "kampf" : info.ctx;   // dessen Tasten sind Buchstaben: ohne Spiel nicht stehen lassen
       try { localStorage.setItem("sc:page", lastPage); } catch (e) {}
     }
     var page = info.ctx === "standby" ? lastPage : info.ctx;

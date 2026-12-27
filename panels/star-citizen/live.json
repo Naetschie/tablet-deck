@@ -133,6 +133,7 @@
      "id": "turret_remote_exit",
      "label": "Geschütz: Verlassen",
      "sc": "turret_remote_exit",
+     "press_ms": 1000,
      "mode": "hold-confirm",
      "style": "danger"
     },
