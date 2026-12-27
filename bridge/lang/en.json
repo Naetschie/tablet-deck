@@ -349,6 +349,8 @@
   "Quantum bereit": "Quantum ready",
   "Angekommen": "Arrived",
   "Bodennähe": "Near ground",
+  "Seit Spielstart": "Since game start",
+  "{0} je Stunde": "{0} per hour",
   "Hangar bereit": "Hangar ready",
   "Warteschlange für den Hangar": "In the hangar queue",
   "Quantum-Ziel verdeckt": "Quantum destination obstructed",

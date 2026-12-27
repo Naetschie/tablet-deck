@@ -103,6 +103,9 @@
     M.name = el("div", "cname"); M.sub = el("div", "csub"); c.appendChild(M.name); c.appendChild(M.sub);
     M.health = bar(c, T("Gesundheit"), .6, .3, true); M.oxygen = bar(c, T("Sauerstoff"), .5, .2, true);
     M.hunger = bar(c, "Hunger", .3, .15); M.thirst = bar(c, T("Durst"), .3, .15);
+    M.earn = el("div", "earn"); M.earned = el("b"); M.hour = el("div", "csub");
+    M.earn.appendChild(el("span", "lbl", T("Seit Spielstart"))); M.earn.appendChild(M.earned); M.earn.appendChild(M.hour);
+    c.appendChild(M.earn);
     var last = el("div", "last"), b = el("button", "k");
     last.appendChild(el("span", "lbl", T("Letztes Schiff"))); M.ship = el("b"); last.appendChild(M.ship);
     b.type = "button"; b.appendChild(el("span", "n", T("Schiff rufen")));
@@ -119,9 +122,17 @@
     if (ship === null) { try { ship = localStorage.getItem(KEY) || ""; } catch (e) { ship = ""; } }
     return ship;
   }
+  function signed(x) { return (x > 0 ? "+" : x < 0 ? "−" : "") + F.num(Math.abs(x)); }
   function renderMe(v) {
     var where = v["me.move"] === "eva" ? T("Im All (EVA)") : T("Zu Fuß");
     txt(M.name, v["me.name"] || where); txt(M.sub, v["me.name"] ? where : "");
+    // Kontostand seit Spielstart, vom Hub gerechnet (trends.py); Ausgaben zählen mit
+    var e = v["me.earned"], h = v["me.earned_h"];
+    M.earn.hidden = e == null;
+    if (e != null) {
+      txt(M.earned, signed(e) + " aUEC"); cls(M.earned, e < 0 ? "warn" : "");
+      txt(M.hour, h == null ? "" : T("{0} je Stunde", signed(h)));
+    }
     M.health(v["me.health"]); M.oxygen(v["me.oxygen"]); M.hunger(v["me.hunger"]); M.thirst(v["me.thirst"]);
   }
 

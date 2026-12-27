@@ -69,7 +69,7 @@
   function mix(over) { var o = {}, k; for (k in BASE) o[k] = BASE[k]; for (k in over) o[k] = over[k]; return o; }
   var SCENARIOS = {
     standby: { label: T("Hauptmenü"), v: { "game.state": "front_end", "game.menu": true } },
-    fuss: { label: T("Zu Fuß"), v: mix({ "me.move": "on_foot", "me.role": null, "me.op": null, "me.armistice": true,
+    fuss: { label: T("Zu Fuß"), v: mix({ "me.earned": 125400, "me.earned_h": 251000, "me.move": "on_foot", "me.role": null, "me.op": null, "me.armistice": true,
       "me.where": ["Stanton", "Crusader", "Orison", "August Dunlow Spaceport"], "me.health": 0.86, "me.oxygen": 1,
       "me.pulse": 92, "me.temp": 36.8, "env.temp": 19, "env.rad": 0.04, "me.drugs": 0 }) },
     flug: { label: T("Reiseflug"), v: mix({ "flight.h2_left": 1080, "flight.qf_jumps": 6, "ship.mode": "navigation", "flight.speed": 642, "flight.alt": 4210,

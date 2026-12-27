@@ -366,6 +366,11 @@ body.demo .link { padding-right: 80px; }
 .crow.no .lamp { background: var(--warn); } .crow.no .cv { color: var(--warn); }
 .k.fready.on .lamp { background: var(--ok); box-shadow: 0 0 6px 0 var(--ok); } .k.fready.on .s { color: var(--ok); }
 
+.earn { display: grid; gap: 5px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.earn[hidden] { display: none; }
+.earn b { font: 600 var(--fs-xl)/1.1 var(--fh); font-variant-numeric: tabular-nums; }
+.earn b.warn { color: var(--warn); }
+
 /* Bodennähe: ersetzt die Startliste, solange das Schiff in der Luft ist */
 .air > .body { grid-template-columns: 1fr; grid-template-rows: 1fr auto 76px 48px; gap: 10px; }
 .abig { display: grid; align-content: center; justify-items: center; gap: 6px; }
