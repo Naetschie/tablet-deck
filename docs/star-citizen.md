@@ -221,7 +221,8 @@ Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noc
 **Daten:** Zweck ist allein die Anzeige im Panel. Empfänger ist nur dein Tablet (per USB oder verschlüsselt im
 WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden weg; gespeichert wird nur die
 Liste deiner Joysticks (Name, Kennung, Nummer; `sc_joysticks.json`, bleibt am PC), nichts verlässt PC und Tablet.
-Einzige Ausnahme ist die Systemkarte (Vorgabe: aus): Eingeschaltet ruft der PC etwa einmal pro Woche Ortsdaten von uexcorp.space ab. Dabei
+Einzige Ausnahme ist die Systemkarte (Vorgabe: aus): Eingeschaltet ruft der PC etwa einmal pro Woche Ortsdaten von uexcorp.space
+(api.uexcorp.uk) ab und behält sie in `sc_map.json`, auch nach dem Ausschalten (die Datei darfst du löschen). Dabei
 sieht UEX wie jede Webseite die Internet-Adresse, aber nichts aus dem Spiel. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.
 Fragen, Fehler und Datenschutz: GitHub-Issues des Projekts.
 

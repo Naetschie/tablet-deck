@@ -22,7 +22,7 @@ class ApiActionTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.calls = []
 
-        async def trigger(action):
+        async def trigger(action, hold_ms=None):
             self.calls.append(action)
             await asyncio.sleep(0)
             if action == "v_kaputt":

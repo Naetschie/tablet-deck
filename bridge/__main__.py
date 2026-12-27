@@ -952,13 +952,13 @@ class Bridge:
         prof = self.profiles.get(panel) if panel in API_PANELS else None
         return btn["sc"] if prof and prof.get("origin") == "bundled" else None
 
-    async def _trigger(self, action, bid, ws):
-        """Aktion einmal auslösen und der Seite das Ergebnis melden. Läuft dieselbe Aktion noch, verfällt der Tipp."""
+    async def _trigger(self, action, bid, ws, hold_ms=None):
+        """Aktion einmal auslösen (hold_ms: so lange halten) und der Seite das Ergebnis melden. Läuft dieselbe Aktion noch, verfällt der Tipp."""
         if action in self.api_running:
             return
         self.api_running.add(action)
         try:
-            status = await self.sc.trigger(action)
+            status = await self.sc.trigger(action, hold_ms)
         except Exception as e:  # noqa: BLE001 - Spiel weg, grpc fehlt: melden statt abstürzen
             log.warning("SPIEL %s: %s", action, e.__class__.__name__)
             status = "unavailable"
@@ -1488,7 +1488,7 @@ class Bridge:
         act = self.api_action(btn, btn.get("_panel", ""))
         if act:   # nur beim Drücken, also nur auf Tipp
             if down:
-                task = asyncio.get_running_loop().create_task(self._trigger(act, btn["id"], owner))
+                task = asyncio.get_running_loop().create_task(self._trigger(act, btn["id"], owner, btn.get("press_ms")))
                 self.api_tasks.add(task)
                 task.add_done_callback(self.api_tasks.discard)
             return

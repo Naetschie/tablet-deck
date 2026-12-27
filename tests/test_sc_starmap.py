@@ -59,6 +59,15 @@ class LayoutTest(unittest.TestCase):
         for name, i in (("alp-l1 stille station", 5), ("Alpha Lagrange Point 1", 5), ("Nord Gateway", 6), ("Mine 7", 3), ("Felsstadt", 7)):
             self.assertEqual(s["names"][M.norm(name)], i, name)
 
+    def test_broken_rows_do_not_cost_the_map(self):
+        more = {"orbits": ORBITS + [{"id_star_system": 9, "name": "ohne Nummer"}, orbit("7", "Text")],
+                "orbits_distances?id_star_system=9": DIST + [{"id_orbit_origin": None, "id_orbit_destination": "3", "distance": "5"}]}
+        self.assertEqual(M.build({**REPLY, **more}.__getitem__)["systems"], build()["systems"])
+        two = {**REPLY, "star_systems": REPLY["star_systems"] + [{"id": 5, "name": "Kaputt", "is_available_live": 1}],
+               "orbits_distances?id_star_system=5": None}
+        with self.assertLogs("starmap", "WARNING"):
+            self.assertEqual(len(M.build(two.__getitem__)["systems"]), 1)
+
     def test_nothing_usable(self):
         with self.assertRaises(ValueError):
             M.build(lambda p: [])
@@ -139,11 +148,13 @@ class HubTest(unittest.TestCase):
         m = self.loaded()
         self.assertEqual(m.update({"me.where": ["Sol", "Alpha", "Mond A", "Loch 5"]}), {"map.sys": "Sol", "map.at": 2})
         self.assertEqual(m.update({"me.where": ["Sol"]}), {"map.sys": "Sol", "map.at": 2, "map.last": True})
-        fly = {"qt.state": "traveling", "qt.dest": "Mine 7"}
+        fly = {"qt.state": "traveling", "qt.dest": "Mine 7", "qt.total": 4e10}      # qt.total: Beginn gesehen (jump.py)
         self.assertEqual(m.update({"me.where": ["Sol"], **fly}), {"map.sys": "Sol", "map.at": 2, "map.to": 3})
         self.assertEqual(m.update({"me.where": ["Sol", "Beta"], **fly})["map.at"], 2)        # Start bleibt bis zum Ende
         end = {"me.where": ["Sol"], "qt.state": "idle", "qt.end": "arrived", "qt.end_dest": "Mine 7"}
         self.assertEqual(m.update(end)["map.at"], 3)
+        blind = {"qt.state": "traveling", "qt.dest": "Alpha"}       # Beginn verpasst: keinen Start raten
+        self.assertEqual(m.update({"me.where": ["SOL ", "Alpha"], **blind}), {"map.sys": "Sol", "map.to": 2})
         self.assertEqual(m.update({"me.where": ["Anderswo", "X"]}), {"map.sys": "Anderswo"})
         self.assertEqual(m.update({}), {})
 

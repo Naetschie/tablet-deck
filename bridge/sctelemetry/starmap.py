@@ -47,6 +47,11 @@ def fetch(path, urlopen=urllib.request.urlopen):
     return [x for x in d["data"] if isinstance(x, dict)]
 
 
+def _ids(rows, *keys):
+    """Nur Datensätze mit brauchbaren Nummern: ein kaputter soll nicht die ganze Karte kosten."""
+    return [x for x in rows if all(type(x.get(k)) is int for k in keys)]
+
+
 # ---------------- Lage ----------------
 def place(radius, dist):
     """{Ort: Radius}, {(a, b): Entfernung} -> {Ort: (x, y)}, Stern bei (0, 0).
@@ -96,6 +101,7 @@ def _short(name):
 
 def system(name, orbits, distances, stations, moons, cities, outposts):
     """Ein Sternsystem: {"name", "places": [{id, name, kind, x, y, r, near}], "dist": {"a-b": Gm}, "names": {Name: id}}"""
+    orbits, distances = _ids(orbits, "id"), _ids(distances, "id_orbit_origin", "id_orbit_destination")
     stars = {o["id"] for o in orbits if o.get("is_star")}
     # Delamar gilt bei UEX als nicht live, Levski darauf schon: Es zählt auch, was live an der Bahn liegt
     used = {x.get("id_orbit") for k in (stations, moons, cities, outposts) for x in k if x.get("is_available_live")}
@@ -147,8 +153,12 @@ def build(get=fetch):
         sid = s.get("id")
         if type(sid) is not int:
             continue
-        one = system(s.get("name"), of("orbits", sid), get(f"orbits_distances?id_star_system={sid}"),
-                     of("space_stations", sid), of("moons", sid), of("cities", sid), of("outposts", sid))
+        try:
+            one = system(s.get("name"), of("orbits", sid), get(f"orbits_distances?id_star_system={sid}"),
+                         of("space_stations", sid), of("moons", sid), of("cities", sid), of("outposts", sid))
+        except (ValueError, TypeError, KeyError, AttributeError) as e:
+            log.warning("Systemkarte: ein System ausgelassen (%s)", e.__class__.__name__)
+            continue
         if one["places"]:
             out.append(one)
     if not out:
@@ -163,7 +173,7 @@ class StarMap:
         self.make, self.now = build, now
         self.data, self.failed, self.busy = None, 0.0, False
         self.on_change = None               # aus dem Lade-Thread, ohne Argumente
-        self.here = self.start = None       # (System, Ort): zuletzt bekannt / Beginn des laufenden Sprungs
+        self.here = None                    # (System, Ort): zuletzt bekannt, unterwegs der Startort
         self.load()
 
     def load(self):
@@ -226,19 +236,19 @@ class StarMap:
         if not self.data or not self.enabled():
             return {}
         where = state.get("me.where") or []
+        sysname = next((s["name"] for s in self.data["systems"] if where and norm(s["name"]) == norm(where[0])),
+                       where[0] if where else None)     # Schreibweise von UEX, danach sucht die Seite
         flying = state.get("qt.state") == "traveling"
         spot = self._find(where[0], reversed(where[1:])) if where else None
         if where and self.here and norm(self.here[0]) != norm(where[0]):
             self.here = None                            # anderes System: der alte Ort gilt nicht mehr
-        if flying:
-            self.start = self.start or spot or self.here
-        else:
-            self.start = None
+        if not flying:
             self.here = spot or self.here
         to = self._find(where[0] if where else None, [state["qt.dest"]]) if state.get("qt.dest") else None
         if state.get("qt.end") == "arrived" and not spot:
             self.here = self._find(where[0] if where else None, [state.get("qt.end_dest")]) or self.here
-        at = self.start if flying else self.here
-        out = {"map.sys": where[0] if where else at[0] if at else None, "map.at": at[1] if at else None,
+        # unterwegs gilt der letzte Ort nur, wenn der Hub den Beginn gesehen hat (jump.py), sonst wäre der Start geraten
+        at = self.here if not flying or "qt.from" in state or "qt.total" in state else None
+        out = {"map.sys": sysname or (at[0] if at else None), "map.at": at[1] if at else None,
                "map.last": True if at and not spot and not flying else None, "map.to": to[1] if to else None}
         return {k: v for k, v in out.items() if v is not None}

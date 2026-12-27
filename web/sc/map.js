@@ -136,9 +136,9 @@
       if (now === sig) return;
       sig = now;
       if (!data) hint(T("Karte wird geladen …"));
-      else if (!data.on) hint(T("Die Karte ist aus"), T("Zum Einschalten lädt der PC Orte und Entfernungen von uexcorp.space (etwa einmal pro Woche). Über dich oder dein Spiel wird nichts gesendet."), T("Karte einschalten"), true);
+      else if (!data.on) hint(T("Die Karte ist aus"), T("Zum Einschalten lädt der PC Orte und Entfernungen von uexcorp.space (Adresse api.uexcorp.uk, etwa einmal pro Woche). Über dich oder dein Spiel wird nichts gesendet."), T("Karte einschalten"), true);
       else if (data.busy) hint(T("Karte wird geladen …"));
-      else hint(T("Karte nicht geladen"), T("Der PC hat uexcorp.space nicht erreicht."), T("Erneut versuchen"), true);
+      else hint(T("Karte nicht geladen"), T("Der PC konnte die Daten von uexcorp.space nicht laden."), T("Erneut versuchen"), true);
       return;
     }
     var mine = same(s.name, last["map.sys"]), at = mine ? find(s, last["map.at"]) : null, to = mine ? find(s, last["map.to"]) : null;

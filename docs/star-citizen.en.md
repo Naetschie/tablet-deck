@@ -222,7 +222,7 @@ game).
 Wi-Fi). The values exist only in the hub's memory and are gone when it exits; only the list
 of your joysticks is stored (name, ID, number; `sc_joysticks.json`, stays on the PC), nothing leaves the PC
 and tablet. The only exception is the system map (default: off): once turned on, the PC fetches place data from uexcorp.space
-about once a week. Like any website, UEX then sees the internet address, but nothing from the game. The log only contains status changes (e.g. "live", "wait (UNAVAILABLE)"), no values.
+(api.uexcorp.uk) about once a week and keeps it in `sc_map.json`, even after you turn the map off (you can delete the file). Like any website, UEX then sees the internet address, but nothing from the game. The log only contains status changes (e.g. "live", "wait (UNAVAILABLE)"), no values.
 Questions, bugs and privacy: the project's GitHub issues.
 
 **Setup (once, in the game):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes** and
