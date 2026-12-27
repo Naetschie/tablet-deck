@@ -66,7 +66,7 @@
   function create(canvas) {
     var gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
     if (!gl || !gl.getExtension("OES_element_index_uint")) return null;
-    var L = null, mesh = null, color = [1, 1, 1], queued = false, seq = 0;
+    var L = null, mesh = null, color = [1, 1, 1], colorName = "", shown = false, lookT = 0, queued = false, seq = 0;
     var hitAt = -1e9, glitchEnd = 0, damage = 0, fxT = 0, HIT_MS = 700;
 
     function setup() {
@@ -109,6 +109,13 @@
       gl.uniform2f(L.g, now < glitchEnd ? .16 : 0, now % 97);
       gl.drawElements(gl.TRIANGLES, mesh.i.length, gl.UNSIGNED_INT, 0);
     }
+    function look() {
+      clearTimeout(lookT); lookT = 0;
+      var c = rgb(colorName), now = canvas.offsetWidth > 0;
+      if (c.join() === color.join() && now === shown) return;
+      color = c; shown = now;
+      redraw();
+    }
     function redraw() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
     // Effekte: solange etwas läuft alle 50 ms ein Bild, sonst schläft alles bis zur nächsten Störung
@@ -138,12 +145,11 @@
         });
       },
       hit: function () { hitAt = performance.now(); glitch(250); },
+      // kommt mit jedem Telemetriewert; Farbe und Sichtbarkeit abzufragen kostet eine Stilberechnung, deshalb gebündelt
       set: function (name, dmg) {
         if ((dmg || 0) !== damage) { damage = dmg || 0; fx(); }
-        var c = rgb(name), shown = canvas.offsetWidth > 0;
-        if (c.join() === color.join() && shown === this.shown) return;
-        color = c; this.shown = shown;
-        redraw();
+        if (name !== colorName) { colorName = name; look(); }
+        else if (!lookT) lookT = setTimeout(look, 200);
       }
     };
   }

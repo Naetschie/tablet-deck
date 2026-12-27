@@ -23,9 +23,13 @@
     for (var i = 0; i < s.children.length; i++) cls(s.children[i], i < on ? "on" : "");
     cls(s, "seg " + (c || ""));
   }
+  var numFmt = {};   // je Stellenzahl einmal: toLocaleString richtet sich sonst bei jeder Zahl neu ein (langsam)
   var fmt = {
     pct: function (x) { return x == null ? "–" : Math.round(x * 100) + " %"; },
-    num: function (x, d) { return x == null ? "–" : Number(x).toLocaleString(T.locale, { maximumFractionDigits: d || 0 }); },
+    num: function (x, d) {
+      d = d || 0;
+      return x == null ? "–" : (numFmt[d] || (numFmt[d] = new Intl.NumberFormat(T.locale, { maximumFractionDigits: d }))).format(x);
+    },
     eta: function (s) {
       if (s == null) return "–";
       s = Math.max(0, Math.round(s));

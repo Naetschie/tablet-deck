@@ -1121,24 +1121,40 @@
       document.body.appendChild(m);
     });
   }
-  function renderTop(v, info, page) {
+  var tabs = null, autoCtx = "", linkSig = "";   // Reiter: einmal gebaut (je Bauform), danach nur umgeschaltet
+  function buildTabs() {
     var nav = $("tabs");
     nav.innerHTML = "";
-    if (handy) nav.appendChild(el("b", "htitle", "Cockpit"));   // feste Seite: keine Reiter
-    else TABS.forEach(function (t) {
-      var b = el("button", "tab" + (t.id === tabOf(page) ? " on" : ""), t.label);
+    tabs = { handy: handy, all: [] };
+    if (handy) { nav.appendChild(el("b", "htitle", "Cockpit")); return; }   // feste Seite: keine Reiter
+    TABS.forEach(function (t) {
+      var b = el("button", "tab", t.label);
       b.type = "button";
-      if (t.id === tabOf(info.auto)) b.appendChild(el("small", null, T("erkannt")));
       // Reiter Flug im Quantumsprung: die Quantum-Ansicht, nicht die Fluginstrumente
-      b.addEventListener("click", function () { SCLive.pin(t.id === tabOf(info.auto) ? info.auto : t.id); });
+      U.tap(b, function () { pinNow(t.id === tabOf(autoCtx) ? autoCtx : t.id); });
       nav.appendChild(b);
+      tabs.all.push({ id: t.id, b: b, small: null });
     });
+  }
+  function renderTop(v, info, page) {
+    autoCtx = info.auto;
+    if (!tabs || tabs.handy !== handy) buildTabs();
+    tabs.all.forEach(function (t) {
+      var auto = t.id === tabOf(info.auto);
+      t.b.classList.toggle("on", t.id === tabOf(page));
+      if (auto && !t.small) t.small = t.b.appendChild(el("small", null, T("erkannt")));
+      else if (!auto && t.small) { t.small.remove(); t.small = null; }
+    });
+    var now = JSON.stringify([handy, !!info.pinned, info.auto, info.ctx === "fuss", v["ship.name"], info.live, info.demo, info.connected,
+      info.status, noKey.list.length, morePanels]);
+    if (now === linkSig) return;
+    linkSig = now;
     var l = $("link");
     l.innerHTML = "";
     if (info.pinned && !handy) {
       var h = el("button", "hand", T("Von Hand · zurück zu {0}", TABNAME[tabOf(info.auto)] || T("Automatik")));
       h.type = "button";
-      h.addEventListener("click", function () { SCLive.pin(info.auto); });
+      h.addEventListener("click", function () { pinNow(autoCtx); });   // Knopf verschwindet dabei: erst beim Loslassen
       l.appendChild(h);
     }
     var s = el("div", "ship");
@@ -1182,7 +1198,7 @@
   // Solange ein Finger liegt und kurz danach (click der Reiter und Menüs folgt dem pointerup), wird nichts neu gebaut -
   // sonst gehen Tipps und Halten verloren. Der neueste Zustand wird danach nachgeholt. Fehlt ein pointerup (Kachel
   // ausgeblendet, Bildschirm aus), verfällt der Finger nach STALE_MS, damit die Ansicht nie einfriert.
-  var STALE_MS = 3000, QUIET_MS = 350;
+  var STALE_MS = 3000, QUIET_MS = 100;   // click kommt am Tablet rund 7 ms nach dem pointerup
   var fingers = {}, quietUntil = 0, pending = null, flushT = 0;
   function busy() {
     var now = performance.now(), any = false;   // monoton: Uhrsprünge am Tablet stören nicht
@@ -1193,13 +1209,27 @@
     clearTimeout(flushT);   // auch beim direkten Aufruf: nur eine Kette
     flushT = 0;
     if (!pending) return;
-    if (busy()) { flushT = setTimeout(flush, 120); return; }
+    // liegt noch ein Finger, meldet sich das Loslassen selbst (lift); der Takt fängt nur verlorene Finger ab
+    if (busy()) { flushT = setTimeout(flush, Math.max(16, Object.keys(fingers).length ? 120 : quietUntil - performance.now())); return; }
+    now();
+  }
+  function now() {
+    clearTimeout(flushT); flushT = 0;
     var p = pending; pending = null;
     update(p[0], p[1]);
   }
+  // Seitenwahl von Hand: sofort zeigen. Nur wenn noch ein anderer Finger liegt (gehaltene Taste), wartet sie wie alles andere.
+  function pinNow(ctx) {
+    SCLive.pin(ctx);
+    busy();   // verfallene Finger aussortieren
+    if (pending && Object.keys(fingers).length <= 1) now();
+  }
   function schedule() { if (!flushT) flushT = setTimeout(flush, 0); }
   document.addEventListener("pointerdown", function (e) { fingers[e.pointerId] = performance.now(); }, true);
-  function lift(e) { delete fingers[e.pointerId]; quietUntil = performance.now() + QUIET_MS; schedule(); }
+  function lift(e) {
+    delete fingers[e.pointerId]; quietUntil = performance.now() + QUIET_MS;
+    clearTimeout(flushT); flushT = 0; schedule();
+  }
   document.addEventListener("pointerup", lift, true);
   document.addEventListener("pointercancel", lift, true);
   function forget() { fingers = {}; disarm(); schedule(); }
@@ -1227,8 +1257,9 @@
   });
   function update(v, info) {
     if (info.ctx !== "standby") {
+      var was = lastPage;
       lastPage = info.ctx === "geschuetz" ? "kampf" : info.ctx;   // dessen Tasten sind Buchstaben: ohne Spiel nicht stehen lassen
-      try { localStorage.setItem("sc:page", lastPage); } catch (e) {}
+      if (was !== lastPage) try { localStorage.setItem("sc:page", lastPage); } catch (e) {}
     }
     var page = info.ctx === "standby" ? lastPage : info.ctx;
     trackFaults(v);

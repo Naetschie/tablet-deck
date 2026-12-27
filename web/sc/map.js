@@ -9,6 +9,8 @@
   var ZMAX = 12, MOVE = 8;                        // stärkster Zoom; ab so viel Weg ist es kein Tipp mehr
   var cam = { z: 1, x: W / 2, y: H / 2 }, camOf = null;   // Ausschnitt: Stufe und Mitte (Koordinaten bei Stufe 1)
   var data = null, root = null, sig = "", sel = null, view = null, last = {}, seen = null;
+  var home = null;                                // ohne bekannten Ort: zuletzt gewähltes System
+  try { home = localStorage.getItem("sc:map"); } catch (e) {}
   var P = {};                                     // Teile der Seite
 
   function sys() {
@@ -16,7 +18,7 @@
     function by(n) { return all.filter(function (s) { return same(s.name, n); })[0]; }
     cur = by(last["map.sys"]);
     if (cur && seen !== cur.name) { seen = cur.name; view = null; }   // System gewechselt: wieder das eigene zeigen
-    return view && by(view) || cur || all[0] || null;
+    return view && by(view) || cur || by(home) || by("Stanton") || all[0] || null;
   }
   function same(a, b) { return String(a || "").toLowerCase() === String(b || "").toLowerCase(); }
   function find(s, id) { return s.places.filter(function (p) { return p.id === id; })[0] || null; }
@@ -245,7 +247,7 @@
       P.mh.innerHTML = "";
       data.systems.forEach(function (x) {
         var b = el("button", "mini" + (x === s ? " on" : ""), x.name); b.type = "button";
-        b.addEventListener("click", function () { view = x.name; sel = null; P.sb.scrollTop = 0; up(last); });
+        b.addEventListener("click", function () { view = home = x.name; sel = null; try { localStorage.setItem("sc:map", home); } catch (e) {} P.sb.scrollTop = 0; up(last); });
         P.mh.appendChild(b);
       });
       if (P.frame.parentNode !== P.mb) { P.mb.innerHTML = ""; P.mb.appendChild(P.frame); }
