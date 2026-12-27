@@ -50,7 +50,8 @@ def odd(base, jump):
 
 def extend(jumps, new):
     """Neuen Sprung anhängen. Ein Ausreißer zählt nicht und fliegt mit dem nächsten Sprung. Nur wenn der genauso
-    abweicht (und beide zueinander passen), ist es ein anderer Antrieb: Dann gelten nur noch diese zwei."""
+    abweicht, ist es ein anderer Antrieb: Dann gelten nur noch diese zwei. Sind sie vergleichbar, müssen sie auch
+    zueinander passen; das immer zu verlangen hieße, den Antrieb bei stets verschieden langen Sprüngen nie zu erkennen."""
     last = odd(jumps[:-1], jumps[-1]) if len(jumps) > 1 else None
     if last:
         other = odd(jumps[:-1], new) == last and not odd(jumps[-1:], new)

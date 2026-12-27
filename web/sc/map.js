@@ -91,6 +91,7 @@
     }
     function redraw() { if (!wait) wait = requestAnimationFrame(function () { wait = 0; paint(); }); }
     box.addEventListener("pointerdown", function (e) {
+      if (e.isPrimary) on = {};   // erster Finger: ein verlorenes Loslassen (Kachel weg, Bildschirm aus) zählt nicht weiter
       var p = at(e), n = Object.keys(on).length;
       if (!p || e.button || n > 1) return;
       try { box.setPointerCapture(e.pointerId); } catch (x) {}
