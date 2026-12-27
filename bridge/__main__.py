@@ -42,6 +42,7 @@ from .pcinput import PcInput
 from .stats import Stats
 from .headtrack import Headtrack
 from .holo import Holo
+from .gamelog import GameLog
 from .joysticks import Joysticks
 from .starcitizen import Keeper, starbreaker_exe
 from .sctelemetry.client import SCTelemetry, find_roots
@@ -175,6 +176,8 @@ class Bridge:
         self.sc_keys.on_makers = self.sc_look
         self.sticks = Joysticks(ROOT)   # fehlt beim Spielstart ein Joystick?
         self.sticks.on_change = self.broadcast
+        self.gamelog = GameLog()               # Hangar bereit, Quantum-Ziel verdeckt (steht nur in Game.log)
+        self.gamelog.on_note = lambda name: self.broadcast({"t": "sc_note", "id": name})
         self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
         self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(i18n.fields(m, "msg"))))   # Tablet-Kamera (optional)

@@ -1166,6 +1166,13 @@
   buildBand();
   SCCol.build($("col"), fire);
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
+  // Meldungen, die nur im Log des Spiels stehen (bridge/gamelog.py)
+  var NOTES = { hangar_ready: [T("Hangar bereit"), ""], hangar_queue: [T("Warteschlange für den Hangar"), ""],
+    qt_blocked: [T("Quantum-Ziel verdeckt"), T("erst woandershin springen")] };
+  SCLive.onNote(function (id) {
+    if (!Object.prototype.hasOwnProperty.call(NOTES, id)) return;
+    notify(NOTES[id][0], NOTES[id][1]); redraw();
+  });
   SCLive.onSticks(trackSticks);   // kann sofort aufrufen: erst, wenn oben alles angelegt ist
   SCLive.on(function (v, info) {   // immer der neueste Stand; gezeigt wird, sobald niemand tippt
     pending = lastState = [v, info];

@@ -170,6 +170,7 @@ async def watch_games(bridge, cfg, interval=3):
                 await bridge.ctl_send(bridge.maps_msg())   # Karten-Kachel: Karte des Spiels
                 bridge.sc_keys.set_game(was, gid)
                 bridge.sticks.set_game(was, gid)           # fehlt ein Joystick?
+                bridge.gamelog.set_game(was, gid)
                 bridge.sc.set_game(gid)                    # SC-Telemetrie nur, solange Star Citizen läuft
                 await bridge.head.set_game(gid)            # opentrack und Kamera nur mit dem Spiel
                 try:
