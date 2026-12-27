@@ -34,7 +34,8 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   readout and the turret keys. "Exit turret" must be held. The game does not report the turret's angle or target. Whether
   it lists the turret's weapons or the pilot's has not been tested in the game yet.
 - **Map:** the last tab shows the star system with your location and the distances from there. Tap a place to see its
-  stations and moons; during a jump the marker moves along. Turn it on and off right on the page (`sc_map` in
+  stations and moons; during a jump the marker moves along. Zoom with two fingers (or + and −), move with one;
+  "All" shows the whole map again. Turn it on and off right on the page (`sc_map` in
   `config.json`). Places and distances come from [UEX](https://uexcorp.space) (whole gigameters) and are only kept locally
   in `sc_map.json`. The hub calculates the positions from them: rotation and mirroring are arbitrary, the area near the star
   is drawn enlarged. Moons and cities count as their planet. If the game reports no known place, the last one applies

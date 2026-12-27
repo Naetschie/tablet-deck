@@ -1,5 +1,9 @@
 {
  "web": {
+  "Vergrößern": "Zoom in",
+  "Verkleinern": "Zoom out",
+  "Ganz": "All",
+  "Ganze Karte zeigen": "Show the whole map",
   "etwa {0} Flug": "about {0} flight",
   "Zeiten aus deinen Sprüngen": "Times from your jumps",
   "Karte": "Map",

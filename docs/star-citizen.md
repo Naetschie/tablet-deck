@@ -34,7 +34,8 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   zum Ablesen und die Tasten des Geschützes. „Geschütz verlassen“ muss gehalten werden. Drehwinkel und Ziel meldet das
   Spiel nicht. Ob dort die Waffen des Geschützes oder die des Piloten stehen, ist am Spiel noch nicht geprüft.
 - **Karte:** Der letzte Reiter zeigt das Sternsystem mit deinem Ort und die Entfernungen von dort. Tippe einen Ort an, um
-  Stationen und Monde zu sehen; beim Sprung wandert die Marke mit. Ein- und ausschalten direkt auf der Seite (`sc_map` in
+  Stationen und Monde zu sehen; beim Sprung wandert die Marke mit. Mit zwei Fingern (oder + und −) zoomst du, mit einem
+  verschiebst du; „Ganz“ zeigt wieder alles. Ein- und ausschalten direkt auf der Seite (`sc_map` in
   `config.json`). Orte und Entfernungen kommen von [UEX](https://uexcorp.space) (ganze Gigameter) und liegen nur lokal in
   `sc_map.json`. Die Lage berechnet der Hub daraus: Drehung und Spiegelung sind frei gewählt, der Bereich nahe am Stern ist
   vergrößert gezeichnet. Monde und Städte zählen zu ihrem Planeten. Meldet das Spiel keinen bekannten Ort, gilt der letzte
