@@ -9,6 +9,7 @@
   var ZMAX = 12, MOVE = 8;                        // stärkster Zoom; ab so viel Weg ist es kein Tipp mehr
   var cam = { z: 1, x: W / 2, y: H / 2 }, camOf = null;   // Ausschnitt: Stufe und Mitte (Koordinaten bei Stufe 1)
   var data = null, root = null, sig = "", sel = null, view = null, last = {}, seen = null;
+  var asked = 0, ASK_MS = 3600000;
   var home = null;                                // ohne bekannten Ort: zuletzt gewähltes System
   try { home = localStorage.getItem("sc:map"); } catch (e) {}
   var P = {};                                     // Teile der Seite
@@ -51,14 +52,28 @@
   function gm(x) { return x == null ? "–" : x < 1 ? T("unter 1 Gm") : x + " Gm"; }
 
   function show(ziel, taste) {
-    root = ziel; sig = "";
+    root = ziel;
+    if (P.map) {   // schon gebaut: samt Auswahl, Ausschnitt und Listenstelle wieder einhängen
+      P.key.replaceChildren(taste);
+      root.replaceChildren(P.map, P.side, P.key);
+      P.sb.scrollTop = P.top || 0;
+      ask();
+      return;
+    }
     P.map = el("section", "grp cham map"); P.side = el("section", "grp cham mlist");
     P.mh = el("h3", "lbl"); P.mb = el("div", "body"); P.sh = el("h3", "lbl"); P.sb = el("div", "body mrows");
     P.map.appendChild(P.mh); P.map.appendChild(P.mb); P.side.appendChild(P.sh); P.side.appendChild(P.sb);
     P.box = el("div", "mbox"); P.frame = el("div", "mframe"); P.frame.appendChild(P.box);
     gestures(P.box); P.frame.appendChild(zoomKeys());
     P.key = el("section", "mkey"); P.key.appendChild(taste);
+    P.sb.addEventListener("scroll", function () { if (P.sb.isConnected) P.top = P.sb.scrollTop; });   // ausgehängt vergisst sie der Browser
     root.replaceChildren(P.map, P.side, P.key);
+    ask();
+  }
+  // Änderungen schickt der Hub von selbst; nachfragen nur ohne Karte, nach neuer Verbindung und ab und zu (er prüft dann das Alter)
+  function ask() {
+    if (data && data.on && !data.failed && asked && Date.now() - asked < ASK_MS) return;
+    asked = Date.now();
     SCLive.send({ t: "sc_map" });
   }
 
@@ -265,6 +280,6 @@
 
   var rev = 0;
   SCLive.onMap(function (m) { data = m; data.rev = ++rev; up(last); });
-  SCLive.onOpen(function () { if (P.map && P.map.parentNode) SCLive.send({ t: "sc_map" }); });
+  SCLive.onOpen(function () { asked = 0; if (P.map && P.map.isConnected) ask(); });
   window.SCMap = { show: show, up: up, zoomAt: zoomAt };
 })();

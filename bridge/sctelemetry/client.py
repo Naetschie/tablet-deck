@@ -36,7 +36,8 @@ TARGET = "127.0.0.1:2942"
 SERVICE = "/sc.game.telemetry.v1.GameTelemetryService/"
 PASSPHRASE_ATTR = "GameTelemetryPassphrase"
 CFG_KEY = "server.game.telemetry.passphrase"
-PUSH_S = 0.2            # höchstens 5 Nachrichten je Sekunde ans Tablet
+PUSH_S = 0.2            # laufende Zahlen: höchstens 5 Nachrichten je Sekunde ans Tablet
+FAST_S = 0.05           # Schaltzustände (Lampen) sofort, mit so viel Abstand
 STALE_S = 3.0           # so lange ohne Frame: "stale"
 RETRY_S = 3.0           # Dienst nicht erreichbar: erneut versuchen
 AUTH_RETRY_S = 10.0     # keine neue Passphrase: so oft die Dateien neu lesen
@@ -328,6 +329,12 @@ def contract(details):
 
 
 # ---------------- Verbindung ----------------
+def switched(a, b):
+    """Hat sich etwas anderes als laufende Zahlen geändert (Schalter, Betriebsart, Ziel)? Das soll nicht auf den Takt warten."""
+    return any(isinstance(a.get(k), (bool, str)) or isinstance(b.get(k), (bool, str))
+               for k in a.keys() | b.keys() if a.get(k) != b.get(k))
+
+
 class SCTelemetry:
     """Hält den Datenstrom, solange Star Citizen läuft, und verteilt den Zustand an die Abonnenten."""
 
@@ -347,6 +354,7 @@ class SCTelemetry:
         self.on_state = None            # Funktion(Zustand) je Frame, None = keine Daten (Ansagen)
         self.jump, self.trends = JumpTracker(clock), Trends(clock)
         self._wake = asyncio.Event()
+        self._urgent = asyncio.Event()  # nächste Nachricht nicht erst zum Takt
         self._logged = None
         self._good = None               # zuletzt angenommene Passphrase (nur im Speicher)
         self._rejected = {}             # abgelehnte -> Zeitpunkt; erst nach REJECT_S oder Spielneustart wieder
@@ -356,6 +364,7 @@ class SCTelemetry:
         if not self.subs:
             self._look(self.state)      # sonst zeigte die neue Seite bis zum nächsten Frame die Silhouette
         self.subs[ws] = None
+        self._urgent.set()
 
     def unsubscribe(self, ws):
         self.subs.pop(ws, None)
@@ -376,6 +385,7 @@ class SCTelemetry:
         if status != self.status:
             self.status = status
             self.ver += 1
+            self._urgent.set()
             if status != "live":
                 self.jump.gap()
                 self.trends.gap()
@@ -413,6 +423,8 @@ class SCTelemetry:
         if self.status != "live":
             self._set_status("live")
         if state != self.state or events:
+            if events or switched(self.state, state):
+                self._urgent.set()
             self.state = state
             if self.subs:               # ohne Empfänger nicht ansammeln
                 self.events += events
@@ -615,9 +627,15 @@ class SCTelemetry:
             await self._wake.wait()
 
     async def _publisher(self):
+        fast = min(FAST_S, self.push)
         while True:
+            self._urgent.clear()
             try:
                 await self.publish()
             except Exception:  # noqa: BLE001
                 log.exception("SC-Telemetrie: Verteilen fehlgeschlagen")
-            await asyncio.sleep(self.push)
+            await asyncio.sleep(fast)
+            try:
+                await asyncio.wait_for(self._urgent.wait(), self.push - fast)
+            except asyncio.TimeoutError:
+                pass

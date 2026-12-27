@@ -87,7 +87,7 @@
     if (!b || (!connected && !b.page)) return;   // Seiten-Links wirken nur lokal - auch ohne Verbindung
     ev.preventDefault();
     if (el.setPointerCapture) { try { el.setPointerCapture(ev.pointerId); } catch (e) {} }
-    if (b.page) { ev.preventDefault(); el.classList.add("down"); setTimeout(function () { el.classList.remove("down"); showPage(b.page); }, 90); return; }
+    if (b.page) { showPage(b.page); return; }
     var st = active[ev.pointerId] = { el: el, id: id, fired: false, panel: gameId + "/" + panelId };
     if (b.slider) {   // Regler: Ziehen ändert die Stufe, jede überschrittene Stufe sendet einen Tipp
       st.slider = b.slider;

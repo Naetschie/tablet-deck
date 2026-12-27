@@ -283,6 +283,36 @@ class ConnectionTest(unittest.IsolatedAsyncioTestCase):
         m = await sink.wait_for(lambda m: m["v"])   # später geöffnete Seite bekommt den Stand sofort
         self.assertEqual(m["v"]["ship.name"], "Aurora")
 
+    async def test_switches_do_not_wait_for_the_beat(self):
+        tm, sink, loop = C.SCTelemetry(push=1), Sink(), asyncio.get_running_loop()
+        pub = asyncio.ensure_future(tm._publisher())
+        try:
+            tm.status, tm.last_frame = "live", tm.clock()
+            tm.subscribe(sink)
+            await sink.wait_for(lambda m: True, .5)
+            await asyncio.sleep(.1)
+            sink.msgs.clear()
+            f = frame()
+            tm.on_frame(f)
+            t0 = loop.time()
+            await sink.wait_for(lambda m: m["v"].get("ship.name"), .5)
+            self.assertLess(loop.time() - t0, .3)               # Takt wäre 1 s
+            await asyncio.sleep(.1)
+            sink.msgs.clear()
+            tm.state = dict(tm.state, **{"flight.speed": 5.0})
+            tm.ver += 1
+            await asyncio.sleep(.3)
+            self.assertEqual(sink.msgs, [])                     # laufende Zahl wartet auf den Takt
+            await sink.wait_for(lambda m: m["v"]["flight.speed"] == 5.0, 1.5)
+        finally:
+            pub.cancel()
+
+    def test_switched(self):
+        self.assertFalse(C.switched({"a": 1.0, "b": [1, 2]}, {"a": 2.0, "b": [2, 2]}))
+        self.assertTrue(C.switched({"a": True}, {"a": False}))
+        self.assertTrue(C.switched({}, {"a": "deployed"}))
+        self.assertFalse(C.switched({"a": True}, {"a": True}))
+
     async def test_jump_values_reach_the_state(self):
         tm = C.SCTelemetry()
         f = frame()
