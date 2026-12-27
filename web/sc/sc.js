@@ -640,14 +640,64 @@
     box.appendChild(rk);
   }
 
-  // Quantumsprung: Abfolge mit echtem Fortschritt aus der Telemetrie
+  // Laufender Sprung: Startort und Gesamtstrecke (das Spiel meldet nur den Rest). Beides kennt die Seite nur, wenn sie den
+  // Beginn gesehen hat; sonst bleiben sie null und es gibt keinen Streckenbalken statt eines falschen.
+  var jump = null, jumpFrom = null, sawIdle = false;
+  var left = {}, ABORT_S = 5;   // letzter Stand unterwegs; endet der Sprung mit mehr Restzeit, ist er abgebrochen
+  function trackJump(v, fresh) {
+    if (!fresh) { sawIdle = false; return; }
+    if (v["qt.state"] !== "traveling") {
+      jump = null; sawIdle = v["qt.state"] != null;
+      jumpFrom = (v["me.where"] || []).slice(-1)[0] || null;
+      return;
+    }
+    var d = v["qt.dist"], dest = v["qt.dest"], demo = v["demo.jump"];
+    left = { eta: v["qt.eta"], dist: d };
+    // nach einer Lücke in den Daten kann es schon der nächste Sprung sein: anderes Ziel oder wieder mehr Strecke
+    if (!jump || dest && jump.dest && dest !== jump.dest || d > jump.last * 1.01)
+      jump = demo ? { from: demo.from, total: demo.total } : { from: sawIdle ? jumpFrom : null, total: sawIdle ? 0 : null };
+    sawIdle = false;
+    jump.dest = dest || jump.dest;
+    if (d == null) return;
+    if (jump.total != null) jump.total = Math.max(jump.total, d);
+    jump.last = d;
+  }
+  function jumpDone(v) {   // zurückgelegter Anteil 0..1 oder null
+    return jump && jump.total && v["qt.dist"] != null ? Math.max(0, Math.min(1, 1 - v["qt.dist"] / jump.total)) : null;
+  }
+  // Unterwegs: Ankunftszeit groß, darunter die Strecke. Tempo und Rest stehen in der Leiste darüber.
+  function jumpView(box, v) {
+    var w = el("div", "qjump"), eta = v["qt.eta"], f = jumpDone(v);
+    w.appendChild(el("span", "lbl", T("Ankunft in")));
+    w.appendChild(el("b", "qeta" + (eta != null && eta <= 10 ? " soon" : ""), F.eta(eta)));
+    if (f != null) {
+      var way = el("div", "qway"), bar = el("div", "bar"), b = el("i"), ends = el("div", "qends");
+      b.style.width = Math.round(f * 100) + "%";
+      bar.appendChild(b); way.appendChild(bar);
+      ends.appendChild(el("span", null, jump.from || ""));
+      ends.appendChild(el("b", null, F.pct(f)));
+      ends.appendChild(el("span", null, v["qt.dest"] || ""));
+      way.appendChild(ends); w.appendChild(way);
+    }
+    box.appendChild(w);
+  }
+
+  // Quantumsprung: davor die Schritte mit echtem Fortschritt aus der Telemetrie, unterwegs der Countdown
   function qtPanel(box, v) {
-    var q = v["qt.state"], trav = q === "traveling";
+    if (v["qt.state"] === "traveling") jumpView(box, v); else jumpSteps(box, v);
+    var side = el("div", "qside");
+    // Springen selbst liegt im Spiel auf der Feuertaste (Quantum-Modus) - bewusst keine Panel-Taste
+    side.appendChild(key({ n: T("Quantum-Modus"), a: "v_toggle_quantum_mode", st: function () {
+      return v["me.op"] === "quantum_navigation" ? ["on", T("an")] : ["", T("aus")]; } }, v));
+    box.appendChild(side);
+  }
+  function jumpSteps(box, v) {
+    var q = v["qt.state"];
     var steps = [
       [T("Ziel gewählt"), v["qt.dest"] ? 1 : 0, v["qt.dest"] || T("in der Sternkarte wählen")],
-      [T("Hochfahren"), trav ? 1 : v["qt.spool"] || 0, trav ? T("fertig") : F.pct(v["qt.spool"] || 0)],
-      [T("Kalibrierung"), trav ? 1 : v["qt.cal"] || 0, trav ? T("fertig") : q === "aligning" ? T("richte das Schiff aus") : F.pct(v["qt.cal"] || 0)],
-      [T("Sprung"), trav ? 1 : 0, trav ? T("unterwegs · {0}", F.eta(v["qt.eta"])) : q === "cooldown" ? T("kühlt ab") : T("bereit, wenn alles grün")]
+      [T("Hochfahren"), v["qt.spool"] || 0, F.pct(v["qt.spool"] || 0)],
+      [T("Kalibrierung"), v["qt.cal"] || 0, q === "aligning" ? T("richte das Schiff aus") : F.pct(v["qt.cal"] || 0)],
+      [T("Sprung"), 0, q === "cooldown" ? T("kühlt ab") : T("bereit, wenn alles grün")]
     ];
     var seq = el("ol", "qseq");
     steps.forEach(function (st, i) {
@@ -663,11 +713,6 @@
       seq.appendChild(li);
     });
     box.appendChild(seq);
-    var side = el("div", "qside");
-    // Springen selbst liegt im Spiel auf der Feuertaste (Quantum-Modus) - bewusst keine Panel-Taste
-    side.appendChild(key({ n: T("Quantum-Modus"), a: "v_toggle_quantum_mode", st: function () {
-      return v["me.op"] === "quantum_navigation" ? ["on", T("an")] : ["", T("aus")]; } }, v));
-    box.appendChild(side);
   }
 
   function fuelPanel(box, v) {
@@ -966,7 +1011,11 @@
     var p = prev;
     var ready = function (x) { return x["qt.spool"] >= 1 && x["qt.state"] !== "traveling"; };
     if (ready(v) && !ready(p)) notify(T("Quantum bereit"), v["qt.dest"] || "");
-    if (p["qt.state"] === "traveling" && v["qt.state"] !== "traveling") notify(T("Angekommen"), v["qt.dest"] || "");
+    // ohne qt.state (Menü, Spiel beendet) keine Meldung; Rest aus "left", weil p beim Tippen einige Sekunden alt sein kann
+    if (p["qt.state"] === "traveling" && v["qt.state"] && v["qt.state"] !== "traveling") {
+      if (left.eta > ABORT_S) notify(T("Sprung abgebrochen"), T("noch {0}", F.dist(left.dist)));
+      else notify(T("Angekommen"), p["qt.dest"] || "");
+    }
     if (v["flight.gear"] !== p["flight.gear"] && /ed$/.test(v["flight.gear"] || "")) notify(T("Fahrwerk {0}", GEAR[v["flight.gear"]]));
     if (v["me.armistice"] !== p["me.armistice"] && p["me.armistice"] != null)
       notify(v["me.armistice"] ? T("Waffenruhezone betreten") : T("Waffenruhezone verlassen"));
@@ -1090,6 +1139,7 @@
   SCCol.build($("col"), fire);
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
   SCLive.on(function (v, info) {   // immer der neueste Stand; gezeigt wird, sobald niemand tippt
+    trackJump(v, info.demo || info.status === "live");   // auch während jemand tippt, sonst fehlt der Beginn
     pending = lastState = [v, info];
     if (busy()) schedule(); else flush();
   });

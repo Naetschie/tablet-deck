@@ -85,8 +85,9 @@
       "wpn.ready": 3, "flight.speed": 241.7 }) },
     rundum: { label: T("Rundumschild"), v: mix({ "me.op": "combat", "shield.level": 0.38, "shield.faces": [0.38], "flight.speed": 120 }) },
     quantum: { label: T("Quantumsprung"), v: mix({ "ship.mode": "navigation", "me.op": "quantum_navigation",
-      "qt.state": "traveling", "qt.spool": 1, "qt.cal": 1, "qt.dest": "Seraphim Station", "qt.eta": 94,
-      "qt.dist": 31400000000, "flight.speed": 0.2 * 299792458 }) }
+      "qt.state": "traveling", "qt.spool": 1, "qt.cal": 1, "qt.dest": "Seraphim Station", "qt.eta": 53,
+      "qt.dist": 53 * 334000000, "flight.speed": 334000000,
+      "demo.jump": { from: "ArcCorp", total: 42000000000 } }) }   // den Beginn sieht die Seite im Demo nicht
   };
 
   var DEMO = new URLSearchParams(location.search).get("demo") || null;   // "?demo=" ohne Wert = kein Demo

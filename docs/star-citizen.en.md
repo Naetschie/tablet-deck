@@ -19,7 +19,9 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
 - **Takeoff & landing:** landed, landing gear not retracted or (in NAV, without a combat message) less than 300 m above
   ground; back to Flight only above 600 m. **Combat:** not landed, landing gear retracted and SCM or `me.op` =
   `combat`/`missile` (in SCM the game also reports `combat` on the ground).
-- **Flight** shows the jump steps instead of the flight instruments during a quantum jump (quantum mode, aligning, jump).
+- **Flight** shows the jump steps instead of the flight instruments in quantum mode and while aligning. During the jump it
+  shows the time to arrival in large digits, plus speed, remaining distance and the route covered with its starting point.
+  The game only reports what is left, so the route is missing if the page is opened in the middle of a jump.
 
 The order of the tabs stays fixed; a tab chosen by hand applies until the game context changes ("Manual · back to …").
 **Industry:** `me.op` = `mining` or `salvage` (takes precedence over all other rules, not yet tested in the game); the

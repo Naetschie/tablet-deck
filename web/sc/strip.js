@@ -48,8 +48,10 @@
       VS, { l: T("Tempo"), val: function (v) { return v["flight.speed"] == null ? ["–"] : [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
     quantum: [
       { l: T("Ziel##dest"), t: true, w: 2, val: function (v) { return [v["qt.dest"] || T("kein Ziel")]; } },
-      { l: function (v) { return flying(v) ? T("Ankunft in") : "Status"; }, val: function (v) {
-        return [flying(v) ? F.eta(v["qt.eta"]) : v["qt.state"] === "aligning" ? T("richtet aus") : v["qt.state"] === "cooldown" ? T("kühlt ab") : T("bereit")]; } },
+      { l: function (v) { return flying(v) ? T("Tempo") : "Status"; }, val: function (v) {   // Ankunft steht groß darunter
+        var s = v["flight.speed"];
+        if (flying(v)) return s == null ? ["–"] : s > 3e6 ? [F.num(s / 299792458, 2), "c"] : [F.num(s), "m/s"];
+        return [v["qt.state"] === "aligning" ? T("richtet aus") : v["qt.state"] === "cooldown" ? T("kühlt ab") : T("bereit")]; } },
       { l: T("Entfernung"), val: function (v) { return [flying(v) ? F.dist(v["qt.dist"]) : "–"]; } }],
     fuss: [
       { l: function (v) { return (v["me.where"] || []).slice(0, -1).join(" › ") || T("Ort"); }, t: true, w: 2,

@@ -379,6 +379,15 @@ body.demo .link { padding-right: 80px; }
 .qv { color: var(--dim); font-size: var(--fs-sm); text-align: right; }
 .qseq li.run .qv { color: var(--warn); }
 .qseq li.run .bar i { background: var(--warn); }
+.qjump { display: grid; align-content: center; justify-items: center; gap: 10px; min-width: 0; padding: 0 6px; }
+.qeta { font: 600 112px/1 var(--fh); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.qeta.soon { color: var(--ac); }
+.qway { width: 100%; display: grid; gap: 10px; margin-top: 14px; }
+.qway .bar { height: 10px; }
+.qends { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: 10px; color: var(--dim); font-size: var(--fs-sm); }
+.qends span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qends span:last-child { text-align: right; }
+.qends b { color: var(--tx); font: 600 var(--fs-xl)/1 var(--fh); font-variant-numeric: tabular-nums; }
 .qside { display: grid; grid-template-rows: 1fr; gap: 6px; min-height: 0; }
 .qside .k .n { font-size: var(--fs-md); }
 .grp.fuel > .body { align-content: space-evenly; padding: 0 4px; }
