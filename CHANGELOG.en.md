@@ -4,6 +4,48 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## 5.8 – December 27, 2026
+
+Cockpit Live gets a system map, spoken callouts and new pages for quantum travel, landing and turrets, and it responds
+much faster. The second screen (spacedesk) is now optional.
+
+The new Star Citizen features have been checked with test data, but not yet fully in the game. Feedback is welcome as an issue.
+
+### Star Citizen (Cockpit Live)
+- **Faster response:** tabs switch on touch (measured on the tablet: 65 to 135 ms instead of about 560 ms), and switch
+  states go to the tablet immediately instead of every 200 ms.
+- **Quantum travel:** a large time to arrival on the way, plus speed, remaining distance and a progress bar with the
+  starting point. At the end it says "Arrived" or "Jump interrupted".
+- **Near the ground:** on approach below 5 km, height above ground, sink rate, time to the ground and landing gear, with warning colors.
+- **Map** (off by default): a tab of its own with the star system, your location and distances, zoom with two fingers. The
+  marker moves along during a jump. When turned on, the PC downloads location data from [UEX](https://uexcorp.space); nothing from the game is sent.
+- **Travel time before the jump:** with the map turned on, estimated from your own jumps, per ship.
+- **Callouts** (off by default): spoken hints in English for landing, quantum travel and combat, on the PC or on the
+  tablet. Set them up in the editor under Settings.
+- **Weapons and turrets:** a tap on "Weapons ready" shows every weapon. There is a separate page for the turret seat.
+- **Range and earnings:** how long the hydrogen will last, how many jumps the quantum fuel is good for, and how your
+  balance has changed since the game started.
+- **Joystick check:** a notice if a joystick that is usually there is missing when the game starts, or if the order has changed.
+- **Notices from the game log:** "Hangar ready" and "Quantum destination obstructed" (only with the game set to English).
+- The hub now reads the telemetry whenever the game is running, even without an open panel. What is stored on the PC is
+  described in [docs/star-citizen.en.md](docs/star-citizen.en.md).
+
+### Setup
+- **spacedesk only on request:** `install.ps1 -Spacedesk` sets up the second screen, `-RemoveSpacedesk` turns it off and
+  disables the app on the tablet (where it uses about 250 MB of memory). If you already use it, you keep it.
+- `-RemoveHeadTracking` removes head tracking. The way described until now, `-HeadTracking:$false`, fails when called with
+  `powershell -File`.
+
+### Hub
+- **Button without effect:** after tapping a button while the PC was locked or the screen saver was running, that button
+  could stay dead until the hub was restarted. A rejected key release (e.g. latched VoIP) is now caught up on.
+- The hub also starts while Windows is not accepting input.
+- Hold buttons with a minimum duration (`press_ms`) no longer get stuck when quickly pressed again.
+
+### Updating
+- Update the project folder (`git pull` or a new zip) and restart the hub.
+- Apart from the version number, the launcher app is unchanged.
+
 ## 5.7.2 – December 26, 2026
 
 Fix for the maps tile: swiping on Map Genie now works in the bottom left as well.

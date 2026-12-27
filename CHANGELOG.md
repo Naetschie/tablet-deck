@@ -2,6 +2,48 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## 5.8 – 27.12.2026
+
+Cockpit Live bekommt eine Systemkarte, gesprochene Ansagen und neue Seiten für Sprung, Landung und Geschütz, und es
+reagiert deutlich schneller. Der Zweitbildschirm (spacedesk) ist jetzt optional.
+
+Die neuen Funktionen für Star Citizen sind mit Testdaten geprüft, aber noch nicht vollständig im Spiel. Rückmeldungen gern als Issue.
+
+### Star Citizen (Cockpit Live)
+- **Schnellere Reaktion:** Reiter schalten beim Berühren um (am Tablet gemessen 65 bis 135 ms statt rund 560 ms), und
+  Schaltzustände gehen sofort ans Tablet statt im Takt von 200 ms.
+- **Quantumsprung:** unterwegs die Zeit bis zur Ankunft groß, dazu Tempo, Restentfernung und ein Streckenbalken mit
+  Startort. Am Ende steht „Angekommen“ oder „Sprung abgebrochen“.
+- **Bodennähe:** beim Anflug unter 5 km Höhe über Grund, Sinkrate, Zeit bis zum Boden und Fahrwerk, mit Warnfarben.
+- **Karte** (Vorgabe: aus): eigener Reiter mit Sternsystem, deinem Ort und Entfernungen, Zoom mit zwei Fingern. Beim Sprung
+  wandert die Marke mit. Eingeschaltet lädt der PC die Ortsdaten von [UEX](https://uexcorp.space); aus dem Spiel wird nichts gesendet.
+- **Flugzeit vor dem Sprung:** bei eingeschalteter Karte aus deinen eigenen Sprüngen geschätzt, je Schiff.
+- **Ansagen** (Vorgabe: aus): gesprochene Hinweise auf Englisch bei Landung, Quantumsprung und im Kampf, am PC oder am
+  Tablet. Einstellen im Editor unter Einstellungen.
+- **Waffen und Geschütz:** Ein Tipp auf „Waffen bereit“ zeigt jede Waffe einzeln. Am Geschützplatz gibt es eine eigene Seite.
+- **Reichweite und Verdienst:** wie lange der Wasserstoff noch reicht, für wie viele Sprünge der Quantum-Treibstoff, und
+  wie sich dein Kontostand seit Spielstart verändert hat.
+- **Joystick-Prüfung:** Hinweis, wenn beim Spielstart ein sonst vorhandener Joystick fehlt oder die Reihenfolge anders ist.
+- **Hinweise aus dem Spiel-Log:** „Hangar bereit“ und „Quantum-Ziel verdeckt“ (nur mit englischer Spielsprache).
+- Der Hub liest die Telemetrie jetzt mit, solange das Spiel läuft, auch ohne offenes Panel. Was dabei am PC gespeichert
+  wird, steht in [docs/star-citizen.md](docs/star-citizen.md).
+
+### Einrichtung
+- **spacedesk nur noch auf Wunsch:** `install.ps1 -Spacedesk` richtet den Zweitbildschirm ein, `-RemoveSpacedesk` schaltet
+  ihn ab und deaktiviert die App am Tablet (sie belegt dort rund 250 MB Speicher). Wer ihn schon nutzt, behält ihn.
+- `-RemoveHeadTracking` entfernt das Headtracking. Der bisher beschriebene Weg `-HeadTracking:$false` bricht beim Aufruf mit
+  `powershell -File` ab.
+
+### Hub
+- **Taste blieb ohne Wirkung:** Wer bei gesperrtem PC oder laufendem Bildschirmschoner auf eine Taste tippte, konnte sie
+  bis zum Neustart des Hubs nicht mehr benutzen. Ein abgelehntes Loslassen (z. B. eingerastetes VoIP) holt der Hub jetzt nach.
+- Der Hub startet auch, während Windows keine Eingaben annimmt.
+- Halte-Tasten mit Mindestdauer (`press_ms`) bleiben bei schnellem erneutem Druck nicht mehr hängen.
+
+### Aktualisieren
+- Projektordner aktualisieren (`git pull` oder neues Zip) und den Hub neu starten.
+- Die Launcher-App ist bis auf die Versionsnummer gleich.
+
 ## 5.7.2 – 26.12.2026
 
 Korrektur für die Karten-Kachel: Wischen geht bei Map Genie auch unten links.
