@@ -172,7 +172,8 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
         Note "Treiber, Windows fragt nach Administratorrechten). Die App belegt am Tablet dauerhaft Speicher (250 MB)."
         $sdAdd = Ask-YesNo "Zweitbildschirm einrichten?" $false
         $SkipSpacedesk = -not $sdAdd
-        $sdOpen = $sdOrphan = $false      # beantwortet
+        if ($sdAdd -or $sdOrphan) { $sdOpen = $false }   # beantwortet; Nein bei ausgeschaltetem Stand ändert nichts
+        $sdOrphan = $false
     }
     Note "PC-Werte: Temperaturen, Lüfter und Takte brauchen einen kleinen Helfer mit Administratorrechten"
     Note "(einmalige UAC-Abfrage). Ohne ihn zeigt die Kachel nur CPU-Last, RAM, Netz und NVIDIA-GPU."
