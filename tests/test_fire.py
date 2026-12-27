@@ -5,7 +5,9 @@ Aufruf: python -m unittest tests.test_fire
 import asyncio
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 from bridge.outputs import KeyboardOutput
 from bridge.profiles import Profiles
@@ -33,14 +35,26 @@ def make_bridge():
     b.out, b.macros = FakeOut(), {}
     b.pulse_q, b.pulse_tasks = {}, {}
     b.hold_since, b.late_release = {}, {}
+    b.refused, b.stuck = Counter(), False
     return b
+
+
+def real_out():
+    """Echte Zählung, gesendet wird in eine Liste. out.deny: Tasten (scan), die Windows gerade ablehnt; True = alle."""
+    out, sent = KeyboardOutput({}), []
+    out.deny = ()
+
+    def send(scan, ext, up):
+        if out.deny is True or scan in out.deny:
+            raise PermissionError(13, "Zugriff verweigert")
+        sent.append((scan, "hoch" if up else "runter"))
+    out.keys = SimpleNamespace(parse_combo=out.keys.parse_combo, send_scan=send)
+    return out, sent
 
 
 class FireTest(unittest.TestCase):
     def test_start_laesst_eingerastetes_los(self):   # voriger Hub hart beendet: VoIP darf nicht gedrückt bleiben
-        from types import SimpleNamespace
-        out, sent = KeyboardOutput({}), []
-        out.keys = SimpleNamespace(parse_combo=out.keys.parse_combo, send_scan=lambda s, e, up: sent.append(up))
+        out, sent = real_out()
         with tempfile.TemporaryDirectory() as d:      # echtes Panel, damit die Struktur stimmt
             profiles = Profiles(Path(d) / "profiles", ROOT / "games.json", bundled=ROOT / "panels")
             profiles.load_games()
@@ -48,21 +62,92 @@ class FireTest(unittest.TestCase):
         for p in profiles.get("star-citizen/std--live")["layout"]["pages"]:
             for b in p["buttons"]:
                 b["key"] = "K" if b.get("sc") == "foip_pushtotalk_proximity" else "L"
-        br = SimpleNamespace(out=out, profiles=profiles)
-        Bridge.unstick_latched(br)
-        self.assertEqual((sent, br.stuck), ([True], False))
-        good = out.keys.send_scan
-
-        def refused(*a, **k):
-            raise PermissionError(13, "Zugriff verweigert")
-        out.keys.send_scan = refused            # Sperrbildschirm: der Hub muss trotzdem starten ...
+        br = make_bridge()
+        br.out, br.profiles = out, profiles
+        k = out.keys.parse_combo("K")[0][0]
+        br.unstick_latched()
+        self.assertEqual((sent, br.stuck), ([(k, "hoch")], False))
+        out.deny = True                         # Sperrbildschirm: der Hub muss trotzdem starten ...
         with self.assertLogs("bridge", "WARNING") as logs:
-            Bridge.unstick_latched(br)
-            Bridge.unstick_latched(br)
+            br.unstick_latched()
+            br.settle_keys()
         self.assertEqual((len(logs.records), br.stuck), (1, True))
-        out.keys.send_scan = good               # ... und holt es nach
-        Bridge.unstick_latched(br)
-        self.assertEqual((sent, br.stuck), ([True, True], False))
+        out.deny = ()                           # ... und holt es nach
+        br.settle_keys()
+        self.assertEqual((sent, br.stuck), ([(k, "hoch")] * 2, False))
+        br.settle_keys()
+        self.assertEqual(len(sent), 2)          # nur einmal
+
+    def test_abgelehnter_druck_macht_die_taste_nicht_tot(self):
+        out, sent = real_out()
+        ctrl, m = (sc[0] for sc in out.keys.parse_combo("LCTRL+M"))
+        out.deny = True
+        with self.assertRaises(OSError):
+            out.press({"key": "M"})
+        out.deny = (m,)                         # Kombination: die erste Taste ging, die zweite nicht
+        with self.assertRaises(OSError):
+            out.press({"key": "LCTRL+M"})
+        self.assertEqual(sent, [(ctrl, "runter"), (ctrl, "hoch")])
+        sent.clear()
+        out.deny = ()
+        out.press({"key": "M"})
+        out.release({"key": "M"})
+        self.assertEqual(sent, [(m, "runter"), (m, "hoch")])
+
+    def test_abgelehntes_loslassen_wird_nachgeholt(self):   # eingerastetes VoIP, PC gesperrt, dann aus
+        out, sent = real_out()
+        m = out.keys.parse_combo("M")[0][0]
+        out.press({"key": "M"})
+        out.deny = True
+        with self.assertLogs("out", "WARNING"):
+            out.release({"key": "M"})
+        self.assertFalse(out.settle())
+        out.deny = ()
+        out.press({"key": "M"})                 # inzwischen neu gedrückt: nicht dazwischen loslassen
+        self.assertTrue(out.settle())
+        self.assertEqual(sent, [(m, "runter")] * 2)
+        out.release({"key": "M"})
+        self.assertEqual(sent[2:], [(m, "hoch")])
+        out.press({"key": "M"})
+        out.press({"key": "K"})
+        out.deny = (m,)
+        with self.assertLogs("out", "WARNING"):
+            out.release_all()                   # Hub-Ende: wirft nicht
+        out.deny = ()
+        self.assertTrue(out.settle())
+        self.assertEqual({s for s, d in sent[5:] if d == "hoch"}, {m, out.keys.parse_combo("K")[0][0]})
+
+    def test_abgelehntes_halten_nimmt_anderen_die_taste_nicht_weg(self):
+        async def run():
+            br = make_bridge()
+            br.out, sent = real_out()
+            b = {"id": "h", "key": "M", "hold": True}
+            m = br.out.keys.parse_combo("M")[0][0]
+            br.out.deny = True
+            with self.assertLogs("bridge", "ERROR"):
+                br.fire(b, True)                # erster Finger: abgelehnt
+            br.out.deny = ()
+            br.fire(b, True)                    # zweiter hält wirklich
+            br.fire(b, False)                   # erster geht hoch
+            self.assertEqual(sent, [(m, "runter")])
+            br.fire(b, False)
+            return sent, m
+        sent, m = asyncio.run(run())
+        self.assertEqual(sent, [(m, "runter"), (m, "hoch")])
+
+    def test_press_ms_erneuter_druck_laesst_am_ende_los(self):
+        async def run():
+            br = make_bridge()
+            br.out, sent = real_out()
+            b = {"id": "h", "key": "M", "hold": True, "press_ms": 100}
+            br.fire(b, True)
+            br.fire(b, False)
+            br.fire(b, True)                    # vor dem verzögerten Loslassen wieder gedrückt
+            await asyncio.sleep(0.15)
+            self.assertEqual(len(sent), 1)
+            br.fire(b, False)
+            return [d for _, d in sent], +br.out.held
+        self.assertEqual(asyncio.run(run()), (["runter", "hoch"], {}))
 
     def test_spielwechsel_laesst_gehaltenes_los(self):   # eingerastetes VoIP: nie über das Spielende hinaus gedrückt
         async def run():
@@ -158,8 +243,8 @@ class FireTest(unittest.TestCase):
             br.fire(btn, False)                     # jetzt länger als press_ms gehalten: sofort los
             return mid, br.out.events
         mid, end = asyncio.run(run())
-        self.assertEqual(mid, [("press", "h"), ("press", "h")])
-        self.assertEqual(end, [("press", "h"), ("press", "h"), ("release", "h")])
+        self.assertEqual(mid, [("press", "h")])
+        self.assertEqual(end, [("press", "h"), ("release", "h")])
 
     def test_press_ms_flush_and_no_pileup(self):
         async def run():

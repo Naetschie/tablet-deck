@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 from websockets.asyncio.server import serve
@@ -141,6 +142,8 @@ class Bridge:
         self.web_pending = {}  # Standardtasten aus dem Netz: Spiel -> gelesene Vorlage bis zur Bestätigung
         self.pulse_q, self.pulse_tasks = {}, {}   # Impuls-Warteschlangen pro Taste (siehe _enqueue_pulse)
         self.hold_since, self.late_release = {}, {}   # press_ms bei Halte-Tasten: Druckbeginn, verzögertes Loslassen
+        self.refused = Counter()   # je Taste: gehaltene Drücke, die Windows abgelehnt hat (deren Loslassen entfällt)
+        self.stuck = False         # es steht noch abgelehntes Loslassen aus (settle_keys)
         self.web = WebHome(ROOT)   # Startseite der Web-Kachel: Lesezeichen, gesendet, Verlauf
         self.usb_serials = set()   # per USB eingerichtete Tablets (adb_watch), für das Ausschalten beim Herunterfahren
         self.out = make_output(cfg)
@@ -1064,8 +1067,7 @@ class Bridge:
     async def watch_layout(self):
         while True:
             await asyncio.sleep(1)
-            if self.stuck:
-                self.unstick_latched()
+            self.settle_keys()
             await self.check_launcher()
             try:
                 await self.reload_profiles()
@@ -1428,23 +1430,24 @@ class Bridge:
             await self.broadcast({"t": "released"})   # Seiten setzen ihren Tastenzustand zurück
 
     def unstick_latched(self):
-        """Hub-Start: eingerastete Tasten (VoIP = offenes Mikrofon) loslassen, falls der vorige Hub hart beendet wurde.
-        Windows lehnt Eingaben zeitweise ab (Sperrbildschirm, Rückfrage der Benutzerkontensteuerung): Dann startet der Hub
-        trotzdem, und watch_layout() versucht es weiter."""
-        again, self.stuck = getattr(self, "stuck", False), False
+        """Hub-Start: eingerastete Tasten (VoIP = offenes Mikrofon) loslassen, falls der vorige Hub hart beendet wurde."""
         profile = self.profiles.get("star-citizen/std--live") or {}
         for p in profile.get("layout", {}).get("pages", []):
             for b in p["buttons"]:
                 if b.get("sc") in LATCHED and self.out.can(b) and hasattr(self.out, "unstick"):
-                    try:
-                        self.out.unstick(b["key"])
-                    except OSError as e:
-                        self.stuck = True
-                        if not again:       # nicht jede Sekunde
-                            log.warning("Tasten lösen beim Start: %s - neuer Versuch folgt", e)
-                        return
-        if again:
-            log.info("Tasten gelöst")
+                    self.out.unstick(b["key"])
+        self.settle_keys()
+
+    def settle_keys(self):
+        """Abgelehntes Loslassen nachholen (jede Sekunde). Windows nimmt zeitweise keine Eingaben an: Sperrbildschirm,
+        Bildschirmschoner, Rückfrage der Benutzerkontensteuerung."""
+        ok = self.out.settle()
+        if ok == self.stuck:                # nur beim Wechsel melden
+            self.stuck = not ok
+            if ok:
+                log.info("Tasten gelöst")
+            else:
+                log.warning("Windows nimmt gerade keine Eingaben an - Loslassen folgt, sobald es geht")
 
     async def game_changed(self):
         """Spiel gestartet, gewechselt oder beendet: gehaltene Panel-Tasten (z. B. eingerastetes VoIP) loslassen."""
@@ -1522,6 +1525,8 @@ class Bridge:
             late[0].cancel()   # verzögertes Loslassen ersetzt (erneuter Druck oder neuer Termin)
         if down:
             self.hold_since[target] = time.monotonic()
+            if late:
+                return             # noch gedrückt: der neue Druck übernimmt sie (sonst zählte sie doppelt und bliebe hängen)
         elif min_s:
             # Spiel wertet erst lange Drücke: frühestens nach press_ms loslassen
             rest = min_s - (time.monotonic() - self.hold_since.get(target, 0))
@@ -1546,10 +1551,15 @@ class Bridge:
         return n
 
     def _press_release(self, btn, down, target):
+        if not down and self.refused[target] > 0:
+            self.refused[target] -= 1       # der Druck dazu kam nie an: keinem anderen Halter die Taste wegnehmen
+            return
         try:
             (self.out.press if down else self.out.release)(btn)
             log.info("%-4s %-22s -> %s", "DOWN" if down else "UP", btn["id"], target)
         except Exception as e:  # noqa: BLE001
+            if down:
+                self.refused[target] += 1
             log.error("Ausgabefehler %s: %s", btn["id"], e)
 
     def _enqueue_pulse(self, btn, target, owner=None):
