@@ -264,10 +264,37 @@ class ConnectionTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(self.game.closed.wait(), 5)      # Strom geschlossen
         self.assertEqual(sink.msgs[-1]["v"], {})
 
-    async def test_no_connection_without_subscriber(self):
-        self.tm.set_game("star-citizen")
+    async def test_connection_only_with_game_and_without_subscriber(self):
+        self.tm.subscribe(sink := Sink())
         await asyncio.sleep(0.2)
-        self.assertEqual(self.game.calls, [])
+        self.assertEqual(self.game.calls, [])       # Spiel läuft nicht
+        self.tm.unsubscribe(sink)
+        self.tm.set_game("star-citizen")
+        for _ in range(100):
+            if self.tm.status == "live":
+                break
+            await asyncio.sleep(0.05)
+        self.assertEqual(self.tm.status, "live")
+        self.assertEqual(self.tm.events, [])        # ohne Empfänger sammelt sich nichts an
+        self.tm.subscribe(sink)
+        m = await sink.wait_for(lambda m: m["v"])   # später geöffnete Seite bekommt den Stand sofort
+        self.assertEqual(m["v"]["ship.name"], "Aurora")
+
+    async def test_jump_values_reach_the_state(self):
+        tm = C.SCTelemetry()
+        f = frame()
+        q = f.vehicle.state.quantum_travel
+        q.state = T.QUANTUM_TRAVEL_STATE_IDLE
+        tm.on_frame(f)
+        q.state, q.remaining_distance_m, q.eta_seconds = T.QUANTUM_TRAVEL_STATE_TRAVELING, 4e10, 60
+        tm.on_frame(f)
+        q.remaining_distance_m = 1e10
+        tm.on_frame(f)
+        self.assertEqual((tm.state["qt.total"], tm.state["qt.dist"]), (4e10, 1e10))
+        tm._set_status("stale")
+        q.state = T.QUANTUM_TRAVEL_STATE_COOLDOWN
+        tm.on_frame(f)
+        self.assertNotIn("qt.end", tm.state)        # Ende lag in der Lücke
 
     async def test_all_rejected_is_auth(self):
         self.game.pw = "anders"

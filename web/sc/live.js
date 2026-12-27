@@ -87,7 +87,7 @@
     quantum: { label: T("Quantumsprung"), v: mix({ "ship.mode": "navigation", "me.op": "quantum_navigation",
       "qt.state": "traveling", "qt.spool": 1, "qt.cal": 1, "qt.dest": "Seraphim Station", "qt.eta": 53,
       "qt.dist": 53 * 334000000, "flight.speed": 334000000,
-      "demo.jump": { from: "ArcCorp", total: 42000000000 } }) }   // den Beginn sieht die Seite im Demo nicht
+      "qt.from": "ArcCorp", "qt.total": 42000000000 }) }
   };
 
   var DEMO = new URLSearchParams(location.search).get("demo") || null;   // "?demo=" ohne Wert = kein Demo
@@ -154,7 +154,8 @@
     if (state["qt.state"] === "traveling" && state["qt.eta"] > 0) {
       state["qt.eta"] = Math.max(0, state["qt.eta"] - 1);
       state["qt.dist"] = state["qt.eta"] * 334000000; ch = true;
-      if (!state["qt.eta"]) { state["qt.state"] = "idle"; state["me.op"] = "flight"; state["flight.speed"] = 120; }
+      if (!state["qt.eta"]) { state["qt.state"] = "idle"; state["me.op"] = "flight"; state["flight.speed"] = 120;
+        state["qt.end"] = "arrived"; state["qt.end_dest"] = state["qt.dest"]; }
     }
     if (state["shield.faces"] && state["pwr.shields"]) {
       state["shield.faces"] = state["shield.faces"].map(function (f) { return Math.min(1, f + 0.004); });

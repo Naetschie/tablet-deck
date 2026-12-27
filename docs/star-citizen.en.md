@@ -21,7 +21,8 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   `combat`/`missile` (in SCM the game also reports `combat` on the ground).
 - **Flight** shows the jump steps instead of the flight instruments in quantum mode and while aligning. During the jump it
   shows the time to arrival in large digits, plus speed, remaining distance and the route covered with its starting point.
-  The game only reports what is left, so the route is missing if the page is opened in the middle of a jump. If the jump
+  The game only reports what is left; the hub remembers the full route when the jump begins, so it is only missing if the
+  hub starts in the middle of a jump. If the jump
   ends with more than 5 s to go, the warning bar shows "Jump interrupted" with the remaining distance, otherwise
   "Arrived"; if the jump ends during a gap in the data, nothing is shown.
 
@@ -207,14 +208,15 @@ the new one on the next attempt (after 10 s at the latest), as soon as the game 
 **Check:** `python -m bridge.sctelemetry` shows status and values (the game has to be running),
 `python -m bridge.sctelemetry --actions` the actions the game accepts.
 
-**Flow in the hub** (`bridge/sctelemetry/client.py`): it only connects while Star Citizen is running and a panel page
-has registered with `{"t":"sc_sub"}` or [head tracking](headtracking.en.md) is on (it pauses on foot). The game sends
+**Flow in the hub** (`bridge/sctelemetry/client.py`): it stays connected while Star Citizen is running, even without an
+open panel page (otherwise it would miss the start of a quantum jump, for example; about 0.1 % of one CPU core). Pages
+register with `{"t":"sc_sub"}`. The game sends
 about 20 frames per second; the hub condenses them and sends at most 5 messages per second, only on change:
 `{"t":"sc","status":…,"v":{…},"ev":[…]}`.
 
 | status | Meaning |
 |---|---|
-| `off` | no Star Citizen or no panel registered |
+| `off` | no Star Citizen |
 | `wait` | service not reachable (game is loading, telemetry off in the game) |
 | `nopass` | no passphrase found (telemetry never turned on?) |
 | `auth` | all passphrases found were rejected |
@@ -239,7 +241,7 @@ Values in `v` (if a part is missing in the game, the key is missing; fractions 0
 | Warning lamps | `warn.pwr`, `warn.wpn`, `warn.thr`, `warn.shld`, `warn.cool`, `warn.qdrv`, `warn.radr`, `warn.prox`, `warn.hit`, `warn.misl` (nominal, off, minor_on, minor_flashing, major_on, major_flashing) |
 | Flight systems | `ifcs.coupled`, `ifcs.esp`, `ifcs.gsafe`, `ifcs.cruise`, `ifcs.limiter`, `ifcs.prox`, `ifcs.gravcomp`, `ifcs.stability`, `ifcs.core` (only if switchable) |
 | Flight | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
-| Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m) |
+| Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m); derived by the hub (`jump.py`): `qt.from`, `qt.total` (m), and for 10 s after the jump `qt.end` (arrived, aborted), `qt.end_dist`, `qt.end_dest` |
 | Weapons | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (aim marker lag instead of lead), `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
 | Pilot | `me.name` (player name; missing until the server sends it), `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (list: system … place), `me.law`, `me.armistice` |
 | Environment | `env.temp`, `env.rad`, `env.air` |

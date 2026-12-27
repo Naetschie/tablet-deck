@@ -304,30 +304,17 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.sent), 2)              # wer selbst ausschaltet, bekommt kein verspätetes "off"
 
     async def test_only_seated(self):
-        need = []
         h = self.head()
-        h.need = need.append
         h.on_move("on_foot")                            # Kamera aus: nichts tun
         proc = await self.start(h)
         for m in ("seated", "on_foot", "on_foot", None, "eva", "seated"):
             h.on_move(m)
         self.assertEqual(proc.lines[1:], [{"cmd": "pause", "on": True}, {"cmd": "pause", "on": False}])
         await h.stop("Test")
-        self.assertEqual(need, [True, False])
         h = self.head(ready=False, cfg={"headtracking": {"on_foot": True}})
         proc = await self.start(h)
         h.on_move("on_foot")
         self.assertEqual(len(proc.lines), 1)
-
-    async def test_telemetry_without_panel(self):
-        from bridge.sctelemetry.client import SCTelemetry
-        sc = SCTelemetry()
-        sc.set_game("star-citizen")
-        self.assertFalse(sc.wanted())
-        sc.hold(True)
-        self.assertTrue(sc.wanted())
-        sc.set_game(None)
-        self.assertFalse(sc.wanted())
 
     async def test_game_end_and_crash_turn_it_off(self):
         h = self.head()

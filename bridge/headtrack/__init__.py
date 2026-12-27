@@ -45,9 +45,9 @@ def opentrack_running():
 
 
 class Headtrack:
-    def __init__(self, root, cfg, send, need=lambda on: None):
-        """send(ws, dict): Nachricht an einen Launcher (Coroutine). need(bool): Telemetrie des Spiels wird gebraucht."""
-        self.root, self.send, self.need = Path(root), send, need
+    def __init__(self, root, cfg, send):
+        """send(ws, dict): Nachricht an einen Launcher (Coroutine)."""
+        self.root, self.send = Path(root), send
         self.cfg = cfg.get("headtracking") if isinstance(cfg.get("headtracking"), dict) else {}
         self.port = PORT if type(self.cfg.get("port")) is not int else self.cfg["port"]
         self.ws = self.proc = self.task = self.gone = None
@@ -120,8 +120,6 @@ class Headtrack:
             log.info("Kamera: am Tablet eingeschaltet")
             self._write({"token": token, "port": self.port, "tuning": self.cfg})
             self.on_foot = False    # ohne Telemetrie immer aktiv; sonst meldet der nächste Frame den Stand
-            if self.cfg.get("on_foot") is not True:
-                self.need(True)
             self.task = asyncio.create_task(self._read(self.proc, token))
 
     def _write(self, obj):
@@ -201,7 +199,6 @@ class Headtrack:
         task, self.task = self.task, None
         if proc is None:
             return
-        self.need(False)
         await self._tell("off", tell)
         self.ws = None
         if not self.playing:

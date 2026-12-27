@@ -6,11 +6,12 @@ Options > Comms, FOIP, VR & Head Tracking > Game Telemetry = Yes gesetzt ist. Je
 (server.game.telemetry.passphrase), sonst aus dem Spielprofil (user/client/*/Profiles/*/attributes.xml, Attribut
 GameTelemetryPassphrase - so macht es auch CIGs StarDeck). Sie wird nie geloggt und nie ans Tablet geschickt.
 
-Ablauf: Panel-Seiten melden sich über /ws mit {"t":"sc_sub"} an (und {"t":"sc_unsub"} ab). Nur solange Star Citizen
-läuft und jemand angemeldet ist, hält der Hub den Datenstrom offen. Er verdichtet jeden Frame (~20 pro Sekunde) mit
-reduce() zu einem flachen Zustand und schickt den Abonnenten höchstens alle PUSH_S Sekunden, und nur bei Änderung:
+Ablauf: Solange Star Citizen läuft, hält der Hub den Datenstrom offen, auch ohne offene Seite (sonst fehlt z. B. der
+Beginn eines Quantumsprungs, jump.py). Er verdichtet jeden Frame (~20 pro Sekunde, zusammen etwa 0,1 % eines Kerns) mit
+reduce() zu einem flachen Zustand. Panel-Seiten melden sich über /ws mit {"t":"sc_sub"} an (und
+{"t":"sc_unsub"} ab) und bekommen ihn höchstens alle PUSH_S Sekunden, und nur bei Änderung:
     {"t": "sc", "status": "live", "v": {Schlüssel: Wert}, "ev": ["dead", ...]}
-status: off (kein SC / kein Abo), wait (Dienst nicht erreichbar: Spiel lädt, Telemetrie aus), nopass (keine
+status: off (kein SC), wait (Dienst nicht erreichbar: Spiel lädt, Telemetrie aus), nopass (keine
 Passphrase gefunden), auth (Passphrase abgelehnt), stale (Strom steht), live. Schlüssel: docs/star-citizen.md.
 
 Lizenz der Protos: Star Citizen Developer Terms (proto/LICENSE). Daten bleiben auf dem PC; Aktionen nur auf
@@ -24,6 +25,8 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
+
+from .jump import JumpTracker
 
 log = logging.getLogger("sctelemetry")
 
@@ -322,7 +325,7 @@ def contract(details):
 
 # ---------------- Verbindung ----------------
 class SCTelemetry:
-    """Hält den Datenstrom, solange Star Citizen läuft und ein Panel abonniert hat."""
+    """Hält den Datenstrom, solange Star Citizen läuft, und verteilt den Zustand an die Abonnenten."""
 
     def __init__(self, target=TARGET, roots=None, clock=time.monotonic, push=PUSH_S, retry=RETRY_S,
                  auth_retry=AUTH_RETRY_S, stale=STALE_S, holo=None):
@@ -335,8 +338,8 @@ class SCTelemetry:
         self.state, self.events, self.ver = {}, [], 0
         self.contract, self.contract_rev = {}, None
         self.status, self.last_frame = "off", 0.0
-        self.watch = None               # Funktion(me.move) je Frame (Headtracking) ...
-        self.held = False               # ... das den Strom auch ohne offenes Panel braucht
+        self.watch = None               # Funktion(me.move) je Frame (Headtracking)
+        self.jump = JumpTracker(clock)
         self._wake = asyncio.Event()
         self._logged = None
         self._good = None               # zuletzt angenommene Passphrase (nur im Speicher)
@@ -345,11 +348,9 @@ class SCTelemetry:
     # ---- Abos und Spiel ----
     def subscribe(self, ws):
         self.subs[ws] = None
-        self._wake.set()
 
     def unsubscribe(self, ws):
         self.subs.pop(ws, None)
-        self._wake.set()
 
     def set_game(self, gid):
         if gid != GAME_ID:
@@ -360,17 +361,15 @@ class SCTelemetry:
         self._wake.set()
 
     def wanted(self):
-        return self.game == GAME_ID and (bool(self.subs) or self.held)
-
-    def hold(self, on):
-        self.held = on
-        self._wake.set()
+        return self.game == GAME_ID
 
     # ---- Zustand ----
     def _set_status(self, status, why=None):
         if status != self.status:
             self.status = status
             self.ver += 1
+            if status != "live":
+                self.jump.gap()
             if status == "off":
                 self.state, self.contract, self.contract_rev = {}, {}, None
         if (status, why) != self._logged and status not in ("off",):
@@ -386,6 +385,7 @@ class SCTelemetry:
         elif resp.HasField("actor"):
             self.contract, self.contract_rev = {}, None       # kein verfolgter Auftrag mehr
         state.update(self.contract)
+        state.update(self.jump.update(state))
         if self.holo:
             state.update(self.holo.look(state.get("ship.class")))
         self.last_frame = self.clock()
@@ -395,7 +395,8 @@ class SCTelemetry:
             self._set_status("live")
         if state != self.state or events:
             self.state = state
-            self.events += events
+            if self.subs:               # ohne Empfänger nicht ansammeln
+                self.events += events
             self.ver += 1
 
     def message(self):
@@ -409,7 +410,6 @@ class SCTelemetry:
             await asyncio.wait_for(ws.send(data), SEND_TIMEOUT_S)
         except Exception:  # noqa: BLE001 - getrennt oder zu langsam: abmelden
             self.subs.pop(ws, None)
-            self._wake.set()            # letztes Abo weg: Strom schließen
 
     async def publish(self):
         """Neuen Stand an alle Abonnenten, die ihn noch nicht haben."""
@@ -562,7 +562,7 @@ class SCTelemetry:
                     self._wake.clear()
                     hung = self.status in ("live", "stale") and self.clock() - self.last_frame > HANG_S
                     if (not self.wanted() or hung) and not task.done():
-                        task.cancel()     # Spiel beendet, letztes Panel weg oder Strom hängt: schließen
+                        task.cancel()     # Spiel beendet oder Strom hängt: schließen
                         if hung:
                             self._set_status("wait", "Strom hängt, neu verbinden")
                 try:

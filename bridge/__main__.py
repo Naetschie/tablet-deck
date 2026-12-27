@@ -174,7 +174,7 @@ class Bridge:
         self.sc_keys.on_makers = self.sc_look
         self.holo = Holo(ROOT, dict(cfg.get("holo") or {}, starbreaker=starbreaker_exe(ROOT, cfg)), find_roots)   # Schiffsmodelle fürs SC-Panel (optional)
         self.sc = SCTelemetry(holo=self.holo)   # Live-Zustand aus Star Citizen fürs SC-Panel (bridge/sctelemetry)
-        self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(i18n.fields(m, "msg"))), self.sc.hold)   # Tablet-Kamera (optional)
+        self.head = Headtrack(ROOT, cfg, lambda ws, m: ws.send(json.dumps(i18n.fields(m, "msg"))))   # Tablet-Kamera (optional)
         self.sc.watch = self.head.on_move
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()

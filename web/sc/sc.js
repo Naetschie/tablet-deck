@@ -640,45 +640,18 @@
     box.appendChild(rk);
   }
 
-  // Laufender Sprung: Startort und Gesamtstrecke (das Spiel meldet nur den Rest). Beides kennt die Seite nur, wenn sie den
-  // Beginn gesehen hat; sonst bleiben sie null und es gibt keinen Streckenbalken statt eines falschen.
-  var jump = null, jumpFrom = null, sawIdle = false;
-  // Letzter Stand unterwegs mit Restzeit (null = unbekannt); endet der Sprung mit mehr als ABORT_S, ist er abgebrochen
-  var lastLeg = null, ABORT_S = 5;
-  function trackJump(v, fresh) {
-    if (!fresh) { sawIdle = false; lastLeg = null; return; }   // das Ende kann in der Lücke liegen: dann keine Meldung
-    if (v["qt.state"] !== "traveling") {
-      jump = null; sawIdle = v["qt.state"] != null;
-      jumpFrom = (v["me.where"] || []).slice(-1)[0] || null;
-      return;
-    }
-    var d = v["qt.dist"], dest = v["qt.dest"], demo = v["demo.jump"];
-    // nach einer Lücke in den Daten kann es schon der nächste Sprung sein: anderes Ziel oder wieder mehr Strecke
-    if (!jump || dest && jump.dest && dest !== jump.dest || d > jump.last * 1.01 + 1e6) {
-      lastLeg = null;
-      jump = demo ? { from: demo.from, total: demo.total } : { from: sawIdle ? jumpFrom : null, total: sawIdle ? 0 : null };
-    }
-    sawIdle = false;
-    jump.dest = dest || jump.dest;
-    // bricht der Sprung ab, löscht das Spiel Restzeit und Strecke schon vor dem Zustandswechsel (types.proto)
-    if (v["qt.eta"] != null) lastLeg = { eta: v["qt.eta"], dist: d, dest: jump.dest };
-    if (d == null) return;
-    if (jump.total != null) jump.total = Math.max(jump.total, d);
-    jump.last = d;
-  }
-  function jumpDone(v) {   // zurückgelegter Anteil 0..1 oder null
-    return jump && jump.total && v["qt.dist"] != null ? Math.max(0, Math.min(1, 1 - v["qt.dist"] / jump.total)) : null;
-  }
   // Unterwegs: Ankunftszeit groß, darunter die Strecke. Tempo und Rest stehen in der Leiste darüber.
+  // Startort und Gesamtstrecke merkt sich der Hub (jump.py); hat er den Beginn verpasst, fehlt der Streckenbalken.
   function jumpView(box, v) {
-    var w = el("div", "qjump"), eta = v["qt.eta"], f = jumpDone(v);
+    var w = el("div", "qjump"), eta = v["qt.eta"], total = v["qt.total"], d = v["qt.dist"];
+    var f = total && d != null ? Math.max(0, Math.min(1, 1 - d / total)) : null;
     w.appendChild(el("span", "lbl", T("Ankunft in")));
     w.appendChild(el("b", "qeta" + (eta != null && eta <= 10 ? " soon" : eta >= 3600 ? " long" : ""), F.eta(eta)));
     if (f != null) {
       var way = el("div", "qway"), bar = el("div", "bar"), b = el("i"), ends = el("div", "qends");
       b.style.width = Math.round(f * 100) + "%";
       bar.appendChild(b); way.appendChild(bar);
-      ends.appendChild(el("span", null, jump.from || ""));
+      ends.appendChild(el("span", null, v["qt.from"] || ""));
       ends.appendChild(el("b", null, F.pct(f)));
       ends.appendChild(el("span", null, v["qt.dest"] || ""));
       way.appendChild(ends); w.appendChild(way);
@@ -1015,10 +988,9 @@
     var p = prev;
     var ready = function (x) { return x["qt.spool"] >= 1 && x["qt.state"] !== "traveling"; };
     if (ready(v) && !ready(p)) notify(T("Quantum bereit"), v["qt.dest"] || "");
-    // ohne qt.state (Menü, Spiel beendet) keine Meldung; Rest aus lastLeg, weil p beim Tippen einige Sekunden alt sein kann
-    if (p["qt.state"] === "traveling" && v["qt.state"] && v["qt.state"] !== "traveling" && lastLeg) {
-      if (lastLeg.eta > ABORT_S) notify(T("Sprung abgebrochen"), lastLeg.dist == null ? "" : T("noch {0}", F.dist(lastLeg.dist)));
-      else notify(T("Angekommen"), lastLeg.dest || "");
+    if (v["qt.end"] && !p["qt.end"]) {   // vom Hub, nur wenn das Ende sicher ist
+      if (v["qt.end"] === "aborted") notify(T("Sprung abgebrochen"), v["qt.end_dist"] == null ? "" : T("noch {0}", F.dist(v["qt.end_dist"])));
+      else notify(T("Angekommen"), v["qt.end_dest"] || "");
     }
     if (v["flight.gear"] !== p["flight.gear"] && /ed$/.test(v["flight.gear"] || "")) notify(T("Fahrwerk {0}", GEAR[v["flight.gear"]]));
     if (v["me.armistice"] !== p["me.armistice"] && p["me.armistice"] != null)
@@ -1143,7 +1115,6 @@
   SCCol.build($("col"), fire);
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
   SCLive.on(function (v, info) {   // immer der neueste Stand; gezeigt wird, sobald niemand tippt
-    trackJump(v, info.demo || info.status === "live");   // auch während jemand tippt, sonst fehlt der Beginn
     pending = lastState = [v, info];
     if (busy()) schedule(); else flush();
   });
