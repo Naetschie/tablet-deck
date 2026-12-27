@@ -24,9 +24,9 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   3 m/s Sinkrate (Startwerte, im Spiel noch nicht abgestimmt).
 - **Flug** zeigt im Quantum-Modus und beim Ausrichten die Sprungschritte statt der Fluginstrumente, unterwegs die Zeit bis
   zur Ankunft groß, dazu Tempo, Restentfernung und zurückgelegte Strecke mit Startort. Das Spiel meldet nur den Rest; die
-  Gesamtstrecke merkt sich der Hub beim Beginn des Sprungs und fehlt nur, wenn er erst mittendrin startet. Endet der Sprung mit mehr als 5 s Restzeit,
-  meldet die Warnleiste „Sprung abgebrochen“ mit der Restentfernung, sonst „Angekommen“; liegt das Ende in
-  einer Datenlücke, kommt keine Meldung.
+  Gesamtstrecke merkt sich der Hub beim Beginn des Sprungs; sie fehlt nur, wenn der Hub erst mittendrin startet. Endet
+  der Sprung mit mehr als 5 s Restzeit, meldet die Warnleiste „Sprung abgebrochen“ mit der Restentfernung, sonst
+  „Angekommen“; liegt das Ende in einer Datenlücke, kommt keine Meldung.
 
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
 **Industrie:** `me.op` = `mining` oder `salvage` (geht vor allen anderen Regeln, am Spiel noch nicht geprüft); der Reiter
@@ -188,7 +188,8 @@ Rückgängig: Sicherung zurückkopieren (bei geschlossenem Spiel) oder die Eintr
 
 Star Citizen 5.0 hat eine offizielle lokale Schnittstelle (gRPC auf `127.0.0.1:2942`, nur dieser PC). Der Hub
 liest darüber den Zustand des Spiels (Schiff, Schilde, Energie, Flug, Quantum, Pilot, Auftrag) und schickt ihn ans
-SC-Panel. Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noch von RSI unterstützt.
+SC-Panel. Er liest mit, solange das Spiel läuft, auch ohne offenes Panel (abschalten: im Spiel *Game Telemetry: No*).
+Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noch von RSI unterstützt.
 **Daten:** Zweck ist allein die Anzeige im Panel. Empfänger ist nur dein Tablet (per USB oder verschlüsselt im
 WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden weg; nichts wird gespeichert,
 nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.

@@ -189,6 +189,8 @@ To undo: copy the backup back (with the game closed) or delete the entries in th
 Star Citizen 5.0 has an official local interface (gRPC on `127.0.0.1:2942`, this PC only). The hub reads the state of the
 game through it (ship, shields, power, flight, quantum, pilot, contract) and sends it to the SC panel. Tablet Deck is an
 independent project and is not endorsed by Cloud Imperium Games or RSI.
+The hub reads along while the game is running, even without an open panel (to turn it off: *Game Telemetry: No* in the
+game).
 **Data:** the sole purpose is the display in the panel. The only recipient is your tablet (via USB or encrypted over
 Wi-Fi). The values exist only in the hub's memory and are gone when it exits; nothing is stored, nothing leaves the PC
 and tablet. The log only contains status changes (e.g. "live", "wait (UNAVAILABLE)"), no values.

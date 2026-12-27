@@ -295,6 +295,28 @@ class ConnectionTest(unittest.IsolatedAsyncioTestCase):
         q.state = T.QUANTUM_TRAVEL_STATE_COOLDOWN
         tm.on_frame(f)
         self.assertNotIn("qt.end", tm.state)        # Ende lag in der Lücke
+        q.state, q.remaining_distance_m, q.eta_seconds = T.QUANTUM_TRAVEL_STATE_TRAVELING, 1e9, 2
+        tm.on_frame(f)
+        q.state = T.QUANTUM_TRAVEL_STATE_COOLDOWN
+        tm.on_frame(f)
+        self.assertEqual(tm.state["qt.end"], "arrived")
+        tm._set_status("wait")                      # Frames versiegen: altes Ende nicht stehen lassen
+        self.assertFalse([k for k in tm.state if k.startswith("qt.end")])
+        self.assertIn("ship.name", tm.state)
+
+    async def test_ship_model_only_with_open_page(self):
+        class Holo:
+            asked = 0
+
+            def look(self, cls):
+                self.asked += 1
+                return {}
+        tm = C.SCTelemetry(holo=Holo())
+        tm.on_frame(frame())
+        self.assertEqual(tm.holo.asked, 0)
+        tm.subscribe(Sink())
+        tm.on_frame(frame())
+        self.assertEqual(tm.holo.asked, 1)
 
     async def test_all_rejected_is_auth(self):
         self.game.pw = "anders"
@@ -311,6 +333,7 @@ class ConnectionTest(unittest.IsolatedAsyncioTestCase):
         await sink.wait_for(lambda m: m["status"] == "auth")
         await asyncio.sleep(0.3)          # mehrere weitere Runden (auth_retry 0.05 s)
         self.assertEqual(len(self.game.calls), 2)     # jede Passphrase genau einmal
+        self.assertEqual(self.tm._logged, ("auth", C.REJECTED))   # ein Text für alle Runden: eine Logzeile
         self.game.pw = "neu123"
         self.game.calls.clear()
         with open(os.path.join(self.root, "user.cfg"), "w", encoding="utf-8") as f:

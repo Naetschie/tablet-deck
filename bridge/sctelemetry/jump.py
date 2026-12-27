@@ -21,7 +21,7 @@ class JumpTracker:
 
     def gap(self):
         """Keine Daten (Verbindung weg, aufgestanden): Beginn oder Ende kann hier drin liegen."""
-        self.ready, self.leg = False, None
+        self.ready, self.leg, self.end = False, None, {}
 
     def update(self, s):
         """Zustand aus reduce() -> zusätzliche Schlüssel: qt.from, qt.total unterwegs, qt.end* kurz danach."""

@@ -42,6 +42,7 @@ AUTH_RETRY_S = 10.0     # keine neue Passphrase: so oft die Dateien neu lesen
 NODEP_RETRY_S = 300.0   # grpcio/protobuf fehlen: selten neu versuchen
 HANG_S = 10.0           # Strom offen, aber so lange kein Frame: neu verbinden
 REJECT_S = 60.0         # abgelehnte Passphrase frühestens nach so langer Zeit erneut versuchen
+REJECTED = "Passphrase abgelehnt, warte auf neue"   # überall gleich, sonst steht jeder Versuch im Log
 MAX_TRIES = 3           # höchstens so viele unbekannte Passphrasen je Runde (Spiel sperrt nach Fehlversuchen)
 SEND_TIMEOUT_S = 2.0
 DEFAULT_ROOTS = [r"C:\Program Files\Roberts Space Industries\StarCitizen\LIVE",
@@ -370,6 +371,8 @@ class SCTelemetry:
             self.ver += 1
             if status != "live":
                 self.jump.gap()
+                # sonst meldete eine später geöffnete Seite das Ende eines alten Sprungs
+                self.state = {k: v for k, v in self.state.items() if not k.startswith("qt.end")}
             if status == "off":
                 self.state, self.contract, self.contract_rev = {}, {}, None
         if (status, why) != self._logged and status not in ("off",):
@@ -386,7 +389,7 @@ class SCTelemetry:
             self.contract, self.contract_rev = {}, None       # kein verfolgter Auftrag mehr
         state.update(self.contract)
         state.update(self.jump.update(state))
-        if self.holo:
+        if self.holo and self.subs:     # kann ein Schiffsmodell erzeugen (Minuten auf mehreren Kernen): nur mit offener Seite
             state.update(self.holo.look(state.get("ship.class")))
         self.last_frame = self.clock()
         if self.watch:
@@ -465,7 +468,7 @@ class SCTelemetry:
             return self.auth_retry
         cands = self._candidates(found)
         if not cands:
-            self._set_status("auth", f"{len(found)} Passphrase(n) abgelehnt, warte auf neue")
+            self._set_status("auth", REJECTED)
             return self.auth_retry
         for pw in cands:
             for attempt in (1, 2):
@@ -488,7 +491,7 @@ class SCTelemetry:
                         break                        # nächste Quelle
                     self._set_status("wait", code.name)    # UNAVAILABLE: Spiel lädt oder Telemetrie aus
                     return self.retry
-        self._set_status("auth", f"{len(cands)} Passphrase(n) abgelehnt")
+        self._set_status("auth", REJECTED)
         return self.auth_retry
 
     async def trigger(self, action, hold_ms=None):
