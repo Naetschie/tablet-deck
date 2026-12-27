@@ -20,13 +20,14 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   Grund; zurück zu Flug erst über 600 m. **Kampf:** nicht gelandet, Fahrwerk eingefahren und SCM oder `me.op` =
   `combat`/`missile` (in SCM meldet das Spiel `combat` auch am Boden).
 - **Bodennähe:** In der Luft und unter 5 km über Grund stehen (bei eingeschaltetem Strom und Antrieb) auf
-  Start & Landung statt der Startliste groß die Höhe über Grund, dazu Sinkrate, Zeit bis zum Boden und Fahrwerk. Orange unter 8 s, rot unter 4 s bis zum Boden, aber erst ab
-  3 m/s Sinkrate (Startwerte, im Spiel noch nicht abgestimmt).
+  Start & Landung statt der Startliste groß die Höhe über Grund, dazu Sinkrate, Zeit bis zum
+  Boden und Fahrwerk. Orange unter 8 s, rot unter 4 s bis zum Boden, aber erst ab 3 m/s Sinkrate (Startwerte, im Spiel
+  noch nicht abgestimmt).
 - **Flug** zeigt im Quantum-Modus und beim Ausrichten die Sprungschritte statt der Fluginstrumente, unterwegs die Zeit bis
   zur Ankunft groß, dazu Tempo, Restentfernung und zurückgelegte Strecke mit Startort. Das Spiel meldet nur den Rest; die
   Gesamtstrecke merkt sich der Hub beim Beginn des Sprungs; sie fehlt nur, wenn der Hub erst mittendrin startet oder der
-  Beginn in eine Datenlücke fällt. Endet der Sprung mit mehr als 5 s Restzeit, meldet die Warnleiste „Sprung abgebrochen“ mit der Restentfernung, sonst
-  „Angekommen“; liegt das Ende in einer Datenlücke, kommt keine Meldung.
+  Beginn in eine Datenlücke fällt. Endet der Sprung mit mehr als 5 s Restzeit, meldet die Warnleiste „Sprung
+  abgebrochen“ mit der Restentfernung, sonst „Angekommen“; liegt das Ende in einer Datenlücke, kommt keine Meldung.
 
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
 **Industrie:** `me.op` = `mining` oder `salvage` (geht vor allen anderen Regeln, am Spiel noch nicht geprüft); der Reiter
