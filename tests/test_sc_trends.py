@@ -45,6 +45,21 @@ class TrendTest(unittest.TestCase):
         self.assertIsNotNone(left)
         self.assertIsNone(self.burn(h2, 0, 25)[1])
 
+    def test_hydrogen_rate_change_shows_nothing_wrong(self):
+        h2, left = self.burn(.3, .0001, 120)
+        h2, left = self.burn(h2, .00005, 200)                       # sehr sparsam: nicht auf dem alten Wert stehen bleiben
+        self.assertIsNone(left)
+        h2 = .8
+        for _ in range(100):
+            h2 -= .001
+            left = self.up(.2, flight__h2=round(h2, 3), flight__boosting=True).get("flight.h2_left")
+        self.assertAlmostEqual(left, h2 / .005, delta=20)
+        for i in range(150):
+            h2 -= .0001
+            left = self.up(.2, flight__h2=round(h2, 3), flight__boosting=False).get("flight.h2_left")
+            self.assertTrue(left is None or left > 900, (i, left))  # nie mehr die Restzeit des Boosts
+        self.assertAlmostEqual(left, h2 / .0005, delta=.15 * h2 / .0005)
+
     def jump(self, before, after, end="arrived", **kw):
         self.up(flight__qf=before, **kw)
         self.up(flight__qf=before, qt__state="traveling", **kw)

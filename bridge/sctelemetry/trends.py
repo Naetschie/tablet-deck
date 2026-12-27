@@ -26,6 +26,7 @@ class Trends:
 
     def _new_ship(self):
         self.h2, self.level, self.left = deque(), None, None    # Wertwechsel (Zeit, Füllstand), letzter Füllstand, Anzeige
+        self.boost = None
         self.before, self.travel = None, False      # Quantum-Treibstoff vor dem laufenden Sprung
         self.jumps = []                 # Verbrauch je Sprung in dieser Sitzung
 
@@ -38,6 +39,9 @@ class Trends:
         if s.get("ship.class") and s["ship.class"] != self.ship:
             self.ship = s["ship.class"]
             self._new_ship()
+        if s.get("flight.boosting") != self.boost:      # ganz anderer Verbrauch: neu messen
+            self.boost = s.get("flight.boosting")
+            self._h2(None)
         out = {"flight.h2_left": self._h2(s.get("flight.h2")), "flight.qf_jumps": self._qf(s), **self._money(s)}
         return {k: v for k, v in out.items() if v is not None}
 
@@ -62,7 +66,8 @@ class Trends:
             self.left = None
             return None
         if t < MIN_S or drop < MIN_DROP - 1e-6:
-            return self.left
+            self.left = None            # nicht den alten Wert stehen lassen: er gälte für einen anderen Verbrauch
+            return None
         left = x * t / drop
         if left > MAX_LEFT_S:
             self.left = None
