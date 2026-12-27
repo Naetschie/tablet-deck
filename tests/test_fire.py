@@ -50,7 +50,19 @@ class FireTest(unittest.TestCase):
                 b["key"] = "K" if b.get("sc") == "foip_pushtotalk_proximity" else "L"
         br = SimpleNamespace(out=out, profiles=profiles)
         Bridge.unstick_latched(br)
-        self.assertEqual(sent, [True])
+        self.assertEqual((sent, br.stuck), ([True], False))
+        good = out.keys.send_scan
+
+        def refused(*a, **k):
+            raise PermissionError(13, "Zugriff verweigert")
+        out.keys.send_scan = refused            # Sperrbildschirm: der Hub muss trotzdem starten ...
+        with self.assertLogs("bridge", "WARNING") as logs:
+            Bridge.unstick_latched(br)
+            Bridge.unstick_latched(br)
+        self.assertEqual((len(logs.records), br.stuck), (1, True))
+        out.keys.send_scan = good               # ... und holt es nach
+        Bridge.unstick_latched(br)
+        self.assertEqual((sent, br.stuck), ([True, True], False))
 
     def test_spielwechsel_laesst_gehaltenes_los(self):   # eingerastetes VoIP: nie über das Spielende hinaus gedrückt
         async def run():

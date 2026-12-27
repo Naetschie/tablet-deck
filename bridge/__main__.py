@@ -1064,6 +1064,8 @@ class Bridge:
     async def watch_layout(self):
         while True:
             await asyncio.sleep(1)
+            if self.stuck:
+                self.unstick_latched()
             await self.check_launcher()
             try:
                 await self.reload_profiles()
@@ -1426,12 +1428,23 @@ class Bridge:
             await self.broadcast({"t": "released"})   # Seiten setzen ihren Tastenzustand zurück
 
     def unstick_latched(self):
-        """Hub-Start: eingerastete Tasten (VoIP = offenes Mikrofon) loslassen, falls der vorige Hub hart beendet wurde."""
+        """Hub-Start: eingerastete Tasten (VoIP = offenes Mikrofon) loslassen, falls der vorige Hub hart beendet wurde.
+        Windows lehnt Eingaben zeitweise ab (Sperrbildschirm, Rückfrage der Benutzerkontensteuerung): Dann startet der Hub
+        trotzdem, und watch_layout() versucht es weiter."""
+        again, self.stuck = getattr(self, "stuck", False), False
         profile = self.profiles.get("star-citizen/std--live") or {}
         for p in profile.get("layout", {}).get("pages", []):
             for b in p["buttons"]:
                 if b.get("sc") in LATCHED and self.out.can(b) and hasattr(self.out, "unstick"):
-                    self.out.unstick(b["key"])
+                    try:
+                        self.out.unstick(b["key"])
+                    except OSError as e:
+                        self.stuck = True
+                        if not again:       # nicht jede Sekunde
+                            log.warning("Tasten lösen beim Start: %s - neuer Versuch folgt", e)
+                        return
+        if again:
+            log.info("Tasten gelöst")
 
     async def game_changed(self):
         """Spiel gestartet, gewechselt oder beendet: gehaltene Panel-Tasten (z. B. eingerastetes VoIP) loslassen."""
