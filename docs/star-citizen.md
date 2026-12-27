@@ -22,7 +22,8 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
 - **Flug** zeigt im Quantum-Modus und beim Ausrichten die Sprungschritte statt der Fluginstrumente, unterwegs die Zeit bis
   zur Ankunft groß, dazu Tempo, Restentfernung und zurückgelegte Strecke mit Startort. Das Spiel meldet nur den Rest; die
   Strecke fehlt deshalb, wenn die Seite erst mitten im Sprung geöffnet wird. Endet der Sprung mit mehr als 5 s Restzeit,
-  meldet die Warnleiste „Sprung abgebrochen“ mit der Restentfernung, sonst „Angekommen“; nach einer Datenlücke nichts.
+  meldet die Warnleiste „Sprung abgebrochen“ mit der Restentfernung, sonst „Angekommen“; liegt das Ende in
+  einer Datenlücke, kommt keine Meldung.
 
 Die Reihenfolge der Reiter bleibt fest; ein Reiter von Hand gilt, bis der Spielkontext wechselt („zurück zu …“).
 **Industrie:** `me.op` = `mining` oder `salvage` (geht vor allen anderen Regeln, am Spiel noch nicht geprüft); der Reiter

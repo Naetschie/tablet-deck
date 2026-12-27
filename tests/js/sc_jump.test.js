@@ -83,13 +83,26 @@ test("Ende des Sprungs: keine Meldung ohne sicheren Stand", () => {
   assert.deepEqual(end([[go(null)]], over), []);                                // nie eine Restzeit gemeldet
 });
 
-test("kein Name doppelt: eine Variable überschreibt sonst die Funktion gleichen Namens", () => {
+test("Datenlücke mitten im Sprung: danach zählt wieder der frische Stand", () => {
+  assert.deepEqual(end([[leg(12e9, 30)], [leg(12e9, 30), false], [leg(1e9, 2)]], over), [["Angekommen", "Crusader"]]);
+});
+
+test("neuer Sprung übernimmt nichts vom alten, Schwanken am Ziel ist kein neuer Sprung", () => {
+  assert.deepEqual(end([[leg(12e9, 30)], [go(5e9, "Hurston")]], over), []);   // anderes Ziel, noch ohne Restzeit
+  const b = page();
+  b.trackJump(idle, true); b.trackJump(go(40e9), true); b.trackJump(go(100), true); b.trackJump(go(5000), true);
+  assert.equal(b.jump.total, 40e9);
+});
+
+test("keine Variable heißt wie eine Funktion (sie würde sie überschreiben)", () => {
+  // In einem Block ist das ein Syntaxfehler, direkt in einer Funktion nicht: Rumpf der Datei als Block kompilieren
+  const check = (code) => new vm.Script("(function () { {" + code + "\n} });");
+  assert.throws(() => check("var a = 1,\n  left=2; function left() {}"), SyntaxError);
   const dir = path.join(__dirname, "../../web/sc");
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".js"))) {
     const code = fs.readFileSync(path.join(dir, f), "utf8");
-    const fns = [...code.matchAll(/^  (?:async )?function (\w+)/gm)].map((m) => m[1]);
-    assert.equal(new Set(fns).size, fns.length, f);
-    const vars = code.split("\n").filter((l) => /^  var /.test(l));
-    for (const n of fns) assert.ok(!vars.some((l) => new RegExp("(?:var|,) " + n + "\\s*(?:=[^=]|,|;)").test(l.replace(/\([^()]*\)|\{[^{}]*\}/g, ""))), f + ": " + n);
+    const a = code.indexOf("(function () {"), z = code.lastIndexOf("})();");
+    assert.ok(a >= 0 && z > a, f);
+    assert.doesNotThrow(() => check(code.slice(a + 14, z)), f);
   }
 });
