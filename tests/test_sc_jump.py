@@ -28,6 +28,25 @@ class JumpTest(unittest.TestCase):
         self.assertEqual(self.run_all(IDLE, go(dest=None)), {"qt.from": "ArcCorp"})     # erster Frame ohne Strecke
         self.assertEqual(self.run_all(go(40e9), go(10e9)), {"qt.from": "ArcCorp", "qt.total": 40e9})
 
+    def test_duration_only_when_seen_completely(self):
+        def fly(*mid):
+            self.setUp()
+            self.run_all(IDLE, go(40e9, 90))
+            for s in mid:
+                self.now += 30
+                self.run_all(s)
+            self.now += 30
+            self.run_all(OVER)
+            return self.t.done
+        self.assertEqual(fly(go(1e9, 1)), (40e9, 60.0))
+        self.run_all(OVER)
+        self.assertIsNone(self.t.done)              # nur einmal melden
+        self.assertIsNone(fly(go(20e9, 50)))        # abgebrochen
+        self.assertIsNone(fly(None, go(1e9, 1)))    # Lücke
+        self.setUp()
+        self.run_all(go(40e9, 1), OVER)             # Beginn verpasst
+        self.assertIsNone(self.t.done)
+
     def test_start_missed(self):
         self.assertEqual(self.run_all(go(40e9), go(10e9)), {})
 

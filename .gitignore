@@ -82,4 +82,7 @@ voice_cache/
 # Systemkarte: Daten von UEX, nur für den eigenen Gebrauch (bridge/sctelemetry/starmap.py)
 sc_map.json
 sc_map.tmp
+# Eigene Quantumsprünge je Schiff (bridge/sctelemetry/pace.py)
+sc_quantum.json
+sc_quantum.tmp
 docs/bilder/web-start.png

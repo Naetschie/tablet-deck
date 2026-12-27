@@ -87,7 +87,7 @@ class LayoutTest(unittest.TestCase):
                 M.fetch("moons", opener(body))
 
 
-class HubTest(unittest.TestCase):
+class Loaded:
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -112,6 +112,8 @@ class HubTest(unittest.TestCase):
         self.wait()
         return self.m
 
+
+class HubTest(Loaded, unittest.TestCase):
     def test_off_loads_and_sends_nothing(self):
         self.on = False
         self.assertFalse(self.m.refresh(again=True))
@@ -157,6 +159,22 @@ class HubTest(unittest.TestCase):
         self.assertEqual(m.update({"me.where": ["SOL ", "Alpha"], **blind}), {"map.sys": "Sol", "map.to": 2})
         self.assertEqual(m.update({"me.where": ["Anderswo", "X"]}), {"map.sys": "Anderswo"})
         self.assertEqual(m.update({}), {})
+
+
+class FlightTimeTest(Loaded, unittest.TestCase):
+    def test_time_before_the_jump(self):
+        m, ship = self.loaded(), {"ship.class": "TEST_Ship"}
+        here = {"me.where": ["Sol", "Alpha"], "qt.dest": "Mine 7", **ship}
+        out = m.update(here)
+        self.assertEqual((out["map.gm"], out.get("map.eta"), out.get("map.pace")), (45, None, None))
+        out = m.update(here, (45e9, 90.0))
+        self.assertEqual((out["map.gm"], out["map.eta"]), (45, 90))
+        self.assertNotIn("map.eta", m.update({**here, "ship.class": "Anderes"}))
+        self.assertNotIn("map.gm", m.update({**here, "qt.state": "traveling", "qt.total": 1}))
+        self.assertNotIn("map.gm", m.update({**here, "me.where": ["Sol"]}))         # Ort nur zuletzt bekannt
+        self.on = False
+        m.update(here, (45e9, 95.0))                # Karte aus: nichts speichern
+        self.assertEqual(len(m.pace.ships["TEST_Ship"]), 1)
 
 
 if __name__ == "__main__":

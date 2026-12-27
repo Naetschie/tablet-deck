@@ -61,7 +61,9 @@
         var s = v["flight.speed"];
         if (flying(v)) return s == null ? ["–"] : s > 3e6 ? [F.num(s / 299792458, 2), "c"] : [F.num(s), "m/s"];
         return [v["qt.state"] === "aligning" ? T("richtet aus") : v["qt.state"] === "cooldown" ? T("kühlt ab") : T("bereit")]; } },
-      { l: T("Entfernung"), val: function (v) { return [flying(v) ? F.dist(v["qt.dist"]) : "–"]; } }],
+      // vor dem Sprung nennt das Spiel nichts: Strecke aus der Systemkarte, Zeit aus eigenen Sprüngen (pace.py)
+      { l: T("Entfernung"), val: function (v) { return [flying(v) ? F.dist(v["qt.dist"]) : v["map.gm"] ? "≈ " + v["map.gm"] + " Gm" : "–"]; },
+        sub: function (v) { return !flying(v) && v["map.eta"] ? T("etwa {0} Flug", F.eta(v["map.eta"])) : ""; } }],
     fuss: [
       { l: function (v) { return (v["me.where"] || []).slice(0, -1).join(" › ") || T("Ort"); }, t: true, w: 2,
         val: function (v) { return [(v["me.where"] || []).slice(-1)[0] || "–"]; } },

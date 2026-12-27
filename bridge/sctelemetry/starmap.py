@@ -18,6 +18,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from .pace import Pace, seconds
+
 log = logging.getLogger("starmap")
 
 API = "https://api.uexcorp.uk/2.0/"
@@ -171,6 +173,7 @@ class StarMap:
     def __init__(self, path, enabled, build=build, now=time.time):
         self.path, self.enabled = Path(path), enabled       # enabled() -> bool
         self.make, self.now = build, now
+        self.pace = Pace(self.path.parent)  # Flugzeiten aus eigenen Sprüngen
         self.data, self.failed, self.busy = None, 0.0, False
         self.on_change = None               # aus dem Lade-Thread, ohne Argumente
         self.here = None                    # (System, Ort): zuletzt bekannt, unterwegs der Startort
@@ -231,10 +234,15 @@ class StarMap:
                         return s["name"], i
         return None
 
-    def update(self, state):
-        """Zustand -> zusätzliche Schlüssel: map.sys, map.at (Ort), map.last (nur zuletzt bekannt), map.to (Sprungziel)."""
+    def update(self, state, done=None):
+        """Zustand -> zusätzliche Schlüssel: map.sys, map.at (Ort), map.last (nur zuletzt bekannt), map.to (Sprungziel),
+        map.pace (Flugzeit dieses Schiffs, siehe pace.fit), vor dem Sprung map.gm und map.eta (Strecke, geschätzte Dauer).
+        done: (Meter, Sekunden) eines gerade beendeten Sprungs."""
         if not self.data or not self.enabled():
             return {}
+        ship = state.get("ship.class")
+        if done:
+            self.pace.add(ship, *done)
         where = state.get("me.where") or []
         sysname = next((s["name"] for s in self.data["systems"] if where and norm(s["name"]) == norm(where[0])),
                        where[0] if where else None)     # Schreibweise von UEX, danach sucht die Seite
@@ -250,5 +258,11 @@ class StarMap:
         # unterwegs gilt der letzte Ort nur, wenn der Hub den Beginn gesehen hat (jump.py), sonst wäre der Start geraten
         at = self.here if not flying or "qt.from" in state or "qt.total" in state else None
         out = {"map.sys": sysname or (at[0] if at else None), "map.at": at[1] if at else None,
-               "map.last": True if at and not spot and not flying else None, "map.to": to[1] if to else None}
+               "map.last": True if at and not spot and not flying else None, "map.to": to[1] if to else None,
+               "map.pace": self.pace.get(ship)}
+        if at and to and at[0] == to[0] and spot and not flying:
+            gm = next(s["dist"] for s in self.data["systems"] if s["name"] == at[0]).get(f"{min(at[1], to[1])}-{max(at[1], to[1])}")
+            if gm:
+                t = seconds(out["map.pace"], gm)
+                out.update({"map.gm": gm, "map.eta": round(t) if t else None})
         return {k: v for k, v in out.items() if v is not None}

@@ -402,7 +402,7 @@ class SCTelemetry:
         state.update(self.jump.update(state))
         state.update(self.trends.update(state))
         if self.map:
-            state.update(self.map.update(state))
+            state.update(self.map.update(state, self.jump.done))
         if self.subs:
             self._look(state)
         self.last_frame = self.clock()

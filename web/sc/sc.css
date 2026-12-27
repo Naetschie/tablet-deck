@@ -491,6 +491,9 @@ body.handy .pmenu { top: 44px; right: 6px; }
 .mrow.planet i { width: 10px; height: 10px; background: var(--tx); } .mrow.gate i { border-radius: 0; transform: rotate(45deg); }
 .mrow .cn { font: 600 var(--fs-sm)/1.2 var(--fh); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrow b { font: 600 var(--fs-md)/1 var(--fh); font-variant-numeric: tabular-nums; }
+.mrow.timed { grid-template-columns: 10px 1fr auto 62px; } .mrow.timed b { text-align: right; }
+.mrow .mt { color: var(--dim); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.mrow.to .cn { color: var(--ac); }
 .mrow .near { grid-column: 2 / -1; color: var(--dim); font-size: var(--fs-xs); line-height: 1.4; }
 .mrow.on { background: var(--acSoft); } .mrow.on i { background: var(--ac); }
 .mkey { display: grid; }

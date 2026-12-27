@@ -13,19 +13,22 @@ SLACK_M = 1e6       # so viel darf die Reststrecke schwanken, ohne dass es ein n
 class JumpTracker:
     def __init__(self, clock=time.monotonic):
         self.clock = clock
-        self.jump = None            # {"from", "total", "dest", "last"} des laufenden Sprungs; total None = Beginn verpasst
+        self.jump = None            # {"from", "total", "dest", "last", "at"} des laufenden Sprungs; total None = Beginn verpasst
         self.origin = None          # letzter Ort vor dem Sprung
         self.ready = False          # der Frame davor war sicher kein Sprung
         self.leg = None             # letzter Stand unterwegs mit Restzeit: (eta, dist)
         self.end, self.end_at = {}, 0.0
+        self.done = None            # (Strecke, Sekunden) eines ganz gesehenen Sprungs, nur im Frame der Ankunft (pace.py)
 
     def gap(self):
         """Keine Daten (Verbindung weg, aufgestanden): Beginn oder Ende kann hier drin liegen."""
         self.ready, self.leg, self.end = False, None, {}
+        if self.jump:
+            self.jump["at"] = None      # Dauer nicht mehr sicher
 
     def update(self, s):
         """Zustand aus reduce() -> zusätzliche Schlüssel: qt.from, qt.total unterwegs, qt.end* kurz danach."""
-        state = s.get("qt.state")
+        state, self.done = s.get("qt.state"), None
         if state is None:
             self.gap()
         elif state != "traveling":
@@ -35,6 +38,8 @@ class JumpTracker:
                             "qt.end_dist": dist, "qt.end_dest": self.jump["dest"]}
                 self.end = {k: v for k, v in self.end.items() if v is not None}
                 self.end_at = self.clock()
+                if eta <= ABORT_S and self.jump["total"] and self.jump["at"] is not None:
+                    self.done = (self.jump["total"], self.end_at - self.jump["at"])
             self.jump, self.leg, self.ready = None, None, True
             self.origin = (s.get("me.where") or [None])[-1]
         else:
@@ -50,7 +55,7 @@ class JumpTracker:
         if (j is None or dest and j["dest"] and dest != j["dest"]
                 or dist is not None and j["last"] is not None and dist > j["last"] * 1.01 + SLACK_M):
             j = self.jump = {"from": self.origin if self.ready else None, "total": 0 if self.ready else None,
-                             "dest": None, "last": None}
+                             "dest": None, "last": None, "at": self.clock() if self.ready else None}
             self.leg = None
         self.ready, self.end = False, {}
         j["dest"] = dest or j["dest"]

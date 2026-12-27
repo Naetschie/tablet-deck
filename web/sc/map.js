@@ -26,6 +26,11 @@
     var k = R * Math.pow(r / max, BEND) / r;
     return [W / 2 + p.x * k, H / 2 - p.y * k];
   }
+  // geschätzte Flugzeit aus eigenen Sprüngen: [Anlauf s, s je Gm, von Gm, bis Gm] (pace.py)
+  function time(x) {
+    var f = last["map.pace"];
+    return f && x != null && x >= f[2] && x <= f[3] ? "≈ " + U.fmt.eta(f[0] + f[1] * x) : "";
+  }
   function gm(x) { return x == null ? "–" : x < 1 ? T("unter 1 Gm") : x + " Gm"; }
 
   function show(ziel, taste) {
@@ -118,8 +123,9 @@
     s.places.filter(function (p) { return !at || p.id !== at.id; }).map(function (p) { return [p, at ? gap(s, at.id, p.id) : p.r]; })
       .sort(function (x, y) { return (x[1] == null) - (y[1] == null) || x[1] - y[1] || (x[0].name < y[0].name ? -1 : 1); })
       .forEach(function (x) {
-        var b = el("button", "mrow " + x[0].kind + (x[0].id === sel ? " on" : "")); b.type = "button";
+        var b = el("button", "mrow " + x[0].kind + (x[0].id === sel ? " on" : "") + (x[0].id === last["map.to"] ? " to" : "") + (at && last["map.pace"] ? " timed" : "")); b.type = "button";
         b.appendChild(el("i")); b.appendChild(el("span", "cn", x[0].name)); b.appendChild(el("b", null, gm(x[1])));
+        if (at && last["map.pace"]) b.insertBefore(el("span", "mt", time(x[1])), b.lastChild);
         if (x[0].id === sel && x[0].near.length) b.appendChild(el("span", "near", x[0].near.join(" · ")));
         b.addEventListener("click", function () { pick(x[0].id === sel ? null : x[0].id); });   // nicht tap(): Liste scrollt
         P.sb.appendChild(b);
@@ -142,7 +148,7 @@
       return;
     }
     var mine = same(s.name, last["map.sys"]), at = mine ? find(s, last["map.at"]) : null, to = mine ? find(s, last["map.to"]) : null;
-    now = [s.name, last["map.sys"], at && at.id, last["map.last"], to && to.id, sel, data.rev].join("|");
+    now = [s.name, last["map.sys"], at && at.id, last["map.last"], to && to.id, sel, data.rev, last["map.pace"]].join("|");
     if (now !== sig) {
       sig = now;
       P.mh.innerHTML = "";
@@ -154,7 +160,7 @@
       P.mb.innerHTML = ""; P.mb.appendChild(draw(s, at, to));
       var foot = el("div", "mfoot"), off = el("button", "mini", T("Karte ausschalten")); off.type = "button";
       off.addEventListener("click", function () { SCLive.send({ t: "sc_map_on", on: false }); });
-      foot.appendChild(el("span", null, T("Daten: {0}", data.source))); foot.appendChild(off); P.mb.appendChild(foot);
+      foot.appendChild(el("span", null, T("Daten: {0}", data.source) + (at && last["map.pace"] ? " · " + T("Zeiten aus deinen Sprüngen") : ""))); foot.appendChild(off); P.mb.appendChild(foot);
       P.sh.textContent = !at ? T("Abstand zum Stern") : last["map.last"] ? T("Von {0} (zuletzt)", at.name) : T("Von {0}", at.name);
       rows(s, at);
     }

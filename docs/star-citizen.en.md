@@ -39,6 +39,11 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   in `sc_map.json`. The hub calculates the positions from them: rotation and mirroring are arbitrary, the area near the star
   is drawn enlarged. Moons and cities count as their planet. If the game reports no known place, the last one applies
   ("last known"). Only the star map in the game can set a route. Not yet tested with real place names from the game.
+- **Flight time before the jump:** the game does not report drive or travel speed in advance. With the map turned on, the hub
+  therefore measures your quantum jumps and estimates the duration from them, separately per ship: in the map's list and on
+  the quantum page under "Distance". After the first jump this only covers similar distances; jumps of different length
+  extend the range. After a drive swap, measuring starts over as soon as a jump deviates clearly. Ship type, distance and
+  duration of the last twelve jumps are stored (`sc_quantum.json`, stays on the PC). Not yet tested in the game.
 - **Earnings:** on foot, the left column shows how your balance has changed since the game (or the hub) started, after ten
   minutes also per hour. Spending counts too. The value is only kept in memory; it is not displayed on a phone.
 - **Range:** next to the fuel you see how long the hydrogen lasts at the current consumption and for about how many jumps
@@ -222,7 +227,8 @@ game).
 Wi-Fi). The values exist only in the hub's memory and are gone when it exits; only the list
 of your joysticks is stored (name, ID, number; `sc_joysticks.json`, stays on the PC), nothing leaves the PC
 and tablet. The only exception is the system map (default: off): once turned on, the PC fetches place data from uexcorp.space
-(api.uexcorp.uk) about once a week and keeps it in `sc_map.json`, even after you turn the map off (you can delete the file). Like any website, UEX then sees the internet address, but nothing from the game. The log only contains status changes (e.g. "live", "wait (UNAVAILABLE)"), no values.
+(api.uexcorp.uk) about once a week and keeps it in `sc_map.json`, even after you turn the map off (you can delete the file).
+With the map turned on, distance and duration of your last quantum jumps per ship type are also kept on the PC (`sc_quantum.json`). Like any website, UEX then sees the internet address, but nothing from the game. The log only contains status changes (e.g. "live", "wait (UNAVAILABLE)"), no values.
 Questions, bugs and privacy: the project's GitHub issues.
 
 **Setup (once, in the game):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes** and
@@ -276,7 +282,7 @@ Values in `v` (if a part is missing in the game, the key is missing; fractions 0
 | Flight systems | `ifcs.coupled`, `ifcs.esp`, `ifcs.gsafe`, `ifcs.cruise`, `ifcs.limiter`, `ifcs.prox`, `ifcs.gravcomp`, `ifcs.stability`, `ifcs.core` (only if switchable) |
 | Flight | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
 | Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m); derived by the hub (`jump.py`): `qt.from`, `qt.total` (m), and for 10 s after the jump `qt.end` (arrived, aborted), `qt.end_dist`, `qt.end_dest` |
-| Map | `map.sys`, `map.at` (place, UEX number), `map.last` (last known only), `map.to` (jump destination); only with the map turned on |
+| Map | `map.sys`, `map.at` (place, UEX number), `map.last` (last known only), `map.to` (jump destination), `map.gm` and `map.eta` (distance and estimated duration before the jump), `map.pace` (the ship's flight time); only with the map turned on |
 | Weapons | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (aim marker lag instead of lead), `wpn.ready`, `wpn.count`, `wpn.list` (per weapon: name, power, ready, in the selected group), `cm.decoy`, `cm.noise`, `turret.nightvision` |
 | Pilot | `me.name` (player name; missing until the server sends it), `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (list: system … place), `me.law`, `me.armistice` |
 | Estimated by the hub (`trends.py`) | `flight.h2_left` (s, from the consumption of the last 60 s), `flight.qf_jumps` (jumps, from the average of your own jumps with this ship), `me.earned` (aUEC since the game or the hub started, spending included), `me.earned_h` (per hour, after ten minutes) |

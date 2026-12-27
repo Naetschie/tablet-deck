@@ -99,7 +99,7 @@ dieser PC); sie muss im Spiel eingeschaltet sein (`install.ps1 -StarCitizen` ric
   das Spiel läuft, auch ohne offenes Panel. Die Werte liegen nur im Arbeitsspeicher des Hubs; gespeichert wird nur die
   Liste deiner Joysticks (für den Hinweis, wenn einer fehlt), nichts verlässt PC und Tablet. Die Systemkarte ist in der
   Vorgabe aus; eingeschaltet lädt der PC Orte und Entfernungen von uexcorp.space (api.uexcorp.uk),
-  behält sie lokal und sendet nichts aus dem Spiel. Das Log enthält nur
+  behält sie und die Dauer deiner Quantumsprünge lokal und sendet nichts aus dem Spiel. Das Log enthält nur
   Statuswechsel, keine Werte. Die Passphrase des Spiels wird nie geloggt oder ans Tablet geschickt.
 - **Aktionen:** Das Panel löst nur etwas aus, wenn du tippst - nie automatisch aus der Telemetrie. Normalerweise ist
   das ein Tastendruck nach deiner Belegung. Hat eine Aktion keine Taste (z. B. Mining-Modus, Türen), löst der Hub sie
