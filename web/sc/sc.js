@@ -643,21 +643,25 @@
   // Laufender Sprung: Startort und Gesamtstrecke (das Spiel meldet nur den Rest). Beides kennt die Seite nur, wenn sie den
   // Beginn gesehen hat; sonst bleiben sie null und es gibt keinen Streckenbalken statt eines falschen.
   var jump = null, jumpFrom = null, sawIdle = false;
-  var left = {}, ABORT_S = 5;   // letzter Stand unterwegs; endet der Sprung mit mehr Restzeit, ist er abgebrochen
+  // Letzter Stand unterwegs mit Restzeit (null = unbekannt); endet der Sprung mit mehr als ABORT_S, ist er abgebrochen
+  var lastLeg = null, ABORT_S = 5;
   function trackJump(v, fresh) {
-    if (!fresh) { sawIdle = false; return; }
+    if (!fresh) { sawIdle = false; lastLeg = null; return; }   // das Ende kann in der Lücke liegen: dann keine Meldung
     if (v["qt.state"] !== "traveling") {
       jump = null; sawIdle = v["qt.state"] != null;
       jumpFrom = (v["me.where"] || []).slice(-1)[0] || null;
       return;
     }
     var d = v["qt.dist"], dest = v["qt.dest"], demo = v["demo.jump"];
-    left = { eta: v["qt.eta"], dist: d };
     // nach einer Lücke in den Daten kann es schon der nächste Sprung sein: anderes Ziel oder wieder mehr Strecke
-    if (!jump || dest && jump.dest && dest !== jump.dest || d > jump.last * 1.01)
+    if (!jump || dest && jump.dest && dest !== jump.dest || d > jump.last * 1.01 + 1e6) {
+      lastLeg = null;
       jump = demo ? { from: demo.from, total: demo.total } : { from: sawIdle ? jumpFrom : null, total: sawIdle ? 0 : null };
+    }
     sawIdle = false;
     jump.dest = dest || jump.dest;
+    // bricht der Sprung ab, löscht das Spiel Restzeit und Strecke schon vor dem Zustandswechsel (types.proto)
+    if (v["qt.eta"] != null) lastLeg = { eta: v["qt.eta"], dist: d, dest: jump.dest };
     if (d == null) return;
     if (jump.total != null) jump.total = Math.max(jump.total, d);
     jump.last = d;
@@ -669,7 +673,7 @@
   function jumpView(box, v) {
     var w = el("div", "qjump"), eta = v["qt.eta"], f = jumpDone(v);
     w.appendChild(el("span", "lbl", T("Ankunft in")));
-    w.appendChild(el("b", "qeta" + (eta != null && eta <= 10 ? " soon" : ""), F.eta(eta)));
+    w.appendChild(el("b", "qeta" + (eta != null && eta <= 10 ? " soon" : eta >= 3600 ? " long" : ""), F.eta(eta)));
     if (f != null) {
       var way = el("div", "qway"), bar = el("div", "bar"), b = el("i"), ends = el("div", "qends");
       b.style.width = Math.round(f * 100) + "%";
@@ -1011,10 +1015,10 @@
     var p = prev;
     var ready = function (x) { return x["qt.spool"] >= 1 && x["qt.state"] !== "traveling"; };
     if (ready(v) && !ready(p)) notify(T("Quantum bereit"), v["qt.dest"] || "");
-    // ohne qt.state (Menü, Spiel beendet) keine Meldung; Rest aus "left", weil p beim Tippen einige Sekunden alt sein kann
-    if (p["qt.state"] === "traveling" && v["qt.state"] && v["qt.state"] !== "traveling") {
-      if (left.eta > ABORT_S) notify(T("Sprung abgebrochen"), T("noch {0}", F.dist(left.dist)));
-      else notify(T("Angekommen"), p["qt.dest"] || "");
+    // ohne qt.state (Menü, Spiel beendet) keine Meldung; Rest aus lastLeg, weil p beim Tippen einige Sekunden alt sein kann
+    if (p["qt.state"] === "traveling" && v["qt.state"] && v["qt.state"] !== "traveling" && lastLeg) {
+      if (lastLeg.eta > ABORT_S) notify(T("Sprung abgebrochen"), lastLeg.dist == null ? "" : T("noch {0}", F.dist(lastLeg.dist)));
+      else notify(T("Angekommen"), lastLeg.dest || "");
     }
     if (v["flight.gear"] !== p["flight.gear"] && /ed$/.test(v["flight.gear"] || "")) notify(T("Fahrwerk {0}", GEAR[v["flight.gear"]]));
     if (v["me.armistice"] !== p["me.armistice"] && p["me.armistice"] != null)

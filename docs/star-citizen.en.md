@@ -21,7 +21,9 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   `combat`/`missile` (in SCM the game also reports `combat` on the ground).
 - **Flight** shows the jump steps instead of the flight instruments in quantum mode and while aligning. During the jump it
   shows the time to arrival in large digits, plus speed, remaining distance and the route covered with its starting point.
-  The game only reports what is left, so the route is missing if the page is opened in the middle of a jump.
+  The game only reports what is left, so the route is missing if the page is opened in the middle of a jump. If the jump
+  ends with more than 5 s to go, the warning bar shows "Jump interrupted" with the remaining distance, otherwise
+  "Arrived"; after a gap in the data it shows nothing.
 
 The order of the tabs stays fixed; a tab chosen by hand applies until the game context changes ("Manual · back to …").
 **Industry:** `me.op` = `mining` or `salvage` (takes precedence over all other rules, not yet tested in the game); the

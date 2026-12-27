@@ -382,6 +382,7 @@ body.demo .link { padding-right: 80px; }
 .qjump { display: grid; align-content: center; justify-items: center; gap: 10px; min-width: 0; padding: 0 6px; }
 .qeta { font: 600 112px/1 var(--fh); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .qeta.soon { color: var(--ac); }
+.qeta.long { font-size: 80px; }   /* 1:05:00 */
 .qway { width: 100%; display: grid; gap: 10px; margin-top: 14px; }
 .qway .bar { height: 10px; }
 .qends { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: 10px; color: var(--dim); font-size: var(--fs-sm); }

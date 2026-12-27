@@ -55,17 +55,41 @@ test("Strecke aus einem früheren Sprung gilt nicht weiter", () => {
   assert.equal(b.jumpDone(go(4e9)), 0.5);
 });
 
-test("Ende des Sprungs: angekommen, abgebrochen oder ohne Meldung", () => {
+// Ende eines Sprungs: legs = [Zustand, frisch], danach v; die Anzeige (p) stand beim Tippen still
+function end(legs, v) {
   const a = src.indexOf("    // ohne qt.state (Menü"), z = src.indexOf('    if (v["flight.gear"] !== p', a);
-  const end = (eta, v) => {
-    const b = page(), said = [];
-    Object.assign(b, { T: (x, y) => x.replace("{0}", y), F: { dist: (d) => d / 1e9 + " Gm" }, notify: (t, s) => said.push([t, s]), v });
-    b.trackJump(Object.assign(go(12e9), { "qt.eta": eta }), true);
-    b.p = Object.assign(go(30e9), { "qt.eta": 40 });       // Anzeige stand beim Tippen still
-    vm.runInContext(src.slice(a, z), b);
-    return said;
-  };
-  assert.deepEqual(end(2, { "qt.state": "cooldown" }), [["Angekommen", "Crusader"]]);
-  assert.deepEqual(end(30, { "qt.state": "idle" }), [["Sprung abgebrochen", "noch 12 Gm"]]);
-  assert.deepEqual(end(30, {}), []);
+  const b = page(), said = [];
+  assert.ok(a > 0 && z > a);
+  Object.assign(b, { T: (x, y) => x.replace("{0}", y), F: { dist: (d) => d / 1e9 + " Gm" }, notify: (t, s) => said.push([t, s]), v });
+  legs.forEach(([x, fresh]) => b.trackJump(x, fresh !== false));
+  b.trackJump(v, true);
+  b.p = Object.assign(go(30e9), { "qt.eta": 40 });
+  vm.runInContext(src.slice(a, z), b);
+  return said;
+}
+const leg = (dist, eta) => Object.assign(go(dist), { "qt.eta": eta });
+const over = { "qt.state": "cooldown" };
+
+test("Ende des Sprungs: angekommen oder abgebrochen", () => {
+  assert.deepEqual(end([[leg(12e9, 30)], [leg(1e9, 2)]], over), [["Angekommen", "Crusader"]]);
+  assert.deepEqual(end([[leg(12e9, 30)]], over), [["Sprung abgebrochen", "noch 12 Gm"]]);
+  // Abbruch: Restzeit und Strecke verschwinden einen Frame vor dem Zustandswechsel
+  assert.deepEqual(end([[leg(12e9, 30)], [go(null, null)]], over), [["Sprung abgebrochen", "noch 12 Gm"]]);
+});
+
+test("Ende des Sprungs: keine Meldung ohne sicheren Stand", () => {
+  assert.deepEqual(end([[leg(12e9, 30)]], {}), []);                             // Spiel beendet
+  assert.deepEqual(end([[leg(12e9, 30)], [leg(12e9, 30), false]], over), []);   // Ende lag in der Datenlücke
+  assert.deepEqual(end([[go(null)]], over), []);                                // nie eine Restzeit gemeldet
+});
+
+test("kein Name doppelt: eine Variable überschreibt sonst die Funktion gleichen Namens", () => {
+  const dir = path.join(__dirname, "../../web/sc");
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".js"))) {
+    const code = fs.readFileSync(path.join(dir, f), "utf8");
+    const fns = [...code.matchAll(/^  (?:async )?function (\w+)/gm)].map((m) => m[1]);
+    assert.equal(new Set(fns).size, fns.length, f);
+    const vars = code.split("\n").filter((l) => /^  var /.test(l));
+    for (const n of fns) assert.ok(!vars.some((l) => new RegExp("(?:var|,) " + n + "\\s*(?:=[^=]|,|;)").test(l.replace(/\([^()]*\)|\{[^{}]*\}/g, ""))), f + ": " + n);
+  }
 });
