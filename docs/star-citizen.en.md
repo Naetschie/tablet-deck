@@ -19,6 +19,9 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
 - **Takeoff & landing:** landed, landing gear not retracted or (in NAV, without a combat message) less than 300 m above
   ground; back to Flight only above 600 m. **Combat:** not landed, landing gear retracted and SCM or `me.op` =
   `combat`/`missile` (in SCM the game also reports `combat` on the ground).
+- **Near ground:** in the air and less than 5 km above ground, Takeoff & landing shows the height above ground in large
+  digits instead of the takeoff checklist, plus sink rate, time to the ground and landing gear. Orange below 8 s, red
+  below 4 s to the ground, but only from a sink rate of 3 m/s (initial values, not yet tuned in the game).
 - **Flight** shows the jump steps instead of the flight instruments in quantum mode and while aligning. During the jump it
   shows the time to arrival in large digits, plus speed, remaining distance and the route covered with its starting point.
   The game only reports what is left; the hub remembers the full route when the jump begins, so it is only missing if the

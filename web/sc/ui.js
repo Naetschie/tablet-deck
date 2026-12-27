@@ -79,6 +79,22 @@
     return s;
   }
 
+  // Landen: in der Luft und Boden in Reichweite? Weit draußen meldet das Spiel keine oder unsinnig große Höhen.
+  var NEAR_M = 5000;
+  function near(v) {
+    var r = v["flight.ralt"];
+    return v["flight.landed"] === false && v["ship.type"] !== "ground" && r != null && r < NEAR_M;
+  }
+  // Sinkrate bewerten: nicht die Geschwindigkeit allein zählt, sondern die Zeit bis zum Boden. Bis SOFT m/s ist
+  // Aufsetzen unkritisch. Grenzen sind Startwerte, am Spiel einzustellen.
+  var SOFT = 3, WARN_S = 8, BAD_S = 4;
+  function sink(ralt, vs) {   // -> [Sinkrate m/s (0 = steigt oder hält), Sekunden bis Boden oder null, "" | "warn" | "bad"]
+    var s = vs == null ? null : Math.max(0, -vs);
+    if (!s || s < .5 || ralt == null) return [s == null ? null : s < .5 ? 0 : s, null, ""];
+    var t = Math.max(0, ralt) / s;
+    return [s, t, s <= SOFT ? "" : t < BAD_S ? "bad" : t < WARN_S ? "warn" : ""];
+  }
+
   // Tipp-Rückmeldung: welche Aktion ausgelöst wurde und ob eine Taste ankam
   var toast = null, toastT = 0;
   function sent(label, action) {
@@ -131,5 +147,5 @@
     document.body.appendChild(btn);
   }
 
-  window.SCUI = { txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, tap: tap, demoMenu: demoMenu };
+  window.SCUI = { near: near, sink: sink, txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, tap: tap, demoMenu: demoMenu };
 })();

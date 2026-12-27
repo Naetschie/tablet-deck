@@ -15,6 +15,7 @@
   var SPEED = { l: T("Tempo"), kind: "speed", w: 2 };
   var ALT = { l: T("Höhe"), val: function (v) { return m(v["flight.alt"]); }, sub: function (v) {
     return v["flight.ralt"] != null ? T("Grund {0} m", F.num(v["flight.ralt"])) : ""; } };
+  var ALT0 = { l: ALT.l, val: ALT.val };   // ohne die Zeile „Grund“
   var VS = { l: T("Steigrate"), val: function (v) {
     var x = v["flight.vs"];
     return x == null ? ["–"] : [(x > 0 ? "+" : "") + dec(x), "m/s", x != null && x < -10 ? "warn" : ""];
@@ -26,6 +27,11 @@
     var h = v["flight.heading"]; return h == null ? ["–"] : [("00" + Math.round(h) % 360).slice(-3), "°"]; } };
   function fuel(l, k) { return { l: l, bar: k, val: function (v) { return pct(v[k], .3, .15); } }; }
   function MODUS(name, note) { return { l: T("Modus"), t: true, w: 2, val: function () { return [name]; }, sub: function () { return note; } }; }
+  // Zwei Anzeigen auf einem Platz: a, wenn when(v), sonst b
+  function either(when, a, b) {
+    function pick(v) { return when(v) ? a : b; }
+    return { l: function (v) { return pick(v).l; }, val: function (v) { return pick(v).val(v); }, sub: function (v) { var d = pick(v); return d.sub ? d.sub(v) : ""; } };
+  }
   function flying(v) { return v["qt.state"] === "traveling"; }
 
   var PAGES = {
@@ -42,10 +48,11 @@
     landung: [
       { l: T("Fahrwerk"), t: true, val: function (v) { var g = v["flight.gear"]; return [GEAR[g] || "–", "", moving(g) ? "warn" : ""]; },
         sub: function (v) { return v["flight.landed"] ? T("gelandet") : ""; } },
-      { l: T("Über Grund"), val: function (v) {
+      // im Anflug stehen Höhe über Grund und Sinkrate groß darunter
+      either(U.near, ALT0, { l: T("Über Grund"), val: function (v) {
         var r = v["flight.ralt"], x = m(r); x[2] = r != null && r < 50 && v["flight.gear"] !== "deployed" ? "warn" : ""; return x; },
-        sub: function (v) { return v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? T("Fahrwerk ist oben") : ""; } },
-      VS, { l: T("Tempo"), val: function (v) { return v["flight.speed"] == null ? ["–"] : [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
+        sub: function (v) { return v["flight.ralt"] != null && v["flight.ralt"] < 50 && v["flight.gear"] === "retracted" ? T("Fahrwerk ist oben") : ""; } }),
+      either(U.near, G, VS), { l: T("Tempo"), val: function (v) { return v["flight.speed"] == null ? ["–"] : [F.num(v["flight.speed"]), "m/s"]; } }, HDG],
     quantum: [
       { l: T("Ziel##dest"), t: true, w: 2, val: function (v) { return [v["qt.dest"] || T("kein Ziel")]; } },
       { l: function (v) { return flying(v) ? T("Tempo") : "Status"; }, val: function (v) {   // Ankunft steht groß darunter

@@ -364,6 +364,16 @@ body.demo .link { padding-right: 80px; }
 .crow.no .lamp { background: var(--warn); } .crow.no .cv { color: var(--warn); }
 .k.fready.on .lamp { background: var(--ok); box-shadow: 0 0 6px 0 var(--ok); } .k.fready.on .s { color: var(--ok); }
 
+/* Bodennähe: ersetzt die Startliste, solange das Schiff in der Luft ist */
+.air > .body { grid-template-columns: 1fr; grid-template-rows: 1fr auto 76px 48px; gap: 10px; }
+.abig { display: grid; align-content: center; justify-items: center; gap: 6px; }
+.abig b { font: 600 84px/1 var(--fh); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.abig b small { font-size: var(--fs-xl); color: var(--dim); margin-left: 6px; letter-spacing: 0; }
+.abig.warn b { color: var(--warn); } .abig.bad b { color: var(--bad); }
+.air .crow.bad .lamp { background: var(--bad); } .air .crow.bad .cv { color: var(--bad); }
+.air .meter { margin: 0; } .air .meter .bar { height: 10px; }
+.air .crow .cv { font-size: var(--fs-sm); letter-spacing: .02em; text-transform: none; }
+
 /* Quantumsprung: Abfolge links, Tasten rechts */
 .grp.qt > .body { grid-template-columns: 1fr 130px; gap: 14px; }
 .qseq { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: 1fr; min-height: 0; }

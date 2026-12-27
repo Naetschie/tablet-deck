@@ -599,6 +599,30 @@
   }
 
   // Startbereit: Checkliste aus der Telemetrie (nur Anzeige), darunter Strom, Triebwerke, Flight Ready
+  function airPanel(box, v) {
+    var r = v["flight.ralt"], s = U.sink(r, v["flight.vs"]), gear = v["flight.gear"], low = r < 200 && gear === "retracted";
+    var big = el("div", "abig " + s[2]);
+    big.appendChild(el("span", "lbl", T("Über Grund")));
+    var b = el("b", null, F.num(Math.max(0, r))); b.appendChild(el("small", null, "m")); big.appendChild(b);
+    box.appendChild(big);
+    var sk = el("div", "meter"), h = el("div", "h"), bar = el("div", "bar"), i = el("i", s[2]);
+    h.appendChild(el("span", "lbl", T("Sinkrate")));
+    h.appendChild(el("b", s[2], s[0] == null ? "–" : !s[0] ? v["flight.vs"] > .5 ? T("steigt") : T("hält Höhe") : T.dec(s[0].toFixed(1)) + " m/s"));
+    i.style.width = Math.round(Math.min(1, (s[0] || 0) / 20) * 100) + "%";   // voll bei 20 m/s
+    bar.appendChild(i); sk.appendChild(h); sk.appendChild(bar); box.appendChild(sk);
+    var list = el("div", "clist");
+    [[T("Boden in"), s[1] == null || s[1] > 120 ? "–" : Math.round(s[1]) + " s", s[2] === "bad" ? "no bad" : s[2] ? "no" : ""],
+     [T("Fahrwerk"), gear == null ? "–" : low ? T("ist oben") : GEAR[gear] || "–", gear === "deployed" ? "ok" : low || /ing$/.test(gear || "") ? "no" : ""]
+    ].forEach(function (x) {
+      var it = el("div", "crow " + x[2]);
+      it.appendChild(el("i", "lamp")); it.appendChild(el("span", "cn", x[0])); it.appendChild(el("span", "cv", x[1]));
+      list.appendChild(it);
+    });
+    box.appendChild(list);
+    var rk = key(MODE, v); rk.style.gridColumn = "";
+    box.appendChild(rk);
+  }
+
   function checkPanel(box, v) {
     // [Name, erfüllt (null = unbekannt), Anzeige, Aktion]
     function yes(x, t) { return x == null ? null : t(x); }
@@ -721,7 +745,9 @@
       var sec = el("section", "grp cham" + (g.kind ? " " + g.kind : ""));
       sec.style.gridColumn = g.at[0] + " / span " + g.at[1];
       sec.style.gridRow = g.at[2] + " / span " + g.at[3];
-      var h = el("h3", "lbl", g.g);
+      var air = g.kind === "check" && U.near(v);   // in Bodennähe statt der Startliste Höhe und Sinkrate
+      if (air) sec.className = "grp cham air";
+      var h = el("h3", "lbl", air ? T("Bodennähe") : g.g);
       if (g.kind === "energy") h.appendChild(el("span", "hint", T("Stufen meldet das Spiel nicht")));
       sec.appendChild(h);
       var body = el("div", "body");
@@ -729,6 +755,7 @@
       else if (g.kind === "shields") shields(body, v);
       else if (g.kind === "square") square(body, v, h);
       else if (g.kind === "body") bodyPanel(body, v);
+      else if (air) airPanel(body, v);
       else if (g.kind === "check") checkPanel(body, v);
       else if (g.kind === "qt") qtPanel(body, v);
       else if (g.kind === "fuel") fuelPanel(body, v);
