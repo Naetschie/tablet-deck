@@ -39,6 +39,8 @@ class Trends:
         if s.get("ship.class") and s["ship.class"] != self.ship:
             self.ship = s["ship.class"]
             self._new_ship()
+        if s.get("flight.landed") is True:
+            self._h2(None)              # Landepause nicht mitmessen
         if s.get("flight.boosting") != self.boost:      # ganz anderer Verbrauch: neu messen
             self.boost = s.get("flight.boosting")
             self._h2(None)
@@ -58,6 +60,9 @@ class Trends:
         if x < was:
             h.append((now, x))
         while len(h) > 1 and now - h[1][0] >= WINDOW_S:     # mindestens das ganze Fenster, sonst blinkt die Anzeige
+            h.popleft()
+        # Pause (Schweben, Treiben) am Anfang des Fensters: der erste Abstand ist viel länger als die übrigen
+        while len(h) > 3 and h[1][0] - h[0][0] > 4 * (h[-1][0] - h[1][0]) / (len(h) - 2):
             h.popleft()
         if len(h) < 2:
             self.left = None

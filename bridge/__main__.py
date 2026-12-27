@@ -152,6 +152,7 @@ class Bridge:
         self.plugged_serial = None
         self.homes_left = 0        # höchstens so oft zurückholen (kein Hin und Her mit spacedesk)
         self.ctl_clients = {}  # ws -> zuletzt gemeldeter Modus (Launcher-Steuerkanal /ctl)
+        self.ctl_say = set()   # Launcher, deren Steuerseite Ansagen abspielen kann
         self.ctl_device = {}   # ws -> Gerätekennung (Cookie deckdev, siehe devices.py) oder None
         self.devices = Devices(ROOT / cfg.get("devices", "devices.json"))
         # WLAN-Tablets (IP), die seit dem Start bzw. dem letzten Schlafbefehl schon geweckt wurden - nicht bei
@@ -571,8 +572,9 @@ class Bridge:
                     elif t in ("callouts", "callouts_set", "callouts_test"):
                         if t == "callouts_set":
                             self.voice.change(msg)
+                            await self.broadcast(self.voice.info(bool(self.say_targets())))     # Ton-Feld nachziehen
                         said = await self.voice.say("test") if t == "callouts_test" else None
-                        await ws.send(json.dumps(dict(self.voice.info(bool(self.send_targets())), said=said)))
+                        await ws.send(json.dumps(dict(self.voice.info(bool(self.say_targets())), said=said)))
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
                     elif isinstance(t, str) and t.startswith("dash_"):
@@ -622,10 +624,14 @@ class Bridge:
         main = self.devices.main()
         return [ws for ws in self.ctl_clients if self.ctl_device.get(ws) == main]
 
+    def say_targets(self):
+        """Nur Launcher, deren Steuerseite Ansagen kennt: eine alte würde sie wortlos verschlucken."""
+        return [ws for ws in self.send_targets() if ws in self.ctl_say]
+
     async def say_tablet(self, msg):
         """Ansage an das Hauptgerät; Zahl der erreichten Launcher."""
         n, data = 0, json.dumps(msg)
-        for ws in self.send_targets():
+        for ws in self.say_targets():
             try:
                 await ws.send(data)
                 n += 1
@@ -850,6 +856,7 @@ class Bridge:
             await ws.send(json.dumps(self.light_msg(dev)))
             await ws.send(json.dumps(self.theme_msg(dev)))
             await ws.send(json.dumps({"t": "lang", "lang": i18n.lang()}))
+            await ws.send(json.dumps({"t": "web", "v": web_version()}))     # Steuerseite nach einem Update neu laden
             await ws.send(json.dumps({"t": "camera", "state": "off" if self.camera_allowed(ws, dev) else "none"}))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
@@ -888,6 +895,8 @@ class Bridge:
                 elif msg.get("t") == "state" and isinstance(msg.get("mode"), str):
                     prev = self.ctl_clients.get(ws)
                     self.ctl_clients[ws] = msg["mode"]
+                    if msg.get("say") is True:
+                        self.ctl_say.add(ws)
                     if prev != msg["mode"]:
                         log.info("Launcher-Modus: %s", msg["mode"])
                         # Android startet spacedesk beim USB-Zubehör-Wechsel von selbst ("Immer"-Wahl). Kurz
@@ -905,6 +914,7 @@ class Bridge:
         finally:
             self.ctl_clients.pop(ws, None)
             self.ctl_device.pop(ws, None)
+            self.ctl_say.discard(ws)
             await self.head.launcher_gone(ws)
 
     def camera_allowed(self, ws, dev):
@@ -1289,6 +1299,16 @@ class Bridge:
                     continue
                 if t == "stats_unsub":
                     self.stats.unsubscribe(ws)
+                    continue
+                if t in ("callouts", "callouts_set"):       # Ton-Feld: nur der Ausgabeort
+                    if t == "callouts_set":
+                        try:
+                            self.voice.change({"output": msg.get("output")})
+                        except (ValueError, OSError) as e:
+                            log.warning("Ansagen: %s", e.__class__.__name__)
+                        await self.broadcast(self.voice.info(bool(self.say_targets())))
+                    else:
+                        await ws.send(json.dumps(self.voice.info(bool(self.say_targets()))))
                     continue
                 if t == "sc_sub":
                     self.sc.subscribe(ws)

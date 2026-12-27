@@ -1,12 +1,12 @@
 "use strict";
 (function () {
-  var Deck = window.Deck, ws = null, lastPong = 0;
+  var Deck = window.Deck, ws = null, lastPong = 0, webVer = null;
   if (!Deck) { document.body.textContent = T("Nur im Tablet-Launcher sinnvoll."); return; }
 
   function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
   // vom Launcher aufgerufen, wenn sich der Modus ändert
-  window.deckState = function (mode) { send({ t: "state", mode: mode }); };
+  window.deckState = function (mode) { send({ t: "state", mode: mode, say: true }); };
   // vom Launcher: Light-Modus aus dem Hinweis der Karten-Kachel für dieses Gerät merken lassen
   window.deckLight = function (on) { send({ t: "light_set", on: !!on }); };
   // vom Launcher: Web-Kachel hat eine Seite geladen (Verlauf am PC)
@@ -27,7 +27,7 @@
 
   function connect() {
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ctl");
-    ws.onopen = function () { lastPong = Date.now(); Deck.setStatus(true); send({ t: "state", mode: Deck.getMode() }); };
+    ws.onopen = function () { lastPong = Date.now(); Deck.setStatus(true); send({ t: "state", mode: Deck.getMode(), say: true }); };
     ws.onmessage = function (ev) {
       lastPong = Date.now();
       var m;
@@ -46,6 +46,7 @@
       else if (m.t === "theme" && m.colors && Deck.setTheme) Deck.setTheme(JSON.stringify(m.colors));
       else if (m.t === "camera" && typeof m.state === "string" && Deck.setCamera) Deck.setCamera(JSON.stringify(m));
       else if (m.t === "lang" && typeof m.lang === "string" && Deck.setLang) Deck.setLang(m.lang);
+      else if (m.t === "web") { if (webVer && m.v !== webVer) location.reload(); webVer = m.v; }
       else if (m.t === "say" && /^[a-z]+(\.\d+)?$/.test(m.id)) say(m.id, m.gain);
       else if (m.t === "reload") Deck.reload();
       else if (m.t === "home") Deck.home();

@@ -45,6 +45,12 @@
   #mixnote { flex: none; font: 500 var(--fs-sm) var(--fb); color: var(--tx); background: var(--badSoft);
     border: 1px solid var(--bad); border-radius: var(--r); padding: var(--sp-2) var(--sp-3); }
 
+  /* Ansagen von Cockpit Live: nur solange Star Citizen läuft */
+  .talk { flex: none; display: flex; align-items: center; gap: var(--sp-2); }
+  .talk[hidden] { display: none; }
+  .talk .lbl { color: var(--dim); font: 600 var(--fs-sm) var(--fb); margin-right: auto; }
+  .talk .chip { padding: 0 var(--sp-3); }
+
   .transport { flex: none; display: flex; justify-content: space-between; align-items: center; }
   .transport .key { width: 52px; height: 52px; min-height: 0; }
   .transport .key.primary { width: 64px; height: 64px; }
@@ -75,6 +81,12 @@
   <div id="mixnote" role="status" hidden></div>
   <div class="key" id="out" role="button" aria-label="Ausgabegerät"><span class="lbl">Ausgabe</span><span class="cur">–</span><svg class="ic" aria-hidden="true"><use href="/lib/icons.svg#chevron-down"/></svg></div>
 </section>
+<section class="talk" id="talk" aria-label="Ansagen" hidden>
+  <span class="lbl">Ansagen</span>
+  <div class="chip" data-out="off" role="button">Aus</div>
+  <div class="chip" data-out="pc" role="button">PC</div>
+  <div class="chip" data-out="tablet" role="button">Tablet</div>
+</section>
 <section class="transport" aria-label="Wiedergabe">
   <div class="key round" data-media="voldown" role="button" aria-label="Leiser"><svg class="ic"><use href="/lib/icons.svg#vol-minus"/></svg></div>
   <div class="key round" data-media="prev" role="button" aria-label="Zurück"><svg class="ic"><use href="/lib/icons.svg#prev"/></svg></div>
@@ -87,5 +99,6 @@
 <script src="/lib/hub.js"></script>
 <script src="media.js"></script>
 <script src="mixer.js"></script>
+<script src="talk.js"></script>
 </body>
 </html>

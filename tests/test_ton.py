@@ -36,7 +36,7 @@ class SpriteTest(unittest.TestCase):
 
     def test_seite_vollstaendig(self):
         html = (WEB / "ton/index.html").read_text("utf-8")
-        js = "".join((WEB / "ton" / n).read_text("utf-8") for n in ("media.js", "mixer.js"))
+        js = "".join((WEB / "ton" / n).read_text("utf-8") for n in ("media.js", "mixer.js", "talk.js"))
         for i in re.findall(r'getElementById\("([\w-]+)"\)', js):
             self.assertIn(f'id="{i}"', html)
         self.assertNotIn("media.js", (WEB / "touchpad/index.html").read_text("utf-8"))
@@ -48,6 +48,22 @@ class VolumeTest(unittest.TestCase):
         b = SimpleNamespace(volume_state=(0.6, True), ctl_clients={ws: "panel"}, ctl_device={ws: "TAB1"}, tiles=[])
         asyncio.run(Bridge.ctl_send(b, Bridge.volume_msg(b)))
         self.assertEqual(ws.sent, [{"t": "volume", "v": 0.6, "mute": True}])
+
+
+class SayTest(unittest.TestCase):
+    def test_nur_launcher_die_ansagen_koennen(self):
+        """Eine alte Steuerseite verschluckt „say“: sie zählt nicht als erreicht."""
+        new, old = FakeWs(), FakeWs()
+        b = SimpleNamespace(send_targets=lambda: [new, old], ctl_say={new})
+        b.say_targets = lambda: Bridge.say_targets(b)
+        self.assertEqual(asyncio.run(Bridge.say_tablet(b, {"t": "say", "id": "test", "gain": 1})), 1)
+        self.assertEqual((len(new.sent), old.sent), (1, []))
+        b.ctl_say.clear()
+        self.assertEqual(asyncio.run(Bridge.say_tablet(b, {"t": "say", "id": "test", "gain": 1})), 0)
+
+    def test_steuerseite_meldet_sich(self):
+        js = (WEB / "ctl.js").read_text("utf-8")
+        self.assertEqual(js.count('t: "state"'), js.count("say: true"))
 
 
 if __name__ == "__main__":
