@@ -2,7 +2,8 @@
 Ausgabe (PC oder Tablet) kommt getrennt dazu.
 
 Jede Ansage muss erst scharf werden: Der gute Zustand (hoch genug, Schild voll ...) muss vorher zu sehen gewesen sein.
-Deshalb spricht nach dem Einsteigen, nach einer Datenlücke oder beim Start des Hubs nichts von allein.
+Deshalb spricht nach dem Einsteigen, nach einer Datenlücke oder beim Start des Hubs nichts von allein. Ausnahme sind
+„missile“ und „sink“: Diese Gefahren gelten sofort.
 Die Grenzen sind Startwerte und im Spiel noch nicht abgestimmt.
 """
 import time
@@ -13,11 +14,14 @@ ETAS = (30, 10)                                 # s bis zur Ankunft
 GROUPS = {"missile": "combat", "sink": "landing", "gear": "landing", "height": "landing", "shield": "combat",
           "decoy": "combat", "eta": "quantum", "fuel": "quantum", "qfuel": "quantum"}
 RANK = {k: i for i, k in enumerate(GROUPS)}
-REPEAT_S = {"missile": 5, "sink": 3, "gear": 8}  # solange der Zustand anhält, so oft wiederholen
+# frühestens nach so vielen Sekunden dieselbe Ansage; Höhe: über Gebäuden und Gelände springt die Radarhöhe
+REPEAT_S = {"missile": 5, "sink": 3, "gear": 8, "height": 20}
 HOLD_S = 1.2            # so lange spricht eine Ansage; nur eine wichtigere darf sie unterbrechen
 SOFT, BAD_S = 3, 4      # Sinkrate wie auf der Seite (web/sc/ui.js): ab SOFT m/s und unter BAD_S s bis zum Boden
 SLOW = 75               # m/s: schneller und mit eingefahrenem Fahrwerk ist es ein Tiefflug, keine Landung
-GEAR_M = 200            # darunter gehört das Fahrwerk heraus
+GEAR_M = 150            # darunter gehört das Fahrwerk heraus; nicht auf einer Höhe, sonst fallen sie sich ins Wort
+GEAR_TIMES = 2          # höchstens so oft je Anflug
+ETA_SLACK = 3           # s: die gerundete Restzeit darf um die Grenze schwanken
 
 
 class Callouts:
@@ -29,6 +33,7 @@ class Callouts:
         """Keine Daten oder anderes Schiff: alles entschärfen."""
         self.armed, self.said_at = set(), {}
         self.last, self.ship = None, None       # last = (Vorrang, Zeitpunkt)
+        self.gear_left = 0                      # verbleibende Ansagen „Fahrwerk“ in diesem Anflug
 
     def update(self, s):
         """-> Name der Ansage ("height.100", "sink", ...) oder None."""
@@ -44,6 +49,7 @@ class Callouts:
             if self.last and now - self.last[1] < HOLD_S and RANK[kind] >= self.last[0]:
                 return None                     # bleibt scharf und kommt danach, falls es dann noch stimmt
             self.armed.discard(key)
+            self.gear_left -= kind == "gear"
             self.said_at[key], self.last = now, (RANK[kind], now)
             return key
         return None
@@ -64,10 +70,12 @@ class Callouts:
         flying = s.get("qt.state") == "traveling"
         eta = s.get("qt.eta")
         for t in ETAS:
-            if self._once(f"eta.{t}", eta is not None and eta > t, eta is not None and t - 3 <= eta <= t, not flying):
+            if self._once(f"eta.{t}", eta is not None and eta > t + ETA_SLACK, eta is not None and t - 3 <= eta <= t, not flying):
                 due.append(f"eta.{t}")
-        # im Navigationsmodus und bei abgeschalteten Generatoren fällt der Schild von selbst
-        lvl, off = s.get("shield.level"), s.get("ship.mode") != "scm" or s.get("pwr.shields") is False
+        # im Navigationsmodus, ohne Strom und am Boden (Herunterfahren) fällt der Schild von selbst
+        lvl = s.get("shield.level")
+        off = (s.get("ship.mode") != "scm" or s.get("flight.landed") is True
+               or s.get("pwr.shields") is False or s.get("pwr.plant") is False)
         for key, v, good, bad, skip in (("shield", lvl, .5, .3, off), ("decoy", s.get("cm.decoy"), 0, .5, False),
                                         ("fuel", s.get("flight.h2"), .25, .2, False),
                                         ("qfuel", s.get("flight.qf"), .25, .2, False)):
@@ -83,7 +91,12 @@ class Callouts:
         if down and -vs > SOFT and max(0, r) / -vs < BAD_S:
             due.append("sink")
         slow = down and (gear != "retracted" or (s.get("flight.speed") or 0) < SLOW)
-        if slow and r < GEAR_M and gear == "retracted":
+        # nur im Anflug, also von oben kommend: nach dem Start, beim Schweben und im Hangar nicht
+        if not air:
+            self.gear_left = 0
+        elif r > GEAR_M * 1.25:
+            self.gear_left = GEAR_TIMES
+        if slow and r < GEAR_M and gear == "retracted" and self.gear_left > 0:
             due.append("gear")
         # Fenster statt Grenze: „Hundert“ bei 60 m wäre falsch, eine verpasste Höhe entfällt
         for h in HEIGHTS:

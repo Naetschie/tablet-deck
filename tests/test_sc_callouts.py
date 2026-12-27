@@ -27,7 +27,7 @@ class CalloutTest(unittest.TestCase):
     def test_height_again_after_climb(self):
         self.say()
         self.assertEqual(self.say(flight__ralt=95), "height.100")
-        self.assertIsNone(self.say(flight__ralt=110))                   # pendelt um die Grenze
+        self.assertIsNone(self.say(20, flight__ralt=110))                   # pendelt um die Grenze
         self.assertIsNone(self.say(flight__ralt=95))
         self.say(flight__ralt=130, flight__vs=5)
         self.assertEqual(self.say(flight__ralt=95), "height.100")
@@ -46,27 +46,48 @@ class CalloutTest(unittest.TestCase):
         self.assertEqual(self.say(flight__ralt=95, flight__vs=-40, **fast), "sink")
 
     def test_gear_and_sink_repeat(self):
-        up = {"flight__gear": "retracted", "flight__ralt": 150, "flight__vs": -2}
+        up = {"flight__gear": "retracted", "flight__ralt": 140, "flight__vs": -2}
+        self.say()
         self.assertEqual(self.say(**up), "gear")
         self.assertIsNone(self.say(**up))
         self.assertEqual(self.say(7, **up), "gear")
+        self.assertIsNone(self.say(9, **up))                            # zweimal je Anflug reicht
         hard = {"flight__ralt": 25, "flight__vs": -10}
         self.assertEqual(self.say(**hard), "sink")
         self.assertIsNone(self.say(.5, **hard))
         self.assertEqual(self.say(3, **hard), "sink")
 
-    def test_not_on_ground_or_without_values(self):
+    def test_no_gear_after_takeoff_or_hovering(self):
         self.say()
+        self.say(flight__landed=True, flight__ralt=3)
+        for _ in range(4):
+            self.assertIsNone(self.say(9, flight__gear="retracted", flight__ralt=30, flight__vs=-.6))
+        self.c.gap()                                                    # Hub startet mitten im Schweben
+        self.assertIsNone(self.say(flight__gear="retracted", flight__ralt=140, flight__vs=-2))
+
+    def test_height_over_buildings_not_repeated(self):
+        self.say()
+        said = [self.say(flight__ralt=r, flight__vs=-2) for r in (95, 140, 95, 140, 95)]
+        self.assertEqual([x for x in said if x], ["height.100"])
+
+    def test_not_on_ground_or_without_values(self):
         for kw in ({"flight__landed": True}, {"flight__landed": None}, {"flight__ralt": None}, {"flight__vs": None},
                    {"ship__type": "gravlev"}):
+            self.c.gap()
+            self.say()                                                  # für jeden Fall neu scharf
             self.assertIsNone(self.say(**{"flight__ralt": 9, "flight__vs": -9, **kw}), kw)
 
     def test_arrival(self):
         jump = lambda eta, **kw: self.say(qt__state="traveling", qt__eta=eta, flight__ralt=None, **kw)  # noqa: E731
-        self.assertEqual([jump(e) for e in (60, 31, 30, 29, 10, 3)], [None, None, "eta.30", None, "eta.10", None])
+        self.assertEqual([jump(e) for e in (60, 31, 30, 31, 30, 10, 3)],
+                         [None, None, "eta.30", None, None, "eta.10", None])
         self.say(flight__ralt=None)
         self.assertIsNone(jump(25))                                     # kurzer Sprung: 30 war nie voraus
         self.assertEqual(jump(9), "eta.10")
+        self.say(flight__ralt=None)
+        jump(60)
+        self.assertIsNone(jump(None))                                   # Abbruch: Restzeit weg
+        self.assertIsNone(self.say(qt__state="cooldown", qt__eta=10, flight__ralt=None))
 
     def test_missile_first_and_interrupts(self):
         self.say()
@@ -79,10 +100,14 @@ class CalloutTest(unittest.TestCase):
 
     def test_shield_only_in_combat_mode(self):
         self.say()
-        self.assertIsNone(self.say(ship__mode="nav", shield__level=0))
+        self.assertIsNone(self.say(ship__mode="navigation", shield__level=0))
         self.assertIsNone(self.say(shield__level=.1))                   # lädt nach dem Umschalten erst auf
         self.say(shield__level=.8)
         self.assertIsNone(self.say(shield__level=.1, pwr__shields=False))
+        self.say(shield__level=.8)
+        self.assertIsNone(self.say(shield__level=.1, pwr__plant=False))  # Strom gesamt aus
+        self.say(shield__level=.8)
+        self.assertIsNone(self.say(shield__level=.1, flight__landed=True))
         self.say(shield__level=.8)
         self.assertEqual(self.say(shield__level=.2), "shield")
 
