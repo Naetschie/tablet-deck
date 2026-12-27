@@ -37,6 +37,11 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | Android platform-tools (adb) | Google (`install.ps1`) | Android SDK-Lizenz |
 | PawnIO-Treiber | winget (`namazso.PawnIO`) | eigene Lizenz des Projekts |
 
+## Im Betrieb geladen (nur wenn eingeschaltet)
+
+Orte und Entfernungen der Systemkarte von [UEX](https://uexcorp.space) (`bridge/sctelemetry/starmap.py`). Sie liegen nicht im
+Repo und werden nicht weitergegeben; es gelten die [Bedingungen von UEX](https://uexcorp.space/about/terms).
+
 ## Nicht enthalten
 - **Spieldateien:** Das Star-Citizen-Standardprofil (`tools/sc/…`) wird aus der eigenen Installation erzeugt
   (`docs/star-citizen.md`) und nicht weitergegeben.

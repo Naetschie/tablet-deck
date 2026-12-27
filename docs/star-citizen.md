@@ -33,6 +33,12 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
 - **Geschütz:** Am Geschützplatz (`me.role` = `gunner`) zeigt der Reiter Kampf eine eigene Seite: Waffen einzeln, Schilde
   zum Ablesen und die Tasten des Geschützes. „Geschütz verlassen“ muss gehalten werden. Drehwinkel und Ziel meldet das
   Spiel nicht. Ob dort die Waffen des Geschützes oder die des Piloten stehen, ist am Spiel noch nicht geprüft.
+- **Karte:** Der letzte Reiter zeigt das Sternsystem mit deinem Ort und die Entfernungen von dort. Tippe einen Ort an, um
+  Stationen und Monde zu sehen; beim Sprung wandert die Marke mit. Ein- und ausschalten direkt auf der Seite (`sc_map` in
+  `config.json`). Orte und Entfernungen kommen von [UEX](https://uexcorp.space) (ganze Gigameter) und liegen nur lokal in
+  `sc_map.json`. Die Lage berechnet der Hub daraus: Drehung und Spiegelung sind frei gewählt, der Bereich nahe am Stern ist
+  vergrößert gezeichnet. Monde und Städte zählen zu ihrem Planeten. Meldet das Spiel keinen bekannten Ort, gilt der letzte
+  („zuletzt“). Eine Route setzen kann nur die Sternkarte im Spiel. Mit echten Ortsnamen aus dem Spiel noch nicht geprüft.
 - **Verdienst:** Zu Fuß steht links, wie sich dein Kontostand seit Spielstart (bzw. Hub-Start) verändert hat, nach zehn
   Minuten auch je Stunde. Ausgaben zählen mit. Der Wert liegt nur im Arbeitsspeicher; am Handy wird er nicht angezeigt.
 - **Reichweite:** Beim Treibstoff steht, wie lange der Wasserstoff bei diesem Verbrauch noch reicht und für etwa wie viele
@@ -214,7 +220,9 @@ SC-Panel. Er liest mit, solange das Spiel läuft, auch ohne offenes Panel (absch
 Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noch von RSI unterstützt.
 **Daten:** Zweck ist allein die Anzeige im Panel. Empfänger ist nur dein Tablet (per USB oder verschlüsselt im
 WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden weg; gespeichert wird nur die
-Liste deiner Joysticks (Name, Kennung, Nummer; `sc_joysticks.json`, bleibt am PC), nichts verlässt PC und Tablet. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.
+Liste deiner Joysticks (Name, Kennung, Nummer; `sc_joysticks.json`, bleibt am PC), nichts verlässt PC und Tablet.
+Einzige Ausnahme ist die Systemkarte (Vorgabe: aus): Eingeschaltet ruft der PC etwa einmal pro Woche Ortsdaten von uexcorp.space ab. Dabei
+sieht UEX wie jede Webseite die Internet-Adresse, aber nichts aus dem Spiel. Das Log enthält nur Statuswechsel (z. B. „live“, „wait (UNAVAILABLE)“), keine Werte.
 Fragen, Fehler und Datenschutz: GitHub-Issues des Projekts.
 
 **Einrichten (einmal, im Spiel):** Options → *Comms, FOIP, VR & Head Tracking* → **Game Telemetry: Yes** und
@@ -265,6 +273,7 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 | Flugsysteme | `ifcs.coupled`, `ifcs.esp`, `ifcs.gsafe`, `ifcs.cruise`, `ifcs.limiter`, `ifcs.prox`, `ifcs.gravcomp`, `ifcs.stability`, `ifcs.core` (nur wenn umschaltbar) |
 | Flug | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
 | Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m); vom Hub abgeleitet (`jump.py`): `qt.from`, `qt.total` (m), nach dem Sprung 10 s lang `qt.end` (arrived, aborted), `qt.end_dist`, `qt.end_dest` |
+| Karte | `map.sys`, `map.at` (Ort, Nummer von UEX), `map.last` (nur zuletzt bekannt), `map.to` (Sprungziel); nur bei eingeschalteter Karte |
 | Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (Zielmarke Lag statt Lead), `wpn.ready`, `wpn.count`, `wpn.list` (je Waffe Name, Strom, bereit, in der gewählten Gruppe), `cm.decoy`, `cm.noise`, `turret.nightvision` |
 | Pilot | `me.name` (Spielername; fehlt, bis der Server ihn schickt), `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (Liste: System … Ort), `me.law`, `me.armistice` |
 | Vom Hub geschätzt (`trends.py`) | `flight.h2_left` (s, aus dem Verbrauch der letzten 60 s), `flight.qf_jumps` (Sprünge, aus dem Mittel der eigenen Sprünge mit diesem Schiff), `me.earned` (aUEC seit Spielstart bzw. Hub-Start, auch Ausgaben), `me.earned_h` (je Stunde, ab zehn Minuten) |

@@ -46,6 +46,7 @@ from .gamelog import GameLog
 from .joysticks import Joysticks
 from .starcitizen import Keeper, starbreaker_exe
 from .sctelemetry.client import SCTelemetry, find_roots
+from .sctelemetry.starmap import StarMap
 from . import dashboard
 from . import i18n, themes
 from .voice import Voice
@@ -188,6 +189,7 @@ class Bridge:
         self.sc.watch = self.head.on_move
         self.voice = Voice(ROOT, cfg, self.dashboards.save_setting, self.say_tablet)   # Ansagen (Vorgabe: aus)
         self.sc.on_state = self.voice.frame
+        self.sc.map = StarMap(ROOT / "sc_map.json", lambda: cfg.get("sc_map") is True)     # Systemkarte (Vorgabe: aus)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
         self._audio_pending = {}   # Schlüssel -> wartender Befehl (siehe run_audio)
@@ -1333,6 +1335,21 @@ class Bridge:
                 if t == "sc_sub":
                     self.sc.subscribe(ws)
                     await ws.send(json.dumps(self.sticks.message()))
+                    continue
+                if t in ("sc_map", "sc_map_on"):         # Reiter Karte: Daten holen, ein- und ausschalten
+                    if t == "sc_map_on" and isinstance(msg.get("on"), bool):
+                        try:
+                            self.dashboards.save_setting("sc_map", msg["on"] or None)
+                        except (ValueError, OSError) as e:
+                            log.warning("Systemkarte: %s", e.__class__.__name__)
+                    loop = asyncio.get_running_loop()
+                    self.sc.map.on_change = lambda: asyncio.run_coroutine_threadsafe(
+                        self.broadcast(self.sc.map.message()), loop)
+                    self.sc.map.refresh(again=t == "sc_map_on")
+                    if t == "sc_map_on":
+                        await self.broadcast(self.sc.map.message())
+                    else:
+                        await ws.send(json.dumps(self.sc.map.message()))
                     continue
                 if t == "sc_stick_forget":       # „Benutze ich nicht mehr“ im Fehlerspeicher
                     if isinstance(msg.get("id"), str) and self.sticks.forget(msg["id"]):

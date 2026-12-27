@@ -107,7 +107,8 @@ turned on in the game (`install.ps1 -StarCitizen` sets up the rest, details in `
 - **Data:** only for display in the panel - including player name, location, tracked contract, balance (aUEC),
   CrimeStat and body values. The only recipient is your tablet (USB, or encrypted via Wi-Fi). The hub reads along
   while the game is running, even without an open panel. The values only live in the hub's memory; only the list of
-  your joysticks is stored (to tell you when one is missing), nothing leaves the PC and tablet. The log only contains
+  your joysticks is stored (to tell you when one is missing), nothing leaves the PC and tablet. The system map is
+  off by default; once you turn it on, the PC downloads places and distances from uexcorp.space and sends nothing from the game. The log only contains
   changes of state, no values. The game's passphrase is never logged or sent to the tablet.
 - **Actions:** the panel only triggers something when you tap - never automatically from telemetry. Normally that is a
   key press according to your bindings. If an action has no key (e.g. mining mode, doors), the hub triggers it through

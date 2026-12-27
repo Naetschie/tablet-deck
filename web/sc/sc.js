@@ -13,7 +13,8 @@
     { id: "flug", label: T("Flug") },
     { id: "landung", label: T("Start & Landung") },
     { id: "industrie", label: T("Industrie") },
-    { id: "fuss", label: T("Zu Fuß") }
+    { id: "fuss", label: T("Zu Fuß") },
+    { id: "karte", label: T("Karte") }   // nur von Hand; Inhalt in map.js
   ];
   var TABNAME = {}; TABS.forEach(function (t) { TABNAME[t.id] = t.label; });
   function tabOf(ctx) { return ctx === "quantum" ? "flug" : ctx === "mining" || ctx === "salvage" ? "industrie" : ctx === "geschuetz" ? "kampf" : ctx; }
@@ -56,6 +57,7 @@
   function at(g, pos) { var o = {}, k; for (k in g) o[k] = g[k]; o.at = pos; return o; }
 
   var PAGES = {
+    karte: [],
     kampf: [
       { g: T("Energieverteilung"), at: [1, 7, 1, 2], kind: "energy" },
       { g: T("Schildverteilung"), at: [8, 5, 1, 2], kind: "square" },
@@ -745,7 +747,17 @@
   // Tasten nur neu bauen, wenn sich ihre Darstellung ändert (Telemetrie kommt bis zu 5x/s)
   var keysSig = "", keysParts = [];   // Stand der letzten Runde je Gruppe (nicht das DOM: dort setzt z. B. "arming" Klassen)
   function renderKeys(ctx, v) {
-    var real = $("keys"), box = document.createElement("div");
+    var real = $("keys");
+    document.body.classList.toggle("mapview", ctx === "karte");
+    if (ctx === "karte") {   // bleibt stehen und ändert sich selbst (Liste behält ihre Stelle)
+      if (keysSig !== "karte|") {
+        SCMap.show(real, key({ n: T("Sternkarte · Route"), a: "v_starmap" }, v));
+        keysSig = "karte|"; keysParts = [];
+      }
+      SCMap.up(v);
+      return;
+    }
+    var box = document.createElement("div");
     buildKeys(box, ctx, v);
     var sig = ctx + "|" + box.innerHTML;
     if (sig === keysSig) return;

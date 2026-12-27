@@ -79,4 +79,7 @@ sc_keys.json
 sc_joysticks.json*
 # Ansagen in der eingestellten Lautstärke (bridge/voice.py)
 voice_cache/
+# Systemkarte: Daten von UEX, nur für den eigenen Gebrauch (bridge/sctelemetry/starmap.py)
+sc_map.json
+sc_map.tmp
 docs/bilder/web-start.png

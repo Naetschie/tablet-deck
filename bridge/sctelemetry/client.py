@@ -343,6 +343,7 @@ class SCTelemetry:
         self.contract, self.contract_rev = {}, None
         self.status, self.last_frame = "off", 0.0
         self.watch = None               # Funktion(me.move) je Frame (Headtracking)
+        self.map = None                 # StarMap (starmap.py), ergänzt den Ort auf der Systemkarte
         self.on_state = None            # Funktion(Zustand) je Frame, None = keine Daten (Ansagen)
         self.jump, self.trends = JumpTracker(clock), Trends(clock)
         self._wake = asyncio.Event()
@@ -400,6 +401,8 @@ class SCTelemetry:
         state.update(self.contract)
         state.update(self.jump.update(state))
         state.update(self.trends.update(state))
+        if self.map:
+            state.update(self.map.update(state))
         if self.subs:
             self._look(state)
         self.last_frame = self.clock()
