@@ -27,6 +27,7 @@ import time
 import xml.etree.ElementTree as ET
 
 from .jump import JumpTracker
+from .trends import Trends
 
 log = logging.getLogger("sctelemetry")
 
@@ -340,7 +341,7 @@ class SCTelemetry:
         self.contract, self.contract_rev = {}, None
         self.status, self.last_frame = "off", 0.0
         self.watch = None               # Funktion(me.move) je Frame (Headtracking)
-        self.jump = JumpTracker(clock)
+        self.jump, self.trends = JumpTracker(clock), Trends(clock)
         self._wake = asyncio.Event()
         self._logged = None
         self._good = None               # zuletzt angenommene Passphrase (nur im Speicher)
@@ -373,10 +374,12 @@ class SCTelemetry:
             self.ver += 1
             if status != "live":
                 self.jump.gap()
+                self.trends.gap()
                 # sonst meldete eine später geöffnete Seite das Ende eines alten Sprungs
                 self.state = {k: v for k, v in self.state.items() if not k.startswith("qt.end")}
             if status == "off":
                 self.state, self.contract, self.contract_rev = {}, {}, None
+                self.trends.reset()
         if (status, why) != self._logged and status not in ("off",):
             log.info("SC-Telemetrie: %s%s", status, f" ({why})" if why else "")
         self._logged = (status, why)
@@ -391,6 +394,7 @@ class SCTelemetry:
             self.contract, self.contract_rev = {}, None       # kein verfolgter Auftrag mehr
         state.update(self.contract)
         state.update(self.jump.update(state))
+        state.update(self.trends.update(state))
         if self.subs:
             self._look(state)
         self.last_frame = self.clock()

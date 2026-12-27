@@ -72,7 +72,7 @@
     fuss: { label: T("Zu Fuß"), v: mix({ "me.move": "on_foot", "me.role": null, "me.op": null, "me.armistice": true,
       "me.where": ["Stanton", "Crusader", "Orison", "August Dunlow Spaceport"], "me.health": 0.86, "me.oxygen": 1,
       "me.pulse": 92, "me.temp": 36.8, "env.temp": 19, "env.rad": 0.04, "me.drugs": 0 }) },
-    flug: { label: T("Reiseflug"), v: mix({ "ship.mode": "navigation", "flight.speed": 642, "flight.alt": 4210,
+    flug: { label: T("Reiseflug"), v: mix({ "flight.h2_left": 1080, "flight.qf_jumps": 6, "ship.mode": "navigation", "flight.speed": 642, "flight.alt": 4210,
       "flight.ralt": 3870, "flight.vs": 2.4, "flight.heading": 212, "flight.g": 1 }) },
     mining: { label: "Mining", v: mix({ "ship.mode": "scm", "me.op": "mining", "flight.speed": 12, "flight.alt": 1240,
       "flight.ralt": 38, "flight.vs": 0.2, "flight.heading": 128, "flight.g": 1 }) },

@@ -25,7 +25,8 @@
   }, sub: function (v) { return v["ifcs.gsafe"] == null ? "" : v["ifcs.gsafe"] ? T("G-Schutz an") : T("G-Schutz aus"); } };
   var HDG = { l: T("Kurs"), kind: "tape", val: function (v) {
     var h = v["flight.heading"]; return h == null ? ["–"] : [("00" + Math.round(h) % 360).slice(-3), "°"]; } };
-  function fuel(l, k) { return { l: l, bar: k, val: function (v) { return pct(v[k], .3, .15); } }; }
+  function fuel(l, k) { return { l: l, bar: k, val: function (v) { return pct(v[k], .3, .15); },
+    sub: k === "flight.h2" ? U.h2Left : U.qfLeft }; }
   function MODUS(name, note) { return { l: T("Modus"), t: true, w: 2, val: function () { return [name]; }, sub: function () { return note; } }; }
   // Zwei Anzeigen auf einem Platz: a, wenn when(v), sonst b
   function either(when, a, b) {

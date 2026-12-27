@@ -97,6 +97,16 @@
     return [s, t, s <= SOFT ? "" : t < BAD_S ? "bad" : t < WARN_S ? "warn" : ""];
   }
 
+  // Reichweite, vom Hub aus dem Verbrauch geschätzt; ohne genug Daten leer
+  function h2Left(v) {
+    var s = v["flight.h2_left"];
+    return s == null ? "" : s < 120 ? T("noch etwa {0} s", s) : T("noch etwa {0} min", Math.round(s / 60));
+  }
+  function qfLeft(v) {
+    var n = v["flight.qf_jumps"];
+    return n == null ? "" : n === 1 ? T("noch etwa 1 Sprung") : T("noch etwa {0} Sprünge", n);
+  }
+
   // Tipp-Rückmeldung: welche Aktion ausgelöst wurde und ob eine Taste ankam
   var toast = null, toastT = 0;
   function sent(label, action) {
@@ -149,5 +159,5 @@
     document.body.appendChild(btn);
   }
 
-  window.SCUI = { near: near, sink: sink, txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, tap: tap, demoMenu: demoMenu };
+  window.SCUI = { h2Left: h2Left, qfLeft: qfLeft, near: near, sink: sink, txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, tap: tap, demoMenu: demoMenu };
 })();

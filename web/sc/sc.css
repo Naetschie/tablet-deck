@@ -77,6 +77,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .meter { display: grid; gap: 5px; margin-bottom: 10px; }
 .meter:last-child { margin-bottom: 0; }
 .meter .h { display: flex; justify-content: space-between; align-items: baseline; }
+.meter .h .mnote { margin-left: auto; margin-right: 12px; color: var(--dim); font-size: var(--fs-sm); }
 .meter .h b { font: 600 var(--fs-lg)/1 var(--fh); font-variant-numeric: tabular-nums; }
 .meter .h b.warn { color: var(--warn); } .meter .h b.bad { color: var(--bad); }
 .bar { height: 6px; background: var(--s3); }

@@ -718,8 +718,8 @@
   }
 
   function fuelPanel(box, v) {
-    box.appendChild(meter(T("Wasserstoff"), v["flight.h2"], .3, .15));
-    box.appendChild(meter("Quantum", v["flight.qf"], .3, .15));
+    box.appendChild(meter(T("Wasserstoff"), v["flight.h2"], .3, .15, U.h2Left(v)));
+    box.appendChild(meter("Quantum", v["flight.qf"], .3, .15, U.qfLeft(v)));
   }
 
   // Tasten nur neu bauen, wenn sich ihre Darstellung ändert (Telemetrie kommt bis zu 5x/s)
@@ -812,9 +812,10 @@
   }
 
   // ---------- Auftrag (Leiste oben) ----------
-  function meter(label, x, warn, bad) {
+  function meter(label, x, warn, bad, note) {
     var m = el("div", "meter"), h = el("div", "h"), c = pctCls(x, warn, bad);
     h.appendChild(el("span", "lbl", label));
+    if (note) h.appendChild(el("span", "mnote", note));
     h.appendChild(el("b", c, F.pct(x)));
     var bar = el("div", "bar"), i = el("i", c);
     i.style.width = Math.round((x || 0) * 100) + "%";
