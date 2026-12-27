@@ -370,6 +370,7 @@ body.demo .link { padding-right: 80px; }
 .abig b { font: 600 84px/1 var(--fh); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .abig b small { font-size: var(--fs-xl); color: var(--dim); margin-left: 6px; letter-spacing: 0; }
 .abig.warn b { color: var(--warn); } .abig.bad b { color: var(--bad); }
+.stale .air .abig, .stale .air .meter, .stale .air .clist { opacity: .45; }
 .air .crow.bad .lamp { background: var(--bad); } .air .crow.bad .cv { color: var(--bad); }
 .air .meter { margin: 0; } .air .meter .bar { height: 10px; }
 .air .crow .cv { font-size: var(--fs-sm); letter-spacing: .02em; text-transform: none; }

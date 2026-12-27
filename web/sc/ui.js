@@ -80,10 +80,12 @@
   }
 
   // Landen: in der Luft und Boden in Reichweite? Weit draußen meldet das Spiel keine oder unsinnig große Höhen.
+  // Ohne Strom oder Antrieb nicht: dann zählt die Startliste mit ihren Einschalttasten mehr als die Höhe.
   var NEAR_M = 5000;
   function near(v) {
     var r = v["flight.ralt"];
-    return v["flight.landed"] === false && v["ship.type"] !== "ground" && r != null && r < NEAR_M;
+    return v["flight.landed"] === false && !/^(ground|gravlev|boat)$/.test(v["ship.type"]) &&
+      v["pwr.plant"] !== false && v["pwr.engines"] !== false && r != null && r < NEAR_M;
   }
   // Sinkrate bewerten: nicht die Geschwindigkeit allein zählt, sondern die Zeit bis zum Boden. Bis SOFT m/s ist
   // Aufsetzen unkritisch. Grenzen sind Startwerte, am Spiel einzustellen.

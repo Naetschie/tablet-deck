@@ -16,7 +16,7 @@ test("Bodennähe: nur in der Luft mit brauchbarer Höhe", () => {
   assert.equal(near(air()), true);
   assert.equal(near(air({ "flight.ralt": 0 })), true);
   for (const o of [{ "flight.landed": true }, { "flight.landed": undefined }, { "flight.ralt": null }, { "flight.ralt": 5.9e10 },
-    { "ship.type": "ground" }]) assert.equal(near(air(o)), false, JSON.stringify(o));
+    { "ship.type": "ground" }, { "ship.type": "gravlev" }, { "pwr.plant": false }, { "pwr.engines": false }]) assert.equal(near(air(o)), false, JSON.stringify(o));
 });
 
 test("Sinkrate: Zeit bis zum Boden entscheidet", () => {

@@ -310,13 +310,14 @@ class ConnectionTest(unittest.IsolatedAsyncioTestCase):
 
             def look(self, cls):
                 self.asked += 1
-                return {}
+                return {"ship.holo": "x"}
         tm = C.SCTelemetry(holo=Holo())
         tm.on_frame(frame())
         self.assertEqual(tm.holo.asked, 0)
         tm.subscribe(Sink())
+        self.assertEqual(json.loads(tm.message())["v"]["ship.holo"], "x")   # schon in der ersten Nachricht
         tm.on_frame(frame())
-        self.assertEqual(tm.holo.asked, 1)
+        self.assertEqual(tm.state["ship.holo"], "x")
 
     async def test_all_rejected_is_auth(self):
         self.game.pw = "anders"

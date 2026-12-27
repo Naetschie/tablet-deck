@@ -348,6 +348,8 @@ class SCTelemetry:
 
     # ---- Abos und Spiel ----
     def subscribe(self, ws):
+        if not self.subs:
+            self._look(self.state)      # sonst zeigte die neue Seite bis zum nächsten Frame die Silhouette
         self.subs[ws] = None
 
     def unsubscribe(self, ws):
@@ -389,8 +391,8 @@ class SCTelemetry:
             self.contract, self.contract_rev = {}, None       # kein verfolgter Auftrag mehr
         state.update(self.contract)
         state.update(self.jump.update(state))
-        if self.holo and self.subs:     # kann ein Schiffsmodell erzeugen (Minuten auf mehreren Kernen): nur mit offener Seite
-            state.update(self.holo.look(state.get("ship.class")))
+        if self.subs:
+            self._look(state)
         self.last_frame = self.clock()
         if self.watch:
             self.watch(state.get("me.move"))
@@ -401,6 +403,11 @@ class SCTelemetry:
             if self.subs:               # ohne Empfänger nicht ansammeln
                 self.events += events
             self.ver += 1
+
+    def _look(self, state):
+        """Schiffsmodell dazu. Kann eines erzeugen (Minuten auf mehreren Kernen), deshalb nur mit offener Seite."""
+        if self.holo and state:
+            state.update(self.holo.look(state.get("ship.class")))
 
     def message(self):
         msg = {"t": "sc", "status": self.status, "v": self.state}
