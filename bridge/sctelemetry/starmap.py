@@ -155,8 +155,9 @@ def build(get=fetch):
         sid = s.get("id")
         if type(sid) is not int:
             continue
+        far = get(f"orbits_distances?id_star_system={sid}")     # schlägt der Abruf fehl, bleibt die alte Karte ganz
         try:
-            one = system(s.get("name"), of("orbits", sid), get(f"orbits_distances?id_star_system={sid}"),
+            one = system(s.get("name"), of("orbits", sid), far,
                          of("space_stations", sid), of("moons", sid), of("cities", sid), of("outposts", sid))
         except (ValueError, TypeError, KeyError, AttributeError) as e:
             log.warning("Systemkarte: ein System ausgelassen (%s)", e.__class__.__name__)

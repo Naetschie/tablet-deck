@@ -34,7 +34,24 @@ class PaceTest(unittest.TestCase):
         self.p.add("A", 30e9, 95)
         self.assertEqual(len(self.p.ships["A"]), 2)
         self.p.add("A", 30e9, 50)
-        self.assertEqual(self.p.ships["A"], [(30.0, 50)])
+        self.assertAlmostEqual(seconds(self.p.get("A"), 30), 92.5, delta=.1)     # einmal: noch ein Ausreißer
+        self.p.add("A", 31e9, 52)
+        self.assertEqual(self.p.ships["A"], [(30.0, 50), (31.0, 52)])
+
+    def test_single_outlier_is_dropped(self):
+        for gm in (10, 20, 30, 40):
+            self.p.add("A", gm * 1e9, 40 + 2 * gm)
+        before = self.p.get("A")
+        self.p.add("A", 30e9, 160)
+        self.assertEqual(self.p.get("A"), before)
+        self.p.add("A", 20e9, 80)
+        self.assertNotIn((30.0, 160), self.p.ships["A"])
+        self.assertEqual(self.p.get("A"), before)
+
+    def test_long_run_up_is_learned(self):
+        for gm in (15, 10, 15, 10):
+            self.p.add("A", gm * 1e9, 80 + 2 * gm)
+        self.assertEqual(self.p.get("A")[:2], [80.0, 2.0])
 
     def test_ignored(self):
         for args in ((None, 30e9, 90), ("A", None, 90), ("A", 1e8, 90), ("A", 30e9, 1), ("A", 30e9, 9999)):
@@ -53,7 +70,8 @@ class PaceTest(unittest.TestCase):
         self.assertIsNone(self.p.get("A"))
 
     def test_broken_file(self):
-        for raw in ("", "[]", '{"A": 5}', '{"A": [[1]]}', '{"A": [["x", 1]]}', '{"A": []}'):
+        for raw in ("", "[]", '{"A": 5}', '{"A": [[1]]}', '{"A": [["x", 1]]}', '{"A": []}', '{"A": [[30, 1e999]]}',
+                    '{"A": [[NaN, 90]]}', '{"A": [[1' + "0" * 400 + ', 90]]}'):
             (self.root / FILE).write_text(raw, encoding="utf-8")
             self.assertIsNone(Pace(self.root).get("A"), raw)
 

@@ -16,8 +16,9 @@ KEEP = 12           # Sprünge je Schiff
 SHIPS = 100
 SPREAD = 1.5        # ab diesem Verhältnis längster/kürzester Sprung lassen sich Anlauf und Tempo trennen
 REACH = 1.5         # so weit über den gemessenen Bereich hinaus gilt die Schätzung
-CHANGED = .25       # weicht ein Sprung so stark ab, ist ein anderer Antrieb eingebaut: alte Werte verwerfen
-MIN_GM, MIN_S, MAX_S = .5, 5, 3600
+CHANGED = .25       # so starke Abweichung: Ausreißer (Server hakt) oder, beim zweiten Mal in Folge, ein anderer Antrieb
+NEAR = 1.2          # ohne bekannten Anlauf sind nur so ähnlich lange Sprünge vergleichbar
+MIN_GM, MAX_GM, MIN_S, MAX_S = .5, 1e4, 5, 3600
 
 
 def fit(jumps):
@@ -38,34 +39,56 @@ def seconds(f, gm):
     return f[0] + f[1] * gm if f and f[2] <= gm <= f[3] else None
 
 
+def odd(base, jump):
+    """Passt der Sprung nicht zu den bisherigen? 1 = viel langsamer, -1 = viel schneller, 0 = passt, None = nicht vergleichbar"""
+    f, (gm, s) = fit(base), jump
+    if not f or not (f[2] <= gm <= f[3] if f[0] else any(max(gm / x, x / gm) <= NEAR for x, _ in base)):
+        return None
+    guess = f[0] + f[1] * gm
+    return 0 if abs(s - guess) <= CHANGED * guess else 1 if s > guess else -1
+
+
+def extend(jumps, new):
+    """Neuen Sprung anhängen. Ein Ausreißer zählt nicht (und fliegt, sobald der nächste wieder passt), zwei gleiche in
+    Folge heißen anderer Antrieb: Dann gelten nur noch diese."""
+    last = odd(jumps[:-1], jumps[-1]) if len(jumps) > 1 else None
+    if last:
+        now = odd(jumps[:-1], new)
+        if now == last:
+            jumps = jumps[-1:]
+        elif now == 0:
+            jumps = jumps[:-1]
+    return (jumps + [new])[-KEEP:]
+
+
+def usable(jumps):
+    return jumps[:-1] if len(jumps) > 1 and odd(jumps[:-1], jumps[-1]) else jumps
+
+
 class Pace:
     def __init__(self, root):
         self.path = Path(root) / FILE
         self.ships = self._load()
-        self.fits = {k: fit(v) for k, v in self.ships.items()}
+        self.fits = {k: fit(usable(v)) for k, v in self.ships.items()}
 
     def _load(self):
         try:
             d = json.loads(self.path.read_text(encoding="utf-8"))
-            return {str(k): [(float(x), float(y)) for x, y in v if x >= MIN_GM and y >= MIN_S][-KEEP:]
-                    for k, v in d.items()}
+            return {str(k): [(float(x), float(y)) for x, y in v
+                             if MIN_GM <= x <= MAX_GM and MIN_S <= y <= MAX_S][-KEEP:] for k, v in d.items()}
         except (OSError, ValueError, TypeError, AttributeError):
             return {}
 
     def add(self, ship, metres, secs):
         """Ein vollständig gesehener, angekommener Sprung."""
         gm = (metres or 0) / 1e9
-        if not ship or gm < MIN_GM or not MIN_S <= secs <= MAX_S:
+        if not ship or not MIN_GM <= gm <= MAX_GM or not MIN_S <= secs <= MAX_S:
             return
-        old = self.ships.pop(ship, [])
-        guess = seconds(self.fits.get(ship), gm)
-        if guess and abs(secs - guess) > CHANGED * guess:
-            old = []
-        self.ships[ship] = (old + [(round(gm, 2), round(secs, 1))])[-KEEP:]
+        self.ships[ship] = extend(self.ships.pop(ship, []), (round(gm, 2), round(secs, 1)))
         while len(self.ships) > SHIPS:              # am längsten nicht geflogen
             self.fits.pop(next(iter(self.ships)), None)
             del self.ships[next(iter(self.ships))]
-        self.fits[ship] = fit(self.ships[ship])
+        self.fits[ship] = fit(usable(self.ships[ship]))
         try:
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(self.ships), encoding="utf-8")

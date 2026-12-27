@@ -42,7 +42,7 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
 - **Flight time before the jump:** the game does not report drive or travel speed in advance. With the map turned on, the hub
   therefore measures your quantum jumps and estimates the duration from them, separately per ship: in the map's list and on
   the quantum page under "Distance". After the first jump this only covers similar distances; jumps of different length
-  extend the range. After a drive swap, measuring starts over as soon as a jump deviates clearly. Ship type, distance and
+  extend the range. After a drive swap, measuring starts over as soon as two jumps in a row deviate clearly; a single outlier does not count. Ship type, distance and
   duration of the last twelve jumps are stored (`sc_quantum.json`, stays on the PC). Not yet tested in the game.
 - **Earnings:** on foot, the left column shows how your balance has changed since the game (or the hub) started, after ten
   minutes also per hour. Spending counts too. The value is only kept in memory; it is not displayed on a phone.
@@ -225,7 +225,7 @@ The hub reads along while the game is running, even without an open panel (to tu
 game).
 **Data:** the sole purpose is the display in the panel. The only recipient is your tablet (via USB or encrypted over
 Wi-Fi). The values exist only in the hub's memory and are gone when it exits; only the list
-of your joysticks is stored (name, ID, number; `sc_joysticks.json`, stays on the PC), nothing leaves the PC
+of your joysticks is stored (name, ID, number; `sc_joysticks.json`, stays on the PC) and, with the map turned on, its data (see below), nothing leaves the PC
 and tablet. The only exception is the system map (default: off): once turned on, the PC fetches place data from uexcorp.space
 (api.uexcorp.uk) about once a week and keeps it in `sc_map.json`, even after you turn the map off (you can delete the file).
 With the map turned on, distance and duration of your last quantum jumps per ship type are also kept on the PC (`sc_quantum.json`). Like any website, UEX then sees the internet address, but nothing from the game. The log only contains status changes (e.g. "live", "wait (UNAVAILABLE)"), no values.

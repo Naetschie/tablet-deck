@@ -42,7 +42,7 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
 - **Flugzeit vor dem Sprung:** Das Spiel nennt Antrieb und Reisetempo vorab nicht. Bei eingeschalteter Karte misst der Hub
   deshalb deine Quantumsprünge und schätzt daraus die Dauer, je Schiff getrennt: in der Liste der Karte und auf der
   Quantum-Seite unter „Entfernung“. Nach dem ersten Sprung gilt das nur für ähnlich lange Strecken, mit verschieden langen
-  Sprüngen für mehr. Nach einem Antriebswechsel beginnt die Messung neu, sobald ein Sprung deutlich abweicht. Gespeichert
+  Sprüngen für mehr. Nach einem Antriebswechsel beginnt die Messung neu, sobald zwei Sprünge in Folge deutlich abweichen; ein einzelner Ausreißer zählt nicht. Gespeichert
   werden Schiffstyp, Strecke und Dauer der letzten zwölf Sprünge (`sc_quantum.json`, bleibt am PC). Am Spiel noch nicht geprüft.
 - **Verdienst:** Zu Fuß steht links, wie sich dein Kontostand seit Spielstart (bzw. Hub-Start) verändert hat, nach zehn
   Minuten auch je Stunde. Ausgaben zählen mit. Der Wert liegt nur im Arbeitsspeicher; am Handy wird er nicht angezeigt.
@@ -225,7 +225,7 @@ SC-Panel. Er liest mit, solange das Spiel läuft, auch ohne offenes Panel (absch
 Tablet Deck ist ein unabhängiges Projekt und weder von Cloud Imperium Games noch von RSI unterstützt.
 **Daten:** Zweck ist allein die Anzeige im Panel. Empfänger ist nur dein Tablet (per USB oder verschlüsselt im
 WLAN). Die Werte liegen nur im Arbeitsspeicher des Hubs und sind mit dem Beenden weg; gespeichert wird nur die
-Liste deiner Joysticks (Name, Kennung, Nummer; `sc_joysticks.json`, bleibt am PC), nichts verlässt PC und Tablet.
+Liste deiner Joysticks (Name, Kennung, Nummer; `sc_joysticks.json`, bleibt am PC) und bei eingeschalteter Karte deren Daten (siehe unten), nichts verlässt PC und Tablet.
 Einzige Ausnahme ist die Systemkarte (Vorgabe: aus): Eingeschaltet ruft der PC etwa einmal pro Woche Ortsdaten von uexcorp.space
 (api.uexcorp.uk) ab und behält sie in `sc_map.json`, auch nach dem Ausschalten (die Datei darfst du löschen).
 Mit eingeschalteter Karte liegen auch Strecke und Dauer deiner letzten Quantumsprünge je Schiffstyp am PC (`sc_quantum.json`). Dabei

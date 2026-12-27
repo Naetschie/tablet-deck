@@ -20,10 +20,11 @@ class FakeWs:
 
 class ApiActionTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.calls = []
+        self.calls, self.holds = [], []
 
         async def trigger(action, hold_ms=None):
             self.calls.append(action)
+            self.holds.append(hold_ms)
             await asyncio.sleep(0)
             if action == "v_kaputt":
                 raise OSError("weg")
@@ -53,6 +54,11 @@ class ApiActionTest(unittest.IsolatedAsyncioTestCase):
         await self.press(self.btn("v_kaputt"))
         self.assertEqual([m["status"] for m in self.ws.sent], ["ok", "map_inactive", "unavailable"])
         self.assertFalse(self.b.api_running)
+
+    async def test_haltedauer_geht_mit(self):
+        await self.press(self.btn(press_ms=1000))
+        await self.press(self.btn())
+        self.assertEqual(self.holds, [1000, None])
 
     async def test_doppelter_tipp_waehrend_sie_laeuft(self):
         self.b.fire(self.btn(), True, owner=self.ws)
