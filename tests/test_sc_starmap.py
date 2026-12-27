@@ -68,6 +68,15 @@ class LayoutTest(unittest.TestCase):
         with self.assertLogs("starmap", "WARNING"):
             self.assertEqual(len(M.build(two.__getitem__)["systems"]), 1)
 
+    def test_failed_fetch_stops_everything(self):
+        """Sonst ersetzte eine halbe Karte die gute alte."""
+        def get(path):
+            if path.startswith("orbits_distances"):
+                raise ValueError("unerwartete Antwort")
+            return REPLY[path]
+        with self.assertRaises(ValueError):
+            M.build(get)
+
     def test_nothing_usable(self):
         with self.assertRaises(ValueError):
             M.build(lambda p: [])

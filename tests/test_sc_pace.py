@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bridge.sctelemetry.pace import FILE, KEEP, SHIPS, Pace, fit, seconds
+from bridge.sctelemetry.pace import FILE, KEEP, SHIPS, Pace, extend, fit, seconds, usable
 
 
 class PaceTest(unittest.TestCase):
@@ -47,6 +47,14 @@ class PaceTest(unittest.TestCase):
         self.p.add("A", 20e9, 80)
         self.assertNotIn((30.0, 160), self.p.ships["A"])
         self.assertEqual(self.p.get("A"), before)
+
+    def test_outlier_never_stays(self):
+        """Auch wenn der nächste Sprung in die andere Richtung abweicht oder nicht vergleichbar ist."""
+        for bad in (((20, 200), (20, 30), (20, 80)), ((30, 300), (80, 200), (30, 100)), ((30, 160), (30, 300), (30, 100))):
+            jumps = [(10, 60), (20, 80), (30, 100)]
+            for j in bad:
+                jumps = extend(jumps, j)
+            self.assertAlmostEqual(seconds(fit(usable(jumps)), 30), 100, delta=1, msg=bad)
 
     def test_long_run_up_is_learned(self):
         for gm in (15, 10, 15, 10):

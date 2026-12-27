@@ -42,7 +42,8 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
 - **Flugzeit vor dem Sprung:** Das Spiel nennt Antrieb und Reisetempo vorab nicht. Bei eingeschalteter Karte misst der Hub
   deshalb deine Quantumsprünge und schätzt daraus die Dauer, je Schiff getrennt: in der Liste der Karte und auf der
   Quantum-Seite unter „Entfernung“. Nach dem ersten Sprung gilt das nur für ähnlich lange Strecken, mit verschieden langen
-  Sprüngen für mehr. Nach einem Antriebswechsel beginnt die Messung neu, sobald zwei Sprünge in Folge deutlich abweichen; ein einzelner Ausreißer zählt nicht. Gespeichert
+  Sprüngen für mehr. Nach einem Antriebswechsel beginnt die Messung neu, sobald zwei ähnlich lange Sprünge in Folge deutlich in dieselbe Richtung abweichen; ein einzelner
+  Ausreißer zählt meist nicht. Falsche Werte fallen spätestens nach zwölf weiteren Sprüngen heraus. Gespeichert
   werden Schiffstyp, Strecke und Dauer der letzten zwölf Sprünge (`sc_quantum.json`, bleibt am PC). Am Spiel noch nicht geprüft.
 - **Verdienst:** Zu Fuß steht links, wie sich dein Kontostand seit Spielstart (bzw. Hub-Start) verändert hat, nach zehn
   Minuten auch je Stunde. Ausgaben zählen mit. Der Wert liegt nur im Arbeitsspeicher; am Handy wird er nicht angezeigt.
