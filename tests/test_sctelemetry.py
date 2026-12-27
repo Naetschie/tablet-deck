@@ -88,6 +88,8 @@ def frame():
     v.quantum_travel.eta_seconds = 41.7
     w = r.weapons
     w.settings.gimbals_locked = True
+    w.weapons.add(name="Panther", is_powered=True, ready_to_fire=True, contained_in_preset=True)
+    w.weapons.add(name="M6A", contained_in_preset=True)
     w.countermeasures.add(type=T.Countermeasures.COUNTERMEASURE_TYPE_DECOY, amount=8)
     w.countermeasures.add(type=T.Countermeasures.COUNTERMEASURE_TYPE_DECOY, amount=4)
     a = r.actor
@@ -115,6 +117,7 @@ class ReduceTest(unittest.TestCase):
                   "pwr.shields": True, "pwr.engines": False, "ship.mode": "scm", "warn.misl": "major_flashing",
                   "warn.pwr": None, "flight.gear": "deployed", "ifcs.esp": True, "ifcs.gsafe": False,
                   "flight.speed": 123.5, "qt.state": "traveling", "qt.dest": "Hurston", "qt.eta": 42.0,
+                  "wpn.ready": 1, "wpn.count": 2, "wpn.list": [["Panther", True, True, True], ["M6A", False, False, True]],
                   "wpn.gimbals_locked": True, "wpn.lag_pips": False, "cm.decoy": 12, "me.move": "seated", "me.op": "quantum_navigation",
                   "me.crime": 2, "me.where": ["Stanton", "hurston_rec"], "me.health": 0.25}
         for k, v in expect.items():

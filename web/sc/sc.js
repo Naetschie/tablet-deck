@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // Feste Reiter. id = Kontext aus live.js; "quantum" ist die Ansicht des Reiters Flug beim Quantumsprung,
-  // "mining" und "salvage" sind die des Reiters Industrie.
+  // "mining" und "salvage" sind die des Reiters Industrie, "geschuetz" ist die des Reiters Kampf am Geschützplatz.
   var TABS = [
     { id: "kampf", label: T("Kampf") },
     { id: "flug", label: T("Flug") },
@@ -16,7 +16,7 @@
     { id: "fuss", label: T("Zu Fuß") }
   ];
   var TABNAME = {}; TABS.forEach(function (t) { TABNAME[t.id] = t.label; });
-  function tabOf(ctx) { return ctx === "quantum" ? "flug" : ctx === "mining" || ctx === "salvage" ? "industrie" : ctx; }
+  function tabOf(ctx) { return ctx === "quantum" ? "flug" : ctx === "mining" || ctx === "salvage" ? "industrie" : ctx === "geschuetz" ? "kampf" : ctx; }
 
   var GEAR = { retracted: T("eingefahren"), deployed: T("ausgefahren"), deploying: T("fährt aus"), retracting: T("fährt ein") };
   function onOff(k, on, off) {
@@ -73,6 +73,19 @@
           return v["wpn.lag_pips"] == null ? null : ["", v["wpn.lag_pips"] ? "Lag" : "Lead"]; } },
         { n: "Gimbal", a: "v_weapon_gimbals_state_toggle", st: onOff("wpn.gimbals_locked", T("fest"), T("frei")) }, AIM,
         { n: T("Blick mittig"), a: "headtrack_recenter_device" } ] }
+    ],
+    // Geschützplatz: Drehwinkel und Ziel meldet das Spiel nicht
+    geschuetz: [
+      { g: T("Waffen"), at: [1, 7, 1, 2], kind: "guns" },
+      { g: T("Schilde"), at: [1, 7, 3, 1], kind: "faces" },
+      { g: T("Geschütz"), at: [8, 5, 1, 2], cols: 2, rows: 4, items: [
+        { n: T("Voriges Geschütz"), a: "turret_remote_cycle_prev" }, { n: T("Nächstes Geschütz"), a: "turret_remote_cycle_next" },
+        { n: T("Platz wechseln"), a: "turret_change_position" }, { n: T("Zentrieren"), a: "turret_recenter" },
+        { n: T("Kreisel"), a: "turret_gyromode" }, { n: T("Mausmodus"), a: "turret_mouse_mode_cycle" },
+        { n: T("Nachtsicht"), a: "v_light_amplification_toggle", c: 2, st: onOff("turret.nightvision") } ] },
+      // ms: Aussteigen verlangt im Spiel gehaltenes Y, das Profil nennt keine Dauer
+      { g: T("Verlassen"), at: [8, 5, 3, 1], cols: 1, rows: 1, items: [
+        { n: T("Geschütz verlassen"), a: "turret_remote_exit", hold: true, ms: 1000 } ] }
     ],
     flug: [   // Energie an derselben Stelle wie bei Kampf
       { g: T("Energieverteilung"), at: [1, 7, 1, 2], kind: "energy" },
@@ -317,7 +330,7 @@
     setLatch({ label: label, id: id });
   }
   SCLive.onDrop(function () { if (latched && !SCLive.isDemo) setLatch(null); });
-  function fire(label, action) {
+  function fire(label, action, ms) {   // ms = Taste so lange gedrückt lassen
     if (SCLive.isDemo) { SCLive.press(action); U.sent(label, T("Beispiel, nichts gesendet")); return true; }
     var id = ACT[action];
     if (!layoutOk) { U.sent(label, T("Panel lädt noch")); return; }
@@ -325,7 +338,7 @@
     // Ein Tipp = Drücken und Loslassen; Mindestdruck (press_ms) hält der Hub selbst.
     // Bricht die Verbindung zwischen down und up ab, lässt der Hub die Taste selbst los.
     if (!SCLive.send({ t: "down", id: id, panel: PKEY })) { U.sent(label, T("keine Verbindung zum PC")); return; }
-    if (HELD[id]) setTimeout(function () { SCLive.send({ t: "up", id: id, panel: PKEY }); }, 300);
+    if (ms || HELD[id]) setTimeout(function () { SCLive.send({ t: "up", id: id, panel: PKEY }); }, ms || 300);
     else SCLive.send({ t: "up", id: id, panel: PKEY });
     U.sent(label, T("gesendet"));
     return true;
@@ -339,7 +352,7 @@
   }
   document.addEventListener("pointerup", disarm, true);
   document.addEventListener("pointercancel", disarm, true);
-  function holdable(b, label, action, hint) {
+  function holdable(b, label, action, hint, ms) {
     var t = 0, down = false;
     function stop() {
       if (down) U.sent(label, hint || T("zu kurz gehalten"));
@@ -355,7 +368,7 @@
       t = setTimeout(function () {
         var ok = down && b.isConnected;
         down = false; stop();
-        if (ok) fire(label, action);
+        if (ok) fire(label, action, ms);
       }, 1000);
     });
     b.addEventListener("pointerleave", stop);
@@ -422,7 +435,7 @@
       U.tap(b, k.ready ? flightReady : function () { fire(k.n, k.a); });
       return b;
     }
-    if (k.hold) holdable(b, k.n, k.a);
+    if (k.hold) holdable(b, k.n, k.a, null, k.ms);
     else if (k.pw) power(b, k.n, k.a, v[k.pw]);
     else if (k.ready) U.tap(b, flightReady);
     else if (k.latch) U.tap(b, function () { latch(k.n, k.a); });
@@ -523,6 +536,14 @@
     s.appendChild(t); box.appendChild(s);
     box.appendChild(el("p", "onenote", T("Keine Schildseiten, nichts zu verteilen")));
     box.appendChild(key({ n: T("Schilde"), a: "v_power_toggle_shields", pw: "pwr.shields", st: onOff("pwr.shields") }, v));
+  }
+
+  // Schilde am Geschützplatz: nur ablesen, verteilen kann sie der Pilot
+  function faces(box, v) {
+    var f = v["shield.faces"] || [], off = v["pwr.shields"] === false;
+    var names = f.length === 1 ? [T("Rundumschild")] : f.length === 2 ? [T("Vorn"), T("Hinten")] : [T("Vorn"), T("Hinten"), T("Links"), T("Rechts")];
+    if (f.length === 1) box.classList.add("single");
+    names.forEach(function (n, i) { box.appendChild(meter(n, off ? null : f[i], .5, .25)); });
   }
 
   // Schildverteilung am Handy: Seiten mit echtem Füllstand aus der Telemetrie, Mitte = Diagramm + Zurücksetzen.
@@ -740,6 +761,10 @@
     }
     keysSig = sig; keysParts = parts;
   }
+  function gunsHead(v) {   // „3 / 4 bereit“, dahinter die gewählte Waffengruppe
+    var r = v["wpn.ready"], n = v["wpn.count"];
+    return el("span", "tot " + (r < n ? "warn" : ""), n ? T("{0} / {1} bereit", r, n) + (v["wpn.preset"] ? " · " + v["wpn.preset"] : "") : "");
+  }
   function buildKeys(box, ctx, v) {
     (PAGES[ctx] || []).forEach(function (g) {
       var sec = el("section", "grp cham" + (g.kind ? " " + g.kind : ""));
@@ -755,6 +780,8 @@
       else if (g.kind === "shields") shields(body, v);
       else if (g.kind === "square") square(body, v, h);
       else if (g.kind === "body") bodyPanel(body, v);
+      else if (g.kind === "guns") { body.appendChild(U.weaponList(v)); h.appendChild(gunsHead(v)); }
+      else if (g.kind === "faces") faces(body, v);
       else if (air) airPanel(body, v);
       else if (g.kind === "check") checkPanel(body, v);
       else if (g.kind === "qt") qtPanel(body, v);
@@ -905,11 +932,11 @@
     B.log.type = "button";
     B.log.addEventListener("click", function () { logOpen = logOpen === true ? false : true; logSig = ""; renderLog(); });
     [B.nom, B.lamps, B.chips, B.voip, B.log].forEach(function (x) { w.appendChild(x); });
-    // Tipp daneben schließt nur das Fenster: Drücken und Klick kommen bei keiner Taste an
+    // Tipp daneben (Waffenliste: auch hinein, sie verdeckt ihre Kachel) schließt nur das Fenster: Drücken und Klick kommen bei keiner Taste an
     // (verfällt nach 600 ms, falls auf das Drücken kein Klick folgt)
     var eat = 0;
     document.addEventListener("pointerdown", function (e) {
-      if (!logOpen || $("log").contains(e.target) || e.target === B.log || e.target.classList.contains("nk")) return;
+      if (!logOpen || logOpen !== "wpn" && $("log").contains(e.target) || e.target === B.log || e.target.classList.contains("nk")) return;
       eat = performance.now() + 600; e.stopPropagation(); logOpen = false; renderLog();
     }, true);
     document.addEventListener("click", function (e) {
@@ -972,13 +999,18 @@
     var b = $("log");
     b.hidden = !logOpen;
     if (!logOpen) { logSig = ""; return; }
-    var keys = logOpen === "keys", sig = JSON.stringify(keys ? noKey : faults);
+    var keys = logOpen === "keys", guns = logOpen === "wpn", sv = lastState ? lastState[0] : {};
+    var sig = JSON.stringify(guns ? [sv["wpn.list"], sv["wpn.preset"]] : keys ? noKey : faults);
     if (sig === logSig) return;   // offen und unverändert: Liste bleibt gescrollt
     logSig = sig;
     var top = b.scrollTop;
     b.innerHTML = "";
     var h = el("div", "lh");
-    h.appendChild(el("span", "lbl", keys ? T("Aktionen ohne Taste") : T("Fehlerspeicher")));
+    h.appendChild(el("span", "lbl", guns ? T("Waffen") : keys ? T("Aktionen ohne Taste") : T("Fehlerspeicher")));
+    if (guns) {
+      h.appendChild(gunsHead(sv)); b.appendChild(h); b.appendChild(U.weaponList(sv)); b.scrollTop = top;
+      return;
+    }
     if (keys) {
       b.appendChild(h);
       if (noKey.list.length) b.appendChild(el("p", "empty", noKey.hint));
@@ -1164,6 +1196,7 @@
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });   // langes Halten: kein Menü
 
   buildBand();
+  SCStrip.open = function (what) { logOpen = what; logSig = ""; renderLog(); };
   SCCol.build($("col"), fire);
   var lastPage = (function () { try { return localStorage.getItem("sc:page"); } catch (e) { return null; } })() || "flug";
   // Meldungen, die nur im Log des Spiels stehen (bridge/gamelog.py)

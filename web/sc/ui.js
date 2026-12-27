@@ -107,6 +107,29 @@
     return n == null ? "" : n === 1 ? T("noch etwa 1 Sprung") : T("noch etwa {0} Sprünge", n);
   }
 
+  // Waffen einzeln: [Name, Zustandstext, Klasse, in der gewählten Gruppe]
+  function weapons(v) {
+    return (v["wpn.list"] || []).map(function (w) {
+      return [w[0] || T("Waffe"), !w[1] ? T("kein Strom") : w[2] ? T("bereit") : T("nicht bereit"), !w[1] ? "no bad" : w[2] ? "ok" : "no", !!w[3]];
+    });
+  }
+  // Kurzfassung für die Kachel: Name der Waffe, die nicht bereit ist; leer, wenn alle bereit sind
+  function weaponsOut(v) {
+    var all = weapons(v), out = all.filter(function (w) { return w[2] !== "ok"; });
+    if (!out.length) return "";
+    if (out.length === all.length && all.length > 1) return T("keine bereit");
+    return out[0][0] + (out.length > 1 ? " +" + (out.length - 1) : "");
+  }
+  function weaponList(v) {
+    var all = weapons(v), list = el("div", "clist wpl" + (all.length > 6 ? " two" : ""));
+    all.forEach(function (w) {
+      var it = el("div", "crow " + w[2] + (w[3] ? "" : " other"));
+      it.appendChild(el("i", "lamp")); it.appendChild(el("span", "cn", w[0])); it.appendChild(el("span", "cv", w[1]));
+      list.appendChild(it);
+    });
+    return all.length ? list : el("p", "empty", T("Das Spiel meldet hier keine Waffen."));
+  }
+
   // Tipp-Rückmeldung: welche Aktion ausgelöst wurde und ob eine Taste ankam
   var toast = null, toastT = 0;
   function sent(label, action) {
@@ -159,5 +182,5 @@
     document.body.appendChild(btn);
   }
 
-  window.SCUI = { h2Left: h2Left, qfLeft: qfLeft, near: near, sink: sink, txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, tap: tap, demoMenu: demoMenu };
+  window.SCUI = { weapons: weapons, weaponsOut: weaponsOut, weaponList: weaponList, h2Left: h2Left, qfLeft: qfLeft, near: near, sink: sink, txt: txt, cls: cls, lvl: lvl, seg: seg, setSeg: setSeg, SHIP: SHIP, el: el, svg: svg, fmt: fmt, shield: shield, level: level, sent: sent, tap: tap, demoMenu: demoMenu };
 })();

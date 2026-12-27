@@ -271,6 +271,8 @@ def reduce(resp):
         s["wpn.lag_pips"] = w.settings.use_lag_pips   # Zielmarke: true = Lag, false = Lead
         s["wpn.ready"] = sum(1 for x in w.weapons if x.ready_to_fire)
         s["wpn.count"] = len(w.weapons)
+        # je Waffe: Name, Strom, bereit, in der gewählten Waffengruppe
+        s["wpn.list"] = [[x.name, x.is_powered, x.ready_to_fire, x.contained_in_preset] for x in w.weapons]
         for c in w.countermeasures:
             kind = _enum(T.Countermeasures.CountermeasureType, c.type, "COUNTERMEASURE_TYPE_")
             if kind:

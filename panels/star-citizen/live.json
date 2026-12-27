@@ -100,6 +100,43 @@
      "sc": "toggle_flashlight"
     },
     {
+     "id": "turret_change_position",
+     "label": "Geschütz: Platz wechseln",
+     "sc": "turret_change_position"
+    },
+    {
+     "id": "turret_gyromode",
+     "label": "Geschütz: Kreisel",
+     "sc": "turret_gyromode"
+    },
+    {
+     "id": "turret_mouse_mode_cycle",
+     "label": "Geschütz: Mausmodus",
+     "sc": "turret_mouse_mode_cycle"
+    },
+    {
+     "id": "turret_recenter",
+     "label": "Geschütz: Zentrieren",
+     "sc": "turret_recenter"
+    },
+    {
+     "id": "turret_remote_cycle_next",
+     "label": "Geschütz: Nächstes",
+     "sc": "turret_remote_cycle_next"
+    },
+    {
+     "id": "turret_remote_cycle_prev",
+     "label": "Geschütz: Voriges",
+     "sc": "turret_remote_cycle_prev"
+    },
+    {
+     "id": "turret_remote_exit",
+     "label": "Geschütz: Verlassen",
+     "sc": "turret_remote_exit",
+     "mode": "hold-confirm",
+     "style": "danger"
+    },
+    {
      "id": "v_atc_loading_area_request",
      "label": "Ladebereich anfragen",
      "sc": "v_atc_loading_area_request"

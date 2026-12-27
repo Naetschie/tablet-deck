@@ -41,7 +41,8 @@ test("Quantum, zu Fuß, Geschütz, Bodenfahrzeug, Modi ohne eigene Seite", () =>
   assert.equal(S.detect(nav({ "me.op": "quantum_navigation" })), "quantum");
   assert.equal(S.detect(nav({ "qt.state": "traveling", "flight.ralt": 100 })), "quantum");
   assert.equal(S.detect(nav({ "me.move": "eva" })), "fuss");
-  assert.equal(S.detect(nav({ "me.role": "gunner" })), "kampf");
+  assert.equal(S.detect(nav({ "me.role": "gunner" })), "geschuetz");
+  assert.equal(S.detect(nav({ "me.role": "gunner", "flight.gear": "deployed" })), "geschuetz");
   assert.equal(S.detect(nav({ "ship.type": "ground" })), "landung");
   assert.equal(S.detect(nav({ "me.op": "scanning" })), null);
   assert.equal(S.detect(nav({ "me.op": "mining" })), "mining");

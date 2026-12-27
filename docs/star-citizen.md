@@ -28,6 +28,11 @@ wählt die Handy-Seite selbst, sobald sie höher als breit ist. Zu Fuß wechselt
   Gesamtstrecke merkt sich der Hub beim Beginn des Sprungs; sie fehlt nur, wenn der Hub erst mittendrin startet oder der
   Beginn in eine Datenlücke fällt. Endet der Sprung mit mehr als 5 s Restzeit, meldet die Warnleiste „Sprung
   abgebrochen“ mit der Restentfernung, sonst „Angekommen“; liegt das Ende in einer Datenlücke, kommt keine Meldung.
+- **Waffen:** Ein Tipp auf „Waffen bereit“ öffnet die Liste aller Waffen mit Zustand (bereit, nicht bereit, kein Strom);
+  gedämpft sind Waffen außerhalb der gewählten Gruppe. Ist eine nicht bereit, steht ihr Name schon in der Kachel.
+- **Geschütz:** Am Geschützplatz (`me.role` = `gunner`) zeigt der Reiter Kampf eine eigene Seite: Waffen einzeln, Schilde
+  zum Ablesen und die Tasten des Geschützes. „Geschütz verlassen“ muss gehalten werden. Drehwinkel und Ziel meldet das
+  Spiel nicht. Ob dort die Waffen des Geschützes oder die des Piloten stehen, ist am Spiel noch nicht geprüft.
 - **Verdienst:** Zu Fuß steht links, wie sich dein Kontostand seit Spielstart (bzw. Hub-Start) verändert hat, nach zehn
   Minuten auch je Stunde. Ausgaben zählen mit. Der Wert liegt nur im Arbeitsspeicher; am Handy wird er nicht angezeigt.
 - **Reichweite:** Beim Treibstoff steht, wie lange der Wasserstoff bei diesem Verbrauch noch reicht und für etwa wie viele
@@ -260,7 +265,7 @@ Werte in `v` (fehlt ein Teil im Spiel, fehlt der Schlüssel; Anteile 0…1):
 | Flugsysteme | `ifcs.coupled`, `ifcs.esp`, `ifcs.gsafe`, `ifcs.cruise`, `ifcs.limiter`, `ifcs.prox`, `ifcs.gravcomp`, `ifcs.stability`, `ifcs.core` (nur wenn umschaltbar) |
 | Flug | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
 | Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m); vom Hub abgeleitet (`jump.py`): `qt.from`, `qt.total` (m), nach dem Sprung 10 s lang `qt.end` (arrived, aborted), `qt.end_dist`, `qt.end_dest` |
-| Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (Zielmarke Lag statt Lead), `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
+| Waffen | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (Zielmarke Lag statt Lead), `wpn.ready`, `wpn.count`, `wpn.list` (je Waffe Name, Strom, bereit, in der gewählten Gruppe), `cm.decoy`, `cm.noise`, `turret.nightvision` |
 | Pilot | `me.name` (Spielername; fehlt, bis der Server ihn schickt), `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (Liste: System … Ort), `me.law`, `me.armistice` |
 | Vom Hub geschätzt (`trends.py`) | `flight.h2_left` (s, aus dem Verbrauch der letzten 60 s), `flight.qf_jumps` (Sprünge, aus dem Mittel der eigenen Sprünge mit diesem Schiff), `me.earned` (aUEC seit Spielstart bzw. Hub-Start, auch Ausgaben), `me.earned_h` (je Stunde, ab zehn Minuten) |
 | Umgebung | `env.temp`, `env.rad`, `env.air` |

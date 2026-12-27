@@ -28,6 +28,11 @@ picks the matching page by itself: Combat, Flight, Takeoff & landing, Industry, 
   hub starts in the middle of a jump or the beginning falls into a gap in the data. If the jump
   ends with more than 5 s to go, the warning bar shows "Jump interrupted" with the remaining distance, otherwise
   "Arrived"; if the jump ends during a gap in the data, nothing is shown.
+- **Weapons:** tapping "Weapons ready" opens the list of all weapons with their state (ready, not ready, no power); weapons
+  outside the selected group are dimmed. If one is not ready, its name is already shown in the tile.
+- **Turret:** in a turret seat (`me.role` = `gunner`) the Combat tab shows its own page: each weapon, the shields as a
+  readout and the turret keys. "Exit turret" must be held. The game does not report the turret's angle or target. Whether
+  it lists the turret's weapons or the pilot's has not been tested in the game yet.
 - **Earnings:** on foot, the left column shows how your balance has changed since the game (or the hub) started, after ten
   minutes also per hour. Spending counts too. The value is only kept in memory; it is not displayed on a phone.
 - **Range:** next to the fuel you see how long the hydrogen lasts at the current consumption and for about how many jumps
@@ -264,7 +269,7 @@ Values in `v` (if a part is missing in the game, the key is missing; fractions 0
 | Flight systems | `ifcs.coupled`, `ifcs.esp`, `ifcs.gsafe`, `ifcs.cruise`, `ifcs.limiter`, `ifcs.prox`, `ifcs.gravcomp`, `ifcs.stability`, `ifcs.core` (only if switchable) |
 | Flight | `flight.landed`, `flight.gear`, `flight.vtol`, `flight.transformation` (retracted, deploying, deployed, retracting), `flight.speed` (m/s), `flight.h2`, `flight.qf`, `flight.alt`, `flight.ralt` (m), `flight.vs` (m/s), `flight.heading`, `flight.g`, `flight.boost`, `flight.boosting`, `flight.nightvision` |
 | Quantum | `qt.state` (off, idle, aligning, traveling, cooldown), `qt.spool`, `qt.cal`, `qt.dest`, `qt.eta` (s), `qt.dist` (m); derived by the hub (`jump.py`): `qt.from`, `qt.total` (m), and for 10 s after the jump `qt.end` (arrived, aborted), `qt.end_dist`, `qt.end_dest` |
-| Weapons | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (aim marker lag instead of lead), `wpn.ready`, `wpn.count`, `cm.decoy`, `cm.noise`, `turret.nightvision` |
+| Weapons | `wpn.preset`, `wpn.gimbals_locked`, `wpn.lag_pips` (aim marker lag instead of lead), `wpn.ready`, `wpn.count`, `wpn.list` (per weapon: name, power, ready, in the selected group), `cm.decoy`, `cm.noise`, `turret.nightvision` |
 | Pilot | `me.name` (player name; missing until the server sends it), `me.move` (on_foot, eva, seated), `me.role`, `me.op` (flight, combat, mining, salvage, scanning, quantum_navigation, …), `me.seat`, `me.health`, `me.oxygen`, `me.hunger`, `me.thirst`, `me.temp`, `me.pulse`, `me.drugs`, `me.crime`, `me.uec`, `me.where` (list: system … place), `me.law`, `me.armistice` |
 | Estimated by the hub (`trends.py`) | `flight.h2_left` (s, from the consumption of the last 60 s), `flight.qf_jumps` (jumps, from the average of your own jumps with this ship), `me.earned` (aUEC since the game or the hub started, spending included), `me.earned_h` (per hour, after ten minutes) |
 | Environment | `env.temp`, `env.rad`, `env.air` |

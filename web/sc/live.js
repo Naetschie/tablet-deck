@@ -10,6 +10,7 @@
     { id: "flug", label: T("Flug") },
     { id: "landung", label: T("Start & Landung") },
     { id: "kampf", label: T("Kampf") },
+    { id: "geschuetz", label: T("Geschütz") },
     { id: "quantum", label: "Quantum" },
     { id: "industrie", label: T("Industrie") },
     { id: "mining", label: "Mining" },
@@ -17,7 +18,7 @@
   ];
   // vorgemerkt, noch ohne eigene Seite. null = Seite bleibt, wie sie ist (Scannen im Kampf soll nicht
   // auf eine andere Seite springen); sonst die nächstliegende Seite.
-  var LATER = { scanning: null, refuel: null, turret: "kampf", ground: "landung" };
+  var LATER = { scanning: null, refuel: null, ground: "landung" };
   // Start & Landung in Bodennähe: rein unter LOW_IN, raus erst über LOW_OUT Meter über Grund (sonst springt die
   // Seite an der Grenze hin und her).
   var LOW_IN = 300, LOW_OUT = 600;
@@ -29,7 +30,7 @@
     if (v["me.move"] !== "seated") return "standby";
     var op = v["me.op"];
     if (op === "mining" || op === "salvage") return op;   // auch am Boden und am Bedienersitz
-    if (v["me.role"] === "gunner") return LATER.turret;
+    if (v["me.role"] === "gunner") return "geschuetz";
     if (v["ship.type"] === "ground") return LATER.ground;
     if (op === "scanning" || op === "refuel") return LATER[op];
     var qs = v["qt.state"];
@@ -43,6 +44,10 @@
   }
 
   // ---------- Demo (ohne Spiel): Werte aus einer echten Aufnahme (Constellation, Arena Commander) ----------
+  function guns(off, dead) {   // Namen wie aus dem Spiel; off = nicht bereit, dead = ohne Strom
+    return ["CF-337 Panther Repeater", "CF-337 Panther Repeater", "M6A Cannon", "M6A Cannon"].map(function (n, i) {
+      return [n, i !== dead, i !== off && i !== dead, true]; });
+  }
   var BASE = {
     "game.state": "in_game", "game.menu": false, "game.mode": "SC_Default",
     "ship.name": "RSI Constellation Mk V Centaurus", "ship.maker": "RSI",
@@ -59,7 +64,7 @@
     "flight.h2": 0.81, "flight.qf": 0.64, "flight.vs": 0, "flight.heading": 74, "flight.g": 1.2, "flight.boost": 1,
     "flight.boosting": false, "flight.nightvision": false,
     "qt.state": "idle", "qt.spool": 0, "qt.cal": 0,
-    "wpn.preset": T("Alle Waffen"), "wpn.gimbals_locked": true, "wpn.ready": 4, "wpn.count": 4, "cm.decoy": 48, "cm.noise": 5,
+    "wpn.preset": T("Alle Waffen"), "wpn.gimbals_locked": true, "wpn.ready": 4, "wpn.count": 4, "wpn.list": guns(), "cm.decoy": 48, "cm.noise": 5,
     "me.move": "seated", "me.role": "pilot", "me.op": "flight", "me.health": 1, "me.oxygen": 1, "me.hunger": 0.72,
     "me.thirst": 0.55, "me.pulse": 74, "me.crime": 0, "me.where": ["Stanton", "Crusader", "Orison"],
     "me.armistice": false, "me.law": "Crusader Industries", "env.temp": 21, "env.air": true,
@@ -82,7 +87,10 @@
     kampf: { label: T("Gefecht"), v: mix({ "me.op": "combat", "shield.level": 0.41, "shield.faces": [0.12, 0.66, 0.38, 0.51],
       "ship.health": 0.74, "warn.shld": "major_flashing", "warn.hit": "major_on", "warn.misl": "minor_flashing",
       "warn.wpn": "minor_on", "cm.decoy": 31, "cm.noise": 3, "flight.boost": 0.38, "flight.boosting": true,
-      "wpn.ready": 3, "flight.speed": 241.7 }) },
+      "wpn.ready": 3, "wpn.list": guns(2), "flight.speed": 241.7 }) },
+    geschuetz: { label: T("Geschütz"), v: mix({ "me.role": "gunner", "me.op": "combat", "shield.level": 0.41, "shield.faces": [0.12, 0.66, 0.38, 0.51],
+      "ship.health": 0.74, "warn.shld": "major_flashing", "warn.hit": "major_on", "wpn.ready": 3, "wpn.list": guns(null, 3),
+      "turret.nightvision": false, "flight.speed": 208 }) },
     rundum: { label: T("Rundumschild"), v: mix({ "me.op": "combat", "shield.level": 0.38, "shield.faces": [0.38], "flight.speed": 120 }) },
     quantum: { label: T("Quantumsprung"), v: mix({ "ship.mode": "navigation", "me.op": "quantum_navigation",
       "qt.state": "traveling", "qt.spool": 1, "qt.cal": 1, "qt.dest": "Seraphim Station", "qt.eta": 53,
@@ -180,7 +188,7 @@
     v_weapon_pip_toggle_lead_lag: function () { state["wpn.lag_pips"] = !state["wpn.lag_pips"]; },
     v_ifcs_toggle_gforce_safety: function () { state["ifcs.gsafe"] = !state["ifcs.gsafe"]; },
     v_ifcs_vector_decoupling_toggle: function () { state["ifcs.coupled"] = !state["ifcs.coupled"]; },
-    v_light_amplification_toggle: function () { state["flight.nightvision"] = !state["flight.nightvision"]; },
+    v_light_amplification_toggle: function () { state["flight.nightvision"] = !state["flight.nightvision"]; state["turret.nightvision"] = !state["turret.nightvision"]; },
     v_toggle_all_doors: function () { state["ship.doors_open"] = !state["ship.doors_open"]; },
     v_toggle_all_doorlocks: function () { state["ship.doors_locked"] = !state["ship.doors_locked"]; },
     v_weapon_countermeasure_decoy_launch_panic: function () { state["cm.decoy"] = Math.max(0, state["cm.decoy"] - 8); },

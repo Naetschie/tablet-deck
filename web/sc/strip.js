@@ -40,8 +40,9 @@
       { l: T("Waffen bereit"), val: function (v) {
         var r = v["wpn.ready"], n = v["wpn.count"];
         return [(r == null ? "–" : r) + " / " + (n || "–"), "", r != null && r < n ? "warn" : ""];
-      }, sub: function (v) { return v["wpn.gimbals_locked"] == null ? "" : v["wpn.gimbals_locked"] ? T("Gimbal fest") : T("Gimbal frei"); } },
+      }, tap: "wpn", sub: function (v) { return U.weaponsOut(v) || (v["wpn.gimbals_locked"] == null ? "" : v["wpn.gimbals_locked"] ? T("Gimbal fest") : T("Gimbal frei")); } },
       fuel(T("Wasserstoff"), "flight.h2")],
+    geschuetz: [SPEED, G, HDG],
     flug: [SPEED, ALT, HDG, VS, G],
     industrie: [SPEED, ALT, fuel(T("Wasserstoff"), "flight.h2"), MODUS(T("keiner"), T("Mining oder Salvage wählen"))],
     mining: [SPEED, ALT, fuel(T("Wasserstoff"), "flight.h2"), MODUS("Mining", T("Gestein zeigt nur das Spiel"))],
@@ -118,6 +119,10 @@
     var t = el("div", "ins cham"), l = el("span", "lbl");
     if (d.w) t.style.gridColumn = "span " + d.w;
     t.appendChild(l);
+    if (d.tap) {   // öffnet ein Fenster (sc.js)
+      t.classList.add("tapme"); t.setAttribute("role", "button");
+      t.addEventListener("click", function () { SCStrip.open(d.tap); });
+    }
     var up = d.kind === "speed" ? speed(t) : null;
     if (!up) {
       var x = val(), sub = d.sub ? el("div", "sub") : null, tp = d.kind === "tape" ? tape() : null, s = d.bar ? U.seg(14) : null;
@@ -135,6 +140,7 @@
 
   var page = null, tiles = [];
   window.SCStrip = {
+    open: function () {},   // setzt sc.js
     render: function (box, ctx, v) {
       if (!PAGES[ctx]) return false;
       if (page !== ctx || !tiles.length || tiles[0].el.parentNode !== box) {   // auch nach Standby oder Handy neu bauen
