@@ -152,6 +152,7 @@ class Bridge:
         self.plugged_serial = None
         self.homes_left = 0        # höchstens so oft zurückholen (kein Hin und Her mit spacedesk)
         self.ctl_clients = {}  # ws -> zuletzt gemeldeter Modus (Launcher-Steuerkanal /ctl)
+        self.editors = set()   # offene, angemeldete Editoren
         self.ctl_say = set()   # Launcher, deren Steuerseite Ansagen abspielen kann
         self.ctl_device = {}   # ws -> Gerätekennung (Cookie deckdev, siehe devices.py) oder None
         self.devices = Devices(ROOT / cfg.get("devices", "devices.json"))
@@ -329,6 +330,7 @@ class Bridge:
                 await ws.close(4001, "token")
                 return
             log.info("Editor verbunden")
+            self.editors.add(ws)
             async for raw in ws:
                 msg = json.loads(raw)
                 t = msg.get("t")
@@ -572,9 +574,10 @@ class Bridge:
                     elif t in ("callouts", "callouts_set", "callouts_test"):
                         if t == "callouts_set":
                             self.voice.change(msg)
-                            await self.broadcast(self.voice.info(bool(self.say_targets())))     # Ton-Feld nachziehen
-                        said = await self.voice.say("test") if t == "callouts_test" else None
-                        await ws.send(json.dumps(dict(self.voice.info(bool(self.say_targets())), said=said)))
+                            await self.send_voice()
+                        else:
+                            said = await self.voice.say("test") if t == "callouts_test" else None
+                            await ws.send(json.dumps(dict(self.voice_msg(), said=said)))
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
                     elif isinstance(t, str) and t.startswith("dash_"):
@@ -591,6 +594,8 @@ class Bridge:
             pass
         except Exception as e:  # noqa: BLE001
             log.info("Editor getrennt: %s", e.__class__.__name__)
+        finally:
+            self.editors.discard(ws)
 
     async def send_url(self, url, from_pc=True):
         """Webseite am Tablet öffnen (Web-Kachel). Gibt eine Fehlermeldung zurück oder None.
@@ -627,6 +632,18 @@ class Bridge:
     def say_targets(self):
         """Nur Launcher, deren Steuerseite Ansagen kennt: eine alte würde sie wortlos verschlucken."""
         return [ws for ws in self.send_targets() if ws in self.ctl_say]
+
+    def voice_msg(self):
+        return self.voice.info(bool(self.say_targets()))
+
+    async def send_voice(self):
+        """Stand der Ansagen an Ton-Feld und Editor (beide können ihn ändern)."""
+        await self.broadcast(self.voice_msg())
+        for ws in list(self.editors):
+            try:
+                await ws.send(json.dumps(self.voice_msg()))
+            except Exception:  # noqa: BLE001 - Editor gerade geschlossen
+                pass
 
     async def say_tablet(self, msg):
         """Ansage an das Hauptgerät; Zahl der erreichten Launcher."""
@@ -895,8 +912,9 @@ class Bridge:
                 elif msg.get("t") == "state" and isinstance(msg.get("mode"), str):
                     prev = self.ctl_clients.get(ws)
                     self.ctl_clients[ws] = msg["mode"]
-                    if msg.get("say") is True:
+                    if msg.get("say") is True and ws not in self.ctl_say:
                         self.ctl_say.add(ws)
+                        await self.send_voice()
                     if prev != msg["mode"]:
                         log.info("Launcher-Modus: %s", msg["mode"])
                         # Android startet spacedesk beim USB-Zubehör-Wechsel von selbst ("Immer"-Wahl). Kurz
@@ -914,7 +932,9 @@ class Bridge:
         finally:
             self.ctl_clients.pop(ws, None)
             self.ctl_device.pop(ws, None)
-            self.ctl_say.discard(ws)
+            if ws in self.ctl_say:
+                self.ctl_say.discard(ws)
+                await self.send_voice()
             await self.head.launcher_gone(ws)
 
     def camera_allowed(self, ws, dev):
@@ -1306,9 +1326,9 @@ class Bridge:
                             self.voice.change({"output": msg.get("output")})
                         except (ValueError, OSError) as e:
                             log.warning("Ansagen: %s", e.__class__.__name__)
-                        await self.broadcast(self.voice.info(bool(self.say_targets())))
+                        await self.send_voice()
                     else:
-                        await ws.send(json.dumps(self.voice.info(bool(self.say_targets()))))
+                        await ws.send(json.dumps(self.voice_msg()))
                     continue
                 if t == "sc_sub":
                     self.sc.subscribe(ws)

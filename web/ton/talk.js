@@ -7,6 +7,7 @@
       box.hidden = !(m.game && m.game.id === "star-citizen");
       if (!box.hidden) Hub.send({ t: "callouts" });
     } else if (m.t === "callouts") {
+      document.getElementById("talkNote").hidden = m.output !== "tablet" || m.tablet;   // bleibt stumm
       chips.forEach(function (c) {
         var on = c.getAttribute("data-out") === m.output;
         c.classList.toggle("on", on);

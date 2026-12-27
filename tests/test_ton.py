@@ -61,6 +61,15 @@ class SayTest(unittest.TestCase):
         b.ctl_say.clear()
         self.assertEqual(asyncio.run(Bridge.say_tablet(b, {"t": "say", "id": "test", "gain": 1})), 0)
 
+    def test_stand_an_ton_feld_und_editor(self):
+        pads, editor = [], FakeWs()
+
+        async def broadcast(m):
+            pads.append(m)
+        b = SimpleNamespace(broadcast=broadcast, editors={editor}, voice_msg=lambda: {"t": "callouts", "output": "pc"})
+        asyncio.run(Bridge.send_voice(b))
+        self.assertEqual((pads, editor.sent), ([b.voice_msg()], [b.voice_msg()]))
+
     def test_steuerseite_meldet_sich(self):
         js = (WEB / "ctl.js").read_text("utf-8")
         self.assertEqual(js.count('t: "state"'), js.count("say: true"))

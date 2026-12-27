@@ -65,6 +65,7 @@ class TrendTest(unittest.TestCase):
                 h2, left = self.burn(h2, .01, 1)
                 seen.append((left or 0) - h2 / .01)
             self.assertLess(max(seen), 15, pause)
+            self.assertIsNotNone(left, pause)
         self.assertIsNone(self.up(flight__h2=round(h2, 3), flight__landed=True).get("flight.h2_left"))
 
     def test_hydrogen_rate_change_shows_nothing_wrong(self):

@@ -328,7 +328,7 @@
     var off = m.output === "off";
     $("voVol").disabled = $("voTest").disabled = off;
     $("voGroups").querySelectorAll("input").forEach(function (x) { x.checked = m.groups.indexOf(x.value) >= 0; x.disabled = off; });
-    $("voState").textContent = m.output === "tablet" && !m.tablet ? T("Tablet nicht verbunden – die Ansagen bleiben stumm.")
+    $("voState").textContent = m.output === "tablet" && !m.tablet ? T("Tablet nicht erreichbar – die Ansagen bleiben stumm. Ist es verbunden, starte die Tablet-App einmal neu.")
       : m.said === false ? T("Ausgabe nicht möglich.") : "";
   }
   function voiceSet(o) { o.t = "callouts_set"; send(o); }

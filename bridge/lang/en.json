@@ -349,7 +349,7 @@
   "Quantum bereit": "Quantum ready",
   "Angekommen": "Arrived",
   "Bodennähe": "Near ground",
-  "Tablet nicht verbunden – die Ansagen bleiben stumm.": "Tablet not connected – callouts stay silent.",
+  "Tablet nicht erreichbar – die Ansagen bleiben stumm. Ist es verbunden, starte die Tablet-App einmal neu.": "Tablet not reachable – callouts stay silent. If it is connected, restart the tablet app once.",
   "Ausgabe nicht möglich.": "Output not possible.",
   "Seit Spielstart": "Since game start",
   "{0} je Stunde": "{0} per hour",
@@ -878,6 +878,7 @@
  },
  "html": {
   "Ansagen": "Callouts",
+  "Tablet nicht erreichbar": "Tablet not reachable",
   "Star Citizen: Ansagen": "Star Citizen: callouts",
   "Gesprochene Hinweise auf Englisch: Höhe, Sinkrate und Fahrwerk beim Landen, Ankunft beim Quantumsprung, Rakete, Schild und Köder im Kampf. PC heißt: das Standardgerät von Windows. Tablet heißt: nur das Hauptgerät.": "Spoken notes: height, sink rate and landing gear when landing, arrival during a quantum jump, missile, shields and decoys in combat. PC means the Windows default device. Tablet means the main device only.",
   "Aus": "Off",

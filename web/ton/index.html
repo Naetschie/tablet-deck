@@ -49,6 +49,8 @@
   .talk { flex: none; display: flex; align-items: center; gap: var(--sp-2); }
   .talk[hidden] { display: none; }
   .talk .lbl { color: var(--dim); font: 600 var(--fs-sm) var(--fb); margin-right: auto; }
+  .talk small { display: block; color: var(--warn); font-weight: 500; }
+  .talk small[hidden] { display: none; }
   .talk .chip { padding: 0 var(--sp-3); }
 
   .transport { flex: none; display: flex; justify-content: space-between; align-items: center; }
@@ -82,7 +84,7 @@
   <div class="key" id="out" role="button" aria-label="Ausgabegerät"><span class="lbl">Ausgabe</span><span class="cur">–</span><svg class="ic" aria-hidden="true"><use href="/lib/icons.svg#chevron-down"/></svg></div>
 </section>
 <section class="talk" id="talk" aria-label="Ansagen" hidden>
-  <span class="lbl">Ansagen</span>
+  <span class="lbl">Ansagen<small id="talkNote" hidden>Tablet nicht erreichbar</small></span>
   <div class="chip" data-out="off" role="button">Aus</div>
   <div class="chip" data-out="pc" role="button">PC</div>
   <div class="chip" data-out="tablet" role="button">Tablet</div>
