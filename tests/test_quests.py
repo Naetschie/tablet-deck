@@ -166,7 +166,7 @@ class Parse(unittest.TestCase):
 
     def test_cut_line_at_the_top_is_no_group(self):
         n, q = self.NAMES, []
-        self.trip(q, self.view(n[:6]), quests.parse([z("r KUM", 0.1, 0.011, 0.05, 0.05)] + [z(x, 0.19 + 0.09 * i, 0.02, 0.1, 0.2) for i, x in enumerate(n[3:])]))
+        self.trip(q, self.view(n[:6]), quests.parse([z("r KUM", 0.0, 0.011, 0.05, 0.05)] + [z(x, 0.19 + 0.09 * i, 0.02, 0.1, 0.2) for i, x in enumerate(n[3:])]))
         self.assertEqual(([x["title"] for x in q], {x["group"] for x in q}), (n, {"HAUPT"}))
 
     def test_group_name_taken_for_a_quest_once_goes_again(self):
@@ -291,6 +291,12 @@ class Slanted(unittest.TestCase):
         self.assertAlmostEqual(ocr.slant(im.transform(im.size, Image.AFFINE, (1, 0.25, -8, 0, 1, 0), Image.BICUBIC, fillcolor=20), row), 0.25, delta=0.051)
         self.assertEqual([ocr.language([{"t": t}]) for t in ("The gate guard told me that I should report to the captain of the horns", "Ich soll mit dem Wächter reden und die Tür zu der Mine finden", "Truhe")],
                          ["en", "de", ""])
+
+    def test_second_reading_keeps_numbers_and_first_reading(self):
+        for new in ("Eisenbarren 813", "Eisenbarren"):
+            self.assertEqual(ocr.better([z("Eisenbarren 8/3", 0.1, 0.03)], [z(new, 0.1, 0.03)], {0: 0}, 0)[0]["t"], "Eisenbarren 8/3")
+        for words in (("It", "’s"), ("Don", "'t.")):                                   # nur ein Wort bleibt übrig
+            self.assertEqual(ocr.line([[w, 0.1 + i / 10, 0.1, 0.05, 0.02] for i, w in enumerate(words)])["t"], "".join(words))
 
     def test_second_reading_replaces_only_its_lines(self):
         a = [z("ACTIVE OBJECTIVES", 0.1, 0.03), z("Ihelped Vidareliminate", 0.2, 0.03), z("Unten", 0.3, 0.03)]
@@ -430,6 +436,13 @@ class Hub(Base):
         names = ["Der Turm", "Das Wrack", "Alte Schuld"]
         await self.scan([z(n, 0.05 + 0.09 * i, 0.02) for i, n in enumerate(names)], {"page": Parse.DETAIL}, {"page": [z("Goldbarren erhalten", 0.3, 0.02)]})
         self.assertEqual([bool(q["text"]) for q in self.keep.msg()["quests"]], [True, False, False])
+
+    async def test_text_read_before_closing_counts(self):
+        names = ["Der Turm", "Das Wrack", "Alte Schuld"]
+        rows = [z(n, 0.05 + 0.09 * i, 0.02) for i, n in enumerate(names)]
+        hud = [z("Goldbarren erhalten", 0.3, 0.02, 0.4)]
+        await self.scan(rows, rows, {"page": [z("Der Turm", 0.1, 0.03), z("Geh zum alten Turm im Norden", 0.2, 0.02)]}, hud)      # alles in einem Stapel
+        self.assertEqual({q["title"]: q["text"] for q in self.keep.msg()["quests"]}["Der Turm"], "Geh zum alten Turm im Norden")
 
     async def test_tracker_after_closing_changes_no_text(self):
         names = ["Der Turm", "Das Wrack", "Alte Schuld"]

@@ -80,7 +80,7 @@ def aligned(lines):
 def overview(lines):
     lines = aligned(lines)
     usual = sorted(size(z) for z in lines)[len(lines) // 2] if lines else 0
-    if len(lines) > 3 and size(lines[0]) < 0.75 * usual:      # oben angeschnitten
+    if len(lines) > 3 and lines[0]["y"] < 0.01 and size(lines[0]) < 0.75 * usual:      # oben angeschnitten
         lines = lines[1:]
     kinds = roles(lines)
     out, seq, marks, group = [], [], [], ""
@@ -201,13 +201,19 @@ def misread(old, new):
     return all(max(i1 - i0, j1 - j0) <= 2 for op, i0, i1, j0, j1 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op != "equal")
 
 
+def clean_score(text):
+    """Wie score, ein Leerzeichen vor dem Apostroph („King 's“) zählt nicht als weiteres Wort."""
+    return score(re.sub(r" (?=['’]\w)", "", text))
+
+
 def grown(old, page):
     """Text einer Quest nach einer weiteren Lesung."""
     new, top = page["text"], bool(page["title"])
     if not old:
         return new
     if misread(old, new):                        # derselbe Text: die sauberere Lesung
-        return max(old, new, key=score)
+        gain = clean_score(new) - clean_score(old)
+        return new if gain > 0 or gain == 0 and key(old) == key(new) else old      # gleich gut: nur andere Leerzeichen übernehmen
     if page.get("beside"):                       # die Überschrift bleibt dort stehen, auch wenn der Text darunter gescrollt ist
         top = alike(old[:40], new[:40]) > 0.8
     text = extend(old, new, top)
@@ -342,7 +348,7 @@ def merge(quests, found, now, picked=None, trip=None):
         q = find(page["title"]) if page["title"] else home(quests, page, picked)
         if q:
             text = grown(q["text"], page)
-            changed += q["text"] != text and not misread(q["text"], text)
+            changed += q["text"] != text
             q["text"], q["by"] = text, q["by"] or page["by"]
             q["title"] = page["title"] or q["title"]       # groß und frei stehend: besser zu lesen als in der Liste
         elif page["title"]:

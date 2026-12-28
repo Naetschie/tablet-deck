@@ -676,11 +676,11 @@ class Keep:
                 for f, _ in files:
                     f.unlink(missing_ok=True)
             d = self.load(gid)
-            for lines, (_, page) in sorted(zip(pages, files), key=lambda x: x[1][1]):      # erst die Listen: Daraus sind die Namen bekannt
+            texts = []
+            for lines, (_, page) in zip(pages, files):
                 if page:
-                    opened = None if strange else quests.detail(lines or [], d["quests"])      # nur, solange das Tagebuch offen ist
-                    if opened:
-                        trip["changed"] += quests.merge(d["quests"], {"list": [], "open": opened}, int(time.time() * 1000))[1]
+                    if not strange:                          # nur, solange das Tagebuch offen war, als das Bild entstand
+                        texts.append(lines or [])
                     continue
                 found = quests.parse(lines or [])
                 if quests.belongs(d["quests"], found, trip):
@@ -688,6 +688,10 @@ class Keep:
                     strange = 0
                 else:
                     strange += 1
+            for lines in texts:                              # erst nach den Listen: Daraus sind die Namen bekannt
+                opened = quests.detail(lines, d["quests"])
+                if opened:
+                    trip["changed"] += quests.merge(d["quests"], {"list": [], "open": opened}, int(time.time() * 1000))[1]
             self.save(gid, d)
 
     async def stop_trip(self):

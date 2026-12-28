@@ -60,7 +60,7 @@ def line(words):
     x, y = min(w[1] for w in words), min(w[2] for w in words)
     text = re.sub(r" (?=['’](?:s|t|re|ll|ve|d|m)\b)", "", " ".join(w[0] for w in words))
     z = {"t": text, "x": x, "y": y, "w": max(w[1] + w[3] for w in words) - x, "h": max(w[2] + w[4] for w in words) - y}
-    if not short:
+    if not short or " " not in text:
         return z
     gaps = sorted(b[1] - a[1] - a[3] for a, b in zip(rest, rest[1:]))
     # Steht das erste Zeichen weit abgesetzt, ist es ein Kästchen zum Abhaken oder ein Aufzählungszeichen
@@ -135,7 +135,11 @@ def read_text(paths):
                 jobs.append((file, lang, n, k, tilts, gray.size, up.width))
                 up.resize((round(up.width * f), round(up.height * f)), Image.LANCZOS).save(file, compress_level=1)
         if jobs:
-            again = read([j[0] for j in jobs], [j[1] for j in jobs])
+            try:
+                again = read([j[0] for j in jobs], [j[1] for j in jobs])
+            except Failed as e:                  # die erste Lesung gilt weiter
+                log.warning("Zweite Lesung fehlt: %s", e)
+                return pages
             for (_, _, n, k, tilts, size, width), lines in zip(jobs, again):
                 pages[n] = better(pages[n], [back(z, k, size, width) for z in lines or []], tilts, k)
         return pages
@@ -157,8 +161,9 @@ def better(lines, again, tilts, k):
     out = []
     for i, z in enumerate(lines):
         same = [o for o in again if over(z, o)]
-        fits = i in tilts and (tilts[i] >= SLANTED) == (k > 0)
-        out.append(same[0] if fits and len(same) == 1 and letters(same[0]["t"]) >= 0.9 * letters(z["t"]) else z)
+        fits = i in tilts and (tilts[i] >= SLANTED) == (k > 0) and len(same) == 1 and letters(same[0]["t"]) >= 0.9 * letters(z["t"]) \
+            and re.findall(r"\d+", same[0]["t"]) == re.findall(r"\d+", z["t"]) and (k > 0 or score(same[0]["t"]) >= score(z["t"]))
+        out.append(same[0] if fits else z)
     return out
 
 
