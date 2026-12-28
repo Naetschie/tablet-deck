@@ -148,6 +148,7 @@
   }
   function drawBig() {
     var e = current(), big = $("big"), acts = $("acts"), pager = $("pager");
+    var read = big.querySelector(".text"), top = read && read.scrollTop, was = read && read.dataset.key;    // vor den Knöpfen: ohne sie ist mehr Platz
     acts.textContent = "";
     pager.textContent = "";
     if (!e && tab === "main") {
@@ -193,13 +194,16 @@
       if (shown && !old) acts.appendChild(button(T("+ Seite"), function () { info("shot"); Hub.send({ t: "keep_shot", id: x.id }); }));
     }
     if (shown) { placeButtons(acts, e.kind, x); doneButtons(acts, e.kind, x); }
+    var text = big.querySelector(".text"), fresh = big.querySelector(".fresh");
+    if (text && was === e.key) text.scrollTop = top;
+    if (fresh) fresh.scrollIntoView({ block: "start" });
   }
   // Quest: Tagebuchtext und freigegebene Hinweise. Je Tipp eine Stufe mehr, die nächste kennt nur der PC.
   var STEPS = [T("Schubs"), T("Deutlich"), T("Lösung")];
   function drawQuest(big, e, acts) {
     var x = e.x, was = big.querySelector(".page"), same = was && was.dataset.key === e.key;
-    var at = same ? was.scrollTop : 0, had = same ? +was.dataset.n : x.hints.length;      // Leseposition und neue Stufe
-    var p = el("div", "text page"), fresh = null;
+    var had = same ? +was.dataset.n : x.hints.length;                                    // neue Stufe
+    var p = el("div", "text page");
     img = null;
     fingers = {};
     big.textContent = "";
@@ -213,12 +217,10 @@
       b.appendChild(el("h2", "", STEPS[i]));
       b.appendChild(el("p", "", h));
       p.appendChild(b);
-      if (i >= had) fresh = b;
+      if (i === had) b.classList.add("fresh");
     });
     if (x.hints.length) p.appendChild(el("p", "hint", T("Aus dem Netz, zusammengefasst von einer KI: {0}", x.src.join(", "))));
     big.appendChild(p);
-    p.scrollTop = at;
-    if (fresh) fresh.scrollIntoView({ block: "start" });
     if (old || !visible()) return;
     function step(text, again) {
       var b = button(text, function () { if (Hub.connected) Hub.send({ t: "keep_hint", id: x.id, again: again }); else info("error"); }, "act go");
@@ -488,10 +490,13 @@
     todo = todo.map(function (s) { return { s: s, need: s.offsetHeight, share: +s.dataset.share }; });
     while (todo.length) {
       var sum = todo.reduce(function (n, x) { return n + x.share; }, 0);
-      var small = todo.filter(function (x) { return x.need <= rest * x.share / sum; });
-      if (!small.length) { todo.forEach(function (x) { x.s.style.height = Math.floor(rest * x.share / sum) + "px"; }); break; }
-      small.forEach(function (x) { rest -= x.need; });
-      todo = todo.filter(function (x) { return small.indexOf(x) < 0; });
+      var part = function (x) { return rest * x.share / sum; }, least = function (x) { return Math.min(x.need, 116); };    // Kopf und eine Zeile
+      var set = todo.filter(function (x) { return part(x) < least(x); }), size = least;
+      if (!set.length) { set = todo.filter(function (x) { return x.need <= part(x); }); size = function (x) { return x.need; }; }
+      if (!set.length) { set = todo; size = part; }
+      var sizes = set.map(size);
+      set.forEach(function (x, i) { x.s.style.height = Math.floor(sizes[i]) + "px"; rest -= sizes[i]; });
+      todo = todo.filter(function (x) { return set.indexOf(x) < 0; });
     }
     all.forEach(function (s, i) { s.lastChild.scrollTop = at[i]; });
   }
@@ -587,7 +592,7 @@
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
-    if (state.framed) opts.push(el("h3", "", T("Quests")), button(T("Neuer Rahmen"), function () { closeSheet(); readQuests(true); }, "act wide"));
+    if (state.framed) opts.push(el("h3", "", T("Quests")), button(T("Neuer Rahmen"), function () { show("main"); draw(); readQuests(true); }, "act wide"));
     opts.push(el("h3", "", T("Rezept: Was fehlt, und wo gibt es das?")),
       button(T("Rezept lesen"), function () { closeSheet(); readRecipe(false); }, state.rframed ? "act two" : "act wide"));
     if (state.recipes.length || state.rframed) opts.push(button(T("Neuer Rahmen"), function () { closeSheet(); readRecipe(true); }, state.rframed ? "act" : "act wide"));
@@ -713,6 +718,7 @@
       say("");
     }
     if (fresh) lit = fresh.key;                       // in „Gemerkt“ hervorgehoben, sonst sagt es nur die Meldung
+    if (fresh && !m.map && tab !== "macros") { state = m; show("kept"); }        // ohne Karte ist links Platz dafür
     if (fresh && tab === "kept") { pick = fresh.key; page = fresh.page; old = false; }
     if (!same || first) { state = m; show("main"); }
     known = marks;
