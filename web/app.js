@@ -50,7 +50,7 @@
       } else if (m.t === "profiles") {
         loadGames(null);
       } else if (m.t === "game") {
-        wantKeys = false;
+        if (m.game) wantKeys = false;
         if (toKeep(m.game)) return;
         // Spiel gestartet: dessen Panel zeigen (Wahl von Hand gilt bis zum nächsten Spielwechsel)
         if (m.game && m.game.panels.length && m.game.id !== gameId) loadGames(m.game.id);
@@ -691,7 +691,8 @@
     gameEl.querySelector(".gn").textContent = g ? g.name : "";
     gameEl.classList.toggle("multi", games.length > 1);
     panelsEl.innerHTML = "";
-    if (wantKeys) {
+    var pics = wantKeys && keepOk && gameId !== "star-citizen";   // zurück zu Bildern und Notizen
+    if (pics) {
       var back = h("button", "chip", T("Bilder"));
       back.addEventListener("click", function () { cancelAll(); location.replace("/merken/"); });
       panelsEl.appendChild(back);
@@ -707,7 +708,7 @@
       });
       panelsEl.appendChild(c);
     });
-    panelsEl.style.display = wantKeys || g && g.panels.length > 1 ? "" : "none";
+    panelsEl.style.display = pics || g && g.panels.length > 1 ? "" : "none";
   }
 
   // Spielwahl von Hand (nur wenn mehrere Spiele Panels haben)

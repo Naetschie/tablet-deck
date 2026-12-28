@@ -9,13 +9,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import bridge.__main__ as hub
 from bridge import keep as k
 
 try:
+    import bridge.__main__ as hub
     from bridge import snip
-except ImportError:             # Python ohne tkinter (Linux)
-    snip = None
+except (ImportError, AttributeError):       # nicht Windows
+    hub = snip = None
 
 
 class FakeWs:
@@ -181,6 +181,44 @@ class Robust(Base):
         self.assertEqual([n["text"] for n in self.ws.sent[-1]["notes"]], ["Hebel links"])
         self.assertEqual(list(self.dir.glob("entwurf-*")), [])
 
+    async def test_draft_never_overwrites_a_newer_text(self):
+        notes = lambda: sorted(n["text"] for n in self.keep.load("spiel")["notes"])
+        await self.keep.event({"ev": "note", "ref": {"gid": "spiel"}, "text": "v1"})
+        nid = self.keep.load("spiel")["notes"][0]["id"]
+        await self.send("keep_note", id=nid)
+        ref = self.jobs[-1]["ref"]
+        k.save_draft(self.dir, ref, "v2")
+        await self.send("keep_note", id=nid)                 # nachgeholt, bevor das Feld aufgeht
+        self.assertEqual((self.jobs[-1]["text"], notes()), ("v2", ["v2"]))
+        await self.keep.event({"ev": "note", "ref": self.jobs[-1]["ref"], "text": "v3"})
+        k.save_draft(self.dir, ref, "alt")                   # Stand von v1, inzwischen überholt
+        await self.send("keep_sub")
+        self.assertEqual(notes(), ["alt", "v3"])
+
+    async def test_long_draft_is_split_not_cut(self):
+        k.save_draft(self.dir, {"gid": "spiel"}, "a" * k.MAX_TEXT + "b" * 10)
+        self.keep.drafts()
+        n = self.keep.load("spiel")["notes"]
+        self.assertEqual(([len(x["text"]) for x in n], len({x["id"] for x in n})), ([k.MAX_TEXT, 10], 2))
+
+    async def test_draft_that_cannot_be_deleted_is_used_once(self):
+        k.save_draft(self.dir, {"gid": "spiel"}, "einmal")
+        with mock.patch.object(k.Path, "unlink", side_effect=PermissionError):
+            self.keep.drafts()
+            self.keep.drafts()
+        self.assertEqual(len(self.keep.load("spiel")["notes"]), 1)
+
+    async def test_close_lets_the_window_finish(self):
+        out = self.dir / "fertig"
+        code = f"import sys, time; sys.stdin.read(); time.sleep(.3); open({str(out)!r}, 'w').close()"
+        self.keep.proc = await asyncio.create_subprocess_exec(sys.executable, "-c", code, stdin=asyncio.subprocess.PIPE,
+                                                             stdout=asyncio.subprocess.PIPE)
+        self.keep.listener = asyncio.ensure_future(self.keep.listen(self.keep.proc))
+        await asyncio.sleep(0)
+        with self.assertNoLogs("merken"):
+            await self.keep.close()
+        self.assertTrue(out.exists())
+
     async def test_unreadable_draft_stays(self):
         (self.dir / "entwurf-1.json").write_text("{", encoding="utf-8")
         with self.assertLogs("merken", "WARNING"):
@@ -203,6 +241,7 @@ class Robust(Base):
         self.assertIsNotNone(proc.returncode)                # sonst startete start() nichts Neues
 
 
+@unittest.skipUnless(hub, "nur Windows")
 class Access(unittest.IsolatedAsyncioTestCase):
     """Bilder und Notizen: nur per USB und nur gekoppelt (bridge/__main__.py)."""
     def setUp(self):

@@ -289,9 +289,11 @@ class Snip:
             job = {}
         if job is None:                                  # Hub beendet: Angefangenes sichern, er holt es beim nächsten Start nach
             text = self.field.get("1.0", "end").strip() if self.field else ""
-            if text and self.store:
-                save_draft(self.store, self.ref, text)
-            self.root.destroy()
+            try:
+                if text and self.store:
+                    save_draft(self.store, self.ref, text)
+            finally:
+                self.root.destroy()
             return
         if job:
             try:

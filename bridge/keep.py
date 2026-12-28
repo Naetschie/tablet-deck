@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import time
+import zlib
 from pathlib import Path
 
 from . import i18n
@@ -30,6 +31,10 @@ FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
 KINDS = {"item": "items", "note": "notes"}
 
 
+def stamp(text):
+    return zlib.crc32(text.encode("utf-8", "replace"))
+
+
 def save_draft(store, ref, text):
     """Text einer Notiz sichern, wenn die Liste nicht geschrieben werden kann (auch aus bridge/snip.py)."""
     p = Path(store) / f"entwurf-{time.time_ns()}.json"
@@ -41,7 +46,7 @@ class Keep:
     def __init__(self, bridge, store=STORE):
         self.bridge, self.store = bridge, Path(store)
         self.subs = set()
-        self.proc = None
+        self.proc = self.listener = None
         self.lock = asyncio.Lock()
         self.timer = None        # (Ende monotonic, Task)
 
@@ -122,12 +127,14 @@ class Keep:
             async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
                 await self.start()
         elif t in ("keep_shot", "keep_frame", "keep_note"):
+            if t == "keep_note":
+                self.drafts()                    # sonst schreibt man auf einem veralteten Stand weiter
             d = self.load(gid)
             job = {"cmd": t[5:], "share": d["share"], "ref": {"gid": gid}, "store": str(self.store)}
             if t == "keep_note":
                 note = next((n for n in d["notes"] if n["id"] == nid), None)
                 if note:
-                    job["text"], job["ref"]["id"] = note["text"], nid
+                    job["text"], job["ref"]["id"], job["ref"]["was"] = note["text"], nid, stamp(note["text"])
             else:
                 now = time.time()
                 job["out"] = str(self.store / gid / (time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
@@ -212,8 +219,18 @@ class Keep:
         if not self.proc or self.proc.returncode is not None:
             self.proc = await asyncio.create_subprocess_exec(
                 sys.executable, "-m", "bridge.snip", cwd=ROOT, stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-            asyncio.ensure_future(self.listen(self.proc))
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=1 << 20)
+            self.listener = asyncio.ensure_future(self.listen(self.proc))
+
+    async def close(self):
+        """Hub endet: dem Fenster-Prozess Zeit geben, eine angefangene Notiz zu sichern."""
+        if self.proc and self.proc.returncode is None:
+            self.listener.cancel()
+            self.proc.stdin.close()
+            try:
+                await asyncio.wait_for(self.proc.wait(), 2)
+            except asyncio.TimeoutError:
+                log.warning("Merken: Fenster-Prozess endet nicht")
 
     async def order(self, job):
         async with self.lock:
@@ -272,22 +289,33 @@ class Keep:
     def drafts(self):
         """Notizen nachholen, die beim Speichern oder beim Ende des Hubs liegen geblieben sind."""
         for p in sorted(self.store.glob("entwurf-*.json")):
+            taken = p.with_suffix(".tmp")        # erst umbenennen: So wird er nie zweimal übernommen
             try:
-                d = json.loads(p.read_text(encoding="utf-8"))
-                self.add_note(d["ref"], d["text"])
-                p.unlink()
+                os.replace(p, taken)
+                d = json.loads(taken.read_text(encoding="utf-8"))
+                self.add_note(d["ref"], d["text"], draft=True)
             except Exception as e:  # noqa: BLE001 - Datei bleibt liegen
                 log.warning("Entwurf %s nicht übernommen: %s", p.name, e.__class__.__name__)
+                if taken.exists():
+                    os.replace(taken, p)
+                continue
+            try:
+                taken.unlink()
+            except OSError:
+                pass
 
-    def add_note(self, ref, text):
-        text = text[:MAX_TEXT].strip()
+    def add_note(self, ref, text, draft=False):
+        """draft: ändert die Notiz nur, wenn sie noch den Stand von damals hat, sonst entsteht eine eigene."""
+        text = text.strip()
         if not text:
             return
         d, now = self.load(ref["gid"]), time.time()
         old = next((n for n in d["notes"] if n["id"] == ref.get("id")), None)
-        if old:
-            old["text"] = text
-        else:
-            d["notes"].append({"id": int(now * 1000), "text": text, "ts": int(now), "done": False})
+        if old and (not draft or stamp(old["text"]) == ref.get("was")):
+            old["text"], text = text[:MAX_TEXT], text[MAX_TEXT:]
+        while text:                              # überlanger Entwurf: mehrere Notizen, nichts geht verloren
+            nid = max([int(now * 1000)] + [n["id"] + 1 for n in d["notes"]])
+            d["notes"].append({"id": nid, "text": text[:MAX_TEXT], "ts": int(now), "done": False})
+            text = text[MAX_TEXT:]
         self.save(ref["gid"], d)
-        log.info("Notiz gespeichert: %s, %d Zeichen", ref["gid"], len(text))
+        log.info("Notiz gespeichert: %s", ref["gid"])

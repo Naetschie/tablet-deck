@@ -2219,6 +2219,7 @@ async def main():
             tray.close()
         bridge.head.close()
         bridge.out.close()
+        await bridge.keep.close()
 
 
 if __name__ == "__main__":
