@@ -12,6 +12,7 @@ from pathlib import Path
 log = logging.getLogger("merken")
 SCRIPT = Path(__file__).with_name("ocr.ps1")
 MAX_TITLE = 60
+MAX_SIDE = 9900                 # größere Bilder nimmt Windows nicht an (10000)
 
 
 class Unavailable(Exception):
@@ -23,7 +24,7 @@ class Failed(Exception):
 
 
 def read(paths, timeout=30):
-    """Bilder lesen (blockierend) -> je Bild eine Liste von Zeilen {"t": Text, "y", "h"} oder None, wenn es nicht ging."""
+    """Bilder lesen (blockierend) -> je Bild eine Liste von Zeilen {"t": Text, "x", "y", "w", "h"} oder None, wenn es nicht ging."""
     try:
         r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
                             *(str(Path(p).resolve()) for p in paths)],
@@ -40,9 +41,50 @@ def read(paths, timeout=30):
     return out
 
 
+def read_best(path):
+    """Ein Bild in zwei Größen lesen und zusammenführen -> Zeilen oder None. Verzierte Überschriften klappen mal in der einen,
+    mal in der anderen Größe."""
+    from PIL import Image
+    big = Path(path).with_suffix(".gross.png")
+    try:
+        with Image.open(path) as im:
+            f = min(2, MAX_SIDE / max(im.size))
+            if f < 1.3:
+                return read([path])[0]
+            im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS).save(big)
+        return join(*read([path, big]))
+    finally:
+        big.unlink(missing_ok=True)
+
+
+def join(a, b):
+    """Zwei Lesungen desselben Bildes: gemeinsame Zeilen in der saubereren Fassung, dazu alles, was nur eine gesehen hat."""
+    if not a or not b:
+        return a or b
+    out, left = [], list(b)
+    for z in a:
+        same = [o for o in left if min(z["y"] + z["h"], o["y"] + o["h"]) - max(z["y"], o["y"]) > 0.5 * min(z["h"], o["h"])
+                and min(z["x"] + z["w"], o["x"] + o["w"]) > max(z["x"], o["x"])]
+        for o in same:
+            left.remove(o)
+        # Mehr Buchstaben sind besser, fremde Zeichen mitten im Text schlechter. Bei mehreren Treffern ist die Zeile dort zerfallen.
+        out.append(max([z] + (same if len(same) == 1 else []), key=lambda e: score(e["t"])))
+    return sorted(out + left, key=lambda z: (z["y"], z["x"]))
+
+
+def score(text):
+    """Wie glaubwürdig eine Zeile gelesen ist: viele Buchstaben und Wörter, kaum fremde Zeichen."""
+    odd = re.findall(r"[^\w\s,.;:!?'’\"„“()/+&%-]|\w[.]\w|[,.;:]{2}|[a-zäöüß][A-ZÄÖÜ]", text)
+    return letters(text) + 2 * len(text.split()) - 4 * len(odd)
+
+
+def letters(text):
+    return len(re.findall(r"[^\W\d_]", text))
+
+
 def title(lines):
     """Überschrift einer Seite: eine deutlich größere Zeile weit oben, sonst die erste richtige Zeile."""
-    real = [z for z in lines if len(re.findall(r"[^\W\d_]", z["t"])) >= 3]
+    real = [z for z in lines if letters(z["t"]) >= 3]
     if not real:
         return ""
     usual = sorted(z["h"] for z in real)[(len(real) - 1) // 2]

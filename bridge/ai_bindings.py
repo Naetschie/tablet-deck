@@ -59,30 +59,41 @@ REPORT_TOOL = {
 }
 
 
-def _ask(client, game):
-    """KI-Suche ausführen -> Liste der gemeldeten Zeilen (ungeprüft)."""
-    tools = [{"type": "web_search_20260209", "name": "web_search", "max_uses": 5},
-             {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 6},
-             REPORT_TOOL]
-    messages = [{"role": "user", "content": f"Spiel: {game}\nFinde die PC-Standardtasten."}]
+def ask_web(client, system, user, tool, searches=5, pages=6, page_tokens=None, effort="medium"):
+    """KI mit Websuche fragen, die mit dem Werkzeug tool antwortet -> (dessen Eingabe, dabei vorgekommene Adressen)."""
+    from .ai_hints import norm
+    tools = [{"type": "web_search_20260209", "name": "web_search", "max_uses": searches},
+             {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": pages,
+              **({"max_content_tokens": page_tokens} if page_tokens else {})}, tool]
+    messages, seen = [{"role": "user", "content": user}], set()
     deadline = time.monotonic() + TOTAL_S
     for _ in range(MAX_ROUNDS):
         if time.monotonic() > deadline:
             break
         resp = client.beta.messages.create(
             model=MODEL, max_tokens=16000, betas=BETAS, fallbacks="default",
-            output_config={"effort": "medium"}, system=SYSTEM, tools=tools, messages=messages)
+            output_config={"effort": effort}, system=system, tools=tools, messages=messages)
         if resp.stop_reason == "refusal":
             raise ValueError("KI hat die Suche abgelehnt")
         for block in resp.content:
-            if getattr(block, "type", None) == "tool_use" and block.name == "report_controls":
-                rows = block.input.get("bindings") if isinstance(block.input, dict) else None
-                return rows if isinstance(rows, list) else []
+            if getattr(block, "type", None) in ("web_search_tool_result", "web_fetch_tool_result"):
+                found = block.content if isinstance(block.content, list) else [block.content]
+                seen |= {norm(u) for r in found if isinstance(u := getattr(r, "url", None), str)}     # Fehler haben keine Adresse
+        for block in resp.content:
+            if getattr(block, "type", None) == "tool_use" and block.name == tool["name"] and resp.stop_reason == "tool_use":
+                return block.input, seen
         if resp.stop_reason == "pause_turn":   # serverseitige Suche läuft noch: fortsetzen, kein neuer Text
-            messages = [messages[0], {"role": "assistant", "content": resp.content}]
+            messages = messages + [{"role": "assistant", "content": resp.content}]
             continue
-        raise ValueError("KI hat keine Liste gemeldet")
+        raise ValueError("KI hat kein Ergebnis gemeldet")
     raise ValueError("KI-Suche hat zu lange gedauert")
+
+
+def _ask(client, game):
+    """KI-Suche ausführen -> Liste der gemeldeten Zeilen (ungeprüft)."""
+    data, _ = ask_web(client, SYSTEM, f"Spiel: {game}\nFinde die PC-Standardtasten.", REPORT_TOOL)
+    rows = data.get("bindings") if isinstance(data, dict) else None
+    return rows if isinstance(rows, list) else []
 
 
 def _norm(s):

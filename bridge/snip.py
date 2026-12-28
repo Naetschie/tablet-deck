@@ -192,7 +192,7 @@ class Snip:
         cut.save(path, quality=92, subsampling=0)
         self.img = None                                  # das ganze Bild nicht länger behalten
         self.tell("shot", file=path.name, size=cut.size, share=self.share)
-        self.toast("Gemerkt")
+        self.toast(self.done)
 
     def toast(self, text, ms=1200):
         """Kurze Meldung, nimmt dem Spiel die Tastatur nicht weg."""
@@ -266,7 +266,7 @@ class Snip:
         elif not self.capture():
             self.tell("error", why="kein Fenster vorn")
             return
-        self.out, self.share = job.get("out"), job.get("share")
+        self.out, self.share, self.done = job.get("out"), job.get("share"), job.get("done", "Gemerkt")
         if job["cmd"] == "note":
             self.note(job.get("text", ""), job.get("title", "Notiz"), job.get("max", MAX_TEXT))
         elif job["cmd"] == "shot" and self.share:

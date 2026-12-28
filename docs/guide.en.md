@@ -60,15 +60,16 @@ The start page shows bookmarks, pages sent from the PC and the history. A tap on
 ### Pictures, notes and timer
 While a game is running, the **Panel** tile shows the map and what you kept for it; without a running game, the last one
 played counts. Star Citizen keeps its cockpit (see below). The map, the opened picture or the macros
-fill the left side, the list is on the right. Above it you switch between three views:
+fill the left side, the list is on the right. Above it you switch between the views:
 
 - **Map** (only for games with a Map Genie map): the same map as in the **Maps** tile, and it
   [follows the game](#the-map-follows-the-game) here too. The button at the bottom left opens it large.
   The funnel at the top of the map opens and closes the filters of Map Genie.
+- [**Quests**](#quests): what the journal of the game says, with hints if you like.
 - **All:** the whole list, newest first, with **Done (n)** at the very bottom.
 - [**Macros**](#macros)
 
-If the game has its own panel, **Buttons** next to them leads there and **Kept** leads back.
+If the game has its own button panel, the three dots open it (**Open buttons**), **Kept** leads back.
 
 The tools are below the list. As long as nothing is kept, the list explains them:
 
@@ -112,6 +113,23 @@ The tools are below the list. As long as nothing is kept, the list explains them
 - Over Wi-Fi the tile shows the button panels instead.
 - No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on tablets
   connected by USB. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
+
+#### Quests
+The **Quests** tab gets your tasks from the journal of the game. It works in every game, because the hub only reads the screen.
+
+1. Open the journal in the game and tap **Read** on the tablet. The first time you draw a frame around the journal on the PC, after that
+   the tap is enough. **New frame** changes it.
+2. The overview fills the list. If a quest is open in the game, reading adds its text. Long lists: scroll on and read again. Known quests are
+   completed, not doubled.
+3. Take finished quests off the list with **Done**. The hub never ticks anything off by itself. You get rid of misread entries the same way and
+   delete them under **Done (n)**.
+
+**Set place** gives the quest a number on the map. The text recognition of Windows reads on the PC, and the picture is deleted afterwards.
+
+**Hints** (need an [AI key](#7-ai-optional)): **Give me a nudge** searches the web and shows only a small hint. **More** and **Show solution** reveal
+one step more per tap; until then the rest stays on the PC. The sources are listed below. If the AI finds no source for the quest, it says
+so. Only the name of the game and the journal entry go to the provider. You pay once per quest, 10 to 20 US cents in our test with Claude;
+after that all three steps are stored. If the journal says more later, the quest offers to search again.
 
 #### Macros
 A macro is a sequence of keys, text, pauses and media keys that one tap runs once. The buttons are split into **For this
@@ -270,6 +288,7 @@ is never shown and costs a little credit with the provider per use.
   checks every reported key on the page itself; only what is confirmed goes into the template.
 - **Create with AI:** the AI designs pages and areas for games without a template. You can adjust the editable part of the
   prompt; the keys still come from your bindings.
+- **Hints for quests** in three steps, see [Quests](#quests).
 
 Everything else works just the same without a key.
 

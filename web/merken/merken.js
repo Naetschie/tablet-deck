@@ -4,7 +4,7 @@
 // Karten-Kachel darüber. Auf die Karte kann die Seite deshalb nichts zeichnen: Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var state = { items: [], notes: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "kept", old = false;
+  var state = { items: [], notes: [], quests: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "kept", old = false;
   var open = false, far = false, lit = null;  // Karte: Eintrag zum Lesen offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
   var pick = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
@@ -16,6 +16,12 @@
     marks_full: T("Mehr als 500 Marken je Spiel gehen nicht"),
     edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
+    quests_run: T("Liest die Quests …"),
+    quests_none: T("Keine Quest erkannt. Ist das Tagebuch offen und der Rahmen richtig?"),
+    quests_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
+    hint_key: T("Hinweise brauchen einen KI-Schlüssel: am PC im Editor unter Einstellungen"),
+    hint_none: T("Zu dieser Quest gibt es nichts Verlässliches"),
+    hint_error: T("Die KI antwortet nicht. Internet, Schlüssel und Guthaben prüfen."),
     save_run: T("Kopiert den Spielstand …"), saved: T("Backup vom Spielstand gemacht"),
     save_empty: T("Kein Backup: Keine Spielstände gefunden"),
     save_big: T("Kein Backup: Die Spielstände sind größer als 5 GB"),
@@ -44,10 +50,16 @@
   function src(f) { return "/gemerkt/" + state.game + "/" + f; }
   // Bilder und Notizen gemeinsam, neueste zuerst
   function entries(done) {
+    if (tab === "quests") return quests(done);
     return state.items.map(function (x) { return { key: "p" + x.id, kind: "item", ms: x.ms, x: x }; })
       .concat(state.notes.map(function (x) { return { key: "n" + x.id, kind: "note", ms: x.id, x: x }; }))
+      .concat(tab === "map" ? quests(done).filter(function (e) { return e.x.at; }) : [])
       .filter(function (e) { return !!e.x.done === done; })
       .sort(function (a, b) { return b.ms - a.ms; });
+  }
+  function quests(done) {                             // in der Reihenfolge des Tagebuchs
+    return state.quests.filter(function (x) { return !!x.done === done; })
+      .map(function (x) { return { key: "q" + x.id, kind: "quest", ms: x.id, x: x }; });
   }
   function current() { return entries(old).filter(function (e) { return e.key === pick; })[0]; }
 
@@ -131,13 +143,19 @@
     var e = current(), big = $("big"), acts = $("acts"), pager = $("pager");
     acts.textContent = "";
     pager.textContent = "";
+    if (tab === "quests" && !old) scanButtons(acts, e);
+    if (!e && tab === "quests") {
+      empty(state.quests.length ? T("Alle Quests erledigt.") : T("Hier steht nach dem Einlesen, was im Tagebuch zur Quest steht."));
+      return;
+    }
     if (!e) {
       empty(entries(true).length ? T("Alles erledigt.") : T("Noch nichts gemerkt."));
       return;
     }
-    var x = e.x, shown = tab === "kept" || tab === "map" && open;
+    var x = e.x, shown = tab === "kept" || tab === "quests" || tab === "map" && open;
     if (shown && tab === "map") acts.appendChild(button(T("Zur Karte"), function () { open = false; draw(); }, "act wide go"));
-    if (e.kind === "note") {
+    if (e.kind === "quest") drawQuest(big, e, acts);
+    else if (e.kind === "note") {
       var t = big.querySelector(".text");
       if (!t || t.dataset.key !== e.key || t.textContent !== x.text) {      // sonst bleibt die Leseposition
         img = null;
@@ -170,6 +188,48 @@
       if (shown && !old) acts.appendChild(button(T("+ Seite"), function () { info("shot"); Hub.send({ t: "keep_shot", id: x.id }); }));
     }
     if (shown) { placeButtons(acts, e.kind, x); doneButtons(acts, e.kind, x); }
+  }
+  // Quest: Tagebuchtext und freigegebene Hinweise. Je Tipp eine Stufe mehr, die nächste kennt nur der PC.
+  var STEPS = [T("Schubs"), T("Deutlich"), T("Lösung")];
+  function drawQuest(big, e, acts) {
+    var x = e.x, was = big.querySelector(".page"), same = was && was.dataset.key === e.key;
+    var at = same ? was.scrollTop : 0, had = same ? +was.dataset.n : x.hints.length;      // Leseposition und neue Stufe
+    var p = el("div", "text page"), fresh = null;
+    img = null;
+    fingers = {};
+    big.textContent = "";
+    p.dataset.key = e.key;
+    p.dataset.n = x.hints.length;
+    p.appendChild(el("h1", "", x.title));
+    if (x.by || x.group) p.appendChild(el("p", "by", x.by && x.group && x.by !== x.group ? x.by + " · " + x.group : x.by || x.group));
+    p.appendChild(el("p", x.text ? "" : "hint", x.text || T("Öffne die Quest im Spiel und lies noch einmal ein, dann steht hier ihr Text.")));
+    x.hints.forEach(function (h, i) {
+      var b = el("section", "step");
+      b.appendChild(el("h2", "", STEPS[i]));
+      b.appendChild(el("p", "", h));
+      p.appendChild(b);
+      if (i >= had) fresh = b;
+    });
+    if (x.hints.length) p.appendChild(el("p", "hint", T("Aus dem Netz, zusammengefasst von einer KI: {0}", x.src.join(", "))));
+    big.appendChild(p);
+    p.scrollTop = at;
+    if (fresh) fresh.scrollIntoView({ block: "start" });
+    if (old) return;
+    function step(text, again) {
+      var b = button(text, function () { if (Hub.connected) Hub.send({ t: "keep_hint", id: x.id, again: again }); else info("error"); }, "act wide go");
+      b.disabled = !!x.asking;
+      acts.insertBefore(b, acts.firstChild);
+    }
+    if (x.asking) return step(T("Sucht im Netz …"));
+    if (x.stale) step(T("Neuer Text im Tagebuch: neu suchen"), true);
+    if (x.hints.length < STEPS.length) step([T("Schubs geben"), T("Deutlicher"), T("Lösung zeigen")][x.hints.length], false);
+  }
+  function scanButtons(to, e) {
+    [[T("Einlesen"), false], [T("Neuer Rahmen"), true]].forEach(function (s) {
+      if (!s[1] || state.framed) to.appendChild(button(s[0], function () {
+        Hub.send({ t: "keep_quests", frame: s[1], id: e ? e.x.id : null });
+      }, state.framed ? "act" : "act wide go"));
+    });
   }
   function placeButtons(to, kind, x) {
     if (!state.map) return;
@@ -236,7 +296,7 @@
     return d.toDateString() === day.toDateString() ? T("gestern {0}", time) : d.toLocaleDateString(T.lang);
   }
   function row(e) {
-    var x = e.x, shown = e.key === pick && (tab === "kept" || tab === "map" && open);
+    var x = e.x, shown = e.key === pick && (tab === "kept" || tab === "quests" || tab === "map" && open);
     var r = el("button", "row" + (e.key === lit || shown ? " on" : "")), words = el("span", "words"), t;
     if (e.kind === "item") {
       t = el("img", "pic");
@@ -245,13 +305,17 @@
       t.src = src(x.files[0]);
       words.appendChild(el("b", "", x.title || T("Bild")));
       words.appendChild(el("small", "", when(e.ms) + (x.files.length > 1 ? " · " + T("{0} Seiten", x.files.length) : "")));
+    } else if (e.kind === "quest") {
+      if (tab !== "quests") { t = el("span", "pic"); t.appendChild(icon("quest")); }
+      words.appendChild(el("b", "", x.title));
+      if (x.by) words.appendChild(el("small", "", x.by));
     } else {
       t = el("span", "pic");
       t.appendChild(icon("pencil"));
       words.appendChild(el("b", "", x.text.slice(0, 120)));
       words.appendChild(el("small", "", when(e.ms)));
     }
-    r.appendChild(t);
+    if (t) r.appendChild(t);
     r.appendChild(words);
     if (x.n) r.appendChild(el("span", "num", x.n));
     r.addEventListener("click", function () {
@@ -277,7 +341,16 @@
       part(T("Erledigt"), done);
       return;
     }
-    if (!all.length) legend(list);
+    if (tab === "quests") {
+      if (!state.quests.length) {
+        list.appendChild(el("h2", "", state.name));
+        [T("Öffne im Spiel das Tagebuch und tipp auf Einlesen."), T("Beim ersten Mal ziehst du am PC einen Rahmen um die Liste."),
+          T("Eine geöffnete Quest bringt ihren Text mit.")].forEach(function (s) { list.appendChild(el("p", "hint", s)); });
+      }
+      var groups = [];
+      all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
+      groups.forEach(function (g) { part(g || state.name, all.filter(function (e) { return e.x.group === g; })); });
+    } else if (!all.length) legend(list);
     else if (tab === "kept" || !state.here) part(state.name, all);
     else {
       var close = all.filter(function (e) { return e.x.near != null; }).sort(function (a, b) { return a.x.near - b.x.near; });
@@ -291,7 +364,7 @@
         if (far) part("", rest);
       }
     }
-    if (tab !== "kept" && names.length) {
+    if (tab === "map" && names.length) {
       list.appendChild(el("h2", "", T("Marken")));
       var box1 = el("div", "marks");
       names.forEach(function (n) {
@@ -304,7 +377,7 @@
       });
       list.appendChild(box1);
     }
-    if (tab === "kept" && done.length) fold("▸ " + T("Erledigt ({0})", done.length), function () { old = true; pick = null; draw(); });
+    if ((tab === "kept" || tab === "quests") && done.length) fold("▸ " + T("Erledigt ({0})", done.length), function () { old = true; pick = null; draw(); });
     list.scrollTop = at;
   }
   function legend(list) {                             // noch nichts da: was die Knöpfe unten tun
@@ -408,13 +481,14 @@
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
+    if (state.keys) opts.push(el("h3", "", T("Tasten für dieses Spiel")), button(T("Tasten öffnen"), openKeys, "act wide"));
     openSheet(state.name || T("Mehr"), "", opts, T("Schließen"), " three");
   }
 
   function show(name) {
     if (tab === "macros" && name !== "macros") Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
     if (name !== "map") open = false;
-    if (name !== "kept") old = false;
+    if (name !== tab) old = false;
     tab = name;
     if (placing) place1(null); else closeSheet();
   }
@@ -422,7 +496,6 @@
     if (tab === "map") { old = false; if (open && !current()) open = false; }
     if (old && !entries(true).length) old = false;
     if (!current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
-    $("keys").hidden = !state.keys;
     $("mapbox").hidden = tab !== "map" || open;
     $("view").hidden = tab === "macros" || tab === "map" && !open;
     $("macros").hidden = tab !== "macros";
@@ -445,8 +518,12 @@
     if (undo) $("info").appendChild(button(T("Rückgängig"), function (e) { e.stopPropagation(); say(""); undo(); }, ""));
     if (ms) infoTimer = setTimeout(function () { say(""); }, ms);
   }
-  function info(why) {
-    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^save_(?!run)/.test(why), good = why === "kept" || why === "saved";
+  function info(why, m) {
+    if (why === "quests") {
+      var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · ");
+      return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), "ok", 4000);
+    }
+    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^(save|quests|hint)_(?!run)/.test(why), good = why === "kept" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
   }
@@ -471,13 +548,13 @@
   document.querySelectorAll("[data-tab]").forEach(function (b) {
     b.addEventListener("click", function () { open = false; show(b.dataset.tab); draw(); });
   });
-  $("keys").addEventListener("click", function () {
+  function openKeys() {
     try { localStorage.setItem("game", state.game); } catch (e) {}   // auch ohne laufendes Spiel dessen Tasten
     location.replace("/?tasten=1");
-  });
+  }
   document.querySelectorAll("[data-do]").forEach(function (b) {
     b.addEventListener("click", function () {
-      show(tab === "macros" ? state.map ? "map" : "kept" : tab);
+      show(tab === "macros" || tab === "quests" ? state.map ? "map" : "kept" : tab);
       old = false;
       draw();
       if (b.dataset.do === "keep_shot") info("shot");
@@ -507,6 +584,11 @@
       marks[mark] = true;
       if (same && known && !known[mark]) fresh = { key: "n" + n.id, page: 0 };
     });
+    m.quests.forEach(function (q) {                   // gerade eingelesene Quest mit Text gleich zeigen
+      var mark = "q" + q.id + q.text;
+      marks[mark] = true;
+      if (same && known && !known[mark] && q.text && tab === "quests") { pick = "q" + q.id; old = false; }
+    });
     if (!same) {
       pick = lit = null;
       page = 0;
@@ -531,11 +613,11 @@
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN nur Tasten-Panels
     else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
     else if (m.t === "game") Hub.send({ t: "keep_sub" });
-    else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why); }
+    else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }
     else if (m.t === "keep") take(m);
     else if (m.t === "keep_pick" && tab === "map" && !placing) {      // auf der Karte angetippt
       if (m.key[0] === "m") showMark(m.key);
-      else { closeSheet(); pick = m.key; page = 0; lit = null; open = true; draw(); }
+      else { closeSheet(); if (m.key[0] === "q") show("quests"); pick = m.key; page = 0; lit = null; open = true; draw(); }
     } else if (m.t === "keep_spot" && placing && m.game === state.game) {
       var p = placing;
       if (p.mark != null) {                                          // dieselbe Art gleich noch einmal

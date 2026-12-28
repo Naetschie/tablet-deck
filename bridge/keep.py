@@ -4,11 +4,14 @@ PC (bridge/snip.py, eigener Prozess).
 Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel) und
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
 {"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n", "title"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
- "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken]}
+ "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken],
+ "qshare": Rahmen um das Tagebuch, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked"}]}
 "at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
 sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „Eisen“.
 "n" = feste Nummer auf der Karte, solange der Eintrag offen ist.
-"title" = erste Zeile des Bildes laut Texterkennung (bridge/ocr.py), "" wenn dort nichts zu lesen war. Die Karte im Panel ist die
+"title" = erste Zeile des Bildes laut Texterkennung (bridge/ocr.py), "" wenn dort nichts zu lesen war.
+Quests liest bridge/quests.py aus einem Bild des Tagebuchs, das danach gelöscht wird. "hints" sind drei Hinweise der KI
+(bridge/ai_hints.py); ans Tablet gehen nur die ersten "shown". "asked" = Prüfsumme des Tagebuchtexts, zu dem sie gehören. Die Karte im Panel ist die
 Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
 Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
 """
@@ -23,7 +26,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import i18n, ocr, saves, themes
+from . import ai_hints, i18n, ocr, quests, saves, themes
 from .mapfollow import parse_url
 
 log = logging.getLogger("merken")
@@ -35,7 +38,7 @@ FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
 PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
-KINDS = {"item": "items", "note": "notes", "mark": "marks"}
+KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests"}
 MAX_LABEL = 40
 MAX_MARKS = 500                 # je Spiel
 
@@ -72,6 +75,10 @@ class Keep:
         self.unnamed = set()     # Spiele, deren Bilder noch einen Titel brauchen
         self.naming = None       # laufende Texterkennung (Task)
         self.read = ocr.read     # None = auf diesem PC nicht verfügbar
+        self.read_best = ocr.read_best
+        self.ask = ai_hints.ask
+        self.scanning = None     # laufendes Einlesen der Quests (Task)
+        self.asking = {}         # (Spiel, Quest) -> laufende Frage an die KI (Task)
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
 
     def played(self, gid):
@@ -105,6 +112,8 @@ class Keep:
             for m in d.get("marks", []):
                 m["id"], m["label"] + "", m["at"]["url"] + "", m["at"]["lng"] + 0, m["at"]["lat"] + 0
             [h + "" for h in d.get("hide", [])]
+            for q in d.get("quests", []):
+                q["id"] + 0, [q[k] + "" for k in ("title", "by", "group", "text")]
         except FileNotFoundError:
             pass
         except (ValueError, TypeError, KeyError, AttributeError) as e:    # nie überschreiben: Notizen lassen sich so noch retten
@@ -118,7 +127,8 @@ class Keep:
         known = {f for i in items for f in i["files"]}
         items += [{"id": f[:-4], "files": [f], "done": False} for f in sorted(have - known)]    # Bild ohne Eintrag
         d = {"share": d.get("share"), "items": items, "notes": list(d.get("notes", [])),
-             "marks": list(d.get("marks", [])), "hide": list(d.get("hide", []))}
+             "marks": list(d.get("marks", [])), "hide": list(d.get("hide", [])),
+             "qshare": d.get("qshare"), "quests": list(d.get("quests", []))}
         self.number(d)
         self.paint(d)
         return d
@@ -157,8 +167,16 @@ class Keep:
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
+                "quests": [self.shown(gid, more(q)) for q in d["quests"]], "framed": bool(d["qshare"]),
                 "macros": self.bridge.macro_store.buttons(gid),
                 "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
+
+    def shown(self, gid, q):
+        """Quest fürs Tablet: Noch nicht freigegebene Hinweise bleiben am PC."""
+        n = q.get("shown", 0)
+        return {**{k: v for k, v in q.items() if k not in ("hints", "src", "shown", "asked")}, "hints": q.get("hints", [])[:n],
+                "src": sorted({ai_hints.norm(u).split("/")[0] for u in q.get("src", [])}) if n else [], "asking": (gid, q["id"]) in self.asking,
+                "stale": bool(n) and q.get("asked") != stamp(q["text"])}
 
     # -------- Orte: Nummern und Marken auf der Karte
     def maps(self, gid):
@@ -171,7 +189,7 @@ class Keep:
         """Offene Einträge mit Ort bekommen eine Nummer und behalten sie, auch wenn andere erledigt sind. Erledigte merken sich
         ihre: Zurückgeholt bekommen sie sie wieder, falls sie noch frei ist."""
         used, new = set(), []
-        for ms, x in sorted([(made(i["files"][0]), i) for i in d["items"]] + [(n["id"], n) for n in d["notes"]], key=lambda e: e[0]):
+        for ms, x in sorted([(made(i["files"][0]), i) for i in d["items"]] + [(n["id"], n) for n in d["notes"] + d["quests"]], key=lambda e: e[0]):
             if x.get("at") and x.get("done"):
                 continue
             n = x.pop("n", None)
@@ -211,10 +229,10 @@ class Keep:
         for m in d["marks"]:
             if m["label"] not in d["hide"]:
                 add("m%s" % m["id"], m["at"], label=m["label"], color=m["color"])
-        for kind in ("items", "notes"):
+        for kind, key in (("items", "p%s"), ("notes", "n%s"), ("quests", "q%s")):
             for x in d[kind]:
                 if x.get("n") and not x.get("done"):
-                    add(("p%s" if kind == "items" else "n%s") % x["id"], x["at"], n=x["n"])
+                    add(key % x["id"], x["at"], n=x["n"])
         return {"t": "map_pins", "game": gid, "pins": out}
 
     def spot(self, gid, at):
@@ -299,6 +317,13 @@ class Keep:
                 else:
                     job["ref"]["at"] = self.place(gid)
             await self.order(job)
+        elif t == "keep_quests":                 # Tagebuch einlesen; das Bild ist nur Mittel zum Zweck
+            d = self.load(gid)
+            await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store),
+                              "ref": {"gid": gid, "quests": True, "id": nid}, "out": str(self.store / gid / "tagebuch.png"),
+                              "done": "Liest die Quests …"})
+        elif t == "keep_hint":
+            await self.hint(gid, nid, msg.get("again") is True)
         elif t in ("keep_done", "keep_del") and msg.get("kind") in list(KINDS):
             self.change(gid, KINDS[msg["kind"]], nid, t == "keep_del", msg.get("on") is True)
             await self.store_changed()
@@ -311,7 +336,7 @@ class Keep:
                 await self.store_changed()
             else:
                 await ws.send(json.dumps({"t": "keep_info", "why": "marks_full"}))
-        elif t == "keep_place" and msg.get("kind") in ("item", "note") and (at := self.spot(gid, msg.get("at"))):
+        elif t == "keep_place" and msg.get("kind") in ("item", "note", "quest") and (at := self.spot(gid, msg.get("at"))):
             d = self.load(gid)
             x = next((x for x in d[KINDS[msg["kind"]]] if x["id"] == nid), None)
             if x:
@@ -363,7 +388,7 @@ class Keep:
             d[kind].remove(x)
         else:
             x["done"] = on
-            if not on and any(o is not x and not o.get("done") and o.get("n") == x.get("n") for o in d["items"] + d["notes"]):
+            if not on and any(o is not x and not o.get("done") and o.get("n") == x.get("n") for o in d["items"] + d["notes"] + d["quests"]):
                 x.pop("n", None)                 # inzwischen neu vergeben
         self.save(gid, d)
         if delete:
@@ -462,6 +487,9 @@ class Keep:
         elif kind == "error":
             log.warning("Merken: %s", ev["why"])
             await self.tell({"t": "keep_info", "why": "error"})
+        elif kind == "shot" and ref.get("quests"):
+            if not (self.scanning and not self.scanning.done()):
+                self.scanning = asyncio.ensure_future(self.scan(ref, ev))
         elif kind in ("shot", "note", "cancel"):
             why = ""
             if kind == "shot":
@@ -526,6 +554,67 @@ class Keep:
                     i.setdefault("title", titles[i["id"]])
             self.save(gid, d)
             await self.tell(self.msg())
+
+    # -------- Quests
+    async def scan(self, ref, ev):
+        """Bild vom Tagebuch lesen, Liste ergänzen, Bild löschen."""
+        gid, path = ref["gid"], self.store / ref["gid"] / ev["file"]
+        await self.tell({"t": "keep_info", "why": "quests_run"})
+        out = {"t": "keep_info", "why": "error"}
+        try:
+            lines = await asyncio.get_running_loop().run_in_executor(None, self.read_best, path)
+            found = quests.parse(lines or [])
+            d = self.load(gid)
+            d["qshare"] = ev["share"]
+            new, changed = quests.merge(d["quests"], found, int(time.time() * 1000), ref.get("id"))
+            self.save(gid, d)
+            seen = len(found["list"]) + bool(found["open"])
+            out = {"t": "keep_info", "why": "quests" if seen else "quests_none", "new": new, "changed": changed}
+            log.info("Quests eingelesen: %s, %d Zeilen, %d gefunden, %d neu, %d geändert", gid, len(lines or []), seen, new, changed)
+        except ocr.Unavailable:
+            out["why"] = "quests_off"
+        except (ocr.Failed, OSError, ValueError) as e:
+            log.warning("Quests nicht gelesen: %s: %s", e.__class__.__name__, e)
+        finally:
+            path.unlink(missing_ok=True)
+        await self.store_changed()
+        await self.tell(out)
+
+    async def hint(self, gid, nid, again=False):
+        """Nächste Stufe zeigen; beim ersten Mal und nach neuem Text im Tagebuch (again) die KI fragen."""
+        d = self.load(gid)
+        q = next((q for q in d["quests"] if q["id"] == nid), None)
+        if not q or (gid, nid) in self.asking:
+            return
+        if q.get("hints") and not (again and q.get("asked") != stamp(q["text"])):
+            q["shown"] = min(len(q["hints"]), q.get("shown", 0) + 1)
+            self.save(gid, d)
+            await self.tell(self.msg())
+        elif len(self.asking) < 3:
+            self.asking[gid, nid] = asyncio.ensure_future(self.ask_hints(gid, nid, dict(q)))
+            await self.tell(self.msg())
+
+    async def ask_hints(self, gid, nid, quest):
+        why = "hint_error"
+        try:
+            game = self.bridge.profiles.summary(gid)["name"]
+            r = await asyncio.get_running_loop().run_in_executor(None, self.ask, ROOT, game, quest, i18n.lang())
+            d = self.load(gid)
+            q = next((q for q in d["quests"] if q["id"] == nid), None)
+            if q:
+                q.update(hints=r["hints"], src=r["src"], shown=1, asked=stamp(quest["text"]), title=r["title"] or q["title"])
+                self.save(gid, d)
+            why = "hint"
+        except ai_hints.NoKey:
+            why = "hint_key"
+        except ai_hints.Nothing:
+            why = "hint_none"
+        except Exception as e:  # noqa: BLE001 - Netz, Guthaben, Schlüssel ungültig; Freitext kann Schlüsselteile spiegeln
+            log.warning("KI-Hinweis: %s", e if type(e) is ValueError else e.__class__.__name__)
+        finally:
+            self.asking.pop((gid, nid), None)
+        await self.tell(self.msg())
+        await self.tell({"t": "keep_info", "why": why})
 
     def drafts(self):
         """Notizen nachholen, die beim Speichern oder beim Ende des Hubs liegen geblieben sind."""

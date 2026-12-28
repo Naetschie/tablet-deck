@@ -227,13 +227,13 @@ def openai_json(root, system, user, schema, name="antwort", opener=None):
         raise ValueError("KI-Antwort ist kein gültiges JSON") from None
 
 
-def openai_web_json(root, system, user, opener=None):
+def openai_web_json(root, system, user, opener=None, want="bindings"):
     """Antwort mit Websuche (Werkzeug web_search); das JSON steht im Text -> dict."""
     st = settings(root)
     body = {"model": st["openai_model"], "instructions": system, "input": user, "max_output_tokens": 16000,
             "tools": [{"type": "web_search"}]}
     resp = _openai(read_key(root, "openai"), "POST", "/responses", body, timeout=300, opener=opener)
-    return _json_from_text(_output_text(resp))
+    return _json_from_text(_output_text(resp), want)
 
 
 def check_openai(root, opener=None):

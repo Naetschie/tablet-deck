@@ -1,5 +1,5 @@
-# Texterkennung von Windows (offline) fuer bridge/ocr.py. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "y", "h"}]}
-# mit y und h als Anteil der Bildhoehe, bei einem Fehler {"lines": null}. Braucht Windows PowerShell 5.1 (powershell.exe).
+# Texterkennung von Windows (offline) fuer bridge/ocr.py. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "x", "y", "w", "h"}]}
+# mit y und h als Anteil der Bildhoehe, x und w als Anteil der Breite, bei einem Fehler {"lines": null}. Braucht Windows PowerShell 5.1 (powershell.exe).
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Files)
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -28,7 +28,10 @@ foreach ($file in $Files) {
         $lines = @($result.Lines | ForEach-Object {
             $top = ($_.Words | ForEach-Object { $_.BoundingRect.Top } | Measure-Object -Minimum).Minimum
             $low = ($_.Words | ForEach-Object { $_.BoundingRect.Bottom } | Measure-Object -Maximum).Maximum
-            @{ t = $_.Text; y = [Math]::Round($top / $bitmap.PixelHeight, 4); h = [Math]::Round(($low - $top) / $bitmap.PixelHeight, 4) }
+            $left = ($_.Words | ForEach-Object { $_.BoundingRect.Left } | Measure-Object -Minimum).Minimum
+            $right = ($_.Words | ForEach-Object { $_.BoundingRect.Right } | Measure-Object -Maximum).Maximum
+            @{ t = $_.Text; x = [Math]::Round($left / $bitmap.PixelWidth, 4); w = [Math]::Round(($right - $left) / $bitmap.PixelWidth, 4)
+               y = [Math]::Round($top / $bitmap.PixelHeight, 4); h = [Math]::Round(($low - $top) / $bitmap.PixelHeight, 4) }
         })
         ConvertTo-Json -Compress -Depth 4 @{ lines = $lines }
     } catch {

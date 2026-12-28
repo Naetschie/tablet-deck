@@ -60,15 +60,16 @@ Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben l�
 ### Bilder, Notizen und Timer
 Läuft ein Spiel, zeigt die Kachel **Panel** die Karte und das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das
 zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten). Links liegt groß die Karte, das geöffnete Bild oder die
-Makros, rechts die Liste. Über ihr wechselst du zwischen drei Ansichten:
+Makros, rechts die Liste. Über ihr wechselst du zwischen den Ansichten:
 
 - **Karte** (nur bei Spielen mit Map-Genie-Karte): dieselbe Karte wie in der Kachel **Karten**, sie
   [springt auch hier mit](#karte-springt-mit). Der Knopf unten links öffnet sie groß.
   Der Trichter oben auf der Karte öffnet und schließt die Filter von Map Genie.
+- [**Quests**](#quests): was im Tagebuch des Spiels steht, auf Wunsch mit Hinweisen.
 - **Alles:** die ganze Liste, das Neueste oben, dazu ganz unten **Erledigt (n)**.
 - [**Makros**](#makros)
 
-Hat das Spiel ein eigenes Panel, führt **Tasten** daneben dorthin und **Gemerkt** wieder zurück.
+Hat das Spiel ein eigenes Tasten-Panel, öffnen es die drei Punkte (**Tasten öffnen**), **Gemerkt** führt wieder zurück.
 
 Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die Liste sie:
 
@@ -112,6 +113,24 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
 - Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
 - Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf per USB verbundenen
   Tablets zu sehen. Im exklusiven Vollbild kann das Spiel beim Rahmenziehen minimieren, dann hilft randloses Fenster.
+
+#### Quests
+Der Reiter **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht in jedem Spiel, weil der Hub nur den Bildschirm liest.
+
+1. Im Spiel das Tagebuch öffnen, am Tablet auf **Einlesen** tippen. Beim ersten Mal ziehst du am PC einen Rahmen um das Tagebuch,
+   danach reicht der Tipp. **Neuer Rahmen** ändert ihn.
+2. Die Übersicht füllt die Liste. Ist im Spiel eine Quest geöffnet, kommt beim Einlesen ihr Text dazu. Lange Listen: weiterblättern
+   und noch einmal einlesen. Bekanntes wird ergänzt, nicht verdoppelt.
+3. Was im Spiel fertig ist, nimmst du mit **Erledigt** aus der Liste. Der Hub hakt nichts von selbst ab. Falsch Gelesenes wirst du genauso
+   los und löschst es unter **Erledigt (n)**.
+
+**Ort setzen** gibt der Quest eine Nummer auf der Karte. Gelesen wird mit der Texterkennung von Windows auf dem PC, das Bild wird danach gelöscht.
+
+**Hinweise** (brauchen einen [KI-Schlüssel](#7-ki-optional)): **Schubs geben** sucht im Netz und zeigt nur einen kleinen Hinweis. **Deutlicher** und
+**Lösung zeigen** verraten je Tipp eine Stufe mehr, vorher bleibt der Rest am PC. Darunter stehen die Quellen. Findet die KI keine Quelle zur
+Quest, sagt sie das. An den Anbieter gehen nur der Name des Spiels und der Eintrag aus dem Tagebuch. Bezahlt wird einmal je Quest,
+im Test mit Claude 10 bis 20 Cent; danach sind alle drei Stufen gespeichert. Steht später mehr im Tagebuch, bietet die
+Quest an, neu zu suchen.
 
 #### Makros
 Ein Makro ist eine Folge aus Tasten, Text, Pausen und Medientasten, die ein Tipp einmal ablaufen lässt. Die Tasten sind
@@ -275,6 +294,7 @@ beim Anbieter.
   gemeldete Taste prüft der Hub danach selbst auf der Seite nach, nur Bestätigtes kommt in die Vorlage.
 - **Mit KI erstellen:** Die KI entwirft für Spiele ohne Vorlage die Seiten und Bereiche. Den änderbaren Teil
   der Anweisung kannst du anpassen, die Tasten kommen trotzdem aus deiner Belegung.
+- **Hinweise zu Quests** in drei Stufen, siehe [Quests](#quests).
 
 Ohne Schlüssel funktioniert alles andere genauso.
 
