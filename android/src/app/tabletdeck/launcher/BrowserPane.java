@@ -51,6 +51,17 @@ public class BrowserPane extends LinearLayout {
             + "||document.getElementById('td-adslots'))return;var s=document.createElement('style');s.id='td-adslots';"
             + "s.textContent='.sidebar.closed [id^=\"blobby-\"],.sidebar.closed [id^=\"blobby-\"] *{pointer-events:none!important}';"
             + "(document.head||document.documentElement).appendChild(s);}catch(e){}})()";
+    /** Karten-Kachel, Map Genie: beide Seitenleisten starten eingeklappt (sie verdecken sonst den größten Teil der
+     *  Karte). Über den eigenen Schalter der Seite, damit die Pfeile zum Aufklappen weiter funktionieren. Der Schalter
+     *  reagiert erst, wenn das Kartenskript läuft - deshalb bis 20 s wiederholen. Jede Leiste nur einmal je
+     *  Seitenaufbau, und nach der ersten Berührung gar nicht mehr: Aufgeklapptes bleibt offen. */
+    static final String SIDEBAR_JS = "(function(){try{if(!/(^|[.])mapgenie[.]io$/.test(location.hostname)"
+            + "||window.__tdSidebars)return;window.__tdSidebars=1;var todo=['left-sidebar','right-sidebar'],n=0;"
+            + "var stop=function(){todo=[]};window.addEventListener('pointerdown',stop,{capture:true,once:true});"
+            + "var t=setInterval(function(){todo=todo.filter(function(id){var e=document.getElementById(id);"
+            + "if(e&&e.classList.contains('closed'))return false;"
+            + "var b=e&&e.querySelector('.sidebar-close');if(b&&b.getClientRects().length)b.click();return true;});"
+            + "if(!todo.length||++n>=50)clearInterval(t);},400);}catch(e){}})()";
     long lastGone;   // letzter Renderer-Absturz (elapsedRealtime)
     /** Neuladen nach einem Verbindungsfehler (z. B. USB-Weiterleitung zum Proxy kurz weg): Versuche, letzter Fehler. */
     int netRetries;
@@ -175,7 +186,10 @@ public class BrowserPane extends LinearLayout {
     /** Anpassungen an fremden Seiten; je Seitenaufbau mehrmals aufgerufen (früh und zur Sicherheit am Ende). */
     void pageScripts(WebView view) {
         if (lowDpr) view.evaluateJavascript(LOW_DPR_JS, null);
-        if (!chrome) view.evaluateJavascript(AD_SLOT_JS, null);
+        if (!chrome) {
+            view.evaluateJavascript(AD_SLOT_JS, null);
+            view.evaluateJavascript(SIDEBAR_JS, null);
+        }
     }
 
     /** Light-Modus an/aus: geladene Seite neu laden (die Dichte gilt ab dem Seitenaufbau). */

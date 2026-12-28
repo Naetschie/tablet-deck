@@ -209,3 +209,5 @@ geht es zu Neu laden und Vollbild (eine Berührung der Karte blendet beides ein)
 - **Schwer:** markiert aufwendige 3D-Karten (z. B. die Ark Starmap). Geräte im [Light-Modus](install.md#light-modus-schwache-tablets) wählen sie nicht
   von selbst.
 - Werbung und Messdienste lädt die Karten-Kachel nicht.
+- **Map Genie:** Die beiden Seitenleisten starten eingeklappt, damit die Karte frei ist. Die kleinen Pfeile oben links
+  und rechts klappen sie auf; sie bleiben dann offen, bis die Karte neu lädt.

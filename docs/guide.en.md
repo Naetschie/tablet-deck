@@ -203,3 +203,5 @@ at the top right (touching the map hides both). When a game is running, the tile
 - **Heavy:** marks demanding 3D maps (e.g. the Ark Starmap). Devices in
   [light mode](install.en.md#light-mode-slow-tablets) do not choose them by themselves.
 - The maps tile does not load ads and tracking services.
+- **Map Genie:** both sidebars start collapsed so that the map is not covered. The small arrows at the top left and right
+  open them; they then stay open until the map reloads.
