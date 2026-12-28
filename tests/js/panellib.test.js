@@ -596,6 +596,10 @@ test("Makro: letzter Schritt und einzelner Medien-Schritt sind geschützt", () =
   assert.equal(L.macroSetKind([{ key: "A" }, { wait: 1 }], 0, "media", MEDIA).macro[0].media, "playpause");
   assert.equal(L.isSoloMedia([{ media: "mute" }]), true);
   assert.equal(L.isSoloMedia([{ media: "mute" }, { wait: 1 }]), false);
+  L.allowSoloMedia(true);      // Reiter „Makros“
+  assert.equal(L.macroSetKind([{ wait: 200 }], 0, "media", ["mute"]).macro[0].media, "mute");
+  L.allowSoloMedia(false);
+  assert.ok(L.macroSetKind([{ wait: 200 }], 0, "media", ["mute"]).err);
   // Jede vom Baukasten erreichbare Operation lässt ein Makro ein Makro bleiben
   const m = [{ key: "A" }, { wait: 200 }];
   for (const r of [L.macroInsert(m, L.newStep("media", MEDIA)), L.macroRemove(m, 0), L.macroDuplicate(m, 1), L.macroMove(m, 0, 1)])

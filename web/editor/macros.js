@@ -3,7 +3,7 @@
 // panel.js. Gespeichert wird die ganze Liste auf einmal; der Hub prüft sie (bridge/macros.py).
 (function () {
   var api = null, list = [], saved = "[]", games = [], sel = null, wanted = null, current = "", loaded = false;
-  var pending = null, active = false;
+  var pending = null, active = false, rev = "", newer = null;    // newer: Stand aus einem anderen Fenster, hier noch nicht übernommen
   var $ = function (id) { return document.getElementById(id); };
 
   function el(tag, cls, text) {
@@ -73,8 +73,9 @@
     if (!isDirty()) return;
     if (!api.isOpen()) { api.status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); return; }
     pending = JSON.stringify(list);
-    api.send({ t: "macros_save", macros: list });
+    api.send({ t: "macros_save", macros: list, rev: rev });
   }
+  function take(m) { list = m.macros; saved = JSON.stringify(list); rev = m.rev; newer = null; }
   function onMessage(m) {
     if (m.t === "macros") {
       games = m.games;
@@ -83,7 +84,7 @@
       var dl = $("keyNames");
       dl.textContent = "";
       m.keys.forEach(function (k) { dl.appendChild(option(k, "")); });
-      if (!isDirty()) { list = m.macros; saved = JSON.stringify(list); }
+      if (isDirty()) newer = m; else take(m);
       loaded = true;
       if (!selected()) {
         var first = list.filter(function (x) { return wanted && x.game === wanted; })[0] || list[0];
@@ -111,7 +112,7 @@
     $("macSave").onclick = save;
     $("macRevert").onclick = function () {
       if (!isDirty() || !confirm(T("Alle ungespeicherten Änderungen verwerfen?"))) return;
-      list = JSON.parse(saved);
+      if (newer) take(newer); else list = JSON.parse(saved);
       if (!selected()) sel = list[0] ? list[0].id : null;
       render();
     };

@@ -675,5 +675,6 @@
   if (/[#&]tab=macros\b/.test(location.hash)) {      // „+ Neu“ am Tablet
     MacrosEditor.preset((location.hash.match(/&game=([a-z0-9-]*)/) || [])[1] || "");
     showTab("macros");
+    history.replaceState(null, "", location.hash.replace(/&tab=.*$/, ""));    // F5 bleibt danach im gewählten Reiter
   }
 })();

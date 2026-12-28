@@ -125,7 +125,8 @@ class Saves:
         else:
             raise Failed("changing")
         log.info("Spielstand gesichert: %s, %d Dateien", gid, len(before))
-        for old in self.copies(gid)[:-KEEP]:
+        # Die neue Kopie zählt nie als alt, auch wenn die Uhr zurückgestellt wurde
+        for old in [c for c in self.copies(gid) if c.name != name][:-(KEEP - 1)]:
             try:
                 shutil.rmtree(old)
             except OSError as e:

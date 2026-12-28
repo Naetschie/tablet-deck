@@ -11,7 +11,7 @@ from unittest import mock
 
 from bridge import keep as k
 from bridge import saves as s
-from bridge.macros import MAX_MACROS, Macros
+from bridge.macros import MAX_MACROS, Macros, rev
 
 try:
     import bridge.__main__ as hub
@@ -114,6 +114,13 @@ class Saving(Temp):
         self.assertEqual(len(self.saves.copies("spiel")), s.KEEP)
         self.assertEqual(self.saves.copies("spiel")[0].name, "20200101-000004-000")
         self.assertTrue((folder / "mein-stand").exists() and (folder / "20200101-000000-000 behalten").exists())
+
+    def test_new_copy_survives_a_clock_set_back(self):
+        for i in range(s.KEEP):
+            (self.dir / "sicherungen" / "spiel" / f"29990101-0000{i:02d}-000").mkdir(parents=True)
+        name = self.saves.backup("spiel")
+        self.assertIn(name, [c.name for c in self.saves.copies("spiel")])
+        self.assertEqual(len(self.saves.copies("spiel")), s.KEEP)
 
     def fails(self, why):
         with self.assertRaises(s.Failed) as e:
@@ -239,6 +246,20 @@ class Hub(Temp):
             await task
         await asyncio.sleep(0)
         self.assertEqual(me.macros, {})
+
+    async def test_two_editors_never_overwrite_each_other(self):
+        a, b = FakeWs(), FakeWs()
+        me = mock.MagicMock(macro_store=Macros(self.dir / "makros.json"), editors={a, b}, game=None)
+        me.keep.tell = mock.AsyncMock()
+        me.macros_msg = lambda: {"t": "macros", "rev": rev(me.macro_store.load())}
+        old = me.macros_msg()["rev"]
+        await hub.Bridge.save_macros(me, a, {"macros": [macro("m1")], "rev": old})
+        self.assertEqual(([x["t"] for x in a.sent], [x["t"] for x in b.sent]), (["macros_saved", "macros"], ["macros"]))
+        for stale in (old, None):
+            with self.assertRaises(ValueError):
+                await hub.Bridge.save_macros(me, b, {"macros": [macro("m2")], "rev": stale})
+        await hub.Bridge.save_macros(me, b, {"macros": [macro("m1"), macro("m2")], "rev": b.sent[0]["rev"]})
+        self.assertEqual([x["id"] for x in me.macro_store.load()], ["m1", "m2"])
 
     async def test_editor_opens_on_the_pc_once(self):
         me = SimpleNamespace(editor_url=None, editor_opened=-1e9)

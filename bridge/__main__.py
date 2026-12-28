@@ -55,7 +55,7 @@ from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
 from .keep import Keep
-from .macros import Macros
+from .macros import Macros, rev as macros_rev
 from .saves import Saves
 from .mapfollow import MapFollow
 from .loopwatch import watch_loop
@@ -352,10 +352,7 @@ class Bridge:
                     if t == "macros_get":
                         await ws.send(json.dumps(self.macros_msg()))
                     elif t == "macros_save":
-                        n = len(self.macro_store.save(msg.get("macros")))
-                        log.info("Editor: %d Makros gespeichert", n)
-                        await ws.send('{"t":"macros_saved"}')
-                        await self.keep.tell(self.keep.msg())
+                        await self.save_macros(ws, msg)
                     elif t == "games":
                         await ws.send(json.dumps({"t": "games", "games": self.games_info(),
                                                   "current": self.game}))
@@ -1529,11 +1526,22 @@ class Bridge:
             asyncio.get_running_loop().run_in_executor(None, open_on_pc, f"{self.editor_url}&tab=macros&game={gid}")
         return True
 
+    async def save_macros(self, ws, msg):
+        n = len(self.macro_store.save(msg.get("macros"), str(msg.get("rev"))))
+        log.info("Editor: %d Makros gespeichert", n)
+        await ws.send('{"t":"macros_saved"}')
+        for e in list(self.editors):             # andere Editor-Fenster übernehmen den neuen Stand
+            try:
+                await e.send(json.dumps(self.macros_msg()))
+            except Exception:  # noqa: BLE001 - Editor gerade geschlossen
+                pass
+        await self.keep.tell(self.keep.msg())
+
     def macros_msg(self):
         """Editor, Reiter „Makros“: alle Makros mit Schritten, dazu die wählbaren Spiele."""
         items = self.macro_store.load()
         ids = list(self.profiles.game_ids()) + [self.game, self.keep.last()] + [m["game"] for m in items]
-        return {"t": "macros", "macros": items, "current": self.game or self.keep.last(),
+        return {"t": "macros", "macros": items, "rev": macros_rev(items), "current": self.game or self.keep.last(),
                 "games": [{"id": g, "name": self.profiles.summary(g)["name"]} for g in dict.fromkeys(ids) if g],
                 "keys": sorted(set(SCANCODES) | set(ALIASES)), "media": sorted(MEDIA_VK)}
 

@@ -540,7 +540,9 @@
   }
   // Ein einzelner Medien-Schritt gilt als Art „Medien“ (artOf) – der Baukasten lässt das nicht zu, weil die Tasten-
   // Eigenschaften dann auf die Medien-Auswahl umspringen würden.
-  function isSoloMedia(m) { return Array.isArray(m) && m.length === 1 && stepKind(m[0]) === "media"; }
+  var soloOk = false;      // Reiter „Makros“ kennt die Art „Medien“ nicht: dort darf ein Medien-Schritt allein stehen
+  function allowSoloMedia(on) { soloOk = on; }
+  function isSoloMedia(m) { return !soloOk && Array.isArray(m) && m.length === 1 && stepKind(m[0]) === "media"; }
   var SOLO_HINT = T("Ein einzelner Medien-Schritt wäre die Art „Medien“ – für ein Makro noch einen Schritt dazu.");
   function newStep(kind, mediaNames) {
     if (kind === "key") return { key: "ENTER" };
@@ -725,7 +727,7 @@
     ARTS: ARTS, artOf: artOf, convertArt: convertArt, carryKeys: carryKeys, codeName: codeName,
     newCapture: newCapture, captureEvent: captureEvent, normKey: normKey, sentKeys: sentKeys, duplicates: duplicates,
     MACRO_MAX: MACRO_MAX, MACRO_WAIT_MAX: MACRO_WAIT_MAX, MACRO_TEXT_MAX: MACRO_TEXT_MAX, STEP_KINDS: STEP_KINDS, SOLO_HINT: SOLO_HINT,
-    stepKind: stepKind, stepError: stepError, macroErrors: macroErrors, isSoloMedia: isSoloMedia, newStep: newStep,
+    stepKind: stepKind, stepError: stepError, macroErrors: macroErrors, isSoloMedia: isSoloMedia, allowSoloMedia: allowSoloMedia, newStep: newStep,
     macroInsert: macroInsert, macroInsertMany: macroInsertMany, macroDuplicate: macroDuplicate, macroRemove: macroRemove, macroMove: macroMove,
     macroSetKind: macroSetKind, recordToSteps: recordToSteps,
     kindOf: kindOf, isMapped: isMapped, metaText: metaText,

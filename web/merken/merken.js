@@ -41,7 +41,7 @@
   // ---------------- Bild: zwei Finger zoomen, ein Finger schiebt, Doppeltipp, Wischen blättert
   var img = null, z = { s: 1, x: 0, y: 0 }, fingers = {}, from = null, tapAt = 0;
   function place() {
-    if (!img) return;
+    if (!img || !img.offsetWidth) return;            // Reiter verdeckt: keine Maße, Zoom behalten
     var box = $("big").getBoundingClientRect(), w = img.offsetWidth, h = img.offsetHeight;
     var clamp = function (v, size, off, room) {      // Bild bleibt im Feld: kein leerer Rand, solange es größer ist
       return size * z.s <= room ? (room - size * z.s) / 2 - off : Math.min(-off, Math.max(room - size * z.s - off, v));

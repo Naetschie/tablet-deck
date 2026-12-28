@@ -1326,7 +1326,7 @@
   function setInfo(i) { info = i; renderHead(); }
   function setKeys(keys, media) { keyNames = keys; mediaNames = media; }
   function activate() {
-    if (host) { host = null; stopCapture(); renderAll(); }    // der Reiter „Makros“ hatte den Baukasten
+    if (host) { host = null; PL.allowSoloMedia(false); stopCapture(); renderAll(); }    // der Reiter „Makros“ hatte den Baukasten
     active = true; layoutStage(); renderOverlay();
   }
   function deactivate() { active = false; stopCapture(); }
@@ -1365,7 +1365,7 @@
   }
 
   // Makro-Baukasten für den Reiter „Makros“ (macros.js): b ist dort das Makro selbst ({id, macro})
-  function hostedMacroBuilder(box, b, hooks) { host = hooks; macroBuilder(box, b); }
+  function hostedMacroBuilder(box, b, hooks) { host = hooks; PL.allowSoloMedia(true); macroBuilder(box, b); }
   window.PanelEditor = { macroBuilder: hostedMacroBuilder, init: init, load: load, clear: clearAll, setInfo: setInfo, setKeys: setKeys, onMessage: onMessage,
     requestActions: requestActions, activate: activate, deactivate: deactivate, stopCapture: stopCapture,
     checkpoint: function () { if (hist) { hist.push(snap()); renderToolbar(); } } };

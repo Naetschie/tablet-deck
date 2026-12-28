@@ -1480,6 +1480,7 @@
   "Gemerkt": "Kept",
   "Notiz": "Note",
   "Timer abgelaufen": "Timer finished",
+  "Die Makros wurden in einem anderen Fenster geändert. Mit „Verwerfen“ lädst du den neuen Stand.": "The macros were changed in another window. Use “Discard” to load the new version.",
   "Zu lang: {0} von höchstens {1} Zeichen": "Too long: {0} of at most {1} characters",
   "Rahmen ziehen  ·  Esc = abbrechen": "Draw a frame  ·  Esc = cancel",
   "Enter = fertig  ·  Umschalt+Enter = neue Zeile  ·  Esc = abbrechen": "Enter = done  ·  Shift+Enter = new line  ·  Esc = cancel",

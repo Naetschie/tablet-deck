@@ -2,6 +2,7 @@
 
 makros.json: {"macros": [{"id", "game" (leer = für alle Spiele), "label", "macro": [Schritte wie in Panels]}]}
 """
+import hashlib
 import json
 import logging
 import os
@@ -41,6 +42,11 @@ def validate(items):
     return out
 
 
+def rev(items):
+    """Kennung eines Stands: Der Editor schickt sie beim Speichern zurück."""
+    return hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()[:16]
+
+
 class Macros:
     def __init__(self, path=FILE):
         self.path = Path(path)
@@ -56,8 +62,11 @@ class Macros:
             log.error("Makros nicht lesbar (%s), beiseitegelegt: %s", e.__class__.__name__, bad.name)
             return []
 
-    def save(self, items):
+    def save(self, items, base=None):
+        """base: Stand, auf dem die Änderung beruht (rev). Ist er veraltet, wird nichts überschrieben."""
         data = {"macros": validate(items)}
+        if base is not None and base != rev(self.load()):
+            raise ValueError("Die Makros wurden in einem anderen Fenster geändert. Mit „Verwerfen“ lädst du den neuen Stand.")
         tmp = self.path.with_suffix(".tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(json.dumps(data, ensure_ascii=False, indent=1))
