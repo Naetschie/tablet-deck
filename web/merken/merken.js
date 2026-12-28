@@ -40,10 +40,10 @@
 
   // Spiele schreiben Titel gern in Großbuchstaben: hier in normaler Schreibweise, das spart Platz und liest sich leichter
   function calm(text) {
-    var big = (text.match(/[A-ZÄÖÜ]/g) || []).length, small = (text.match(/[a-zäöüß]/g) || []).length;
+    var big = (text.match(/\p{Lu}/gu) || []).length, small = (text.match(/\p{Ll}/gu) || []).length;
     if (big < 3 || big < 3 * small) return text;
     var n = 0;
-    return text.replace(/[A-Za-zÀ-ÿ'’]+/g, function (w) {
+    return text.replace(/[\p{L}\p{M}'’]+/gu, function (w) {
       if (n++ && /^(of|the|a|an|and|or|in|on|to|at|for|from|by|with|der|die|das|den|dem|des|ein|eine|einen|einem|einer|und|oder|im|am|zu|zum|zur|von|vom|für|mit|auf|aus|bei|nach)$/i.test(w)) return w.toLowerCase();
       if (/^[IVX]+$/.test(w) && w !== "I") return w;                 // Teil II
       return w[0] + w.slice(1).toLowerCase();
@@ -224,7 +224,7 @@
     p.dataset.n = x.hints.length;
     p.appendChild(el("h1", "", calm(x.title)));
     if (x.by || x.group) p.appendChild(el("p", "by", x.by && x.group && x.by !== x.group ? x.by + " · " + calm(x.group) : x.by || calm(x.group)));
-    p.appendChild(el("p", x.text ? "" : "hint", x.text || T("Öffne die Quest im Spiel und lies noch einmal ein, dann steht hier ihr Text.")));
+    p.appendChild(el("p", x.text ? "" : "hint", x.text.split("\n").map(calm).join("\n") || T("Tipp auf Einlesen und wähl die Quest im Spiel an, dann steht hier ihr Text.")));
     x.hints.forEach(function (h, i) {
       var b = el("section", "step");
       b.appendChild(el("h2", "", STEPS[i]));
@@ -651,7 +651,7 @@
     if (/^quests_(run|more)/.test(why)) reading = true;
     else if (/^(quests|read_off|error)/.test(why)) reading = false;
     if (reading !== wasReading) { wasReading = reading; draw(); }
-    if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel langsam weiter, ich lese mit.", m.n));
+    if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel weiter oder wähl Quests an, ich lese mit.", m.n));
     if (why === "quests") {
       var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · "), gone = m.gone || [];
       if (gone.length) return say((n ? n + " · " : "") + T("{0} nicht mehr im Tagebuch, liegt unter Erledigt", gone.length), "ok", 12000, function () {

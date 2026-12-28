@@ -525,6 +525,23 @@ class Frame(unittest.TestCase):
         self.assertEqual(s, (0.1, 0.1, 0.5, 0.5))
         self.assertEqual(snip.from_share(s, (1920, 1080)), (192, 108, 960, 540))
 
+    def test_beside_the_frame(self):
+        self.assertEqual(snip.beside((0, 100, 1500, 900), (5000, 1400)), (1500, 100, 5000, 900))
+        self.assertEqual(snip.beside((1000, 0, 1900, 900), (1920, 1080)), (0, 0, 1000, 900))
+        self.assertIsNone(snip.beside((100, 0, 1800, 900), (1920, 1080)))
+
+    def test_game_window_wins_over_the_front_one(self):
+        s = snip.Snip.__new__(snip.Snip)
+        s.u, s.raise_ = mock.Mock(**{"GetForegroundWindow.return_value": 5}), mock.Mock()
+        front = ("C:/x/chat.exe", (0, -1000, 900, 0))
+        with mock.patch.object(snip, "foreground", lambda hwnd=None: front), mock.patch.object(snip.time, "sleep"), \
+                mock.patch.object(snip, "game_window", lambda u, exe: (7, (0, 0, 1920, 1080)) if exe == "spiel.exe" else None):
+            self.assertTrue(s.aim("spiel.exe"))
+            self.assertEqual((s.game, s.box), (7, (0, 0, 1920, 1080)))
+            s.raise_.assert_called_once_with(7)
+            self.assertTrue(s.aim(None))
+            self.assertEqual((s.game, s.box), (5, front[1]))
+
     def test_reads_along_only_in_the_same_window(self):
         from PIL import Image, ImageDraw
         def page(y):
@@ -539,7 +556,7 @@ class Frame(unittest.TestCase):
         s.say, s.toasts, s.game, s.box, s.root = said.append, [], 7, box, mock.Mock()
         s.u = mock.Mock(**{"GetForegroundWindow.return_value": 7})
         now = time.monotonic()
-        s.looking = job = {"ref": {"gid": "spiel"}, "dir": folder, "box": (0, 0, 400, 300), "last": first, "since": now, "until": now + 99, "n": 0}
+        s.looking = job = {"ref": {"gid": "spiel"}, "dir": folder, "parts": {"list": [(0, 0, 400, 300), first], "page": [None, None]}, "since": now, "until": now + 99, "n": 0}
         with mock.patch.object(snip, "foreground", lambda: (1, box)), mock.patch.object(snip.ImageGrab, "grab") as grab:
             for y in (0, 25, 25):
                 grab.return_value = page(y)

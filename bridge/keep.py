@@ -518,7 +518,7 @@ class Keep:
     async def order(self, job):
         async with self.lock:
             await self.start()
-            self.proc.stdin.write((json.dumps(dict(job, lang=i18n.lang())) + "\n").encode())
+            self.proc.stdin.write((json.dumps(dict(job, lang=i18n.lang(), exe=self.bridge.stats.target if self.bridge.game else None)) + "\n").encode())
             await self.proc.stdin.drain()
 
     async def listen(self, proc):
@@ -549,11 +549,12 @@ class Keep:
                 self.scanning = asyncio.ensure_future(self.scan(ref, ev))
             else:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
+                await self.order({"cmd": "stop"})
                 await self.tell({"t": "keep_info", "why": "read_busy"})
         elif kind in ("look", "looked"):
             mine = self.trip and self.trip["ref"] == ref and not self.trip["over"]
             if mine and kind == "look":
-                self.trip["files"].append(self.store / ref["gid"] / ev["file"])
+                self.trip["files"].append((self.store / ref["gid"] / ev["file"], ev.get("part") == "page"))
             elif kind == "look":
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
             elif mine:
@@ -639,7 +640,7 @@ class Keep:
             if not recipe:
                 if found["list"]:
                     await self.read_on(gid, trip)
-                out.update(self.end_quests(gid, trip) if out["why"] == "quests" else {})
+                out.update(self.end_quests(gid, trip) if trip["pics"] else {})
         except ocr.Unavailable:
             out["why"] = "read_off"
         except (ocr.Failed, OSError, ValueError) as e:
@@ -652,11 +653,11 @@ class Keep:
         await self.tell(out)
 
     async def read_on(self, gid, trip):
-        """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört."""
-        job = self.trip
-        while True:
+        """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört oder das Tagebuch zu ist."""
+        job, strange = self.trip, 0
+        while strange < 3:
             await self.store_changed()
-            await self.tell({"t": "keep_info", "why": "quests_more", "n": len(trip["seen"])})
+            await self.tell({"t": "keep_info", "why": "quests_run" if job["over"] and job["files"] else "quests_more", "n": len(trip["seen"])})
             while not job["files"]:
                 if job["over"]:
                     return
@@ -667,19 +668,32 @@ class Keep:
                     return
             files, job["files"] = job["files"][:4], job["files"][4:]
             try:
-                pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, files)
+                pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, [f for f, _ in files])
+            except (ocr.Failed, OSError) as e:               # das bisher Gelesene bleibt gültig
+                log.warning("Beim Mitlesen übersprungen: %d Bilder (%s)", len(files), e.__class__.__name__)
+                continue
             finally:
-                for f in files:
+                for f, _ in files:
                     f.unlink(missing_ok=True)
             d = self.load(gid)
-            for lines in pages:
-                quests.merge(d["quests"], quests.parse(lines or []), int(time.time() * 1000), trip=trip)
+            for lines, (_, page) in sorted(zip(pages, files), key=lambda x: x[1][1]):      # erst die Listen: Daraus sind die Namen bekannt
+                if page:
+                    opened = quests.detail(lines or [], d["quests"])
+                    if opened:
+                        trip["changed"] += quests.merge(d["quests"], {"list": [], "open": opened}, int(time.time() * 1000))[1]
+                    continue
+                found = quests.parse(lines or [])
+                if quests.belongs(d["quests"], found, trip):
+                    quests.merge(d["quests"], found, int(time.time() * 1000), trip=trip)
+                    strange = 0
+                else:
+                    strange += 1
             self.save(gid, d)
 
     async def stop_trip(self):
         job, self.trip = self.trip, None
         if job:
-            for f in job["files"]:
+            for f, _ in job["files"]:
                 f.unlink(missing_ok=True)
             if not job["over"]:
                 await self.order({"cmd": "stop"})

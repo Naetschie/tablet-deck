@@ -2,7 +2,7 @@
 
 Eigener Prozess (tkinter braucht den Haupt-Thread), gestartet und gesteuert von bridge/keep.py über stdin/stdout,
 je Zeile ein JSON-Objekt. Ausgelöst wird alles am Tablet, hier gibt es keine Tastenkürzel. Aufgenommen wird das
-vordere Fenster, gespeichert allein der Ausschnitt.
+Fenster des laufenden Spiels (ohne Spiel das vordere), gespeichert allein der Ausschnitt.
 """
 import ctypes
 import json
@@ -23,7 +23,7 @@ from .mapfollow import foreground
 MIN_PX = 24                     # kleinere Rahmen sind ein versehentlicher Klick
 POLL_MS = 15
 LOOK_MS = 350                   # Mitlesen beim Scrollen: so oft nachsehen,
-LOOK_IDLE, LOOK_MAX = 12, 120   # nach so vielen Sekunden ohne Änderung bzw. insgesamt aufhören,
+LOOK_IDLE, LOOK_MAX = 20, 180   # nach so vielen Sekunden ohne Änderung bzw. insgesamt aufhören,
 LOOK_PICS = 80                  # höchstens so viele Bilder
 C = themes.colors(themes.DEFAULT)
 BG, FIELD, TEXT, MUTED, ACCENT = C["bg"], C["s2"], C["tx"], C["dim"], C["ac"]
@@ -45,6 +45,13 @@ def from_share(share, size):
     return tuple(round(v * size[i % 2]) for i, v in enumerate(share))
 
 
+def beside(box, size):
+    """Größerer Rest des Fensters links oder rechts neben dem Rahmen, dort stehen oft die Einzelheiten -> Rahmen oder None"""
+    l, t, r, b = box
+    x0, x1 = (r, size[0]) if size[0] - r >= l else (0, l)
+    return (x0, t, x1, b) if x1 - x0 >= 0.2 * size[0] else None
+
+
 def moved(a, b):
     """Zeigen zwei Ausschnitte etwas anderes? Kleine Fassungen vergleichen, ein flackerndes Licht zählt nicht."""
     a, b = (i.convert("L").resize((96, 96), Image.BOX) for i in (a, b))
@@ -59,7 +66,24 @@ def user32():
     u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.c_void_p]
     u.AttachThreadInput.argtypes = [w.DWORD, w.DWORD, w.BOOL]
     u.ClipCursor.argtypes = [ctypes.c_void_p]
+    u.IsWindowVisible.argtypes = u.IsIconic.argtypes = [w.HWND]
     return u
+
+
+def game_window(u, exe):
+    """Größtes sichtbares Fenster dieses Programms -> (Fenster, (links, oben, rechts, unten)) oder None"""
+    hits = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def each(hwnd, _):
+        if u.IsWindowVisible(hwnd) and not u.IsIconic(hwnd):
+            win = foreground(hwnd)
+            if win and Path(win[0]).name.lower() == exe.lower():
+                x, y, r, b = win[1]
+                hits.append(((r - x) * (b - y), hwnd, win[1]))
+        return True
+    u.EnumWindows(each, 0)
+    return max(hits)[1:] if hits else None
 
 
 class Snip:
@@ -99,16 +123,34 @@ class Snip:
         if self.place:
             return True
         hwnd = self.u.GetAncestor(win.winfo_id(), 2)
-        me, fg = ctypes.windll.kernel32.GetCurrentThreadId(), self.u.GetWindowThreadProcessId(self.game, None)
+        self.raise_(hwnd)
+        self.u.ClipCursor(None)                          # das Spiel hält die Maus sonst fest
+        win.focus_force()
+        win.update()
+        return self.u.GetForegroundWindow() == hwnd
+
+    def raise_(self, hwnd):
+        me = ctypes.windll.kernel32.GetCurrentThreadId()
+        fg = self.u.GetWindowThreadProcessId(self.u.GetForegroundWindow(), None)
         self.u.AttachThreadInput(me, fg, True)
         try:
             self.u.SetForegroundWindow(hwnd)
         finally:
             self.u.AttachThreadInput(me, fg, False)
-        self.u.ClipCursor(None)                          # das Spiel hält die Maus sonst fest
-        win.focus_force()
-        win.update()
-        return self.u.GetForegroundWindow() == hwnd
+
+    def aim(self, exe):
+        """Ziel ist das Fenster des Spiels, auch wenn gerade ein anderes vorn ist (dann nach vorn holen), sonst das vordere."""
+        hit = game_window(self.u, exe) if exe else None
+        if hit:
+            self.game, self.box = hit
+            if self.u.GetForegroundWindow() != self.game:
+                self.raise_(self.game)
+                time.sleep(0.3)                          # bis es gezeichnet ist
+            return True
+        fg = foreground()
+        if fg:
+            self.game, self.box = self.u.GetForegroundWindow(), fg[1]
+        return bool(fg)
 
     def close(self):
         if self.win:
@@ -128,16 +170,14 @@ class Snip:
         return win
 
     # -------- Rahmen
-    def capture(self):
+    def capture(self, exe=None):
         if self.place:
             self.box = self.place
             self.img = Image.effect_mandelbrot((self.box[2] - self.box[0], self.box[3] - self.box[1]),
                                                (-2, -1.5, 1, 1.5), 40).convert("RGB")
             return True
-        fg = foreground()
-        if not fg:
+        if not self.aim(exe):
             return False
-        self.game, self.box = self.u.GetForegroundWindow(), fg[1]
         if self.toasts:                                  # eigene Meldung nicht mit aufnehmen
             self.untoast()
             time.sleep(0.05)
@@ -198,17 +238,17 @@ class Snip:
     def save(self, box):
         path = Path(self.out)
         path.parent.mkdir(parents=True, exist_ok=True)
-        cut = self.img.crop(box)
+        cut, size = self.img.crop(box), self.img.size
         cut.save(path, quality=92, subsampling=0)
         self.img = None                                  # das ganze Bild nicht länger behalten
         self.tell("shot", file=path.name, size=cut.size, share=self.share)
         self.toast(self.done)
         if self.watch and not self.place:
             now = time.monotonic()
-            self.looking = {"ref": self.ref, "dir": path.parent, "box": box, "last": cut, "since": now, "until": now + LOOK_MAX, "n": 0}
+            self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, cut], "page": [beside(box, size), None]}, "since": now, "until": now + LOOK_MAX, "n": 0}
             self.root.after(LOOK_MS, self.look, self.looking)
 
-    # -------- Mitlesen: neue Bilder desselben Ausschnitts, solange der Spieler scrollt
+    # -------- Mitlesen: neue Bilder der Liste und der Fläche daneben, solange der Spieler scrollt oder Quests anwählt
     def look(self, job):
         if job is not self.looking:
             return
@@ -219,13 +259,20 @@ class Snip:
                     or now - job["since"] > LOOK_IDLE or job["n"] >= LOOK_PICS:
                 return self.looked()
             if not self.toasts:                          # eigene Meldung nicht mit aufnehmen
-                x, y, (l, t, r, b) = self.box[0], self.box[1], job["box"]
-                cut = ImageGrab.grab((x + l, y + t, x + r, y + b), all_screens=True)
-                if self.u.GetForegroundWindow() == self.game and moved(cut, job["last"]):
-                    job.update(last=cut, since=now, n=job["n"] + 1)
+                x, y = self.box[:2]
+                cuts = {k: ImageGrab.grab((x + p[0][0], y + p[0][1], x + p[0][2], y + p[0][3]), all_screens=True)
+                        for k, p in job["parts"].items() if p[0]}
+                if self.u.GetForegroundWindow() != self.game:        # gerade gewechselt: vielleicht schon das andere Fenster
+                    return self.looked()
+                for part, cut in cuts.items():
+                    last = job["parts"][part][1]
+                    if last and not moved(cut, last):
+                        continue
+                    job["parts"][part][1] = cut
+                    job.update(since=now, n=job["n"] + 1)
                     path = job["dir"] / f"lesen-{time.time_ns()}.png"
                     cut.save(path, compress_level=1)
-                    self.say({"ev": "look", "ref": job["ref"], "file": path.name})
+                    self.say({"ev": "look", "ref": job["ref"], "file": path.name, "part": part})
         except Exception:
             self.looked()
             raise
@@ -291,7 +338,7 @@ class Snip:
     # -------- Befehle vom Hub
     def run(self, job):
         """{"cmd": "shot" | "frame" | "note" | "timer" | "stop", "watch": danach mitlesen, "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
-        "title": "", "max": Zeichen}"""
+        "title": "", "max": Zeichen, "exe": Programm des Spiels}"""
         i18n.set_lang(job.get("lang", i18n.SOURCE))
         if job["cmd"] != "timer":
             self.looked()
@@ -300,16 +347,15 @@ class Snip:
         if job["cmd"] == "timer":
             self.ring()
             return
-        if self.win:                                     # noch offen: nur wieder nach vorn holen
-            ok = self.front(self.win)
-            self.tell("open", what="note" if self.field else "frame", ms=0, focus=ok)
+        if self.win and self.field:                      # angefangene Notiz: nur wieder nach vorn holen
+            self.tell("open", what="note", ms=0, focus=self.front(self.win))
             return
+        self.close()                                     # ein offener Rahmen beginnt neu, vielleicht lag er falsch
         self.ref, self.store = job.get("ref"), job.get("store")
         if job["cmd"] == "note" and not self.place:      # braucht kein Bild, nur einen Platz
-            fg = foreground()
-            self.game = self.u.GetForegroundWindow()
-            self.box = fg[1] if fg else (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight())
-        elif not self.capture():
+            if not self.aim(job.get("exe")):
+                self.game, self.box = None, (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+        elif not self.capture(job.get("exe")):
             self.tell("error", why="kein Fenster vorn")
             return
         self.out, self.share, self.done = job.get("out"), job.get("share"), job.get("done", "Gemerkt")

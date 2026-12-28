@@ -44,16 +44,15 @@ def read(paths, timeout=30):
 
 def line(words):
     """Wörter [Text, x, y, w, h] -> Zeile. Ein Symbol vor dem Text liest Windows als ein bis drei Zeichen mit: Es ist höher als
-    die Wörter daneben und fällt weg. x2: Anfang des zweiten Wortes, wenn das erste so kurz ist."""
+    die Wörter daneben und fällt weg. rest: die Zeile ohne das erste Wort, wenn es so kurz ist. Ob auch das ein Symbol war,
+    zeigt erst der Vergleich mit den anderen Zeilen."""
     first, rest = words[0][0], words[1:]
-    maybe = rest and len(first) <= 3 and not re.search(r"\d", first)
-    if maybe and words[0][4] >= (2 if first.isalpha() else 1.3) * max(w[4] for w in rest):
-        words, maybe = rest, False
+    short = rest and len(first) <= 3
+    if short and words[0][4] >= (2 if first.isalnum() else 1.3) * max(w[4] for w in rest):
+        words, short = rest, False
     x, y = min(w[1] for w in words), min(w[2] for w in words)
     z = {"t": " ".join(w[0] for w in words), "x": x, "y": y, "w": max(w[1] + w[3] for w in words) - x, "h": max(w[2] + w[4] for w in words) - y}
-    if maybe:
-        z["x2"] = rest[0][1]                     # könnte auch ein Symbol sein, das zeigt erst der Vergleich mit den anderen Zeilen
-    return z
+    return dict(z, rest=line([["", *rest[0][1:]]] + rest[1:]) | {"t": " ".join(w[0] for w in rest)}) if short else z
 
 
 def read_best(path):
@@ -84,10 +83,12 @@ def join(a, b):
     """Zwei Lesungen desselben Bildes: gemeinsame Zeilen in der saubereren Fassung, dazu alles, was nur eine gesehen hat."""
     if not a or not b:
         return a or b
-    out, left = [], list(b)
+    def over(z, o):
+        return min(z["y"] + z["h"], o["y"] + o["h"]) - max(z["y"], o["y"]) > 0.5 * min(z["h"], o["h"]) \
+            and min(z["x"] + z["w"], o["x"] + o["w"]) > max(z["x"], o["x"])
+    out, left = [], [o for o in b if sum(over(z, o) for z in a) < 2]        # eine Zeile, die a in zwei Teilen hat, steht dort schon
     for z in a:
-        same = [o for o in left if min(z["y"] + z["h"], o["y"] + o["h"]) - max(z["y"], o["y"]) > 0.5 * min(z["h"], o["h"])
-                and min(z["x"] + z["w"], o["x"] + o["w"]) > max(z["x"], o["x"])]
+        same = [o for o in left if over(z, o)]
         for o in same:
             left.remove(o)
         # Mehr Buchstaben sind besser, fremde Zeichen mitten im Text schlechter. Bei mehreren Treffern ist die Zeile dort zerfallen.

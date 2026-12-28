@@ -121,12 +121,14 @@ Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht i
 1. Im Spiel das Tagebuch öffnen, am Tablet auf **Einlesen** tippen. Beim ersten Mal ziehst du am PC einen Rahmen um das Tagebuch,
    danach reicht der Tipp. **Neuer Rahmen** (drei Punkte) ändert ihn.
 2. Ist die Liste länger als der Bildschirm, scrollst du nach dem Tipp im Spiel langsam weiter: Der Hub liest mit, bis du am Tablet auf
-   **Fertig** tippst, 12 Sekunden nicht scrollst oder in ein anderes Fenster wechselst. Zwischenüberschriften wie „Main“ und „Side“
+   **Fertig** tippst, 20 Sekunden nichts änderst, das Tagebuch schließt oder das Fenster wechselst, höchstens 3 Minuten. Zwischenüberschriften wie „Main“ und „Side“
    gliedern die Liste auch am Tablet. Bekanntes wird ergänzt, nicht verdoppelt.
-3. Ist im Spiel eine Quest geöffnet, kommt beim Einlesen ihr Text dazu. Lange Texte: weiterblättern und noch einmal einlesen.
+3. **Texte der Quests:** Während der Hub mitliest, wählst du die Quests im Spiel nacheinander an. Zeigt das Spiel die Einzelheiten neben
+   der Liste, liest er sie von selbst mit, der Rahmen um die Liste genügt. Öffnet sich die Quest stattdessen an Stelle der Liste,
+   tippst du dort noch einmal auf **Einlesen**. Lange Texte: weiterblättern und noch einmal einlesen.
    Überschneiden sich beide Seiten um ein paar Wörter, setzt der Hub sie zusammen.
 4. Steht eine Quest nicht mehr im Tagebuch, wandert sie beim Einlesen nach **Erledigt (n)**. Das passiert nur, wenn ihre Nachbarn im Bild
-   direkt untereinander stehen; über Teile der Liste, die nicht zu sehen waren, sagt der Hub nichts. **Rückgängig** holt sie zurück,
+   direkt untereinander stehen. Hat das Spiel die Liste umsortiert oder war ein Teil nicht zu sehen, bleibt alles, wie es ist. **Rückgängig** holt sie zurück,
    und taucht sie wieder auf, kommt sie von selbst wieder. Alles andere, auch falsch Gelesenes, nimmst du mit **Erledigt** heraus.
 
 **Ort setzen** gibt der Quest eine Nummer auf der Karte. Gelesen wird mit der Texterkennung von Windows auf dem PC, das Bild wird danach gelöscht.

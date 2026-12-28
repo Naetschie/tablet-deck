@@ -354,8 +354,8 @@ def key_down(vk):
     return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
 
 
-def foreground():
-    """Vorderes Fenster: (exe-Pfad, (links, oben, rechts, unten)) oder None."""
+def foreground(hwnd=None):
+    """Vorderes (oder dieses) Fenster: (exe-Pfad, (links, oben, rechts, unten)) oder None."""
     import ctypes
     from ctypes import wintypes as w
     u, k = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
@@ -371,7 +371,7 @@ def foreground():
     u.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
     old = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))   # echte Pixel, nur für diesen Thread
     try:
-        hwnd = u.GetForegroundWindow()
+        hwnd = hwnd or u.GetForegroundWindow()
         pid, r, p = w.DWORD(), w.RECT(), w.POINT(0, 0)
         if not hwnd or not u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
             return None
