@@ -32,6 +32,7 @@ class MapFollow {
     int takes;
     long posAt;
     String pins;          // Nummern und Marken vom Hub (JSON-Liste)
+    String find = "null"; // nur die Fundorte dieses Materials zeigen (JSON)
     boolean placing;      // Tipp auf die Karte setzt eine Stelle
     JSONObject goal;      // Stelle, zu der die Karte springt, sobald sie steht
     long wentAt;          // zuletzt auf Wunsch an eine Stelle dieser Karte gesprungen
@@ -76,6 +77,7 @@ class MapFollow {
             readyUrl = url;
             apply();
             drawPins();
+            drawFind();
             go(goal);
             hello();
         });
@@ -213,6 +215,25 @@ class MapFollow {
         }
         boolean tap = pane.box != null;
         w.evaluateJavascript("window.__tdMap&&__tdMap.pins(" + list + "," + tap + "," + (tap && placing) + ")", null);
+    }
+
+    void find(String json) {
+        find = json;
+        drawFind();
+    }
+
+    /** Nur im Panel: In der Karten-Kachel bleibt Map Genie, wie man es eingestellt hat. */
+    void drawFind() {
+        WebView w = pane.browser.web;
+        if (w == null || readyUrl == null) return;
+        w.evaluateJavascript("window.__tdMap?__tdMap.only(" + (pane.box != null ? find : "null") + "):null", r -> {
+            String s = unquote(r);
+            if (s != null && s.length() < 20_000) try {
+                send("map_found", new JSONObject(s));
+            } catch (JSONException e) {
+                Log.w(HomeActivity.TAG, "Karte: Antwort ungültig");
+            }
+        });
     }
 
     /** Karte an eine Stelle setzen {game, url, lng, lat}; die eigene Position bleibt, wie sie ist. */

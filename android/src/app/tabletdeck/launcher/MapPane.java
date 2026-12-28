@@ -371,6 +371,7 @@ public class MapPane extends FrameLayout {
         }
         if (visible) poke();
         follow.drawPins();
+        follow.drawFind();
         // Im Panel zeigt Map Genie die schmale Ansicht ohne Seitenleisten; beim Wechsel zur großen klappen sie wieder auf
         if (r == null) browser.closeSidebars();
     }

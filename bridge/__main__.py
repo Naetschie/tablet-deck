@@ -946,6 +946,8 @@ class Bridge:
                     self.mapfollow.submit(ws, msg)
                 elif msg.get("t") == "map_pick":
                     await self.keep.picked(dev, msg)
+                elif msg.get("t") == "map_found":
+                    await self.keep.found(dev, msg)
                 elif msg.get("t") == "visited":
                     # Web-Kachel hat eine Seite geladen -> Verlauf (am PC, auf der Startseite löschbar)
                     if self.web.add_history(msg.get("url"), msg.get("title")):

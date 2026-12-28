@@ -131,6 +131,24 @@ one step more per tap; until then the rest stays on the PC. The sources are list
 so. Only the name of the game and the journal entry go to the provider. You pay once per quest, 10 to 20 US cents in our test with Claude;
 after that all three steps are stored. If the journal says more later, the quest offers to search again.
 
+#### Recipes
+For games in which you gather materials: what am I missing, and where do I get it? The game has to show **owned/required** as numbers next to each
+material, for example 3/10. Checked with pictures of the workbench in Enshrouded.
+
+1. Open the recipe in the game, on the tablet tap the **three dots** → **Read recipe**. After that the button sits right next to the map. You only
+   need a frame if the hub reads something wrong (**New frame**).
+2. Next to the map you see what is missing. Tapping a material hides everything else on Map Genie and jumps to the nearest place if none is in view.
+   Another tap shows everything again. Nothing changes in your Map Genie account.
+3. **Done** takes the recipe off the list.
+
+The **stock** builds up along the way: each recipe you read brings the current amounts, also for older recipes with the same material. The hub does
+not read chests.
+
+Map Genie is in English. If you play in another language, the panel offers **Search by the English name** (needs an [AI key](#7-ai-optional), about
+1 US cent per recipe in our test with Claude). If the map still has nothing, **Ask the AI where** searches the web and names its source, which
+costs as much as a [hint](#quests). Both are stored. The name of the game, the materials with their origin and the categories of the map go to
+the provider.
+
 #### Macros
 A macro is a sequence of keys, text, pauses and media keys that one tap runs once. The buttons are split into **For this
 game** and **For all games**.
@@ -289,6 +307,7 @@ is never shown and costs a little credit with the provider per use.
 - **Create with AI:** the AI designs pages and areas for games without a template. You can adjust the editable part of the
   prompt; the keys still come from your bindings.
 - **Hints for quests** in three steps, see [Quests](#quests).
+- **Where to find materials**, see [Recipes](#recipes).
 
 Everything else works just the same without a key.
 

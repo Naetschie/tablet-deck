@@ -16,7 +16,7 @@
   window.deckMap = function (json) {
     var m;
     try { m = JSON.parse(json); } catch (e) { return; }
-    if (m && /^map_(ready|shot|scanned|pick)$/.test(m.t)) send(m);
+    if (m && /^map_(ready|shot|scanned|pick|found)$/.test(m.t)) send(m);
   };
 
   // vom Launcher: Kamera-Knopf in der Leiste (Headtracking)
@@ -47,6 +47,7 @@
       else if (m.t === "map_pos" && typeof m.url === "string" && Deck.mapPos) Deck.mapPos(JSON.stringify(m));
       else if (m.t === "panel_map" && Deck.panelMap) Deck.panelMap(JSON.stringify(m));
       else if (m.t === "map_pins" && Array.isArray(m.pins) && Deck.mapPins) Deck.mapPins(JSON.stringify(m));
+      else if (m.t === "map_find" && Deck.mapFind) Deck.mapFind(JSON.stringify(m.find || null));
       else if (m.t === "map_go" && typeof m.url === "string" && Deck.mapGo) Deck.mapGo(JSON.stringify(m));
       else if (m.t === "map_open" && typeof m.game === "string" && typeof m.url === "string" && Deck.mapOpen) Deck.mapOpen(m.game, m.url);
       else if (m.t === "map_scan" && typeof m.url === "string" && Deck.mapScan) Deck.mapScan(m.url);

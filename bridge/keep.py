@@ -26,7 +26,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import ai_hints, i18n, ocr, quests, saves, themes
+from . import ai_hints, i18n, ocr, quests, recipes, saves, themes
 from .mapfollow import parse_url
 
 log = logging.getLogger("merken")
@@ -38,8 +38,9 @@ FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
 PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
-KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests"}
+KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests", "recipe": "recipes"}
 MAX_LABEL = 40
+WHOLE = [0, 0, 1, 1]            # ganzer Bildschirm
 MAX_MARKS = 500                 # je Spiel
 
 
@@ -76,11 +77,15 @@ class Keep:
         self.naming = None       # laufende Texterkennung (Task)
         self.read = ocr.read     # None = auf diesem PC nicht verfügbar
         self.read_best = ocr.read_best
+        self.read_fast = lambda path: ocr.read([path])[0]
         self.ask = ai_hints.ask
-        self.scanning = None     # laufendes Einlesen der Quests (Task)
-        self.asking = {}         # (Spiel, Quest) -> laufende Frage an die KI (Task)
+        self.ask_where, self.ask_names = ai_hints.where, ai_hints.english
+        self.scanning = None     # laufendes Einlesen von Quests oder Rezept (Task)
+        self.asking = {}         # (Spiel, Quest oder Material) -> laufende Frage an die KI (Task)
+        self.finding = {}        # Gerät -> (Spiel, Material), dessen Fundorte die Karte gerade allein zeigt
+        self.cats = {}           # Spiel -> Kategorien seiner Karte (vom Tablet gemeldet)
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
-        for f in self.store.glob("*/tagebuch*.png"):      # beim Einlesen beendet
+        for f in self.store.glob("*/lesen-*.png"):      # beim Einlesen beendet
             f.unlink(missing_ok=True)
 
     def played(self, gid):
@@ -116,6 +121,13 @@ class Keep:
             [h + "" for h in d.get("hide", [])]
             for q in d.get("quests", []):
                 q["id"] + 0, [q[k] + "" for k in ("title", "by", "group", "text")]
+            for r in d.get("recipes", []):
+                r["id"] + r["ts"], r["title"] + "", [(p["name"] + p["from"], p["need"] + 0) for p in r["parts"]]
+            for s in d.get("stock", []):
+                s["name"] + "", s["n"] + s["ts"]
+            for w in d.get("where", {}).values():
+                w["text"] + "", [x + "" for x in w["cats"] + w["src"]]
+            [(a + "", b + "") for a, b in d.get("english", {}).values()]
         except FileNotFoundError:
             pass
         except (ValueError, TypeError, KeyError, AttributeError) as e:    # nie überschreiben: Notizen lassen sich so noch retten
@@ -130,7 +142,9 @@ class Keep:
         items += [{"id": f[:-4], "files": [f], "done": False} for f in sorted(have - known)]    # Bild ohne Eintrag
         d = {"share": d.get("share"), "items": items, "notes": list(d.get("notes", [])),
              "marks": list(d.get("marks", [])), "hide": list(d.get("hide", [])),
-             "qshare": d.get("qshare"), "quests": list(d.get("quests", []))}
+             "qshare": d.get("qshare"), "quests": list(d.get("quests", [])),
+             "rshare": d.get("rshare"), "recipes": list(d.get("recipes", [])), "stock": list(d.get("stock", [])), "where": dict(d.get("where", {})),
+             "english": dict(d.get("english", {}))}
         self.number(d)
         self.paint(d)
         return d
@@ -170,6 +184,7 @@ class Keep:
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
                 "quests": [self.shown(gid, more(q)) for q in d["quests"]], "framed": bool(d["qshare"]),
+                "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshare"]),
                 "macros": self.bridge.macro_store.buttons(gid),
                 "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
 
@@ -179,6 +194,16 @@ class Keep:
         return {**{k: v for k, v in q.items() if k not in ("hints", "src", "shown", "asked", "none")}, "hints": q.get("hints", [])[:n],
                 "src": sorted({ai_hints.host(u) for u in q.get("src", [])}) if n else [], "asking": (gid, q["id"]) in self.asking,
                 "stale": bool(n) and self.news(q, "asked")}
+
+    def shown_recipes(self, gid, d):
+        out = recipes.view(d)
+        for p in (p for r in out for p in r["parts"]):
+            w = d["where"].get(p["name"])
+            p["where"] = {"text": w["text"], "src": sorted({ai_hints.host(u) for u in w["src"]})} if w else None
+            en = d["english"].get(p["name"])
+            p["english"] = en[0] if en else None
+            p["asking"] = (gid, p["name"]) in self.asking
+        return out
 
     @staticmethod
     def news(q, was):
@@ -327,8 +352,16 @@ class Keep:
         elif t == "keep_quests":                 # Tagebuch einlesen; das Bild ist nur Mittel zum Zweck
             d = self.load(gid)
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store),
-                              "ref": {"gid": gid, "quests": True, "id": nid}, "out": str(self.store / gid / f"tagebuch-{time.time_ns()}.png"),
+                              "ref": {"gid": gid, "read": "quests", "id": nid}, "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"),
                               "done": "Liest die Quests …"})
+        elif t == "keep_recipe":                 # ohne eigenen Rahmen: ganzer Bildschirm, auch dieses Bild wird gelöscht
+            await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": self.load(gid)["rshare"] or WHOLE,
+                              "store": str(self.store), "ref": {"gid": gid, "read": "recipe"},
+                              "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"), "done": "Liest das Rezept …"})
+        elif t == "keep_find":
+            await self.find(self.bridge.device_of(ws), gid, msg.get("name"))
+        elif t == "keep_where":
+            await self.where(self.bridge.device_of(ws), gid, msg.get("name"))
         elif t == "keep_hint":
             await self.hint(gid, nid, msg.get("again") is True)
         elif t in ("keep_done", "keep_del") and msg.get("kind") in list(KINDS):
@@ -408,6 +441,7 @@ class Keep:
         dev = self.boxes.pop(ws, False)
         if dev is not False and dev not in self.boxes.values():     # neu geladen: die neue Seite war schneller
             self.maps_at.pop(dev, None)
+            await self.find(dev, self.gid(), None)
             await self.bridge.ctl_usb({"t": "panel_map", "game": self.gid(), "box": None}, dev)
 
     async def tell(self, msg):
@@ -494,12 +528,12 @@ class Keep:
         elif kind == "error":
             log.warning("Merken: %s", ev["why"])
             await self.tell({"t": "keep_info", "why": "error"})
-        elif kind == "shot" and ref.get("quests"):
+        elif kind == "shot" and ref.get("read"):
             if not (self.scanning and not self.scanning.done()):
                 self.scanning = asyncio.ensure_future(self.scan(ref, ev))
             else:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
-                await self.tell({"t": "keep_info", "why": "quests_busy"})
+                await self.tell({"t": "keep_info", "why": "read_busy"})
         elif kind in ("shot", "note", "cancel"):
             why = ""
             if kind == "shot":
@@ -565,32 +599,122 @@ class Keep:
             self.save(gid, d)
             await self.tell(self.msg())
 
-    # -------- Quests
+    # -------- Quests und Rezepte vom Bildschirm lesen
     async def scan(self, ref, ev):
-        """Bild vom Tagebuch lesen, Liste ergänzen, Bild löschen."""
-        gid, path = ref["gid"], self.store / ref["gid"] / ev["file"]
-        await self.tell({"t": "keep_info", "why": "quests_run"})
+        """Bild lesen, auswerten, löschen."""
+        gid, path, recipe = ref["gid"], self.store / ref["gid"] / ev["file"], ref["read"] == "recipe"
+        await self.tell({"t": "keep_info", "why": ref["read"] + "_run"})
         out = {"t": "keep_info", "why": "error"}
         try:
-            lines = await asyncio.get_running_loop().run_in_executor(None, self.read_best, path)
-            found = quests.parse(lines or [])
-            d = self.load(gid)
-            d["qshare"] = ev["share"]
-            new, changed = quests.merge(d["quests"], found, int(time.time() * 1000), ref.get("id"))
-            self.save(gid, d)
-            seen = len(found["list"]) + bool(found["open"])
-            page = found["open"]
-            lost = page and not page["title"] and not quests.home(d["quests"], page, ref.get("id"))
-            out = {"t": "keep_info", "why": "quests_lost" if lost else "quests" if seen else "quests_none", "new": new, "changed": changed}
-            log.info("Quests eingelesen: %s, %d Zeilen, %d gefunden, %d neu, %d geändert", gid, len(lines or []), seen, new, changed)
+            found = await asyncio.get_running_loop().run_in_executor(None, self.see_recipe if recipe else self.see_quests, path)
+            out.update((self.take_recipe if recipe else self.take_quests)(gid, found, ev["share"], ref.get("id")))
         except ocr.Unavailable:
-            out["why"] = "quests_off"
+            out["why"] = "read_off"
         except (ocr.Failed, OSError, ValueError) as e:
-            log.warning("Quests nicht gelesen: %s: %s", e.__class__.__name__, e)
+            log.warning("Nicht gelesen (%s): %s: %s", ref["read"], e.__class__.__name__, e)
         finally:
             path.unlink(missing_ok=True)
         await self.store_changed()
         await self.tell(out)
+
+    def see_quests(self, path):
+        return quests.parse(self.read_best(path) or [])
+
+    def see_recipe(self, path):
+        """Ein Durchgang reicht meist und ist beim ganzen Bildschirm viermal so schnell."""
+        return recipes.parse(self.read_fast(path) or []) or recipes.parse(self.read_best(path) or [])
+
+    def take_quests(self, gid, found, share, picked):
+        d, page = self.load(gid), found["open"]
+        d["qshare"] = share
+        new, changed = quests.merge(d["quests"], found, int(time.time() * 1000), picked)
+        self.save(gid, d)
+        seen = len(found["list"]) + bool(page)
+        lost = page and not page["title"] and not quests.home(d["quests"], page, picked)
+        log.info("Quests eingelesen: %s, %d gefunden, %d neu, %d geändert", gid, seen, new, changed)
+        return {"why": "quests_lost" if lost else "quests" if seen else "quests_none", "new": new, "changed": changed}
+
+    def take_recipe(self, gid, found, share, _):
+        d = self.load(gid)
+        if share != WHOLE:
+            d["rshare"] = share
+        if found:
+            recipes.merge(d, found, int(time.time() * 1000))
+        self.save(gid, d)
+        log.info("Rezept eingelesen: %s, %d Materialien", gid, len(found["parts"]) if found else 0)
+        return {"why": "recipe" if found else "recipe_none"}
+
+    async def find(self, dev, gid, name):
+        """Karte im Panel: nur die Fundorte eines Materials zeigen (name=None: wieder alles)."""
+        d = self.load(gid)
+        p = next((p for r in d["recipes"] for p in r["parts"] if p["name"] == name), None)
+        if p:
+            self.finding[dev] = gid, name
+            w, en = d["where"].get(name), d["english"].get(name)
+            out = {"name": name, "names": [name] + en[:1] if en else [name], "from": [p["from"]] + en[1:] if en else [p["from"]],
+                   "cats": w["cats"] if w else []}
+        elif self.finding.pop(dev, None):
+            out = None
+        else:
+            return
+        await self.bridge.ctl_usb({"t": "map_find", "game": gid, "find": out}, dev)
+
+    async def found(self, dev, msg):
+        """Launcher: so viele Stellen zeigt die Karte. Alles daran kommt von der fremden Kartenseite."""
+        gid, name = self.finding.get(dev, (None, None))
+        n, cats = msg.get("n"), msg.get("cats")
+        if name is None or name != msg.get("name") or not isinstance(n, int) or isinstance(n, bool):
+            return
+        if isinstance(cats, list):
+            self.cats[gid] = [c for c in cats if isinstance(c, str) and 0 < len(c) <= 60][:200]
+        for ws in [w for w, d in self.boxes.items() if d == dev]:
+            try:
+                await ws.send(json.dumps({"t": "keep_found", "name": name, "n": max(0, n)}))
+            except Exception:  # noqa: BLE001 - Seite gerade getrennt
+                pass
+
+    async def where(self, dev, gid, name):
+        """Material, das die Karte nicht kennt: erst die englischen Namen des ganzen Rezepts holen (die Karte ist englisch), hilft das
+        nicht, beim nächsten Tipp im Netz suchen lassen, woher es kommt."""
+        d = self.load(gid)
+        r = next((r for r in reversed(d["recipes"]) if any(p["name"] == name for p in r["parts"])), None)
+        p = next((p for p in r["parts"] if p["name"] == name), None) if r else None
+        if not p or gid == FREE or name in d["where"] or (gid, name) in self.asking:
+            return
+        if len(self.asking) >= 3:
+            return await self.tell({"t": "keep_info", "why": "hint_busy"})
+        self.asking[gid, name] = asyncio.ensure_future(
+            self.ask_place(dev, gid, dict(p), None if name in d["english"] or not self.maps(gid) else r["parts"]))
+        await self.tell(self.msg())
+
+    async def ask_place(self, dev, gid, part, names):
+        """names: Materialien des Rezepts, deren englische Namen noch fehlen."""
+        name, why = part["name"], "hint_error"
+        try:
+            game = self.bridge.profiles.summary(gid)["name"]
+            loop = asyncio.get_running_loop()
+            if names:
+                r = await loop.run_in_executor(None, self.ask_names, ROOT, game, names)
+                d = self.load(gid)
+                d["english"].update({name: [name, ""], **r})
+            else:
+                r = await loop.run_in_executor(None, self.ask_where, ROOT, game, part, self.cats.get(gid, []), i18n.lang())
+                d = self.load(gid)
+                d["where"][name] = r
+            self.save(gid, d)
+            why = ""
+        except ai_hints.NoKey:
+            why = "hint_key"
+        except ai_hints.Nothing:
+            why = "where_none"
+        except Exception as e:  # noqa: BLE001 - wie bei ask_hints
+            log.warning("KI-Fundort: %s", e if type(e) is ValueError else e.__class__.__name__)
+        finally:
+            self.asking.pop((gid, name), None)
+        await self.tell(self.msg())
+        await self.tell({"t": "keep_info", "why": why})
+        if not why and self.finding.get(dev) == (gid, name):      # noch einmal auf der Karte suchen, jetzt mit mehr Wissen
+            await self.find(dev, gid, name)
 
     async def hint(self, gid, nid, again=False):
         """Nächste Stufe zeigen; beim ersten Mal und nach neuem Text im Tagebuch (again) die KI fragen."""

@@ -235,8 +235,63 @@
     return true;
   }
 
+  // ---- Nur die Fundorte eines Materials zeigen (bridge/keep.py find). Map Genie filtert seine Punkte über die Kategorie-Nummer in
+  // der Ebene selbst; der Filter wird dafür getauscht und danach zurückgesetzt, außer die Seite hat ihn inzwischen neu gesetzt.
+  var was = [], shown = null;
+  function words(s) {                                  // klein, ohne Akzente und Zeichen, Mehrzahl-s weg
+    return (" " + String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ")
+      .replace(/(\p{L}{3})s(?= )/gu, "$1");
+  }
+  function only(o) {
+    if (!find()) return null;
+    was.forEach(function (w) {
+      try { if (JSON.stringify(map.getFilter(w[0])) === w[2]) map.setFilter(w[0], w[1]); } catch (e) { /* Ebene weg */ }
+    });
+    was = [];
+    if (!o) { shown = null; return null; }
+    var d = window.mapData || {}, titles = [];
+    // „Copper Ore“ heißt auf der Karte auch „Copper Vein“
+    var names = o.names.map(function (n) { return words(n).replace(/^(.+) ore $/, "$1 "); }).filter(function (n) { return n.length > 4; });
+    var from = o.from.map(words).join("|");
+    function named(text) { return names.some(function (n) { return text.indexOf(n) >= 0; }); }
+    var all = (d.locations || []).map(function (l) {
+      var c = l.category || (d.categories || {})[l.category_id] || {}, t = String(c.title || "");
+      if (t && titles.indexOf(t) < 0) titles.push(t);
+      return { id: l.id, lng: +l.longitude, lat: +l.latitude, cat: t, c: words(t), t: words(l.title), d: l };
+    });
+    var hits = [];
+    // Vom Sicheren zum Ungefähren; die erste Regel mit Treffern gilt
+    [
+      function (l) { return named(l.c); },
+      function (l) { return named(l.t) || named(words(l.d.description)); },
+      function (l) { return o.cats.indexOf(l.cat) >= 0; },
+      function (l) { return l.c.length > 6 && from.indexOf(l.c) >= 0; },
+      function (l) { return l.t.length > 6 && from.indexOf(l.t) >= 0; }
+    ].some(function (rule) { hits = all.filter(rule); return hits.length; });
+    if (hits.length) {
+      var ids = hits.map(function (h) { return h.id; }), f = ["in", ["get", "locationId"], ["literal", ids]];
+      map.getStyle().layers.forEach(function (l) {
+        if (!l.filter || JSON.stringify(l.filter).indexOf('"category_id"') < 0) return;
+        map.setFilter(l.id, f);
+        was.push([l.id, l.filter, JSON.stringify(map.getFilter(l.id))]);
+      });
+      // Nichts davon zu sehen (oben liegt die Kopfzeile der Seite): zur nächsten Stelle
+      var key = JSON.stringify(o), c = at || map.getCenter(), box = map.getCanvas();
+      if (key !== shown && !busy && !hits.some(function (h) {
+        var p = map.project([h.lng, h.lat]);
+        return p.x > 30 && p.x < box.clientWidth - 30 && p.y > 100 && p.y < box.clientHeight - 20;
+      })) {
+        hits.sort(function (x, y) { return Math.hypot(x.lng - c.lng, x.lat - c.lat) - Math.hypot(y.lng - c.lng, y.lat - c.lat); });
+        map.jumpTo({ center: [hits[0].lng, hits[0].lat] });
+      }
+      shown = key;
+    }
+    return JSON.stringify({ name: o.name, n: hits.length, cats: titles.slice(0, 200) });
+  }
+
   window.__tdMap = {
     pins: pins,
+    only: only,
     picked: function () { var h = hit; hit = null; return h ? JSON.stringify(h) : null; },
     go: function (lng, lat) {
       if (find() && !busy) map.jumpTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), start().zoom) });

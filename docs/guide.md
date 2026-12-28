@@ -133,6 +133,24 @@ Quest, sagt sie das. An den Anbieter gehen nur der Name des Spiels und der Eintr
 im Test mit Claude 10 bis 20 Cent; danach sind alle drei Stufen gespeichert. Steht später mehr im Tagebuch, bietet die
 Quest an, neu zu suchen.
 
+#### Rezepte
+Für Spiele, in denen du Material sammelst: Was fehlt mir, und wo gibt es das? Voraussetzung ist, dass das Spiel neben jedem Material
+**vorhanden/nötig** als Zahlen zeigt, zum Beispiel 3/10. Geprüft an Bildern der Werkbank in Enshrouded.
+
+1. Rezept im Spiel öffnen, am Tablet **drei Punkte** → **Rezept lesen**. Danach steht der Knopf direkt neben der Karte. Einen Rahmen brauchst du
+   nur, wenn der Hub etwas Falsches liest (**Neuer Rahmen**).
+2. Neben der Karte steht, was fehlt. Ein Tipp auf ein Material blendet auf Map Genie alles andere aus und springt zur nächsten Stelle, falls keine
+   zu sehen ist. Noch ein Tipp zeigt wieder alles. An deinem Konto bei Map Genie ändert das nichts.
+3. **Fertig** nimmt das Rezept aus der Liste.
+
+Der **Bestand** entsteht nebenbei: Jedes gelesene Rezept bringt die aktuellen Mengen mit, auch für ältere Rezepte mit demselben Material. Kisten
+liest der Hub nicht.
+
+Map Genie ist englisch. Spielst du auf Deutsch, bietet das Panel **Unter dem englischen Namen suchen** an (braucht einen
+[KI-Schlüssel](#7-ki-optional), im Test mit Claude rund 1 Cent je Rezept). Steht auf der Karte trotzdem nichts, sucht **KI fragen, woher** im Netz und
+nennt die Quelle, das kostet so viel wie ein [Hinweis](#quests). Beides wird gespeichert. An den Anbieter gehen der Name des Spiels, die Materialien mit
+ihrer Herkunft und die Kategorien der Karte.
+
 #### Makros
 Ein Makro ist eine Folge aus Tasten, Text, Pausen und Medientasten, die ein Tipp einmal ablaufen lässt. Die Tasten sind
 getrennt in **Für dieses Spiel** und **Für alle Spiele**.
@@ -296,6 +314,7 @@ beim Anbieter.
 - **Mit KI erstellen:** Die KI entwirft für Spiele ohne Vorlage die Seiten und Bereiche. Den änderbaren Teil
   der Anweisung kannst du anpassen, die Tasten kommen trotzdem aus deiner Belegung.
 - **Hinweise zu Quests** in drei Stufen, siehe [Quests](#quests).
+- **Fundorte von Material**, siehe [Rezepte](#rezepte).
 
 Ohne Schlüssel funktioniert alles andere genauso.
 

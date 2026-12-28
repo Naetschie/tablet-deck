@@ -60,11 +60,11 @@ REPORT_TOOL = {
 
 
 def ask_web(client, system, user, tool, searches=5, pages=6, page_tokens=None, effort="medium"):
-    """KI mit Websuche fragen, die mit dem Werkzeug tool antwortet -> (dessen Eingabe, dabei vorgekommene Adressen)."""
+    """KI mit Websuche (searches=0: ohne) fragen, die mit dem Werkzeug tool antwortet -> (dessen Eingabe, dabei vorgekommene Adressen)."""
     from .ai_hints import norm
     tools = [{"type": "web_search_20260209", "name": "web_search", "max_uses": searches},
              {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": pages,
-              **({"max_content_tokens": page_tokens} if page_tokens else {})}, tool]
+              **({"max_content_tokens": page_tokens} if page_tokens else {})}, tool] if searches else [tool]
     messages, seen = [{"role": "user", "content": user}], set()
     deadline = time.monotonic() + TOTAL_S
     for _ in range(MAX_ROUNDS):

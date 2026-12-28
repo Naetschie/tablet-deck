@@ -461,6 +461,7 @@ public class HomeActivity extends Activity {
         content.addView(maps, new FrameLayout.LayoutParams(-1, -1));
         if (mapsData != null) maps.setData(mapsData);
         if (mapPins != null) maps.follow.pins(mapPins);
+        if (mapFind != null) maps.follow.find(mapFind);
     }
 
     // ---- Karte im Panel: Die Seite /merken/ meldet über den Hub, wo Platz ist; dort liegt dann dieselbe Karte wie in der
@@ -534,6 +535,13 @@ public class HomeActivity extends Activity {
     void mapPins(String json) {
         mapPins = json;
         if (maps != null) maps.follow.pins(json);
+    }
+
+    String mapFind;        // Material, dessen Fundorte die Karte im Panel allein zeigt (JSON oder "null")
+
+    void mapFind(String json) {
+        mapFind = json;
+        if (maps != null) maps.follow.find(json);
     }
 
     void mapGo(String json) {

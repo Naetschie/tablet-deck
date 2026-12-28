@@ -65,6 +65,12 @@ public class DeckJs {
         a.ui.post(() -> a.mapPins(json));
     }
 
+    /** Nur die Fundorte eines Materials zeigen {name, from, cats} oder wieder alles ("null"). */
+    @JavascriptInterface
+    public void mapFind(String json) {
+        a.ui.post(() -> a.mapFind(json));
+    }
+
     @JavascriptInterface
     public void mapGo(String json) {
         a.ui.post(() -> a.mapGo(json));

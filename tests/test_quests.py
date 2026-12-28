@@ -187,20 +187,20 @@ class Hub(Base):
     async def test_scan_problems_are_reported(self):
         self.assertEqual((await self.scan([]))["why"], "quests_none")
         self.assertEqual((await self.scan(None))["why"], "quests_none")
-        for error, why in ((ocr.Unavailable("x"), "quests_off"), (ocr.Failed("x"), "error")):
+        for error, why in ((ocr.Unavailable("x"), "read_off"), (ocr.Failed("x"), "error")):
             self.assertEqual((await self.scan(error))["why"], why)
         self.assertEqual((await self.scan(PAGE[2:]))["why"], "quests_lost")
 
     async def test_second_picture_while_reading_is_dropped(self):
         folder = self.keep.store / "spiel"
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "tagebuch-2.png").write_bytes(b"png")
+        (folder / "lesen-2.png").write_bytes(b"png")
         self.keep.scanning = asyncio.get_running_loop().create_future()
-        await self.keep.event({"ev": "shot", "ref": {"gid": "spiel", "quests": True}, "file": "tagebuch-2.png", "size": [9, 9], "share": None})
-        self.assertEqual((self.ws.sent[-1]["why"], list(folder.glob("tagebuch*"))), ("quests_busy", []))
-        (folder / "tagebuch-3.png").write_bytes(b"png")                # Hub mitten im Lesen beendet
+        await self.keep.event({"ev": "shot", "ref": {"gid": "spiel", "read": "quests"}, "file": "lesen-2.png", "size": [9, 9], "share": None})
+        self.assertEqual((self.ws.sent[-1]["why"], list(folder.glob("lesen*"))), ("read_busy", []))
+        (folder / "lesen-3.png").write_bytes(b"png")                # Hub mitten im Lesen beendet
         keep.Keep(self.keep.bridge, self.keep.store)
-        self.assertEqual(list(folder.glob("tagebuch*")), [])
+        self.assertEqual(list(folder.glob("lesen*")), [])
 
     async def test_hints_step_by_step(self):
         await self.scan(OVERVIEW)

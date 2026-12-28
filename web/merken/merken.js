@@ -4,10 +4,11 @@
 // Karten-Kachel darüber. Auf die Karte kann die Seite deshalb nichts zeichnen: Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var state = { items: [], notes: [], quests: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "kept", old = false;
+  var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "kept", old = false;
   var open = false, far = false, lit = null;  // Karte: Eintrag zum Lesen offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
   var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
+  var recipe = null, found = null, stock = false;   // aufgeklapptes Rezept, gesuchtes Material {name, n}, Bestand ausgeklappt
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -18,9 +19,12 @@
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
     quests_run: T("Liest die Quests …"),
     quests_none: T("Keine Quest erkannt. Ist das Tagebuch offen und der Rahmen richtig?"),
-    quests_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
+    recipe_run: T("Liest das Rezept …"), recipe: T("Rezept gelesen"),
+    recipe_none: T("Kein Rezept erkannt. Neben jedem Material muss „vorhanden/nötig“ stehen, zum Beispiel 3/10."),
+    where_none: T("Zu diesem Material gibt es nichts Verlässliches"),
+    read_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
     quests_lost: T("Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein."),
-    quests_busy: T("Liest noch. Tipp gleich noch einmal."),
+    read_busy: T("Liest noch. Tipp gleich noch einmal."),
     hint_busy: T("Es laufen schon drei Suchen. Tipp gleich noch einmal."),
     hint_key: T("Hinweise brauchen einen KI-Schlüssel: am PC im Editor unter Einstellungen"),
     hint_none: T("Zu dieser Quest gibt es nichts Verlässliches"),
@@ -147,6 +151,7 @@
     acts.textContent = "";
     pager.textContent = "";
     if (tab === "quests" && !old) scanButtons(acts, e);
+    if (craft() && !open && state.recipes.length) recipeButtons(acts);
     if (!e && tab === "quests") {
       empty(state.quests.length ? T("Alle Quests erledigt.") : T("Hier steht nach dem Einlesen, was im Tagebuch zur Quest steht."));
       return;
@@ -232,6 +237,74 @@
       if (!s[1] || state.framed) to.appendChild(button(s[0], function () {
         Hub.send({ t: "keep_quests", frame: s[1], id: e && e.key === tapped ? e.x.id : null });
       }, state.framed ? "act" : "act wide go"));
+    });
+  }
+  // Rezepte stehen neben der Karte, ohne Karte in „Alles“
+  function craft() { return !old && tab === (state.map ? "map" : "kept"); }
+  function readRecipe(frame) { Hub.send({ t: "keep_recipe", frame: frame }); }
+  function recipeButtons(to) {
+    var r = state.recipes.filter(function (x) { return x.id === recipe; })[0];
+    to.appendChild(button(T("Rezept lesen"), function () { readRecipe(false); }, r ? "act go" : "act wide go"));
+    if (r) to.appendChild(button(T("Fertig##rezept"), function (e) {
+      e.stopPropagation();
+      if (!Hub.connected) return info("error");
+      seek(null);
+      Hub.send({ t: "keep_done", kind: "recipe", id: r.id, on: true });
+      say(T("Erledigt"), "ok", 6000, function () { Hub.send({ t: "keep_done", kind: "recipe", id: r.id, on: false }); });
+    }));
+  }
+  function seek(p) {                                  // Karte zeigt nur die Fundorte dieses Materials, null = wieder alles
+    if (!p && !found) return;
+    found = p ? { name: p.name, n: null } : null;
+    if (state.map) Hub.send({ t: "keep_find", name: p ? p.name : null });
+  }
+  function drawRecipes(list) {
+    state.recipes.forEach(function (r) {
+      var miss = r.parts.filter(function (p) { return p.have < p.need; }), on = r.id === recipe;
+      var head = el("button", "row recipe"), words = el("span", "words");
+      words.appendChild(el("b", "", r.title));
+      words.appendChild(el("small", "", miss.length ? T("Fehlt: {0}", miss.map(function (p) { return p.name; }).join(", ")) : T("Alles da")));
+      head.appendChild(words);
+      head.setAttribute("aria-expanded", String(on));
+      head.addEventListener("click", function () { recipe = on ? null : r.id; seek(null); draw(); });
+      list.appendChild(head);
+      if (on) miss.concat(r.parts.filter(function (p) { return p.have >= p.need; })).forEach(function (p) { list.appendChild(part(p)); });
+    });
+  }
+  function part(p) {
+    var on = found && found.name === p.name, less = p.have < p.need, box = el("div", "part" + (on ? " on" : ""));
+    var b = el("button", less ? "less" : ""), words = el("span", "words");
+    words.appendChild(el("b", "", p.name));
+    if (p.from) words.appendChild(el("small", "", p.from));
+    b.appendChild(words);
+    b.appendChild(el("span", "count", p.have + "/" + p.need));
+    b.addEventListener("click", function () { seek(on ? null : p); draw(); });
+    box.appendChild(b);
+    if (!on) return box;
+    if (state.map && p.english && p.english !== p.name) box.appendChild(el("p", "hint", T("Englisch: {0}", p.english)));
+    if (state.map) box.appendChild(el("p", "hint", found.n == null ? T("Sucht auf der Karte …") : found.n
+      ? T("{0} Stellen auf der Karte. Noch ein Tipp zeigt wieder alles.", found.n) : T("Auf der Karte steht nichts dazu.")));
+    if (p.where) {
+      box.appendChild(el("p", "", p.where.text));
+      box.appendChild(el("p", "hint", T("Aus dem Netz, zusammengefasst von einer KI: {0}", p.where.src.join(", "))));
+    } else if (!state.map || found.n === 0) {
+      var ask = button(p.asking ? T("Fragt die KI …") : state.map && !p.english ? T("Unter dem englischen Namen suchen") : T("KI fragen, woher"), function () { Hub.send({ t: "keep_where", name: p.name }); });
+      ask.disabled = p.asking;
+      box.appendChild(ask);
+    }
+    return box;
+  }
+  function drawStock(list, fold) {
+    if (!state.stock.length) return;
+    fold((stock ? "▾ " : "▸ ") + T("Bestand ({0})", state.stock.length), function () { stock = !stock; draw(); });
+    if (!stock) return;
+    list.appendChild(el("p", "hint", T("So viel zeigte das Spiel beim letzten Lesen.")));
+    state.stock.forEach(function (s) {
+      var r = el("div", "stock");
+      r.appendChild(el("span", "", s.name));
+      r.appendChild(el("small", "", when(s.ts)));
+      r.appendChild(el("span", "count", s.n));
+      list.appendChild(r);
     });
   }
   function placeButtons(to, kind, x) {
@@ -344,6 +417,10 @@
       part(T("Erledigt"), done);
       return;
     }
+    if (craft() && state.recipes.length) {
+      list.appendChild(el("h2", "", T("Rezepte")));
+      drawRecipes(list);
+    }
     if (tab === "quests") {
       if (!state.quests.length) {
         list.appendChild(el("h2", "", state.name));
@@ -353,7 +430,7 @@
       var groups = [];
       all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
       groups.forEach(function (g) { part(g || state.name, all.filter(function (e) { return e.x.group === g; })); });
-    } else if (!all.length) legend(list);
+    } else if (!all.length) { if (!craft() || !state.recipes.length) legend(list); }
     else if (tab === "kept" || !state.here) part(state.name, all);
     else {
       var close = all.filter(function (e) { return e.x.near != null; }).sort(function (a, b) { return a.x.near - b.x.near; });
@@ -367,6 +444,7 @@
         if (far) part("", rest);
       }
     }
+    if (craft()) drawStock(list, fold);
     if (tab === "map" && names.length) {
       list.appendChild(el("h2", "", T("Marken")));
       var box1 = el("div", "marks");
@@ -484,13 +562,16 @@
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
+    opts.push(el("h3", "", T("Rezept: Was fehlt, und wo gibt es das?")),
+      button(T("Rezept lesen"), function () { closeSheet(); readRecipe(false); }, state.rframed ? "act two" : "act wide"));
+    if (state.recipes.length || state.rframed) opts.push(button(T("Neuer Rahmen"), function () { closeSheet(); readRecipe(true); }, state.rframed ? "act" : "act wide"));
     if (state.keys) opts.push(el("h3", "", T("Tasten für dieses Spiel")), button(T("Tasten öffnen"), openKeys, "act wide"));
     openSheet(state.name || T("Mehr"), "", opts, T("Schließen"), " three");
   }
 
   function show(name) {
     if (tab === "macros" && name !== "macros") Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
-    if (name !== "map") open = false;
+    if (name !== "map") { open = false; if (state.map) seek(null); }
     if (name !== tab) old = false;
     tab = name;
     if (placing) place1(null); else closeSheet();
@@ -526,7 +607,7 @@
       var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · ");
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), "ok", 4000);
     }
-    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^(save|quests|hint)_(?!run)/.test(why), good = why === "kept" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^(save|quests|hint|recipe|read|where)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
   }
@@ -592,7 +673,18 @@
       marks[mark] = true;
       if (same && known && !known[mark] && q.text && tab === "quests") { pick = "q" + q.id; old = false; }
     });
+    var newest = m.recipes[0], had = state.recipes[0];         // gerade gelesenes Rezept gleich zeigen
+    if (same && known && newest && (!had || newest.ts > had.ts)) {
+      recipe = newest.id;
+      seek(null);
+      open = old = false;
+      fresh = null;
+      show(m.map ? "map" : "kept");
+    }
     if (!same) {
+      recipe = m.recipes.length ? m.recipes[0].id : null;
+      found = null;
+      stock = false;
       pick = lit = null;
       page = 0;
       old = open = far = false;
@@ -611,13 +703,14 @@
     var on = fresh && $("list").querySelector(".on");
     if (on) on.scrollIntoView({ block: "nearest" });
   }
-  Hub.onStatus(function (ok) { boxSent = ""; if (ok) Hub.send({ t: "keep_sub" }); });
+  Hub.onStatus(function (ok) { boxSent = ""; found = null; if (ok) Hub.send({ t: "keep_sub" }); });
   Hub.on(function (m) {
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN nur Tasten-Panels
     else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
     else if (m.t === "game") Hub.send({ t: "keep_sub" });
     else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }
     else if (m.t === "keep") take(m);
+    else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && tab === "map" && !placing) {      // auf der Karte angetippt
       if (m.key[0] === "m") showMark(m.key);
       else { closeSheet(); if (m.key[0] === "q") show("quests"); pick = m.key; page = 0; lit = null; open = true; draw(); }

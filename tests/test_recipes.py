@@ -1,0 +1,135 @@
+"""Rezept vom Bildschirm (bridge/recipes.py) und die Suche nach Fundorten im Hub (bridge/keep.py)."""
+import json
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from bridge import ai_hints, recipes
+from tests.test_keep import Base
+from tests.test_quests import Ask, z
+
+# So liest Windows die Werkbank in Enshrouded (Bild von der Steam-Seite, 1920x1080), links daneben der Rucksack
+SCREEN = [z("MAGIC CHESTS", 0.052, 0.015, 0.242, 0.084), z("ECTOPLASM PRESS", 0.052, 0.015, 0.647, 0.107), z("Purified Slime", 0.118, 0.025, 0.534, 0.112),
+          z("480", 0.161, 0.012, 0.095, 0.015), z("Working...", 0.223, 0.021, 0.534, 0.059), z("0:10", 0.257, 0.014, 0.826, 0.025),
+          z("Charcoal", 0.332, 0.018, 0.570, 0.050), z("22/3", 0.345, 0.020, 0.890, 0.029), z("Crafted at the Charcoal Kiln", 0.359, 0.020, 0.571, 0.129),
+          z("Salt", 0.392, 0.018, 0.570, 0.021), z("6 / 10", 0.405, 0.020, 0.882, 0.036), z("Mined in Springlands Shroud", 0.418, 0.021, 0.570, 0.136),
+          z("Toxic Slime", 0.451, 0.018, 0.570, 0.062), z("O/3", 0.464, 0.020, 0.896, 0.023), z("Mined in Hollow Halls", 0.478, 0.017, 0.570, 0.100),
+          z("SHIFT F", 0.870, 0.010, 0.211, 0.041)]
+
+
+class Parse(unittest.TestCase):
+    def test_real_workbench(self):
+        self.assertEqual(recipes.parse(SCREEN), {"title": "Purified Slime", "parts": [
+            {"name": "Charcoal", "from": "Crafted at the Charcoal Kiln", "have": 22, "need": 3},
+            {"name": "Salt", "from": "Mined in Springlands Shroud", "have": 6, "need": 10},
+            {"name": "Toxic Slime", "from": "Mined in Hollow Halls", "have": 0, "need": 3}]})
+
+    def test_names_in_the_same_line_and_a_health_bar(self):
+        r = recipes.parse([z("120/120", 0.9, 0.03, 0.3), z("Leben", 0.9, 0.03, 0.2, 0.05), z("Holz 1.204/20", 0.3, 0.02, 0.6), z("Stein 3 / 5", 0.33, 0.02, 0.6)])
+        self.assertEqual([(p["name"], p["have"], p["need"]) for p in r["parts"]], [("Holz", 1204, 20), ("Stein", 3, 5)])
+        r = recipes.parse([z("2/4 Seil", 0.3, 0.02), z("(0/1) Eisen", 0.33, 0.02)])
+        self.assertEqual([(p["name"], p["have"], p["need"]) for p in r["parts"]], [("Seil", 2, 4), ("Eisen", 0, 1)])
+
+    def test_tight_list_takes_the_name_on_the_same_level(self):
+        rows = [r for i, n in enumerate(("Holz", "Stein", "Lehm")) for r in (z(n, 0.3 + i * 0.025, 0.02, 0.5, 0.05), z(f"{i}/9", 0.3 + i * 0.025, 0.02, 0.7, 0.03))]
+        self.assertEqual([(p["name"], p["from"], p["have"]) for p in recipes.parse(rows)["parts"]], [("Holz", "", 0), ("Stein", "", 1), ("Lehm", "", 2)])
+
+    def test_nothing(self):
+        for lines in ([], [z("Seite 1/0", 0, 0.1)], [z("3/10", 0.5, 0.02, 0.5)], [z("Das Banditenlager", 0.1, 0.03)]):
+            self.assertIsNone(recipes.parse(lines))
+
+    def test_stock_updates_older_recipes(self):
+        d = {"recipes": [], "stock": []}
+        recipes.merge(d, recipes.parse(SCREEN), 1)
+        recipes.merge(d, {"title": "Glas", "parts": [{"name": "Salt", "from": "", "have": 44, "need": 2}]}, 2)
+        recipes.merge(d, dict(recipes.parse(SCREEN[:8]), title="Purified SIime"), 3)       # Lesefehler: dasselbe Rezept
+        self.assertEqual([(r["title"], [(p["name"], p["have"]) for p in r["parts"]]) for r in recipes.view(d)],
+                         [("Purified SIime", [("Charcoal", 22)]), ("Glas", [("Salt", 44)])])
+        self.assertEqual([s["n"] for s in d["stock"] if s["name"] == "Salt"], [44])
+
+
+class Where(Ask):
+    def test_only_known_categories(self):
+        from types import SimpleNamespace as NS
+        c = self.client(NS(stop_reason="tool_use", content=[self.found(), NS(type="tool_use", name="report_place", input={
+            "text": "Im Steinbruch.", "categories": ["Salt Mine", "Erfunden"], "sources": ["https://wiki.example/quest"]})]))
+        part = {"name": "Salz", "from": "Abgebaut"}
+        r = ai_hints.where(".", "Spiel", part, ["Chest", "Salt Mine"], "de", client=c)
+        self.assertEqual(r, {"text": "Im Steinbruch.", "cats": ["Salt Mine"], "src": ["https://wiki.example/quest"]})
+        c = self.client(NS(stop_reason="tool_use", content=[NS(type="tool_use", name="report_place", input={"text": "x", "categories": [], "sources": []})]))
+        with self.assertRaises(ai_hints.Nothing):
+            ai_hints.where(".", "Spiel", part, [], "de", client=c)
+
+    def test_english_names_without_web_search(self):
+        from types import SimpleNamespace as NS
+        c = self.client(NS(stop_reason="tool_use", content=[NS(type="tool_use", name="report_names", input={"materials": [
+            {"nr": 1, "english": "Salt", "from": "Mined"}, {"nr": 7, "english": "X", "from": ""}, {"nr": 1, "english": " ", "from": ""}]})]))
+        self.assertEqual(ai_hints.english(".", "Spiel", [{"name": "Salz", "from": "Abgebaut"}], client=c), {"Salz": ["Salt", "Mined"]})
+        self.assertEqual([t["name"] for t in c.calls[0]["tools"]], ["report_names"])
+
+
+class Hub(Base):
+    async def asyncSetUp(self):
+        self.keep.subs.add(self.ws)
+        self.ctl = []
+
+        async def ctl(msg, dev=None):
+            self.ctl.append(msg)
+        self.keep.bridge.ctl_usb = ctl
+
+    async def read(self, lines, **more):
+        self.keep.read_fast = self.keep.read_best = lambda path: lines
+        await self.send("keep_recipe", **more)
+        job = self.jobs[-1]
+        Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(job["out"]).write_bytes(b"png")
+        await self.keep.event({"ev": "shot", "ref": job["ref"], "file": Path(job["out"]).name, "size": [9, 9], "share": job["share"]})
+        await self.keep.scanning
+        self.assertFalse(Path(job["out"]).exists())
+        return self.ws.sent[-1]["why"]
+
+    async def test_read_find_and_ask(self):
+        self.assertEqual(await self.read([]), "recipe_none")
+        self.assertEqual(await self.read(SCREEN), "recipe")
+        self.assertEqual((self.jobs[-1]["cmd"], self.jobs[-1]["share"]), ("shot", [0, 0, 1, 1]))
+        m = self.keep.msg()
+        self.assertEqual((m["recipes"][0]["title"], len(m["stock"]), m["rframed"], m["quests"]), ("Purified Slime", 3, False, []))
+        dev = self.keep.bridge.device_of(self.ws)
+        self.keep.boxes[self.ws] = dev
+        await self.send("keep_find", name="Gibt es nicht")
+        self.assertEqual([c for c in self.ctl if c["t"] == "map_find"], [])
+        await self.send("keep_find", name="Toxic Slime")
+        self.assertEqual(self.ctl[-1]["find"], {"name": "Toxic Slime", "names": ["Toxic Slime"], "from": ["Mined in Hollow Halls"], "cats": []})
+        await self.keep.found(dev, {"name": "Salt", "n": 4})               # ältere Antwort
+        await self.keep.found(dev, {"name": "Toxic Slime", "n": 0, "cats": ["Hollow Halls", 5, "x" * 99]})
+        self.assertEqual(self.ws.sent[-1], {"t": "keep_found", "name": "Toxic Slime", "n": 0})
+        self.keep.maps = lambda gid: {"x": "https://mapgenie.io/spiel/maps/a"}
+        self.keep.ask_names = mock.Mock(return_value={"Toxic Slime": ["Giftschleim", "Hallen"], "Salt": ["Salz", ""]})
+        await self.send("keep_where", name="Toxic Slime")                  # erst die Namen, für das ganze Rezept auf einmal
+        await self.keep.asking["spiel", "Toxic Slime"]
+        self.assertEqual([p["name"] for p in self.keep.ask_names.call_args.args[2]], ["Charcoal", "Salt", "Toxic Slime"])
+        self.assertEqual((self.ctl[-1]["find"]["names"], self.ctl[-1]["find"]["from"]), (["Toxic Slime", "Giftschleim"], ["Mined in Hollow Halls", "Hallen"]))
+        self.assertEqual([p["english"] for p in self.keep.msg()["recipes"][0]["parts"]], [None, "Salz", "Giftschleim"])
+        self.keep.ask_where = mock.Mock(return_value={"text": "In den Hallen.", "cats": ["Hollow Halls"], "src": ["https://wiki.example/x"]})
+        await self.send("keep_where", name="Toxic Slime")
+        await self.keep.asking["spiel", "Toxic Slime"]
+        self.assertEqual(self.keep.ask_where.call_args.args[3], ["Hollow Halls"])
+        self.assertEqual(self.ctl[-1]["find"]["cats"], ["Hollow Halls"])   # sucht gleich noch einmal
+        await self.send("keep_where", name="Toxic Slime")                  # gespeichert, kostet nicht noch einmal
+        self.assertEqual(self.keep.ask_where.call_count, 1)
+        self.assertEqual(self.keep.msg()["recipes"][0]["parts"][2]["where"], {"text": "In den Hallen.", "src": ["wiki.example"]})
+        await self.keep.gone(self.ws)                                      # Karte wieder wie vorher
+        self.assertIn({"t": "map_find", "game": "spiel", "find": None}, self.ctl)
+
+    async def test_done_and_undo(self):
+        await self.read(SCREEN)
+        rid = self.keep.msg()["recipes"][0]["id"]
+        await self.send("keep_done", kind="recipe", id=rid, on=True)
+        self.assertEqual(self.keep.msg()["recipes"], [])
+        await self.send("keep_done", kind="recipe", id=rid, on=False)
+        self.assertEqual(len(self.keep.msg()["recipes"]), 1)
+        self.assertEqual(json.loads(json.dumps(self.keep.msg()["stock"]))[0]["name"], "Charcoal")
+
+
+if __name__ == "__main__":
+    unittest.main()

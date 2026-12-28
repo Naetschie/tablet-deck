@@ -1,5 +1,24 @@
 {
  "web": {
+  "Unter dem englischen Namen suchen": "Search by the English name",
+  "Fragt die KI …": "Asking the AI …",
+  "Englisch: {0}": "English: {0}",
+  "Liest das Rezept …": "Reading the recipe …",
+  "Rezept gelesen": "Recipe read",
+  "Kein Rezept erkannt. Neben jedem Material muss „vorhanden/nötig“ stehen, zum Beispiel 3/10.": "No recipe found. Each material needs “owned/required” next to it, for example 3/10.",
+  "Zu diesem Material gibt es nichts Verlässliches": "Nothing reliable found for this material",
+  "Rezept lesen": "Read recipe",
+  "Fertig##rezept": "Done",
+  "Fehlt: {0}": "Missing: {0}",
+  "Alles da": "Nothing missing",
+  "Sucht auf der Karte …": "Searching the map …",
+  "{0} Stellen auf der Karte. Noch ein Tipp zeigt wieder alles.": "{0} places on the map. Tap again to show everything.",
+  "Auf der Karte steht nichts dazu.": "The map has nothing on this.",
+  "KI fragen, woher": "Ask the AI where",
+  "Bestand ({0})": "Stock ({0})",
+  "So viel zeigte das Spiel beim letzten Lesen.": "What the game showed when last read.",
+  "Rezepte": "Recipes",
+  "Rezept: Was fehlt, und wo gibt es das?": "Recipe: what is missing, and where is it?",
   "Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein.": "The heading was not in the picture. Tap the quest here and read again.",
   "Liest noch. Tipp gleich noch einmal.": "Still reading. Tap again in a moment.",
   "Es laufen schon drei Suchen. Tipp gleich noch einmal.": "Three searches are already running. Tap again in a moment.",
@@ -1260,6 +1279,7 @@
   "Makro löschen": "Delete macro"
  },
  "hub": {
+  "Liest das Rezept …": "Reading the recipe …",
   "Liest die Quests …": "Reading the quests …",
   "Name der Marke": "Name of the mark",
   "Pause laut Community-Liste": "Pause according to the community list",
