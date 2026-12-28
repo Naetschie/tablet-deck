@@ -522,7 +522,9 @@ public class HomeActivity extends Activity {
     void setRailVisible(boolean on) {
         bar.setVisibility(on ? View.VISIBLE : View.GONE);
         railEdge.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (!on) closeSound();   // ohne Leiste kein Ton-Knopf
+        if (on) return;   // ohne Leiste keine Knöpfe für die Felder
+        closeSound();
+        closeBright();
     }
 
     void hideMaps() {
@@ -1445,6 +1447,7 @@ public class HomeActivity extends Activity {
         } catch (RuntimeException e) {
             Log.w(TAG, "HomeAlias nicht umschaltbar: " + e);
         }
+        BrightPane.release(this);
         if (companion) {
             AutoOffReceiver.disarm(this);   // gestellten Wecker (und gemerktes stayon) löschen
             autoOffArmed = false;

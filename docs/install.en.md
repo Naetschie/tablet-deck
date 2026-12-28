@@ -226,7 +226,7 @@ touchpad, web history and signed-in pages in Web and Maps. Everything else on th
 - The app is not a home screen: no `set-home-activity`, no home screen check, no return handle on top of other apps.
   When the tablet is connected, the hub starts it like a tap on the app icon.
 - The script does not touch the lock screen, browser (`org.lineageos.jelly`) or fixed orientation via `settings`. The
-  app still keeps the orientation itself (`WRITE_SETTINGS` is granted).
+  app still keeps the orientation itself (`WRITE_SETTINGS` is granted; also for the brightness slider).
 - Without a connection to the PC (neither USB nor Wi-Fi) the app shows a notice after 60 s and closes 10 s later; "Keep
   open" resets the counter.
 - The hub's adb part stays: `adb reverse`, proxy, orientation, clock, "stay awake while charging".

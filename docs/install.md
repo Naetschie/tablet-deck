@@ -228,7 +228,7 @@ Web-Verlauf und angemeldete Seiten in Web und Karten. Alles andere am Gerät ble
 - Die App ist kein Startbildschirm: kein `set-home-activity`, keine Prüfung des Startbildschirms, kein
   Rücksprung-Griff über anderen Apps. Beim Anstecken startet der Hub sie wie einen Tipp auf das App-Symbol.
 - Das Skript fasst Sperrbildschirm, Browser (`org.lineageos.jelly`) und feste Ausrichtung per `settings` nicht an.
-  Die App hält die Ausrichtung weiter selbst (`WRITE_SETTINGS` wird erteilt).
+  Die App hält die Ausrichtung weiter selbst (`WRITE_SETTINGS` wird erteilt; auch für den Helligkeits-Regler).
 - Ohne Verbindung zum PC (weder USB noch WLAN) blendet die App nach 60 s einen Hinweis ein und schließt sich
   10 s später; „Offen lassen“ setzt den Zähler zurück.
 - Adb-Teil des Hubs bleibt: `adb reverse`, Proxy, Ausrichtung, Uhrzeit, „Wach bleiben beim Laden“.

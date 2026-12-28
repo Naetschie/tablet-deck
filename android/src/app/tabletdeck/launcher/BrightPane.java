@@ -55,7 +55,7 @@ class BrightPane extends PopPane {
     }
 
     /** Nur das eigene Fenster: Handy oder Tablet, das auch ohne den PC genutzt wird, oder das Recht fehlt. */
-    boolean windowOnly() {
+    static boolean windowOnly(HomeActivity a) {
         return a.companion || !Settings.System.canWrite(a);
     }
 
@@ -66,11 +66,11 @@ class BrightPane extends PopPane {
     }
 
     void write(int raw) {
-        if (windowOnly()) {
-            window(raw / (float) MAX);
+        if (windowOnly(a)) {
+            window(a, raw / (float) MAX);
             return;
         }
-        window(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);   // Rest aus dem Begleit-Modus
+        release(a);   // das Recht kam erst nach dem letzten Verstellen dazu
         ContentResolver cr = a.getContentResolver();
         try {
             // automatische Helligkeit überginge den Wert
@@ -82,7 +82,12 @@ class BrightPane extends PopPane {
         }
     }
 
-    private void window(float v) {
+    /** Zurück im Startbildschirm-Modus: Rest aus dem Begleit-Modus weg, es gilt wieder die Android-Helligkeit. */
+    static void release(HomeActivity a) {
+        if (!windowOnly(a)) window(a, WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
+    }
+
+    private static void window(HomeActivity a, float v) {
         WindowManager.LayoutParams lp = a.getWindow().getAttributes();
         if (lp.screenBrightness == v) return;
         lp.screenBrightness = v;

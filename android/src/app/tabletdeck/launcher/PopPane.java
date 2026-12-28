@@ -23,6 +23,7 @@ abstract class PopPane extends FrameLayout {
     private final int width, height;
     private final long idleMs;
     private final Runnable idle = this::onIdle;
+    private boolean touching;
     int gen;   // steigt mit jeder Berührung und jedem Neustart der Zeit
 
     PopPane(HomeActivity a, int width, int height, long idleMs, String closeLabel) {
@@ -100,7 +101,7 @@ abstract class PopPane extends FrameLayout {
 
     void arm() {
         disarm();
-        if (isOpen()) a.ui.postDelayed(idle, idleMs);
+        if (isOpen() && !touching) a.ui.postDelayed(idle, idleMs);
     }
 
     void disarm() {
@@ -111,9 +112,15 @@ abstract class PopPane extends FrameLayout {
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         int act = e.getActionMasked();
-        if (act == MotionEvent.ACTION_DOWN) disarm();
+        if (act == MotionEvent.ACTION_DOWN) {
+            touching = true;
+            disarm();
+        }
         boolean r = super.dispatchTouchEvent(e);
-        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) arm();
+        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+            touching = false;
+            arm();
+        }
         return r;
     }
 }

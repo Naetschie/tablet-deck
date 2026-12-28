@@ -25,6 +25,14 @@ class SoundPane extends PopPane {
         a.closeSound();
     }
 
+    /** Die Seite bleibt noch eine Weile geladen: beim nächsten Öffnen wieder mit den Reglern statt der Geräteliste. */
+    @Override
+    void hide() {
+        super.hide();
+        if (web != null) web.evaluateJavascript(
+                "document.querySelectorAll('.mixer.pick').forEach(function(e){e.classList.remove('pick')})", null);
+    }
+
     /** Offene Geräteliste: wer dort liest, soll sie nicht verlieren - dann beginnt die Zeit von vorn. */
     @Override
     void onIdle() {
