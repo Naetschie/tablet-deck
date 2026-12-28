@@ -40,6 +40,7 @@ public class MapPane extends FrameLayout {
     final LinearLayout left, right;
     final View grow;         // nur im Panel: zur großen Karten-Kachel
     android.graphics.Rect box;   // Platz im Panel; null = Karten-Kachel, füllt alles
+    android.graphics.Rect hole;  // Fläche des Popups der Panel-Seite, in Koordinaten von content; null = keins
     final TextView pillTitle, pillSub, pillCover;
     final View scrim;
     final ScrollView drawer;
@@ -376,6 +377,29 @@ public class MapPane extends FrameLayout {
         if (r == null) browser.closeSidebars();
     }
 
+    /** Popup der Panel-Seite: Die Seite liegt unter der Karte, dort bleibt die Karte ausgespart (Zeichnen und Tippen). */
+    void setHole(android.graphics.Rect r) {
+        if (java.util.Objects.equals(r, hole)) return;
+        hole = r;
+        invalidate();
+    }
+
+    @Override
+    public void draw(android.graphics.Canvas c) {
+        if (hole == null || box == null) {
+            super.draw(c);
+            return;
+        }
+        android.graphics.Path p = new android.graphics.Path();
+        float r = a.dp(12);                                // wie --r der Seite
+        p.addRoundRect(hole.left - getLeft(), hole.top - getTop(), hole.right - getLeft(), hole.bottom - getTop(), r, r,
+                android.graphics.Path.Direction.CW);
+        int s = c.save();
+        c.clipOutPath(p);
+        super.draw(c);
+        c.restoreToCount(s);
+    }
+
     void place() {
         android.graphics.Rect r = follow != null && follow.scanning ? null : box;
         LayoutParams p = (LayoutParams) getLayoutParams();
@@ -414,6 +438,8 @@ public class MapPane extends FrameLayout {
     public boolean dispatchTouchEvent(MotionEvent ev) {
         int act = ev.getActionMasked();
         if (box != null) {
+            if (act == MotionEvent.ACTION_DOWN && hole != null
+                    && hole.contains((int) ev.getX() + getLeft(), (int) ev.getY() + getTop())) return false;   // gehört der Seite
             boolean r = super.dispatchTouchEvent(ev);
             if (act == MotionEvent.ACTION_UP) postDelayed(follow::askPicked, 80);
             return r;

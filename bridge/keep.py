@@ -301,15 +301,16 @@ class Keep:
             await self.tell(self.msg())
 
     async def box(self, ws, msg):
-        """Platz für die Karte auf der Seite (Anteile der Seite) oder keiner."""
-        b, dev = msg.get("box"), self.bridge.device_of(ws)
-        if isinstance(b, list) and len(b) == 4 and all(
-                isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in b):
+        """Platz für die Karte auf der Seite (Anteile der Seite) oder keiner. pop: Popup der Seite, dort spart der Launcher die Karte aus."""
+        b, pop = (v if isinstance(v, list) and len(v) == 4 and all(
+            isinstance(n, (int, float)) and not isinstance(n, bool) and 0 <= n <= 1 for n in v) else None
+            for v in (msg.get("box"), msg.get("pop")))
+        dev = self.bridge.device_of(ws)
+        if b:
             self.boxes[ws] = dev
         else:
-            b = None
             self.boxes.pop(ws, None)
-        self.maps_at[dev] = {"t": "panel_map", "game": self.gid(), "box": b, "set": msg.get("set") is True}
+        self.maps_at[dev] = {"t": "panel_map", "game": self.gid(), "box": b, "pop": pop, "set": msg.get("set") is True}
         await self.bridge.ctl_usb(self.maps_at[dev], dev)
 
     async def store_changed(self):

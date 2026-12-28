@@ -59,12 +59,15 @@ The start page shows bookmarks, pages sent from the PC and the history. A tap on
 ## 2. Game panels
 ### Pictures, notes and timer
 While a game is running, the **Panel** tile shows the map and what you kept for it; without a running game, the last one
-played counts. Star Citizen keeps its cockpit (see below). The map, the opened picture or the macros
-fill the left side, the list is on the right. Above it you switch between the views:
+played counts. Star Citizen keeps its cockpit (see below).
 
-- **Map** (only for games with a Map Genie map): the same map as in the **Maps** tile, and it
-  [follows the game](#the-map-follows-the-game) here too. The button at the bottom left opens it large.
-  The funnel at the top of the map opens and closes the filters of Map Genie.
+The map always stays on the left. It is the same one as in the **Maps** tile, and it [follows the game](#the-map-follows-the-game) here too.
+The button at the bottom left opens it large, the funnel at the top opens and closes the filters of Map Genie. A tap on an entry opens it
+as a popup on top of the map; the **X** or a second tap closes it. If the game has no Map Genie map, the entry fills the left side.
+
+The list is on the right. The tabs above it only change the list:
+
+- **Map** (only for games with a Map Genie map): entries near you, recipes and marks.
 - [**Quests**](#quests): what the journal of the game says, with hints if you like.
 - **All:** the whole list, newest first, with **Done (n)** at the very bottom.
 - [**Macros**](#macros)
@@ -83,13 +86,12 @@ The tools are below the list. As long as nothing is kept, the list explains them
 
 #### Places on the map
 - **Numbers:** if you had the map open in the game no more than 15 minutes before keeping, the entry gets a number at that
-  place and keeps it until it is done. A tap on the number or on the entry opens it in place of the map, **Back to the map**
-  leads back.
+  place and keeps it until it is done. A tap on the number or on the entry opens it.
 - **Set place** or **Change place** sets the place by hand: tap the button, then the map. **Go to place** moves the map
   there.
 - **Nearby:** if the hub knows your position (at most one hour old), entries around you come first (up to a tenth of the map width). Entries
   without a place follow, the rest is behind **Further away (n)**.
-- **Marks** are points of your own, for example for resources: tap the map pin, choose a name, then tap the map as often as
+- **Marks** stay on the map in every tab. They are points of your own, for example for resources: tap the map pin, choose a name, then tap the map as often as
   you like and end with **Finish**. With **Custom name …** you tap the map once and type the name on the PC. The names you
   use most come first next time. Every name has its color, on the map and in the list. There, a tap on a name hides or
   shows all marks of that kind; a tap on a mark offers to delete it. With many marks, only colored dots remain when you
@@ -104,7 +106,7 @@ The tools are below the list. As long as nothing is kept, the list explains them
   the PC, without internet. It does not always read ornate fonts correctly.
 - **+ Page** adds the next page of a book to the entry shown; the list shows the number of pages. Swipe or use the arrows
   at the bottom of the picture to turn pages, use two fingers or a double tap to zoom.
-- **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. A note is shown large, long
+- **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. A note opens in the popup, long
   texts can be scrolled. **Edit** opens it on the PC again.
 - **Done** takes the opened entry off the list, **Undo** brings it right back. Later you find it in **All** under
   **Done (n)**, where you can restore or delete it; **‹ Back** returns to the list.

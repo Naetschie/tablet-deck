@@ -320,7 +320,11 @@ class Map(Base):
         other = FakeWs()
         self.bridge.device_of = lambda ws: "handy" if ws is other else "tab"
         await self.send("keep_map_box", box=[0, 0.1, 0.7, 0.8], set=True)
-        self.assertEqual(self.ctl, [("tab", {"t": "panel_map", "game": "spiel", "box": [0, 0.1, 0.7, 0.8], "set": True})])
+        self.assertEqual(self.ctl, [("tab", {"t": "panel_map", "game": "spiel", "box": [0, 0.1, 0.7, 0.8], "pop": None, "set": True})])
+        await self.send("keep_map_box", box=[0, 0, 1, 1], pop=[0.1, 0.5, 0.4, 0.4])
+        self.assertEqual(self.ctl[-1][1]["pop"], [0.1, 0.5, 0.4, 0.4])
+        await self.send("keep_map_box", box=[0, 0, 1, 1], pop=[0.1, 0.5, 4, 0.4])
+        self.assertIsNone(self.ctl[-1][1]["pop"])
         await self.keep.on_message(other, {"t": "keep_map_box", "box": [0, 0, 1, 1]})
         await self.send("keep_mark", label="Eisen", at=self.AT)
         pin = self.keep.pins()["pins"][0]["id"]

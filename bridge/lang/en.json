@@ -65,7 +65,6 @@
   "Kein Backup: Die Spielstände sind größer als 5 GB": "No backup: the saved games are larger than 5 GB",
   "Kein Backup: Die Dateien ändern sich gerade. Versuch es gleich noch einmal.": "No backup: the files are changing right now. Try again in a moment.",
   "Kein Backup: Fehler beim Kopieren (Einzelheiten im Log am PC)": "No backup: copying failed (details in the log on the PC)",
-  "Zur Karte": "Back to the map",
   "Am PC anlegen": "Create on the PC",
   "Bild": "Picture",
   "Erledigt ({0})": "Done ({0})",

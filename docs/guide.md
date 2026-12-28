@@ -59,12 +59,15 @@ Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben l�
 ## 2. Spiel-Panels
 ### Bilder, Notizen und Timer
 Läuft ein Spiel, zeigt die Kachel **Panel** die Karte und das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das
-zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten). Links liegt groß die Karte, das geöffnete Bild oder die
-Makros, rechts die Liste. Über ihr wechselst du zwischen den Ansichten:
+zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten).
 
-- **Karte** (nur bei Spielen mit Map-Genie-Karte): dieselbe Karte wie in der Kachel **Karten**, sie
-  [springt auch hier mit](#karte-springt-mit). Der Knopf unten links öffnet sie groß.
-  Der Trichter oben auf der Karte öffnet und schließt die Filter von Map Genie.
+Links steht immer die Karte, dieselbe wie in der Kachel **Karten**, und sie [springt auch hier mit](#karte-springt-mit). Der Knopf
+unten links öffnet sie groß, der Trichter oben öffnet und schließt die Filter von Map Genie. Ein Tipp auf einen Eintrag öffnet ihn als
+Popup über der Karte, das **X** oder ein zweiter Tipp schließt es. Hat das Spiel keine Map-Genie-Karte, steht der Eintrag groß links.
+
+Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
+
+- **Karte** (nur bei Spielen mit Map-Genie-Karte): Gemerktes in deiner Nähe, Rezepte und Marken.
 - [**Quests**](#quests): was im Tagebuch des Spiels steht, auf Wunsch mit Hinweisen.
 - **Alles:** die ganze Liste, das Neueste oben, dazu ganz unten **Erledigt (n)**.
 - [**Makros**](#makros)
@@ -83,13 +86,12 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
 
 #### Orte auf der Karte
 - **Nummern:** Hattest du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen, bekommt der Eintrag dort eine Nummer.
-  Er behält sie, bis er erledigt ist. Ein Tipp auf die Nummer oder auf den Eintrag öffnet ihn an Stelle der Karte,
-  **Zur Karte** führt zurück.
+  Er behält sie, bis er erledigt ist. Ein Tipp auf die Nummer oder auf den Eintrag öffnet ihn.
 - **Ort setzen** bzw. **Ort ändern** legt die Stelle von Hand fest: Knopf antippen, dann auf die Karte tippen. **Zum Ort**
   setzt die Karte an die Stelle.
 - **In der Nähe:** Kennt der Hub deine Position (höchstens eine Stunde alt), steht das Gemerkte aus deiner Umgebung oben (bis zu einem Zehntel der
   Kartenbreite). Einträge ohne Ort folgen darunter, der Rest steckt hinter **Weiter weg (n)**.
-- **Marken** sind eigene Punkte, zum Beispiel für Ressourcen: Kartennadel antippen, Namen wählen, dann beliebig oft auf die
+- **Marken** bleiben in jedem Reiter auf der Karte. Es sind eigene Punkte, zum Beispiel für Ressourcen: Kartennadel antippen, Namen wählen, dann beliebig oft auf die
   Karte tippen und mit **Fertig** beenden. Bei **Eigener Name …** tippst du einmal auf die Karte und schreibst den Namen am PC.
   Deine häufigsten Namen stehen beim nächsten Mal vorn. Jeder Name hat seine Farbe, auf der Karte wie in der Liste. Dort
   blendet ein Tipp auf den Namen alle Marken dieser Art aus und wieder ein, ein Tipp auf eine Marke bietet das Löschen an.
@@ -105,7 +107,7 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
 - **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; in der Liste steht die Seitenzahl. Wischen oder die Pfeile
   unten im Bild blättern, zwei Finger oder ein Doppeltipp zoomen.
 - **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Eine Notiz steht
-  groß im Feld, lange Texte lassen sich schieben. **Ändern** öffnet sie wieder am PC.
+  dann im Popup, lange Texte lassen sich schieben. **Ändern** öffnet sie wieder am PC.
 - **Erledigt** nimmt den geöffneten Eintrag aus der Liste, **Rückgängig** holt ihn gleich wieder. Später findest du ihn in
   **Alles** unter **Erledigt (n)**, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
 - Der **Timer** (drei Punkte) läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.

@@ -1,4 +1,5 @@
-/* Gemerkt (/merken/): links die Bühne (Karte, Bild, Makros) bis an den Rand, rechts eine feste Spalte für alles andere.
+/* Gemerkt (/merken/): links immer die Karte bis an den Rand, rechts eine feste Spalte für alles andere. Ein geöffneter Eintrag
+   liegt als Popup auf der Karte; bei Spielen ohne Karte füllt er die linke Seite.
    Rahmen und Flächen bekommt nur, was sich antippen lässt. Grundlage: lib/base.css, lib/ui.css */
 body { display: flex; }
 [hidden] { display: none !important; }
@@ -6,10 +7,20 @@ button { border: 0; background: none; }
 button:active { background: var(--s3); }
 button:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
 
-main { flex: 1; min-width: 0; min-height: 0; display: flex; }
-#mapbox, #view, #macros { flex: 1; min-width: 0; }
+main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; }
+#mapbox, #view { flex: 1; min-width: 0; }
 #mapbox { display: flex; background: var(--s1); }
 #view { position: relative; display: flex; background: var(--s1); }
+/* Text so hoch wie nötig, Bilder so groß wie möglich. Rundung wie MapPane.draw im Launcher */
+#view.pop { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); max-height: 70%; overflow: hidden;
+  border-radius: 12px; }
+#view.pop.pic { top: var(--sp-3); max-height: none; }
+#close { position: absolute; right: 0; top: 0; width: var(--hit); height: var(--hit); display: flex; align-items: center;
+  justify-content: center; border-radius: 12px; background: var(--bgVeil); }
+#view:not(.pop) #close { display: none; }
+#view.pop .text { padding: var(--sp-4) var(--sp-6) var(--sp-6); }
+#view.pop .text:not(.page), .pop .page h1 { padding-right: calc(var(--hit) + var(--sp-2)); }
+#view.pop .text:not(.page) { font-size: var(--fs-xl); }
 .empty { margin: auto; max-width: 420px; padding: var(--sp-6); color: var(--dim); text-align: center;
   font: 500 var(--fs-lg)/1.5 var(--fb); }
 
@@ -41,7 +52,7 @@ main { flex: 1; min-width: 0; min-height: 0; display: flex; }
   border-radius: 3px; background: var(--ac); }
 
 #list { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); overflow: hidden auto; touch-action: pan-y; }
-#list, #sheet .opts, #macros, #big .text { scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
+#list, #sheet .opts, #big .text { scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
 #list h2 { margin: var(--sp-4) 0 var(--sp-1); color: var(--dim); font: 600 var(--fs-sm)/1.3 var(--fb); }
 #list h2:first-child { margin-top: var(--sp-1); }
 #list .hint { color: var(--dim); font: 500 var(--fs-md)/1.45 var(--fb); }
@@ -131,14 +142,9 @@ footer { flex: none; display: flex; justify-content: space-between; gap: var(--s
 .tool.main { background: var(--ac); color: var(--acTx); }
 .tool.main:active { background: var(--tx); }
 
-#macros { overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); background: var(--s1); }
-#macros .grid { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--sp-3); }
-#macros h2 { flex: none; color: var(--dim); font: 600 var(--fs-sm)/1.3 var(--fb); }
-#macros .key { min-height: 80px; font: 600 var(--fs-lg)/1.25 var(--fb); touch-action: pan-y; }
-#macros .key:active { background: var(--ac); border-color: var(--ac); color: var(--acTx); }
-#macros .act { flex: none; align-self: flex-start; padding: 0 var(--sp-4); }
-#macros .empty { margin-bottom: 0; }
-#macros .empty + .act { align-self: center; margin-bottom: auto; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.grid .key { min-width: 0; min-height: 72px; padding: var(--sp-1) var(--sp-2); font: 600 var(--fs-md)/1.25 var(--fb); overflow-wrap: anywhere; touch-action: pan-y; }
+.grid .key:active { background: var(--ac); border-color: var(--ac); color: var(--acTx); }
 
 /* Hochkant und Handy: Spalte unten */
 @media (orientation: portrait) {

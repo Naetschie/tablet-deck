@@ -466,7 +466,7 @@ public class HomeActivity extends Activity {
 
     // ---- Karte im Panel: Die Seite /merken/ meldet über den Hub, wo Platz ist; dort liegt dann dieselbe Karte wie in der
     // Karten-Kachel über der Seite.
-    JSONObject panelMap;   // {game, box: [x, y, b, h] als Anteil der Seite, set: Tipp setzt eine Stelle} oder null
+    JSONObject panelMap;   // {game, box: [x, y, b, h] als Anteil der Seite, pop: ebenso für das Popup, set: Tipp setzt eine Stelle} oder null
     String mapPins;        // letzte Marken vom Hub (für eine später erzeugte MapPane)
 
     void panelMap(String json) {
@@ -503,8 +503,7 @@ public class HomeActivity extends Activity {
             content.post(this::placePanelMap);
             return;
         }
-        android.graphics.Rect r = new android.graphics.Rect((int) Math.round(b.optDouble(0, 0) * pw), (int) Math.round(b.optDouble(1, 0) * ph),
-                (int) Math.round((b.optDouble(0, 0) + b.optDouble(2, 0)) * pw), (int) Math.round((b.optDouble(1, 0) + b.optDouble(3, 0)) * ph));
+        android.graphics.Rect r = part(b, pw, ph);
         if (!r.intersect(0, 0, pw, ph) || r.width() < dp(80) || r.height() < dp(80)) {
             hideMaps();
             return;
@@ -512,6 +511,8 @@ public class HomeActivity extends Activity {
         needMaps();
         boolean was = maps.getVisibility() == View.VISIBLE;
         maps.setBox(r);
+        org.json.JSONArray pop = panelMap.optJSONArray("pop");
+        maps.setHole(pop == null ? null : part(pop, pw, ph));
         maps.follow.setPlacing(panelMap.optBoolean("set"));
         maps.showGame(panelMap.optString("game"));
         maps.setVisibility(View.VISIBLE);
@@ -519,6 +520,12 @@ public class HomeActivity extends Activity {
         for (PopPane p : new PopPane[]{sound, bright}) if (p != null && p.isOpen()) raise(p);
         if (noHubBanner != null) noHubBanner.bringToFront();
         if (!was || !maps.visible) maps.onShown();
+    }
+
+    static android.graphics.Rect part(org.json.JSONArray b, int w, int h) {
+        double x = b.optDouble(0, 0), y = b.optDouble(1, 0);
+        return new android.graphics.Rect((int) Math.round(x * w), (int) Math.round(y * h),
+                (int) Math.round((x + b.optDouble(2, 0)) * w), (int) Math.round((y + b.optDouble(3, 0)) * h));
     }
 
     /** Knopf auf der Karte im Panel: dieselbe Karte in der Karten-Kachel. */
