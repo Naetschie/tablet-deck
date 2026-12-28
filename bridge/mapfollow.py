@@ -1,0 +1,613 @@
+"""Tablet springt mit: Öffnet man im Spiel die Karte, zeigt die Karten-Kachel (Map Genie) dieselbe Stelle.
+
+Ablauf:
+1. Die Karten-Kachel meldet eine geladene Map-Genie-Karte (map_ready). Fehlt für sie das Vergleichsbild, nimmt das
+   Tablet sie einmal ohne Markierungen auf (map_scan -> map_shot ... map_scanned). Gespeichert werden nur Bildmerkmale
+   (SIFT) mit ihren Kartenkoordinaten, keine Bilder: mapfollow/<spiel>--<karte>.npz.
+2. Ein Spiel mit Map-Genie-Karte läuft: Der Hub fragt den Zustand genau einer Taste ab, der Kartentaste.
+   Beim Druck nimmt er sofort eine kurze Bilderserie des Spielfensters auf - nur, wenn es vorn ist -, und wertet sie
+   aus, während oder nachdem die Karte offen war: Ein kurzer Blick genügt. Er sucht den Ausschnitt in den Merkmalen und
+   schickt die Position ans Tablet (map_pos). Die Bilder bleiben im Arbeitsspeicher und werden danach verworfen.
+Woran man die eigene Figur erkennt, steht je Spiel in mapfollow.json; ohne Eintrag springt die Karte nur zum sichtbaren
+Ausschnitt (map_pos mit view: true, ohne Punkt).
+
+Koordinaten: x = Längengrad, y = Mercator-Breite in Grad (beide linear auf der Karte), y zeigt nach Norden.
+Braucht OpenCV (requirements-karte.txt, von install.ps1 nach tools/mapfollow); ohne ruht die Funktion."""
+import asyncio
+import base64
+import binascii
+import json
+import logging
+import math
+import os
+import re
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import urlparse
+
+from . import mapgenie
+
+log = logging.getLogger("karte")
+ROOT = Path(__file__).resolve().parent.parent
+LIB = ROOT / "tools" / "mapfollow"
+RULES = ROOT / "mapfollow.json"
+STORE = ROOT / "mapfollow"
+VERSION = 1                     # Format der Vergleichsdaten; höher = neu einlesen
+MAX_SHOTS = 40
+MAX_IMG = 900_000               # Zeichen Base64 je Aufnahme
+SHOT_FEATURES = 1500
+QUERY_FEATURES = 5000
+QUERY_H = 720                   # Höhe, auf die das Spielbild verkleinert wird
+MIN_INLIERS = 25
+BURST_S = 1.6                   # so lange nach dem Tastendruck Bilder aufnehmen (die Karte blendet ein)
+OPEN_S = 0.6                    # war die Karte schon im ersten Bild da, muss sie jetzt noch offen sein
+FRAME_S = 0.07, 0.2             # Abstand der Bilder: bis OPEN_S dicht (kurzer Blick), danach sparsam
+FRAME_H = 1080                  # Höhe, in der die Bilder bis zur Auswertung im Speicher liegen
+TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
+KEEP_S = 6 * 3600               # so lange bekommt eine neu geladene Karte die letzte Position
+VK = {**{chr(c): c for c in range(0x30, 0x3A)}, **{chr(c): c for c in range(0x41, 0x5B)},
+      **{f"F{i}": 0x6F + i for i in range(1, 13)}, "TAB": 0x09}
+
+
+def libs():
+    """(cv2, numpy) oder None. Der Ordner steht am Ende des Suchpfads: ein vorhandenes numpy hat Vorrang."""
+    if LIB.is_dir() and str(LIB) not in sys.path:
+        sys.path.append(str(LIB))
+    try:
+        import cv2
+        import numpy
+    except ImportError:
+        return None
+    cv2.setNumThreads(2)        # neben einem laufenden Spiel nicht alle Kerne belegen
+    return cv2, numpy
+
+
+def validate_rules(data):
+    """mapfollow.json prüfen: {None: Standard, slug: {"key", "player"}}."""
+    out = {}
+    if not isinstance(data, dict) or not isinstance(data.get("games", {}), dict) or not isinstance(data.get("default"), dict):
+        raise ValueError("mapfollow.json braucht Objekte 'default' und 'games'")
+    for slug, own in [(None, {})] + list(data.get("games", {}).items()):
+        r = {**data["default"], **own} if isinstance(own, dict) else None
+        if slug is not None and not mapgenie.MAP_ID.fullmatch(slug) or r is None:
+            raise ValueError(f"mapfollow.json: ungültiges Spiel {slug!r}")
+        if r.get("key") not in VK:
+            raise ValueError(f"mapfollow.json: unbekannte Taste bei {slug}")
+        p = r.get("player")
+        if p is not None and p != "center":
+            nums = lambda v, n, top: (isinstance(v, list) and len(v) == n and all(  # noqa: E731
+                isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= top for x in v))
+            if not (isinstance(p, dict) and nums(p.get("hue"), 2, 179) and nums([p.get("sat"), p.get("val")], 2, 255)
+                    and nums(p.get("area"), 2, 1000) and p["area"][0] < p["area"][1]):
+                raise ValueError(f"mapfollow.json: player bei {slug} ungültig")
+        out[slug] = {"key": r["key"], "player": p}
+    return out
+
+
+def parse_url(url):
+    """(slug, karte) einer Map-Genie-Karte oder None."""
+    if not isinstance(url, str) or len(url) > 500:
+        return None
+    try:
+        u = urlparse(url)
+    except ValueError:
+        return None
+    m = re.fullmatch(r"/([a-z0-9][a-z0-9-]{0,79})/maps/([a-z0-9][a-z0-9-]{0,79})/?", u.path)
+    return (m[1], m[2]) if u.scheme == "https" and u.hostname in mapgenie.HOSTS and m else None
+
+
+def lat_of(y):
+    """Mercator-Breite (Grad) -> geografische Breite."""
+    return math.degrees(2 * math.atan(math.exp(math.radians(y))) - math.pi / 2)
+
+
+# ---------------------------------------------------------------- Bildteil (blockierend, im Hilfs-Thread)
+
+def shot_features(cv, np, msg):
+    """Aufnahme vom Tablet -> (Weltpunkte Nx2, Merkmale Nx128, Grad je Pixel). ValueError bei ungültigen Daten."""
+    img, box = msg.get("img"), [msg.get(k) for k in ("x0", "y0", "x1", "y1")]
+    if not isinstance(img, str) or len(img) > MAX_IMG:
+        raise ValueError("Bild fehlt oder zu groß")
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) <= 360 for v in box):
+        raise ValueError("Koordinaten ungültig")
+    x0, y0, x1, y1 = box
+    if not (x1 > x0 and y0 > y1):
+        raise ValueError("Ausschnitt ungültig")
+    try:
+        raw = base64.b64decode(img, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise ValueError("Bild ungültig") from e
+    if raw[:2] != b"\xff\xd8":
+        raise ValueError("kein JPEG")
+    g = cv.imdecode(np.frombuffer(raw, np.uint8), cv.IMREAD_GRAYSCALE)
+    if g is None or not (100 <= g.shape[1] <= 2000 and 100 <= g.shape[0] <= 2000):
+        raise ValueError("Bild ungültig")
+    h, w = g.shape
+    k, d = cv.SIFT_create(SHOT_FEATURES).detectAndCompute(g, None)
+    if d is None:
+        return np.zeros((0, 2)), np.zeros((0, 128), np.uint8), (x1 - x0) / w
+    p = np.array([q.pt for q in k])
+    pts = np.column_stack([x0 + p[:, 0] / w * (x1 - x0), y0 + p[:, 1] / h * (y1 - y0)])
+    return pts, d.astype(np.uint8), (x1 - x0) / w
+
+
+class Reference:
+    """Merkmale einer ganzen Karte. unit = Grad je Pixel der Aufnahme."""
+
+    def __init__(self, cv, np, pts, desc, unit):
+        self.cv, self.np, self.pts, self.desc, self.unit = cv, np, pts, desc, float(unit)
+        self.matcher = None
+
+    @classmethod
+    def load(cls, cv, np, path):
+        with np.load(path, allow_pickle=False) as z:
+            if int(z["version"]) != VERSION:
+                raise ValueError("altes Format")
+            pts, desc = z["pts"], z["desc"]
+            if pts.ndim != 2 or pts.shape[1] != 2 or desc.shape != (len(pts), 128) or len(pts) < 50:
+                raise ValueError("unvollständig")
+            return cls(cv, np, pts, desc, z["unit"])
+
+    def save(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        with open(tmp, "wb") as f:
+            self.np.savez_compressed(f, version=VERSION, pts=self.pts, desc=self.desc, unit=self.unit)
+        os.replace(tmp, path)
+
+    def locate(self, kp, desc):
+        """Spielbild (Punkte, Merkmale) -> (Matrix 2x3 Bild -> Karte in Einheiten von unit ab origin, Treffer) oder None.
+        Karten sind nie gespiegelt oder verzerrt: nur Verschieben, Vergrößern, (kaum) Drehen."""
+        cv, np = self.cv, self.np
+        if desc is None or len(desc) < MIN_INLIERS:
+            return None
+        if self.matcher is None:
+            self.matcher = cv.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 48})
+            self.matcher.add([self.desc.astype(np.float32)])
+            self.matcher.train()
+        good = [m[0] for m in self.matcher.knnMatch(desc.astype(np.float32), k=2)
+                if len(m) == 2 and m[0].distance < 0.75 * m[1].distance]
+        if len(good) < MIN_INLIERS:
+            return None
+        src = np.float32([kp[m.queryIdx] for m in good])
+        dst = self.local(self.pts[[m.trainIdx for m in good]]).astype(np.float32)
+        M, inl = cv.estimateAffinePartial2D(src, dst, ransacReprojThreshold=4, maxIters=4000)
+        n = int(inl.sum()) if inl is not None else 0
+        if M is None or n < MIN_INLIERS or n < 0.25 * len(good):
+            return None
+        scale, turn = math.hypot(M[0, 0], M[1, 0]), math.degrees(math.atan2(M[1, 0], M[0, 0]))
+        if not 0.05 < scale < 20 or abs(turn) > 3:
+            return None
+        return M, n
+
+    def local(self, pts):
+        """Kartenkoordinaten -> Pixel der Aufnahme (y nach unten wie im Bild)."""
+        o = self.pts[0]
+        return (pts - o) * [1 / self.unit, -1 / self.unit]
+
+    def world(self, xy):
+        o = self.pts[0]
+        return float(o[0] + xy[0] * self.unit), float(o[1] - xy[1] * self.unit)
+
+
+def find_mark(cv, np, img, rule):
+    """Farbiges Zeichen der eigenen Figur: ((x, y), Richtung in Grad ab Norden oder None) oder None. Mehrere passende
+    Flecken sind nicht eindeutig (z. B. selbst gesetzte Markierungen) - dann lieber keine Position."""
+    h = img.shape[0]
+    hsv = cv.cvtColor(img, cv.COLOR_BGR2HSV)
+    a, b = rule["hue"]
+    lo, spans = (rule["sat"], rule["val"]), ([(a, b)] if a <= b else [(a, 179), (0, b)])
+    mask = np.zeros(img.shape[:2], np.uint8)
+    for s, e in spans:
+        mask |= cv.inRange(hsv, (s, *lo), (e, 255, 255))
+    k = max(3, round(h / 288)) | 1
+    mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
+    cs, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
+    hits = [c for c in cs if rule["area"][0] <= cv.contourArea(c) * 1000 / h / h <= rule["area"][1]]
+    if len(hits) != 1:
+        return None
+    c = hits[0]
+    x, y, w, hh = cv.boundingRect(c)
+    fill = np.zeros((hh + 2, w + 2), np.uint8)
+    cv.drawContours(fill, [c], -1, 255, -1, offset=(1 - x, 1 - y))
+    _, r, _, at = cv.minMaxLoc(cv.distanceTransform(fill, cv.DIST_L2, 5))
+    cx, cy = at[0] - 1 + x, at[1] - 1 + y
+    pts = c.reshape(-1, 2)
+    far = np.hypot(pts[:, 0] - cx, pts[:, 1] - cy)
+    tip = pts[int(far.argmax())]
+    turn = math.degrees(math.atan2(tip[0] - cx, cy - tip[1])) % 360 if far.max() > 1.3 * r else None
+    return (float(cx), float(cy)), turn
+
+
+def features(cv, np, img):
+    """Spielbild (BGR) -> (Punkte in Originalpixeln, Merkmale)."""
+    f = min(1.0, QUERY_H / img.shape[0])
+    g = cv.cvtColor(cv.resize(img, None, fx=f, fy=f, interpolation=cv.INTER_AREA) if f < 1 else img, cv.COLOR_BGR2GRAY)
+    k, d = cv.SIFT_create(QUERY_FEATURES).detectAndCompute(g, None)
+    return [(p.pt[0] / f, p.pt[1] / f) for p in k], d
+
+
+def position(cv, np, img, refs, player):
+    """Bild gegen alle Karten des Spiels -> {"map", "x", "y", "dir", "n"}; "map" ohne "x" = Karte erkannt, Figur nicht."""
+    kp, d = features(cv, np, img)
+    best = None
+    for name, ref in refs.items():
+        hit = ref.locate(kp, d)
+        if hit and (best is None or hit[1] > best[2]):
+            best = (name, hit[0], hit[1])
+    if not best:
+        return None
+    name, M, n = best
+    if player is None:
+        h, w = img.shape[:2]
+        x0, y0 = refs[name].world(M @ np.array([0, 0, 1.0]))
+        x1, y1 = refs[name].world(M @ np.array([w, h, 1.0]))
+        lo, hi = refs[name].pts.min(0), refs[name].pts.max(0)
+        if x1 - x0 > 0.8 * (hi[0] - lo[0]) and y0 - y1 > 0.8 * (hi[1] - lo[1]):
+            return {"map": name, "n": n}         # die ganze Karte ist zu sehen: kein Ausschnitt, dem man folgen könnte
+        return {"map": name, "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "dir": None, "n": n, "view": True}
+    if player == "center":
+        at, turn = (img.shape[1] / 2, img.shape[0] / 2), None
+    else:
+        mark = find_mark(cv, np, img, player)
+        if not mark:
+            return {"map": name, "n": n}
+        at, turn = mark
+    x, y = refs[name].world(M @ np.array([at[0], at[1], 1.0]))
+    return {"map": name, "x": x, "y": y, "dir": turn, "n": n}
+
+
+def same(a, b, tol=0.004):
+    """Zwei Treffer zeigen dieselbe Stelle: Die Karte steht still."""
+    return "x" in a and "x" in b and a["map"] == b["map"] and abs(a["x"] - b["x"]) < tol and abs(a["y"] - b["y"]) < tol
+
+
+def evaluate(frames, done, closed, find, wait=0.02):
+    """Wachsende Bilderserie [(Zeit, Bild)] auswerten. Zuerst das erste Bild, dann immer das neueste.
+
+    Die Kartentaste schließt die Karte auch. Das zählt nicht als Öffnen: Verschiebt man die Karte und schließt sie,
+    läge die Bildmitte sonst irgendwo. Erkennbar daran, dass die Karte im ersten Bild da ist und am Ende nicht mehr -
+    außer sie wurde inzwischen mit einem zweiten Druck geschlossen (closed), dann war es ein kurzer Blick."""
+    hits = {}
+    while True:
+        finished = done.is_set()                 # vor dem Blick auf die Liste: danach kommt nichts mehr hinzu
+        n = len(frames)
+        todo = [i for i in range(n) if i not in hits]
+        if not todo:
+            if finished:
+                break
+            time.sleep(wait)
+            continue
+        i = todo[0] if 0 in todo else todo[-1]
+        hits[i] = hit = find(frames[i][1])
+        if finished and i == n - 1 and i and not hit and hits[0] and not closed.is_set():
+            return None                          # war offen, ist zu: geschlossen, nicht geöffnet
+        if hit:
+            near = [k for k, h in hits.items() if k != i and h and same(h, hit)]
+            if near and (not hits[0] or closed.is_set() or max(frames[k][0] for k in near + [i]) >= OPEN_S):
+                return hits[max(near + [i])]
+    good = [h for h in hits.values() if h]
+    if not good or hits.get(0) and not hits[n - 1] and not closed.is_set():
+        return None
+    return max(good, key=lambda h: ("x" in h, h["n"]))
+
+
+# ---------------------------------------------------------------- Windows
+
+def key_down(vk):
+    import ctypes
+    return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
+
+
+def foreground():
+    """Vorderes Fenster: (exe-Pfad, (links, oben, rechts, unten)) oder None."""
+    import ctypes
+    from ctypes import wintypes as w
+    u, k = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    u.GetForegroundWindow.restype = w.HWND
+    u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    u.GetClientRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    u.ClientToScreen.argtypes = [w.HWND, ctypes.POINTER(w.POINT)]
+    k.OpenProcess.restype = w.HANDLE
+    k.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+    k.CloseHandle.argtypes = [w.HANDLE]
+    k.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)]
+    u.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+    u.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+    old = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))   # echte Pixel, nur für diesen Thread
+    try:
+        hwnd = u.GetForegroundWindow()
+        pid, r, p = w.DWORD(), w.RECT(), w.POINT(0, 0)
+        if not hwnd or not u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
+            return None
+        if not u.GetClientRect(hwnd, ctypes.byref(r)) or not u.ClientToScreen(hwnd, ctypes.byref(p)):
+            return None
+        h = k.OpenProcess(0x1000, False, pid.value)             # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return None
+        try:
+            buf, size = ctypes.create_unicode_buffer(32768), w.DWORD(32768)
+            ok = k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size))
+        finally:
+            k.CloseHandle(h)
+        return (buf.value, (p.x, p.y, p.x + r.right, p.y + r.bottom)) if ok and r.right > 300 and r.bottom > 300 else None
+    finally:
+        if old:
+            u.SetThreadDpiAwarenessContext(ctypes.c_void_p(old))
+
+
+class Grabber:
+    """Bildschirmausschnitt wiederholt aufnehmen (GDI). Gleicher Speicher für alle Bilder: rund viermal so schnell wie
+    Pillow. grab() liefert eine Ansicht darauf - vor dem nächsten Aufruf kopieren oder verkleinern."""
+
+    def __init__(self, np):
+        import ctypes
+        from ctypes import wintypes as w
+        self.np, self.c, self.size, self.bmp, self.view = np, ctypes, None, None, None
+        self.u, self.g = u, g = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32")
+        u.GetDC.restype = g.CreateCompatibleDC.restype = w.HDC
+        u.GetDC.argtypes = [w.HWND]
+        u.ReleaseDC.argtypes = [w.HWND, w.HDC]
+        u.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        u.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        g.CreateCompatibleDC.argtypes = g.DeleteDC.argtypes = [w.HDC]
+        g.CreateDIBSection.restype = w.HBITMAP
+        g.CreateDIBSection.argtypes = [w.HDC, ctypes.c_void_p, w.UINT, ctypes.POINTER(ctypes.c_void_p), w.HANDLE, w.DWORD]
+        g.SelectObject.restype = w.HGDIOBJ
+        g.SelectObject.argtypes = [w.HDC, w.HGDIOBJ]
+        g.DeleteObject.argtypes = [w.HGDIOBJ]
+        g.BitBlt.argtypes = [w.HDC] + [ctypes.c_int] * 4 + [w.HDC, ctypes.c_int, ctypes.c_int, w.DWORD]
+        self.old_dpi = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))   # echte Pixel, nur für diesen Thread
+        self.screen = u.GetDC(None)
+        self.dc = g.CreateCompatibleDC(self.screen)
+
+    def grab(self, box):
+        c, (x, y, r, b) = self.c, box
+        w, h = r - x, b - y
+        if (w, h) != self.size:
+            self._free()
+            head = (c.c_uint32 * 10)(40, w, -h & 0xFFFFFFFF, 1 | 32 << 16)   # BITMAPINFOHEADER, 32 Bit, oben zuerst
+            bits = c.c_void_p()
+            self.bmp = self.g.CreateDIBSection(self.screen, head, 0, c.byref(bits), None, 0)
+            if not self.bmp:
+                raise OSError("CreateDIBSection")
+            self.first = self.g.SelectObject(self.dc, self.bmp)
+            self.view = self.np.ctypeslib.as_array(c.cast(bits, c.POINTER(c.c_uint8)), (h, w, 4))
+            self.size = (w, h)
+        if not self.g.BitBlt(self.dc, 0, 0, w, h, self.screen, x, y, 0x00CC0020):   # SRCCOPY
+            raise OSError("BitBlt")
+        self.g.GdiFlush()
+        return self.view
+
+    def _free(self):
+        self.view = None
+        if self.bmp:
+            self.g.SelectObject(self.dc, self.first)
+            self.g.DeleteObject(self.bmp)
+            self.bmp = None
+
+    def close(self):
+        self._free()
+        self.g.DeleteDC(self.dc)
+        self.u.ReleaseDC(None, self.screen)
+        if self.old_dpi:
+            self.u.SetThreadDpiAwarenessContext(self.c.c_void_p(self.old_dpi))
+
+
+# ---------------------------------------------------------------- Hub
+
+class MapFollow:
+    def __init__(self, bridge, rules=RULES, store=STORE):
+        self.bridge, self.store = bridge, Path(store)
+        self.pool = ThreadPoolExecutor(1, "karte")
+        self.libs = None        # (cv2, numpy), beim ersten Bedarf geladen
+        self.refs = {}          # (slug, karte) -> Reference
+        self.shots = {}         # ws -> {"url", "parts"}: laufende Aufnahme
+        self.tours = {}         # ws -> {"game", "home", "next", "todo"}: übrige Karten des Spiels einlesen
+        self.last = None        # (Zeitpunkt, map_pos-Nachricht)
+        try:
+            self.rules = validate_rules(json.loads(Path(rules).read_text(encoding="utf-8")))
+        except (OSError, ValueError) as e:
+            log.error("Karte folgt nicht: %s", e)
+            self.rules = {}
+
+    async def work(self, fn, *args):
+        return await asyncio.get_running_loop().run_in_executor(self.pool, fn, *args)
+
+    def installed(self):
+        return bool(self.rules) and (LIB / "cv2").is_dir()
+
+    def _libs(self):
+        if self.libs is None:
+            self.libs = libs()
+            if self.libs is None:
+                log.warning("Karte folgt nicht: OpenCV nicht ladbar (install.ps1 -MapFollow)")
+        return self.libs
+
+    def path(self, key):
+        return self.store / f"{key[0]}--{key[1]}.npz"
+
+    def _ref(self, key):
+        if key not in self.refs and self.path(key).exists() and self._libs():
+            try:
+                self.refs[key] = Reference.load(*self.libs, self.path(key))
+            except Exception as e:  # noqa: BLE001 - kaputt oder alt: neu einlesen
+                log.info("Vergleichsdaten %s unbrauchbar (%s)", "/".join(key), e)
+        return self.refs.get(key)
+
+    # -------- Nachrichten der Karten-Kachel
+    async def on_message(self, ws, msg):
+        key = parse_url(msg.get("url"))
+        if not key or not self.installed():
+            return
+        t = msg["t"]
+        if t == "map_ready":
+            self.shots.pop(ws, None)
+            tour = self.tours.get(ws)
+            if tour and tour["next"] != key:
+                del self.tours[ws]               # von Hand gewechselt: nicht dazwischenfunken
+            if await self.work(self._ref, key) is None:
+                if self.libs:
+                    self.shots[ws] = {"key": key, "parts": []}
+                    await ws.send(json.dumps({"t": "map_scan", "url": msg["url"]}))
+            elif self.last and time.monotonic() - self.last[0] < KEEP_S and parse_url(self.last[1]["url"]) == key:
+                await ws.send(json.dumps(self.last[1]))
+            return
+        job = self.shots.get(ws)
+        if not job or job["key"] != key:
+            return
+        if t == "map_shot" and len(job["parts"]) < MAX_SHOTS:
+            try:
+                job["parts"].append(await self.work(shot_features, *self.libs, msg))
+            except ValueError as e:
+                log.warning("Karte %s: Aufnahme verworfen (%s)", "/".join(key), e)
+        elif t == "map_scanned":
+            self.shots.pop(ws, None)
+            if msg.get("err"):
+                log.warning("Karte %s: Einlesen abgebrochen", "/".join(key))
+            else:
+                await self.work(self._finish, key, job["parts"])
+            await self.tour(ws, key, msg["url"])
+
+    async def tour(self, ws, key, url):
+        """Eine Karte ist eingelesen: die übrigen des laufenden Spiels laden, am Ende zurück zur ersten."""
+        t = self.tours.get(ws)
+        if t is None:
+            act = self.active()
+            if not act or key not in act[2] or len(act[2]) > TOUR_MAX:
+                return
+            t = {"game": act[0], "home": (key, act[2][key]),
+                 "todo": [(k, u) for k, u in act[2].items() if k != key and not self.path(k).exists()]}
+            if not t["todo"]:
+                return
+            self.tours[ws] = t
+        k, u = t["todo"].pop(0) if t["todo"] else t["home"]
+        t["next"] = k
+        if k == t["home"][0]:
+            del self.tours[ws]
+        await ws.send(json.dumps({"t": "map_open", "game": t["game"], "url": u}))
+
+    def _finish(self, key, parts):
+        cv, np = self.libs
+        parts = [p for p in parts if len(p[0])]
+        if sum(len(p[0]) for p in parts) < 200:
+            log.warning("Karte %s: zu wenig zu erkennen", "/".join(key))
+            return
+        ref = Reference(cv, np, np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]), parts[0][2])
+        ref.save(self.path(key))
+        self.refs[key] = ref
+        log.info("Karte %s eingelesen: %d Bilder, %d Merkmale", "/".join(key), len(parts), len(ref.pts))
+
+    def gone(self, ws):
+        self.shots.pop(ws, None)
+        self.tours.pop(ws, None)
+
+    # -------- Spiel
+    def active(self):
+        """(Spiel-id, Regel, {karte: url}) des laufenden Spiels oder None."""
+        gid = self.bridge.game
+        g = self.bridge.profiles.game(gid) if gid else None
+        found = {}
+        for m in (g or {}).get("maps", []):
+            key = parse_url(m["url"])
+            if key:
+                found.setdefault(key[0], {})[key] = m["url"]
+        if not found:
+            return None
+        slug = next(iter(found))
+        return gid, self.rules.get(slug, self.rules[None]), found[slug]
+
+    def _is_game(self, gid, exe):
+        p = self.bridge.profiles
+        return bool(gid) and (p.detect({os.path.basename(exe).lower()}) == gid or p.match_library([exe]) == gid)
+
+    def _capture(self, gid, frames, stop, done):
+        """Bilder aufnehmen, bis die Zeit um ist, stop gesetzt wird oder das Spiel nicht mehr vorn ist (eigener Thread)."""
+        cv, np = self.libs
+        t0, cam = time.monotonic(), None
+        try:
+            cam = Grabber(np)
+            while not stop.is_set() and time.monotonic() - t0 < BURST_S:
+                win = foreground()
+                if not win or not self._is_game(gid, win[0]):
+                    return
+                t = time.monotonic() - t0
+                img = cam.grab(win[1])
+                f = min(1.0, FRAME_H / img.shape[0])
+                small = cv.resize(img, None, fx=f, fy=f, interpolation=cv.INTER_AREA) if f < 1 else img
+                frames.append((t, cv.cvtColor(small, cv.COLOR_BGRA2BGR)))      # eigener Speicher
+                stop.wait(max(0.0, FRAME_S[t > OPEN_S] - (time.monotonic() - t0 - t)))
+        except OSError as e:                     # z. B. Bildschirm gesperrt
+            log.info("Spielbild nicht lesbar: %s", e)
+        finally:
+            if cam:
+                cam.close()
+            done.set()
+
+    def look(self, gid, rule, urls, stop, closed):
+        """Bilderserie aufnehmen und auswerten (blockierend) -> Treffer wie position() oder None."""
+        if not self._libs():
+            return None
+        refs = {k: r for k in urls if (r := self._ref(k))}
+        if not refs:
+            return None
+        frames, done = [], threading.Event()
+        cam = threading.Thread(target=self._capture, args=(gid, frames, stop, done), daemon=True)
+        cam.start()
+        try:
+            return evaluate(frames, done, closed, lambda img: position(*self.libs, img, refs, rule["player"]))
+        finally:
+            stop.set()
+            cam.join(2)
+
+    async def follow(self, gid, rule, urls, stop=None, closed=None):
+        """Kartentaste gedrückt: Position suchen und senden. closed = die Taste wurde schon wieder gedrückt."""
+        t0 = time.monotonic()
+        hit = await self.work(self.look, gid, rule, urls, stop or threading.Event(), closed or threading.Event())
+        if not hit:
+            return False
+        if "x" not in hit:
+            log.info("Karte erkannt, eigene Position nicht eindeutig (%d Punkte)", hit["n"])
+            return False
+        msg = {"t": "map_pos", "id": int(time.time() * 1000), "game": gid, "url": urls[hit["map"]],
+               "lng": round(hit["x"], 7), "lat": round(lat_of(hit["y"]), 7)}
+        if hit["dir"] is not None:
+            msg["dir"] = round(hit["dir"])
+        if hit.get("view"):
+            msg["view"] = True
+        self.last = (time.monotonic(), msg)
+        log.info("Position auf %s nach %.1f s (%d Punkte)", hit["map"][1], time.monotonic() - t0, hit["n"])
+        await self.bridge.ctl_send(msg)
+        return True
+
+    async def run(self, interval=0.03):
+        """Kartentaste des laufenden Spiels beobachten - nur diese eine und nur, wenn ein Spiel mit Map-Genie-Karte läuft."""
+        was, job, act, checked = True, None, None, 0.0
+        stop = closed = None
+        while True:
+            try:
+                now = time.monotonic()
+                if now - checked > 2:
+                    checked, act = now, self.active() if self.installed() and self.bridge.ctl_clients else None
+                if not act:
+                    was = True
+                    await asyncio.sleep(1)
+                    continue
+                down = key_down(VK[act[1]["key"]])
+                if down and not was:
+                    if job and not job.done():
+                        closed.set()             # schon wieder zu: nichts mehr aufnehmen, aber fertig auswerten
+                        stop.set()
+                    else:
+                        stop, closed = threading.Event(), threading.Event()
+                        job = asyncio.ensure_future(self.follow(*act, stop, closed))
+                        job.add_done_callback(lambda t: t.cancelled() or (e := t.exception()) is None
+                                              or log.error("Karte: %s", e))
+                was = down
+            except Exception as e:  # noqa: BLE001
+                log.error("Karte: %s", e)
+                await asyncio.sleep(5)
+            await asyncio.sleep(interval)

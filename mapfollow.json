@@ -1,0 +1,8 @@
+{
+  "_doc": "Tablet springt mit (bridge/mapfollow.py) geht mit jedem Spiel, das eine Map-Genie-Karte hat. Hier stehen nur Feinheiten: default gilt für alle, games (Name in der Map-Genie-Adresse) überschreibt einzelne Werte. key = Kartentaste. player = woran man die eigene Position erkennt: null = unbekannt (es springt nur der Ausschnitt), \"center\" = die Karte öffnet auf die Figur zentriert, {\"hue\": [von, bis], ...} = farbiges Zeichen suchen (OpenCV-Farbton 0-179, area = Fläche in Promille der Bildhöhe zum Quadrat).",
+  "default": {"key": "M", "player": null},
+  "games": {
+    "tainted-grail-the-fall-of-avalon": {"player": "center"},
+    "gothic-1-remake": {"player": {"hue": [172, 8], "sat": 150, "val": 70, "area": [0.2, 2.0]}}
+  }
+}

@@ -470,6 +470,25 @@ public class HomeActivity extends Activity {
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
+    /** Hub: eigene Position auf der Karte bzw. Vergleichsbild aufnehmen (MapFollow). Ohne offene Karten-Kachel nichts
+     *  tun: Der Hub schickt die letzte Position erneut, sobald eine Karte bereit ist. */
+    void mapPos(String json) {
+        try {
+            if (maps != null) maps.follow.show(new JSONObject(json));
+        } catch (org.json.JSONException e) {
+            Log.w(TAG, "Kartenposition ungültig");
+        }
+    }
+
+    /** Hub: eine andere Karte des Spiels laden, ohne sie als Wahl zu merken (alle Karten einmal einlesen). */
+    void mapOpen(String game, String url) {
+        if (maps != null) maps.follow(game, url);
+    }
+
+    void mapScan(String url) {
+        if (maps != null) maps.follow.scan(url);
+    }
+
     void setMaps(String json) {
         mapsData = json;
         if (maps != null) maps.setData(json);
@@ -978,6 +997,12 @@ public class HomeActivity extends Activity {
                 + org.json.JSONObject.quote(title == null ? "" : title) + ")", null);
     }
 
+    /** Karten-Kachel an den Hub: Karte bereit, Vergleichsbild (MapFollow). */
+    void reportMap(JSONObject o) {
+        if (ctlView != null)
+            ctlView.evaluateJavascript("window.deckMap&&deckMap(" + JSONObject.quote(o.toString()) + ")", null);
+    }
+
     void reloadAll() {
         for (WebView w : webViews.values()) w.reload();
         if (sound != null && sound.web != null) sound.web.reload();
@@ -1002,6 +1027,7 @@ public class HomeActivity extends Activity {
 
     void setStatus(boolean ok) {
         connected = ok;
+        if (ok && maps != null) maps.follow.hello();
         // Bildschirm an, solange der PC verbunden ist (unabhängig von stayon/Ladezustand); ohne PC
         // (heruntergefahren, Bridge beendet) greift die normale Zeitsperre.
         // Steuerseite hängt (z. B. halb geladen): nach 20 s ohne Verbindung neu laden

@@ -54,6 +54,7 @@ from .voice import Voice
 from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
+from .mapfollow import MapFollow
 from .loopwatch import watch_loop
 from .priority import raise_adb, raise_self
 from . import mapgenie
@@ -137,6 +138,7 @@ class Bridge:
                                  legacy_layout=ROOT / cfg.get("layout", "layout.json"),
                                  bundled=ROOT / cfg.get("panels_bundled", "panels"))
         self.game = None       # laufendes Spiel (games.py)
+        self.mapfollow = MapFollow(self)   # Karten-Kachel springt zur Position im Spiel
         self.ai_busy = False   # KI-Vorlage läuft (Editor)
         self.learn_snaps = {}  # Lernmodus: Spiel -> Dateizustand vor der Tastenänderung im Spiel
         self.web_pending = {}  # Standardtasten aus dem Netz: Spiel -> gelesene Vorlage bis zur Bestätigung
@@ -910,6 +912,8 @@ class Bridge:
                         await ws.send(json.dumps(self.light_msg(dev)))
                 elif msg.get("t") == "camera":
                     self.head.submit(ws, msg, self.camera_allowed(ws, dev))
+                elif msg.get("t") in ("map_ready", "map_shot", "map_scanned"):
+                    await self.mapfollow.on_message(ws, msg)
                 elif msg.get("t") == "visited":
                     # Web-Kachel hat eine Seite geladen -> Verlauf (am PC, auf der Startseite löschbar)
                     if self.web.add_history(msg.get("url"), msg.get("title")):
@@ -937,6 +941,7 @@ class Bridge:
         finally:
             self.ctl_clients.pop(ws, None)
             self.ctl_device.pop(ws, None)
+            self.mapfollow.gone(ws)
             if ws in self.ctl_say:
                 self.ctl_say.discard(ws)
                 await self.send_voice()
@@ -2150,7 +2155,7 @@ async def main():
             tasks = [asyncio.create_task(bridge.watch_layout()), asyncio.create_task(bridge.watch_volume()),
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
                      asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
-                     asyncio.create_task(watch_loop())]
+                     asyncio.create_task(watch_loop()), asyncio.create_task(bridge.mapfollow.run())]
             bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
                 tasks.append(asyncio.create_task(proxy.serve(int(cfg.get("web_proxy_port", 8766)))))

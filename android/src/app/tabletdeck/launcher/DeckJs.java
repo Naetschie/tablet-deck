@@ -41,6 +41,24 @@ public class DeckJs {
         a.ui.post(() -> a.showMap(game, url));
     }
 
+    /** Eigene Position aus dem Spiel für die Karten-Kachel (bridge/mapfollow.py). */
+    @JavascriptInterface
+    public void mapPos(String json) {
+        a.ui.post(() -> a.mapPos(json));
+    }
+
+    /** Karte in der Karten-Kachel laden, ohne die Kachel nach vorn zu holen. */
+    @JavascriptInterface
+    public void mapOpen(String game, String url) {
+        a.ui.post(() -> a.mapOpen(game, url));
+    }
+
+    /** Karte einmalig für den Abgleich einlesen. */
+    @JavascriptInterface
+    public void mapScan(String url) {
+        a.ui.post(() -> a.mapScan(url));
+    }
+
     @JavascriptInterface
     public void openUrl(String url) {
         a.ui.post(() -> a.openUrl(url));

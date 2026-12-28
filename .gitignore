@@ -48,6 +48,8 @@ sensors.log*
 # PC-gebundene Einstellungen und Kacheln (Vorlagen: config.example.json, launcher.example.json)
 config.json
 launcher.json
+# Vergleichsdaten der Karten (bridge/mapfollow.py, aus Map Genie abgeleitet)
+/mapfollow/
 # Eigene Kartenlisten (Editor, Reiter „Karten“)
 maps.json
 

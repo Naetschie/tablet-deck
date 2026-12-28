@@ -36,6 +36,7 @@ public class MapPane extends FrameLayout {
 
     final HomeActivity a;
     final BrowserPane browser;
+    final MapFollow follow;
     final LinearLayout left, right;
     final TextView pillTitle, pillSub, pillCover;
     final View scrim;
@@ -79,6 +80,7 @@ public class MapPane extends FrameLayout {
         prefs = a.getSharedPreferences("maps", HomeActivity.MODE_PRIVATE);
         setBackgroundColor(HomeActivity.BG);
         browser = new BrowserPane(a, false);
+        browser.follow = follow = new MapFollow(a, this);
         addView(browser, new LayoutParams(-1, -1));
 
         // oben links: aktuelle Karte
@@ -242,6 +244,17 @@ public class MapPane extends FrameLayout {
         SharedPreferences.Editor ed = prefs.edit().putString("game", gid).putString("url:" + gid, mapUrl);
         if (url != null && url.equals(mapUrl)) ed.putString("pick:" + gid, mapUrl);
         ed.apply();
+        render();
+    }
+
+    /** Der Hub hat im Spiel eine andere Karte erkannt: zeigen, ohne sie als bewusste Wahl zu merken. */
+    void follow(String gid, String url) {
+        Game g = find(gid);
+        if (g == null || byUrl(g, url) == null || url.equals(mapUrl) && !browser.empty()) return;
+        gameId = gid;
+        mapUrl = url;
+        browser.load(url);
+        prefs.edit().putString("game", gid).putString("url:" + gid, url).apply();
         render();
     }
 

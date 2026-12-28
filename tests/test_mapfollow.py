@@ -1,0 +1,268 @@
+"""Tablet springt mit (bridge/mapfollow.py): Regeln, Adressen, Abläufe mit dem Tablet; Bildteil nur mit OpenCV."""
+import asyncio
+import base64
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from bridge import mapfollow as m
+
+ROOT = Path(__file__).resolve().parent.parent
+U = "https://mapgenie.io/spiel/maps/"
+LIBS = m.libs()
+
+
+class FakeWs:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, raw):
+        self.sent.append(json.loads(raw))
+
+
+class FakeProfiles:
+    def __init__(self, names):
+        self.maps = [{"name": n, "url": U + n} for n in names]
+
+    def game(self, gid):
+        return {"id": gid, "maps": self.maps}
+
+    def detect(self, procs):
+        return "spiel" if "spiel.exe" in procs else None
+
+    def match_library(self, paths):
+        return None
+
+
+class FakeBridge:
+    def __init__(self, names=("a",)):
+        self.game, self.profiles, self.sent = "spiel", FakeProfiles(names), []
+
+    async def ctl_send(self, msg):
+        self.sent.append(msg)
+
+
+class Rules(unittest.TestCase):
+    def test_bundled(self):
+        r = m.validate_rules(json.loads((ROOT / "mapfollow.json").read_text(encoding="utf-8")))
+        self.assertIn(None, r)
+        self.assertEqual(r["tainted-grail-the-fall-of-avalon"], {"key": "M", "player": "center"})
+
+    def test_invalid(self):
+        ok = {"key": "M", "player": None}
+        for bad in ({}, {"games": {}}, {"default": {"key": "LWIN"}}, {"default": ok, "games": {"../x": {}}},
+                    {"default": ok, "games": {"x": {"player": "links"}}}, {"default": ok, "games": {"x": 1}},
+                    {"default": ok, "games": {"x": {"player": {"hue": [0, 400], "sat": 1, "val": 1, "area": [1, 2]}}}},
+                    {"default": ok, "games": {"x": {"player": {"hue": [0, 4], "sat": 1, "val": 1, "area": [2, 1]}}}}):
+            with self.assertRaises(ValueError, msg=bad):
+                m.validate_rules(bad)
+
+    def test_urls(self):
+        self.assertEqual(m.parse_url(U + "a?locationIds=5"), ("spiel", "a"))
+        for bad in ("http://mapgenie.io/spiel/maps/a", "https://mapgenie.io.evil.de/spiel/maps/a", U + "../x", U, None, 5,
+                    "https://mapgenie.io/spiel/maps/a%2f..", "https://["):
+            self.assertIsNone(m.parse_url(bad), bad)
+
+    def test_lat(self):
+        self.assertAlmostEqual(m.lat_of(0), 0)
+        self.assertAlmostEqual(m.lat_of(57.29577951 * 0.881373587), 45, places=5)
+
+
+class Flow(unittest.IsolatedAsyncioTestCase):
+    def make(self, names=("a",)):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        f = m.MapFollow(FakeBridge(names), store=Path(d.name))
+        f.installed = lambda: True
+        f.libs = (None, None)
+        self.addCleanup(f.pool.shutdown)
+
+        def finish(key, parts):
+            f.path(key).write_bytes(b"x")
+            f.refs[key] = object()
+        f._finish = finish
+        return f
+
+    async def scan(self, f, ws, name):
+        n = len(ws.sent)
+        await f.on_message(ws, {"t": "map_ready", "url": U + name})
+        self.assertEqual(ws.sent[n:], [{"t": "map_scan", "url": U + name}])
+        await f.on_message(ws, {"t": "map_scanned", "url": U + name, "n": 1, "err": ""})
+
+    async def test_tour_reads_all_maps_and_returns(self):
+        f, ws = self.make(("a", "b", "c")), FakeWs()
+        opened = []
+        for name in ("a", "b", "c"):
+            await self.scan(f, ws, name)
+            opened.append(ws.sent[-1]["url"][-1])
+        self.assertEqual(opened, ["b", "c", "a"])
+        n = len(ws.sent)
+        await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+        self.assertEqual((len(ws.sent), f.tours), (n, {}))
+
+    async def test_tour_stops_when_user_switches(self):
+        f, ws = self.make(("a", "b", "c")), FakeWs()
+        await self.scan(f, ws, "a")
+        await f.on_message(ws, {"t": "map_ready", "url": U + "c"})     # statt "b"
+        self.assertEqual(f.tours, {})
+
+    async def test_no_tour_with_many_maps_or_other_game(self):
+        f, ws = self.make([chr(97 + i) for i in range(m.TOUR_MAX + 1)]), FakeWs()
+        await self.scan(f, ws, "a")
+        self.assertEqual(ws.sent[-1]["t"], "map_scan")
+        f, ws = self.make(("a", "b")), FakeWs()
+        f.bridge.game = None
+        await self.scan(f, ws, "a")
+        self.assertEqual(ws.sent[-1]["t"], "map_scan")
+
+    async def test_failed_scan_is_not_stored(self):
+        f, ws = self.make(), FakeWs()
+        await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+        await f.on_message(ws, {"t": "map_scanned", "url": U + "a", "n": 0, "err": "x"})
+        self.assertEqual((f.refs, f.shots), ({}, {}))
+
+    async def test_unrequested_shots_are_ignored(self):
+        f, ws = self.make(), FakeWs()
+        await f.on_message(ws, {"t": "map_shot", "url": U + "a", "img": "x"})
+        await f.on_message(ws, {"t": "map_scanned", "url": U + "a"})
+        self.assertEqual((ws.sent, f.refs), ([], {}))
+
+    async def follow(self, hits):   # hits = Ergebnis der Auswertung
+        f = self.make()
+        f.look = lambda *a: hits
+        return f, await f.follow("spiel", {"key": "M", "player": None}, {("spiel", "a"): U + "a"})
+
+    async def test_position_is_sent_and_repeated(self):
+        k = ("spiel", "a")
+        f, r = await self.follow({"map": k, "x": 0.5, "y": 0.25, "dir": 90.4, "n": 99})
+        self.assertTrue(r)
+        msg = f.bridge.sent[0]
+        self.assertEqual((msg["t"], msg["url"], msg["lng"], msg["dir"]), ("map_pos", U + "a", 0.5, 90))
+        f.refs[k] = object()
+        ws = FakeWs()
+        await f.on_message(ws, {"t": "map_ready", "url": U + "a"})     # Karte neu geladen
+        self.assertEqual(ws.sent, [msg])
+
+    async def test_no_position_sends_nothing(self):
+        k = ("spiel", "a")
+        for hits in (None, {"map": k, "n": 40}):
+            f, r = await self.follow(hits)
+            self.assertEqual((r, f.bridge.sent), (False, []))
+
+    async def test_only_the_running_game_is_captured(self):
+        f = self.make()
+        self.assertTrue(f._is_game("spiel", r"C:\Spiele\Spiel.exe"))
+        self.assertFalse(f._is_game("spiel", r"C:\Windows\explorer.exe"))
+        self.assertFalse(f._is_game(None, r"C:\Windows\explorer.exe"))
+        f.bridge.game = None
+        self.assertIsNone(f.active())
+
+
+class Burst(unittest.TestCase):
+    """Bilderserie: Buchstabe = Karte an dieser Stelle, "-" = keine Karte im Bild, "?" = Karte ohne eigene Position."""
+
+    def run_(self, frames, closed=False, step=0.15):
+        done, shut, seen = threading.Event(), threading.Event(), []
+        done.set()
+        if closed:
+            shut.set()
+
+        def find(c):
+            seen.append(c)
+            return None if c == "-" else {"map": "k", "n": 50} if c == "?" else {
+                "map": "k", "x": ord(c), "y": 0, "dir": None, "n": 100 - ord(c) % 50}
+        r = m.evaluate([(i * step, c) for i, c in enumerate(frames)], done, shut, find)
+        return (chr(r["x"]) if "x" in r else "?") if r else None, len(seen)
+
+    def test_open_and_stay(self):
+        self.assertEqual(self.run_("---aaaaaaa")[0], "a")
+        self.assertLessEqual(self.run_("---aaaaaaa")[1], 3)         # nicht die ganze Serie rechnen
+
+    def test_short_look(self):
+        for frames in ("-a", "-aa-", "a", "aa", "-a--", "--a", "aa--"):
+            self.assertEqual(self.run_(frames, closed=True)[0], "a", frames)
+
+    def test_sliding_in_uses_resting_place(self):
+        self.assertEqual(self.run_("-bcaaaaaaa")[0], "a")
+        self.assertEqual(self.run_("-bcaa", closed=True)[0], "a")
+
+    def test_closing_is_ignored(self):
+        self.assertEqual(self.run_("aa--------"), (None, 2))        # nur erstes und letztes Bild gerechnet
+        self.assertIsNone(self.run_("abc-------")[0])
+
+    def test_opens_at_once(self):
+        self.assertEqual(self.run_("aaaaaaaaaa")[0], "a")
+
+    def test_closed_with_other_key(self):
+        self.assertEqual(self.run_("-aaa------")[0], "a")           # Esc: kein zweiter Druck der Kartentaste
+
+    def test_nothing(self):
+        self.assertIsNone(self.run_("----------")[0])
+        self.assertIsNone(self.run_("")[0])
+        self.assertEqual(self.run_("-???", closed=True)[0], "?")
+
+
+@unittest.skipUnless(LIBS, "OpenCV nicht installiert")
+class Vision(unittest.TestCase):
+    def setUp(self):
+        self.cv, self.np = LIBS
+        rng = self.np.random.default_rng(7)
+        w = self.np.full((1000, 1600, 3), 150, self.np.uint8)
+        for _ in range(900):
+            x, y, a, b = (int(v) for v in rng.integers([0, 0, 4, 4], [1600, 1000, 60, 60]))
+            c = tuple(int(v) for v in rng.integers(40, 200, 1).repeat(3))
+            self.cv.ellipse(w, (x, y), (a, b), int(rng.integers(0, 180)), 0, 360, c, int(rng.integers(1, 4)))
+        self.world = w
+
+    def shot(self, x, y, w=800, h=500):
+        ok, jpg = self.cv.imencode(".jpg", self.world[y:y + h, x:x + w])
+        return {"img": base64.b64encode(jpg.tobytes()).decode(), "x0": x / 1000, "x1": (x + w) / 1000,
+                "y0": -y / 1000, "y1": -(y + h) / 1000}
+
+    def ref(self):
+        parts = [m.shot_features(self.cv, self.np, self.shot(x, y)) for x in (0, 800) for y in (0, 500)]
+        c = self.np.concatenate
+        return m.Reference(self.cv, self.np, c([p[0] for p in parts]), c([p[1] for p in parts]), parts[0][2])
+
+    def test_locate_after_save(self):
+        cv, np = LIBS
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "x" / "spiel--a.npz"
+            self.ref().save(p)
+            ref = m.Reference.load(cv, np, p)
+        view = cv.resize(self.world[200:700, 500:1300], None, fx=1.7, fy=1.7, interpolation=cv.INTER_CUBIC)
+        refs = {("spiel", "a"): ref}
+        r = m.position(cv, np, view, refs, "center")
+        self.assertAlmostEqual(r["x"], 0.9, delta=0.003)
+        self.assertAlmostEqual(r["y"], -0.45, delta=0.003)
+        self.assertTrue(m.position(cv, np, view, refs, None)["view"])
+        whole = m.position(cv, np, self.world, refs, None)
+        self.assertNotIn("x", whole)                       # ganze Karte sichtbar: kein Ausschnitt
+        noise = np.random.default_rng(1).integers(0, 255, view.shape, dtype=np.uint8)
+        self.assertIsNone(m.position(cv, np, noise, refs, "center"))
+
+    def test_mark_with_direction(self):
+        cv, np = LIBS
+        rule = {"hue": [172, 8], "sat": 150, "val": 70, "area": [0.2, 2.0]}
+        img = np.full((1440, 2000, 3), 170, np.uint8)
+        cv.circle(img, (900, 700), 16, (30, 30, 210), -1)
+        cv.fillPoly(img, [np.array([(912, 690), (912, 710), (934, 700)])], (30, 30, 210))
+        (x, y), turn = m.find_mark(cv, np, img, rule)
+        self.assertTrue(abs(x - 900) <= 3 and abs(y - 700) <= 3, (x, y))
+        self.assertAlmostEqual(turn, 90, delta=6)
+        cv.circle(img, (300, 300), 16, (30, 30, 210), -1)  # zweites rotes Zeichen: nicht eindeutig
+        self.assertIsNone(m.find_mark(cv, np, img, rule))
+
+    def test_bad_shots(self):
+        good = self.shot(0, 0)
+        for change in ({"img": "%%%"}, {"img": base64.b64encode(b"GIF89a").decode()}, {"img": None}, {"x1": -5},
+                       {"x0": float("nan")}, {"y0": True}, {"img": "A" * (m.MAX_IMG + 1)},
+                       {"img": base64.b64encode(b"\xff\xd8kaputt").decode()}):
+            with self.assertRaises(ValueError, msg=str(change)[:60]):
+                m.shot_features(self.cv, self.np, {**good, **change})
+
+
+if __name__ == "__main__":
+    unittest.main()

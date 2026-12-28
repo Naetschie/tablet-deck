@@ -12,6 +12,13 @@
   // vom Launcher: Web-Kachel hat eine Seite geladen (Verlauf am PC)
   window.deckVisited = function (url, title) { send({ t: "visited", url: String(url), title: String(title || "") }); };
 
+  // vom Launcher: Karte bereit bzw. Vergleichsbild (Text der fremden Seite - der Hub prüft ihn)
+  window.deckMap = function (json) {
+    var m;
+    try { m = JSON.parse(json); } catch (e) { return; }
+    if (m && /^map_(ready|shot|scanned)$/.test(m.t)) send(m);
+  };
+
   // vom Launcher: Kamera-Knopf in der Leiste (Headtracking)
   window.deckCamera = function (on) { send({ t: "camera", on: !!on }); };
 
@@ -37,6 +44,9 @@
       else if (m.t === "open" && typeof m.url === "string") Deck.openUrl(m.url);
       else if (m.t === "maps" && Array.isArray(m.games) && Deck.setMaps) Deck.setMaps(JSON.stringify(m));
       else if (m.t === "map_show" && typeof m.game === "string" && typeof m.url === "string" && Deck.showMap) Deck.showMap(m.game, m.url);
+      else if (m.t === "map_pos" && typeof m.url === "string" && Deck.mapPos) Deck.mapPos(JSON.stringify(m));
+      else if (m.t === "map_open" && typeof m.game === "string" && typeof m.url === "string" && Deck.mapOpen) Deck.mapOpen(m.game, m.url);
+      else if (m.t === "map_scan" && typeof m.url === "string" && Deck.mapScan) Deck.mapScan(m.url);
       else if (m.t === "wlan" && Array.isArray(m.hosts)) Deck.setWlan(JSON.stringify(m));
       else if (m.t === "power" && typeof m.action === "string") Deck.power(m.action);
       else if (m.t === "tablet_mode" && typeof m.mode === "string" && Deck.setTabletMode) Deck.setTabletMode(m.mode);

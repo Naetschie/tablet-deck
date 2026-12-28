@@ -34,6 +34,7 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | opentrack (nur mit `-HeadTracking`) | winget (`opentrack.opentrack`) | ISC |
 | HardwareMonitor (bringt LibreHardwareMonitorLib mit) | pip | BSD-3-Clause; LibreHardwareMonitor: MPL-2.0 |
 | PresentMon | GitHub-Release von Intel (`scripts/install-sensors.ps1`) | MIT |
+| OpenCV | PyPI, `opencv-python-headless` (`install.ps1 -MapFollow`) | Apache-2.0 |
 | Android platform-tools (adb) | Google (`install.ps1`) | Android SDK-Lizenz |
 | PawnIO-Treiber | winget (`namazso.PawnIO`) | eigene Lizenz des Projekts |
 
@@ -46,3 +47,4 @@ Repo und werden nicht weitergegeben; es gelten die [Bedingungen von UEX](https:/
 - **Spieldateien:** Das Star-Citizen-Standardprofil (`tools/sc/…`) wird aus der eigenen Installation erzeugt
   (`docs/star-citizen.md`) und nicht weitergegeben.
 - **Karten:** Die Karten-Kachel verlinkt auf Map Genie und andere Seiten; deren Inhalte werden nicht kopiert.
+  „Tablet springt mit“ speichert am eigenen PC nur Bildmerkmale einer Karte (`mapfollow/`), keine Bilder und keine Markierungen.

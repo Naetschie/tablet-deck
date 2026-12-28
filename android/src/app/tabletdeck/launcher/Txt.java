@@ -60,6 +60,7 @@ final class Txt {
         EN.put("Offen lassen", "Keep open");
         EN.put("Keine Verbindung zum PC – die App schließt sich in {0} s", "No connection to the PC – the app closes in {0} s");
         EN.put("Neu laden", "Reload");
+        EN.put("Karte wird einmalig eingelesen …", "Reading the map once …");
         EN.put("Vollbild", "Full screen");
         EN.put("Die Karte bremst dieses Gerät.", "The map slows down this device.");
         EN.put("Der Light-Modus zeichnet Karten in geringerer Auflösung und gibt verdeckte Seiten frei.",

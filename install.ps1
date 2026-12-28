@@ -20,6 +20,7 @@
 #                                 hält jeder weitere Lauf (Update) alles aktuell, auch ohne den Schalter
 #   .\install.ps1 -StarCitizen -BindKeys  zusätzlich fehlende Tasten im Spiel automatisch belegen (mit Sicherung)
 #   .\install.ps1 -StarCitizen -Hud       zusätzlich HUD-Look für alle Geräte ohne eigenes Farbschema
+#   .\install.ps1 -MapFollow      Karten-Kachel springt mit: OpenCV nach tools\mapfollow (rund 180 MB)
 #   .\install.ps1 -HeadTracking   Headtracking über die Tablet-Kamera (Star Citizen): opentrack (winget, UAC-Abfrage) und
 #                                 eigene Python-Umgebung (400 MB, tools\headtrack). Spätere Läufe halten es aktuell
 #   .\install.ps1 -RemoveHeadTracking  Headtracking wieder entfernen (opentrack selbst bleibt)
@@ -53,7 +54,7 @@
 param([switch]$SkipTablet, [switch]$Spacedesk, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
       [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud,
-      [switch]$HeadTracking, [switch]$RemoveSpacedesk, [switch]$RemoveHeadTracking,
+      [switch]$HeadTracking, [switch]$RemoveSpacedesk, [switch]$RemoveHeadTracking, [switch]$MapFollow,
       [ValidateSet("", "en", "de")][string]$Language)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -192,6 +193,10 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
             Note "Einstellungen, Geräte."
             $Hud = Ask-YesNo "HUD-Look verwenden?" $true
         }
+    }
+    if (-not $MapFollow -and -not (Test-Path (Join-Path $root "tools\mapfollow\cv2"))) {
+        Note "Öffnest du im Spiel die Karte, springt die Karten-Kachel zur selben Stelle (Map Genie, Download rund 60 MB)."
+        $MapFollow = Ask-YesNo "Karten-Kachel mitspringen lassen?" $true
     }
     if (-not (Test-Path (Join-Path $root "tools\headtrack\version.json")) -and -not $PSBoundParameters.ContainsKey("HeadTracking")) {
         Note "Headtracking: Die Frontkamera des Tablets verfolgt den Kopf, in Star Citizen schaut man sich damit um."
@@ -510,6 +515,18 @@ if ($StarCitizen -or (Test-Path (Join-Path $root "tools\starbreaker\starbreaker.
     $scArgs = @("-m", "bridge.starcitizen", "--setup"); if ($BindKeys) { $scArgs += "--auto-bind" }; if ($Hud) { $scArgs += "--hud" }
     $r = Run $python @scArgs
     $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0 -and $_ -notlike "Im Spiel noch*") { Ok $_ } else { Warn $_ } }
+}
+
+# ---------------------------------------------------------------- 3b2. Karten-Kachel springt mit (bridge/mapfollow.py)
+if ($MapFollow) {
+    Step "Karten-Kachel springt mit (Bilderkennung)"
+    $mapLib = Join-Path $root "tools\mapfollow"
+    if (Test-Path (Join-Path $mapLib "cv2")) { Ok "OpenCV vorhanden: $mapLib" }
+    else {
+        $r = Run $python -m pip install --target $mapLib --no-cache-dir --disable-pip-version-check -q -r (Join-Path $root "requirements-karte.txt")
+        if ($r.Code -ne 0) { Warn "OpenCV nicht installiert - die Karten-Kachel geht trotzdem, springt aber nicht mit" }
+        else { Ok "OpenCV installiert: $mapLib" }
+    }
 }
 
 # ---------------------------------------------------------------- 3c. Headtracking (Tablet-Kamera)

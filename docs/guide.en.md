@@ -205,3 +205,19 @@ at the top right (touching the map hides both). When a game is running, the tile
 - The maps tile does not load ads and tracking services.
 - **Map Genie:** both sidebars start collapsed so that the map is not covered. The small arrows at the top left and right
   open them; they then stay open until the map reloads.
+
+### The map follows the game
+When you open the map in the game, the maps tile jumps to the same place on Map Genie and shows you as a dot, with your
+viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
+
+- **Which games:** all with a flat map that is drawn the same way on Map Genie. Tested with Tainted Grail: The Fall of
+  Avalon and Gothic 1 Remake. Rotating 3D maps and maps drawn differently are not recognized.
+- **The first time**, the tablet reads the maps of the running game once (about 10 to 30 seconds per map; with more than
+  eight maps only the ones you open). Keep the maps tile open while it does.
+- **Map key and your character** are set in `mapfollow.json`: the default is **M**. For games without their own entry, the
+  map jumps to the visible section, without a dot.
+- **A quick look is enough:** right after the key press the PC takes a short series of pictures and still evaluates them
+  when the map is already closed again.
+- **What is captured:** only the game window, only after you press the map key and only while the game is in front. The
+  pictures stay in the memory of the PC and are discarded right away. In exclusive full screen they can be black;
+  borderless window helps.

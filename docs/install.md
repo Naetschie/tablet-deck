@@ -73,6 +73,7 @@ ihre Beschriftung. Die Launcher-App bekommt die Sprache vom Hub (englisch bis zu
 | `-StarCitizen` | Star Citizen einrichten: StarBreaker laden, Tastenbelegung aus dem Spiel lesen, Pakete für die Hologramme; spätere Läufe halten es ohne Schalter aktuell ([Details](star-citizen.md#tastenbelegung-automatisch-aktuell)) |
 | `-BindKeys` | dazu fehlende Tasten im Spiel automatisch belegen (mit Sicherung, nie über vorhandene) |
 | `-Hud` | dazu der HUD-Look (Fläche HUD, Akzent Cyan) für alle Geräte ohne eigenes Farbschema |
+| `-MapFollow` | [Karten-Kachel springt mit](guide.md#karte-springt-mit): Bilderkennung (OpenCV) nach `tools\mapfollow`, rund 180 MB |
 | `-HeadTracking` | [Headtracking über die Tablet-Kamera](headtracking.md): opentrack (UAC-Abfrage) und eigene Python-Umgebung in `tools\headtrack` (400 MB); spätere Läufe halten es aktuell. `-RemoveHeadTracking` entfernt es |
 | `-ListDevices` | angesteckte Android-Geräte mit Seriennummer und Modell anzeigen, nichts ändern |
 | `-Serial <Nr>` | nur dieses Gerät einrichten (weiteres Gerät, mehrere angesteckt; ohne den Schalter fragt das Skript) |

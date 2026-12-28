@@ -63,6 +63,7 @@ public class BrowserPane extends LinearLayout {
             + "if(e&&e.classList.contains('closed'))return false;"
             + "var b=e&&e.querySelector('.sidebar-close');if(b&&b.getClientRects().length)b.click();return true;});"
             + "if(!todo.length||(document.readyState==='complete'&&++n>=50)||++m>=450)clearInterval(t);},400);}catch(e){}})()";
+    MapFollow follow;   // nur Karten-Kachel: Position aus dem Spiel (MapPane setzt es)
     long lastGone;   // letzter Renderer-Absturz (elapsedRealtime)
     /** Neuladen nach einem Verbindungsfehler (z. B. USB-Weiterleitung zum Proxy kurz weg): Versuche, letzter Fehler. */
     int netRetries;
@@ -365,12 +366,14 @@ public class BrowserPane extends LinearLayout {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 // so früh wie möglich (die Karte liest die Dichte beim Aufbau); später erneut, falls zu früh
                 pageScripts(view);
+                if (follow != null) follow.pageStarted();
                 if (!address.hasFocus() && url != null && !url.equals("about:blank")) address.setText(url);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageScripts(view);
+                if (follow != null) follow.pageFinished(view, url);
                 HomeActivity.flushCookies();   // frischer Login übersteht auch ein sofortiges Ausschalten
                 // Verlauf (am PC): nur echte Seiten der Web-Kachel, nicht die Karten-Kachel
                 // nicht melden, wenn inzwischen die Startseite gezeigt wird (⌂ während des Ladens)
