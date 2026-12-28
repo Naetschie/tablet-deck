@@ -1,11 +1,12 @@
 """Questliste aus dem Tagebuch (bridge/quests.py), KI-Hinweise (bridge/ai_hints.py) und beides im Hub (bridge/keep.py)."""
+import asyncio
 import json
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from bridge import ai_hints, ocr, quests
+from bridge import ai_hints, keep, ocr, quests
 from tests.test_keep import Base
 
 
@@ -46,6 +47,11 @@ class Parse(unittest.TestCase):
         f = quests.parse(left + [dict(r, x=r["x"] * 0.6 + 0.35, w=r["w"] * 0.6) for r in PAGE])
         self.assertEqual(([q["title"] for q in f["list"]], f["open"]["title"]), (["Der erste Auftrag", "Der zweite Auftrag"], "DAS BANDITENLAGER"))
 
+    def test_heading_across_both_columns(self):
+        rows = [z("TAGEBUCH DER AUFGABEN", 0.02, 0.05, 0.1, 0.8), z("Der erste Auftrag", 0.1, 0.03, 0.02, 0.2), z("Der zweite Auftrag", 0.2, 0.03, 0.02, 0.2)]
+        f = quests.parse(rows + [dict(r, x=r["x"] * 0.6 + 0.35, w=r["w"] * 0.6) for r in PAGE])
+        self.assertEqual(([q["title"] for q in f["list"]], f["open"]["title"]), (["Der erste Auftrag", "Der zweite Auftrag"], "DAS BANDITENLAGER"))
+
     def test_nothing_readable(self):
         for lines in ([], [z("12", 0, 0.1), z("?!", 0.2, 0.1)]):
             self.assertEqual(quests.parse(lines), {"list": [], "open": None})
@@ -62,11 +68,31 @@ class Parse(unittest.TestCase):
         self.assertEqual(quests.merge(q, quests.parse(better), 8), (0, 0))
         self.assertEqual([(x["id"], x["title"], x["by"], x["group"], bool(x["text"])) for x in q],
                          [(5, "DAS BANDITENLAGER", "Lee", "NEUES LAGER", True), (6, "DER KRAUTUÄNDLER", "Baal Isidro", "NEUES LAGER", False)])
-        self.assertEqual(quests.merge(q, quests.parse(PAGE[2:]), 9, picked=6), (0, 1))      # ohne Titel: die geöffnete Quest
-        self.assertEqual(quests.merge(q, quests.parse(PAGE[2:]), 9), (0, 0))
+
+    def test_text_without_title_finds_its_quest(self):
+        q, other = [], [z("Etwas ganz anderes steht auf dieser Seite hier", 0.1, 0.03, w=0.7), z("und es gehört zu keiner Quest aus der Liste.", 0.15, 0.03, w=0.7)]
+        quests.merge(q, quests.parse(OVERVIEW), 5)
+        quests.merge(q, quests.parse(PAGE), 6)
+        full = q[0]["text"]
+        self.assertEqual((quests.merge(q, quests.parse(PAGE[3:]), 7), q[0]["text"]), ((0, 0), full))      # weitergeblättert
+        self.assertEqual((quests.merge(q, quests.parse(other), 8, picked=5), q[0]["text"]), ((0, 0), full))   # überschreibt nichts
+        self.assertEqual(quests.merge(q, quests.parse(other), 9, picked=6), (0, 1))                       # angetippt und noch leer
+        self.assertIsNone(quests.home(q[:1], quests.parse(other)["open"]))
+
+    def test_scrolled_text_is_joined(self):
+        a, b = "eins zwei drei vier fünf sechs sieben acht", "fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn"
+        self.assertEqual(quests.extend(a, b, False), "eins zwei drei vier fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn")
+        self.assertEqual(quests.extend(quests.extend(a, b, False), a, True), quests.extend(a, b, False))
+        self.assertEqual(quests.extend(a, "Neu davor: " + a, True), "Neu davor: " + a)
+        self.assertIsNone(quests.extend(a, "ganz etwas anderes steht hier", False))
 
     def test_numbered_quests_stay_apart(self):
-        self.assertFalse(quests.same("Lieferung 1", "Lieferung 2"))
+        for a, b in (("Lieferung 1", "Lieferung 2"), ("Die Prüfung I", "Die Prüfung II"), ("Der erste Schritt", "Der letzte Schritt"),
+                     ("Der Turm im Norden", "Der Turm im Osten"), ("Jagd auf Wölfe", "Jagd auf Wölfin")):
+            self.assertFalse(quests.same(a, b), (a, b))
+            q = []
+            self.assertEqual(quests.merge(q, {"list": [{"title": t, "by": "", "group": ""} for t in (a, b)], "open": None}, 1), (2, 0))
+            self.assertEqual(quests.merge(q, {"list": [{"title": t, "by": "", "group": ""} for t in (a, b)], "open": None}, 9), (0, 0))
         self.assertTrue(quests.same("DER KRAUTUÄNDLER", "Der Krauthändler"))
         self.assertFalse(quests.same("Der Krauthändler", "Der Buchhändler von Khorinis"))
 
@@ -122,6 +148,10 @@ class Ask(unittest.TestCase):
         with self.assertRaises(ValueError):
             ai_hints.ask(".", "Gothic", QUEST, "de", client=c)
 
+    def test_pages_that_differ_only_in_the_query(self):
+        self.assertNotEqual(ai_hints.norm("https://w.example/index.php?title=A"), ai_hints.norm("https://w.example/index.php?title=B"))
+        self.assertEqual(ai_hints.norm("https://www.w.example/a/?utm_source=openai"), "w.example/a")
+
     def test_no_key(self):
         with mock.patch.object(ai_hints.ai_providers, "key_status", return_value={"set": False}), self.assertRaises(ai_hints.NoKey):
             ai_hints.ask(".", "Gothic", QUEST, "de")
@@ -129,7 +159,7 @@ class Ask(unittest.TestCase):
 
 class Hub(Base):
     async def scan(self, lines, **more):
-        self.keep.read_best = lambda path: lines
+        self.keep.read_best = mock.Mock(side_effect=lines) if isinstance(lines, Exception) else lambda path: lines
         await self.send("keep_quests", **more)
         job = self.jobs[-1]
         Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
@@ -158,12 +188,19 @@ class Hub(Base):
         self.assertEqual((await self.scan([]))["why"], "quests_none")
         self.assertEqual((await self.scan(None))["why"], "quests_none")
         for error, why in ((ocr.Unavailable("x"), "quests_off"), (ocr.Failed("x"), "error")):
-            def fail(path, e=error):
-                raise e
-            with mock.patch.object(type(self), "scan", self.scan):
-                self.keep.read_best = fail
-                await self.keep.scan({"gid": "spiel"}, {"file": "tagebuch.png", "share": None})
-            self.assertEqual(self.ws.sent[-1]["why"], why)
+            self.assertEqual((await self.scan(error))["why"], why)
+        self.assertEqual((await self.scan(PAGE[2:]))["why"], "quests_lost")
+
+    async def test_second_picture_while_reading_is_dropped(self):
+        folder = self.keep.store / "spiel"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "tagebuch-2.png").write_bytes(b"png")
+        self.keep.scanning = asyncio.get_running_loop().create_future()
+        await self.keep.event({"ev": "shot", "ref": {"gid": "spiel", "quests": True}, "file": "tagebuch-2.png", "size": [9, 9], "share": None})
+        self.assertEqual((self.ws.sent[-1]["why"], list(folder.glob("tagebuch*"))), ("quests_busy", []))
+        (folder / "tagebuch-3.png").write_bytes(b"png")                # Hub mitten im Lesen beendet
+        keep.Keep(self.keep.bridge, self.keep.store)
+        self.assertEqual(list(folder.glob("tagebuch*")), [])
 
     async def test_hints_step_by_step(self):
         await self.scan(OVERVIEW)
@@ -203,7 +240,16 @@ class Hub(Base):
             await self.send("keep_hint", id=qid)
             await self.keep.asking["spiel", qid]
             self.assertEqual((self.ws.sent[-1]["why"], self.keep.asking), (why, {}))
+            self.keep.save("spiel", dict(d := self.keep.load("spiel"), quests=[{k: v for k, v in q.items() if k != "none"} for q in d["quests"]]))
         await self.send("keep_hint", id=99)
+        self.keep.ask = mock.Mock(side_effect=ai_hints.Nothing())
+        await self.send("keep_hint", id=qid)
+        await self.keep.asking["spiel", qid]
+        await self.send("keep_hint", id=qid)               # schon bezahlt: nicht noch einmal fragen
+        self.assertEqual((self.keep.ask.call_count, self.ws.sent[-1]["why"]), (1, "hint_none"))
+        self.keep.asking = {("spiel", n): None for n in range(3)}
+        await self.send("keep_hint", id=self.keep.msg()["quests"][1]["id"])
+        self.assertEqual(self.ws.sent[-1]["why"], "hint_busy")
 
     async def test_place_done_and_delete(self):
         await self.scan(OVERVIEW)

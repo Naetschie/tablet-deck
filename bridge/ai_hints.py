@@ -2,7 +2,7 @@
 
 An den Anbieter gehen nur der Name des Spiels und das, was über die Quest im Tagebuch steht. Eine Anfrage holt alle drei
 Stufen; der Hub speichert sie und zeigt am Tablet immer nur die freigegebenen (bridge/keep.py). Ohne gelesene Quelle gibt
-es keine Hinweise. Kostet API-Guthaben des Nutzers (eigener Schlüssel, bridge/ai_providers.py).
+es keine Hinweise; ob sie bei der Suche wirklich vorkam, lässt sich nur bei Claude prüfen. Kostet API-Guthaben des Nutzers (eigener Schlüssel, bridge/ai_providers.py).
 """
 import logging
 import urllib.parse
@@ -75,7 +75,7 @@ def ask(root, game, quest, lang, client=None):
     else:
         if client is None:
             import anthropic
-            client = anthropic.Anthropic(api_key=_read_key(root), max_retries=1, timeout=180)
+            client = anthropic.Anthropic(api_key=_read_key(root), max_retries=0, timeout=180)
         data, seen = ask_web(client, SYSTEM, user_text(game, quest, lang), TOOL, searches=2, pages=1,
                              page_tokens=6000, effort="low")
     return check(data, seen, quest["title"])
@@ -97,4 +97,9 @@ def check(data, seen, title):
 
 def norm(url):
     p = urllib.parse.urlparse(url)
-    return (p.hostname or "").removeprefix("www.") + urllib.parse.unquote(p.path).rstrip("/")
+    q = sorted(x for x in urllib.parse.parse_qsl(p.query) if not x[0].startswith("utm_"))      # index.php?title=… ist je eine Seite
+    return host(url) + urllib.parse.unquote(p.path).rstrip("/") + ("?" + urllib.parse.urlencode(q) if q else "")
+
+
+def host(url):
+    return (urllib.parse.urlparse(url).hostname or "").removeprefix("www.")

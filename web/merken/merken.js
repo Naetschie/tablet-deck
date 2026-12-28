@@ -7,7 +7,7 @@
   var state = { items: [], notes: [], quests: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "kept", old = false;
   var open = false, far = false, lit = null;  // Karte: Eintrag zum Lesen offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
-  var pick = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
+  var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -19,6 +19,9 @@
     quests_run: T("Liest die Quests …"),
     quests_none: T("Keine Quest erkannt. Ist das Tagebuch offen und der Rahmen richtig?"),
     quests_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
+    quests_lost: T("Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein."),
+    quests_busy: T("Liest noch. Tipp gleich noch einmal."),
+    hint_busy: T("Es laufen schon drei Suchen. Tipp gleich noch einmal."),
     hint_key: T("Hinweise brauchen einen KI-Schlüssel: am PC im Editor unter Einstellungen"),
     hint_none: T("Zu dieser Quest gibt es nichts Verlässliches"),
     hint_error: T("Die KI antwortet nicht. Internet, Schlüssel und Guthaben prüfen."),
@@ -227,7 +230,7 @@
   function scanButtons(to, e) {
     [[T("Einlesen"), false], [T("Neuer Rahmen"), true]].forEach(function (s) {
       if (!s[1] || state.framed) to.appendChild(button(s[0], function () {
-        Hub.send({ t: "keep_quests", frame: s[1], id: e ? e.x.id : null });
+        Hub.send({ t: "keep_quests", frame: s[1], id: e && e.key === tapped ? e.x.id : null });
       }, state.framed ? "act" : "act wide go"));
     });
   }
@@ -321,7 +324,7 @@
     r.addEventListener("click", function () {
       if (pick !== e.key) page = 0;
       if (tab === "macros") show(state.map ? "map" : "kept");
-      pick = e.key;
+      pick = tapped = e.key;
       open = true;
       lit = null;
       draw();

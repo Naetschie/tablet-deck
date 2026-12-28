@@ -11,7 +11,7 @@ sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „
 "n" = feste Nummer auf der Karte, solange der Eintrag offen ist.
 "title" = erste Zeile des Bildes laut Texterkennung (bridge/ocr.py), "" wenn dort nichts zu lesen war.
 Quests liest bridge/quests.py aus einem Bild des Tagebuchs, das danach gelöscht wird. "hints" sind drei Hinweise der KI
-(bridge/ai_hints.py); ans Tablet gehen nur die ersten "shown". "asked" = Prüfsumme des Tagebuchtexts, zu dem sie gehören. Die Karte im Panel ist die
+(bridge/ai_hints.py); ans Tablet gehen nur die ersten "shown". "asked" = Tagebuchtext, zu dem sie gehören, "none" = Text, zu dem sich nichts fand. Die Karte im Panel ist die
 Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
 Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
 """
@@ -80,6 +80,8 @@ class Keep:
         self.scanning = None     # laufendes Einlesen der Quests (Task)
         self.asking = {}         # (Spiel, Quest) -> laufende Frage an die KI (Task)
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
+        for f in self.store.glob("*/tagebuch*.png"):      # beim Einlesen beendet
+            f.unlink(missing_ok=True)
 
     def played(self, gid):
         """Spiel gestartet: Ohne laufendes Spiel zeigt das Panel später dessen Gemerktes."""
@@ -173,10 +175,15 @@ class Keep:
 
     def shown(self, gid, q):
         """Quest fürs Tablet: Noch nicht freigegebene Hinweise bleiben am PC."""
-        n = q.get("shown", 0)
-        return {**{k: v for k, v in q.items() if k not in ("hints", "src", "shown", "asked")}, "hints": q.get("hints", [])[:n],
-                "src": sorted({ai_hints.norm(u).split("/")[0] for u in q.get("src", [])}) if n else [], "asking": (gid, q["id"]) in self.asking,
-                "stale": bool(n) and q.get("asked") != stamp(q["text"])}
+        n = q["shown"] if isinstance(q.get("shown"), int) else 0
+        return {**{k: v for k, v in q.items() if k not in ("hints", "src", "shown", "asked", "none")}, "hints": q.get("hints", [])[:n],
+                "src": sorted({ai_hints.host(u) for u in q.get("src", [])}) if n else [], "asking": (gid, q["id"]) in self.asking,
+                "stale": bool(n) and self.news(q, "asked")}
+
+    @staticmethod
+    def news(q, was):
+        """Steht im Tagebuch mehr als bei der letzten Frage an die KI?"""
+        return quests.news(q[was] if isinstance(q.get(was), str) else "", q["text"])
 
     # -------- Orte: Nummern und Marken auf der Karte
     def maps(self, gid):
@@ -320,7 +327,7 @@ class Keep:
         elif t == "keep_quests":                 # Tagebuch einlesen; das Bild ist nur Mittel zum Zweck
             d = self.load(gid)
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store),
-                              "ref": {"gid": gid, "quests": True, "id": nid}, "out": str(self.store / gid / "tagebuch.png"),
+                              "ref": {"gid": gid, "quests": True, "id": nid}, "out": str(self.store / gid / f"tagebuch-{time.time_ns()}.png"),
                               "done": "Liest die Quests …"})
         elif t == "keep_hint":
             await self.hint(gid, nid, msg.get("again") is True)
@@ -490,6 +497,9 @@ class Keep:
         elif kind == "shot" and ref.get("quests"):
             if not (self.scanning and not self.scanning.done()):
                 self.scanning = asyncio.ensure_future(self.scan(ref, ev))
+            else:
+                (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
+                await self.tell({"t": "keep_info", "why": "quests_busy"})
         elif kind in ("shot", "note", "cancel"):
             why = ""
             if kind == "shot":
@@ -569,7 +579,9 @@ class Keep:
             new, changed = quests.merge(d["quests"], found, int(time.time() * 1000), ref.get("id"))
             self.save(gid, d)
             seen = len(found["list"]) + bool(found["open"])
-            out = {"t": "keep_info", "why": "quests" if seen else "quests_none", "new": new, "changed": changed}
+            page = found["open"]
+            lost = page and not page["title"] and not quests.home(d["quests"], page, ref.get("id"))
+            out = {"t": "keep_info", "why": "quests_lost" if lost else "quests" if seen else "quests_none", "new": new, "changed": changed}
             log.info("Quests eingelesen: %s, %d Zeilen, %d gefunden, %d neu, %d geändert", gid, len(lines or []), seen, new, changed)
         except ocr.Unavailable:
             out["why"] = "quests_off"
@@ -586,13 +598,17 @@ class Keep:
         q = next((q for q in d["quests"] if q["id"] == nid), None)
         if not q or (gid, nid) in self.asking:
             return
-        if q.get("hints") and not (again and q.get("asked") != stamp(q["text"])):
+        if gid == FREE or "none" in q and not self.news(q, "none"):      # schon bezahlt und nichts gefunden
+            await self.tell({"t": "keep_info", "why": "hint_none"})
+        elif q.get("hints") and not (again and self.news(q, "asked")):
             q["shown"] = min(len(q["hints"]), q.get("shown", 0) + 1)
             self.save(gid, d)
             await self.tell(self.msg())
         elif len(self.asking) < 3:
             self.asking[gid, nid] = asyncio.ensure_future(self.ask_hints(gid, nid, dict(q)))
             await self.tell(self.msg())
+        else:
+            await self.tell({"t": "keep_info", "why": "hint_busy"})
 
     async def ask_hints(self, gid, nid, quest):
         why = "hint_error"
@@ -602,13 +618,17 @@ class Keep:
             d = self.load(gid)
             q = next((q for q in d["quests"] if q["id"] == nid), None)
             if q:
-                q.update(hints=r["hints"], src=r["src"], shown=1, asked=stamp(quest["text"]), title=r["title"] or q["title"])
+                q.update(hints=r["hints"], src=r["src"], shown=1, asked=quest["text"], title=r["title"] or q["title"])
                 self.save(gid, d)
             why = "hint"
         except ai_hints.NoKey:
             why = "hint_key"
         except ai_hints.Nothing:
-            why = "hint_none"
+            why, d = "hint_none", self.load(gid)
+            for q in d["quests"]:
+                if q["id"] == nid:
+                    q["none"] = quest["text"]
+                    self.save(gid, d)
         except Exception as e:  # noqa: BLE001 - Netz, Guthaben, Schlüssel ungültig; Freitext kann Schlüsselteile spiegeln
             log.warning("KI-Hinweis: %s", e if type(e) is ValueError else e.__class__.__name__)
         finally:

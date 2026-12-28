@@ -120,7 +120,8 @@ Der Reiter **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht in
 1. Im Spiel das Tagebuch öffnen, am Tablet auf **Einlesen** tippen. Beim ersten Mal ziehst du am PC einen Rahmen um das Tagebuch,
    danach reicht der Tipp. **Neuer Rahmen** ändert ihn.
 2. Die Übersicht füllt die Liste. Ist im Spiel eine Quest geöffnet, kommt beim Einlesen ihr Text dazu. Lange Listen: weiterblättern
-   und noch einmal einlesen. Bekanntes wird ergänzt, nicht verdoppelt.
+   und noch einmal einlesen. Bekanntes wird ergänzt, nicht verdoppelt. Bei langen Texten genauso: Überschneiden sich beide
+   Seiten um ein paar Wörter, setzt der Hub sie zusammen.
 3. Was im Spiel fertig ist, nimmst du mit **Erledigt** aus der Liste. Der Hub hakt nichts von selbst ab. Falsch Gelesenes wirst du genauso
    los und löschst es unter **Erledigt (n)**.
 

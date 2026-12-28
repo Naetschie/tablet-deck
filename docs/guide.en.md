@@ -120,7 +120,7 @@ The **Quests** tab gets your tasks from the journal of the game. It works in eve
 1. Open the journal in the game and tap **Read** on the tablet. The first time you draw a frame around the journal on the PC, after that
    the tap is enough. **New frame** changes it.
 2. The overview fills the list. If a quest is open in the game, reading adds its text. Long lists: scroll on and read again. Known quests are
-   completed, not doubled.
+   completed, not doubled. The same goes for long texts: if both pages overlap by a few words, the hub joins them.
 3. Take finished quests off the list with **Done**. The hub never ticks anything off by itself. You get rid of misread entries the same way and
    delete them under **Done (n)**.
 

@@ -13,6 +13,8 @@ MAX_QUESTS = 300                # je Spiel
 MAX_BODY = 4000
 LONG = 26                       # so viele Buchstaben hat eine Zeile Fließtext mindestens
 SAME = 0.82                     # so ähnlich sind zwei Lesungen desselben Titels
+SAME_WORD = 0.75                # und jedes einzelne Wort darin: „erster“ und „letzter“ sind kein Lesefehler
+SAME_TEXT = 0.9                 # darunter steht im Tagebuch etwas Neues
 
 
 def clean(text):
@@ -35,7 +37,12 @@ def columns(lines):
 
 def parse(lines):
     """-> {"list": [{"title", "by", "group"}], "open": {"title", "by", "text"} oder None}"""
-    cols = columns([dict(z, t=t) for z in lines if letters(t := clean(z["t"])) >= 3])
+    rows = sorted((dict(z, t=t) for z in lines if letters(t := clean(z["t"])) >= 3), key=lambda z: z["y"])
+    cols = columns(rows)
+    for n in (1, 2):                             # eine Überschrift über beiden Spalten verbindet sie sonst zu einer
+        if len(cols) == 1 and len(rows) > n + 2 and all(letters(z["t"]) < LONG for z in rows[:n]):
+            split = columns(rows[n:])
+            cols = split if len(split) > 1 else cols
     text = [c for c in cols if sum(letters(z["t"]) >= LONG for z in c) >= 2]
     rest = [c for c in cols if c not in text]
     page = max(text, key=lambda c: sum(letters(z["t"]) for z in c), default=None)
@@ -103,20 +110,57 @@ def key(title):
     return re.sub(r"[\W_]", "", title.casefold())
 
 
+def alike(a, b):
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
 def same(a, b):
-    a, b = key(a), key(b)
-    if re.findall(r"\d+", a) != re.findall(r"\d+", b):     # „Lieferung 1“ und „Lieferung 2“
+    """Zwei Lesungen desselben Titels? Lieber eine Quest doppelt als zwei verschiedene in einer."""
+    if key(a) == key(b):
+        return True
+    if any(re.findall(p, a) != re.findall(p, b) for p in (r"\d+", r"\b[IVX]+\b")):     # „Lieferung 1“ und „Lieferung 2“, „Prüfung I“ und „II“
         return False
-    return a == b or difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= SAME
+    x, y = ([w for w in map(key, t.split()) if w] for t in (a, b))
+    if len(x) == len(y) and any(alike(v, w) < SAME_WORD for v, w in zip(x, y)):
+        return False
+    return alike(key(a), key(b)) >= (SAME if len(x) == len(y) else SAME_TEXT)
+
+
+def news(old, new):
+    """Steht im neuen Text etwas anderes, nicht nur ein Lesefehler?"""
+    return alike(old.split(), new.split()) < SAME_TEXT
+
+
+def extend(old, new, top):
+    """Zweite Lesung eines langen Textes, der im Spiel weitergeblättert wurde, an die erste anschließen -> Text oder None,
+    wenn sich beide nicht überschneiden. top: Die neue Lesung zeigt den Anfang (ihre Überschrift war zu sehen)."""
+    a, b = (list(re.finditer(r"\S+", t)) for t in (old, new))
+    hits = [m for m in difflib.SequenceMatcher(None, [w[0] for w in a], [w[0] for w in b], autojunk=False).get_matching_blocks() if m.size >= 4]
+    if not hits:
+        return None
+    m, n = hits[0], hits[-1]
+    head = old[:a[m.a].start()] if not top and m.b <= 3 and m.a > m.b else new[:b[m.b].start()]
+    i, j = n.a + n.size, n.b + n.size
+    more = len(b) - j <= 3 and len(a) - i > len(b) - j
+    tail = old[a[i - 1].end():] if more else new[b[j - 1].end():]
+    text = (head + new[b[m.b].start():b[j - 1].end()] + tail)[:MAX_BODY]
+    return old if text.split() == old.split() else text          # gleiche Wörter: die Absätze von vorher behalten
+
+
+def home(quests, page, picked=None):
+    """Quest, zu der ein gelesener Text ohne Überschrift gehört: Er schließt an ihren an, oder sie ist angetippt und noch leer."""
+    first = sorted(quests, key=lambda q: q["id"] != picked)
+    return next((q for q in first if q["text"] and extend(q["text"], page["text"], False) is not None), None) \
+        or next((q for q in first[:1] if q["id"] == picked and not q["text"]), None)
 
 
 def merge(quests, found, now, picked=None):
-    """Gelesenes in die Liste eintragen -> (neue, geänderte). picked: am Tablet geöffnete Quest, falls das Bild keinen Titel hat."""
-    new = changed = 0
+    """Gelesenes in die Liste eintragen -> (neue, geänderte). picked: am Tablet angetippte Quest, falls das Bild keinen Titel hat."""
+    new, changed, used = 0, 0, []
 
-    def find(title):
-        hits = [q for q in quests if same(q["title"], title)]
-        return max(hits, key=lambda q: difflib.SequenceMatcher(None, key(q["title"]), key(title)).ratio(), default=None)
+    def find(title):                             # zwei Zeilen derselben Übersicht sind nie dieselbe Quest
+        hits = [q for q in quests if same(q["title"], title) and (key(q["title"]) == key(title) or q["id"] not in used)]
+        return max(hits, key=lambda q: alike(key(q["title"]), key(title)), default=None)
 
     def add(**q):
         nonlocal new
@@ -127,14 +171,18 @@ def merge(quests, found, now, picked=None):
         q = find(f["title"])
         if not q:
             add(**f)
+            q = quests[-1]
         else:
             q["by"], q["group"] = f["by"] or q["by"], f["group"] or q["group"]
+        used.append(q["id"])
+    used = []
     page = found["open"]
     if page:
-        q = find(page["title"]) if page["title"] else next((q for q in quests if q["id"] == picked), None)
+        q = find(page["title"]) if page["title"] else home(quests, page, picked)
         if q:
-            changed += q["text"] != page["text"]
-            q["text"], q["by"] = page["text"], q["by"] or page["by"]
+            text = extend(q["text"], page["text"], bool(page["title"])) or page["text"]
+            changed += q["text"] != text
+            q["text"], q["by"] = text, q["by"] or page["by"]
             q["title"] = page["title"] or q["title"]       # groß und frei stehend: besser zu lesen als in der Liste
         elif page["title"]:
             add(**page)
