@@ -71,6 +71,8 @@ Hat das Spiel ein eigenes Panel, führt **Tasten** oben dorthin und **Bilder** w
   die Notiz am Tablet an.
 - **Erledigt** räumt einen Eintrag ins **Archiv** (oben rechts). Dort kannst du ihn zurückholen oder löschen.
 - **Timer** läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
+  Startet der Hub neu, ist ein laufender Timer weg.
+- Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
 - Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf per USB verbundenen
   Tablets zu sehen. Im exklusiven Vollbild kann das Spiel beim Rahmenziehen minimieren, dann hilft randloses Fenster.
 

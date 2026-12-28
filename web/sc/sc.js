@@ -1114,7 +1114,7 @@
         b.addEventListener("click", function () {
           if (p.id === PANEL) { m.remove(); return; }
           try { localStorage.setItem("pick:" + GAME, p.id); localStorage.setItem("game", GAME); } catch (e) {}
-          location.href = "/";
+          location.href = "/?tasten=1";
         });
         m.appendChild(b);
       });

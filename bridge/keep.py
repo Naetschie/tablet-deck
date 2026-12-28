@@ -1,7 +1,8 @@
 """Gemerktes je Spiel: Bildausschnitte, Notizen und ein Timer. Ausgelöst am Tablet (web/merken/), Rahmen und Text am
 PC (bridge/snip.py, eigener Prozess).
 
-Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel). liste.json:
+Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel) und
+entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
 {"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at"}], "notes": [{"id", "text", "ts", "done"}]}
 "at" = Stelle auf der Map-Genie-Karte, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py).
 Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
@@ -27,6 +28,13 @@ PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchsten
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
 KINDS = {"item": "items", "note": "notes"}
+
+
+def save_draft(store, ref, text):
+    """Text einer Notiz sichern, wenn die Liste nicht geschrieben werden kann (auch aus bridge/snip.py)."""
+    p = Path(store) / f"entwurf-{time.time_ns()}.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"ref": ref, "text": text}, ensure_ascii=False), encoding="utf-8")
 
 
 class Keep:
@@ -61,11 +69,13 @@ class Keep:
         p, d = self.store / gid / "liste.json", {}
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
-            if not isinstance(d, dict):
-                raise ValueError("kein Objekt")
+            for i in d.get("items", []):
+                i["id"], [FILE.fullmatch(f) for f in i["files"]]
+            for n in d.get("notes", []):
+                n["id"], n["text"] + "", n["ts"] + 0
         except FileNotFoundError:
             pass
-        except ValueError as e:                  # nie überschreiben: Notizen lassen sich so noch retten
+        except (ValueError, TypeError, KeyError, AttributeError) as e:    # nie überschreiben: Notizen lassen sich so noch retten
             bad = p.with_name(time.strftime("liste-kaputt-%Y%m%d-%H%M%S.json"))
             os.replace(p, bad)
             log.error("Gemerktes von %s nicht lesbar (%s), beiseitegelegt: %s", gid, e, bad.name)
@@ -81,7 +91,10 @@ class Keep:
         p = self.store / gid / "liste.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, ensure_ascii=False, indent=1))
+            f.flush()
+            os.fsync(f.fileno())                 # nach einem Stromausfall gilt die alte oder die neue Liste, nie eine leere
         os.replace(tmp, p)
 
     def image(self, path):
@@ -104,12 +117,13 @@ class Keep:
         t, gid, nid = msg["t"], self.gid(), msg.get("id")
         if t == "keep_sub":
             self.subs.add(ws)
+            self.drafts()
             await ws.send(json.dumps(self.msg()))
             async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
                 await self.start()
         elif t in ("keep_shot", "keep_frame", "keep_note"):
             d = self.load(gid)
-            job = {"cmd": t[5:], "share": d["share"], "ref": {"gid": gid}}
+            job = {"cmd": t[5:], "share": d["share"], "ref": {"gid": gid}, "store": str(self.store)}
             if t == "keep_note":
                 note = next((n for n in d["notes"] if n["id"] == nid), None)
                 if note:
@@ -124,7 +138,7 @@ class Keep:
                 else:
                     job["ref"]["at"] = self.place(gid)
             await self.order(job)
-        elif t in ("keep_done", "keep_del") and msg.get("kind") in KINDS:
+        elif t in ("keep_done", "keep_del") and msg.get("kind") in list(KINDS):
             self.change(gid, KINDS[msg["kind"]], nid, t == "keep_del", msg.get("on") is True)
             await self.tell(self.msg())
         elif t == "keep_map":
@@ -164,7 +178,7 @@ class Keep:
         last = self.bridge.mapfollow.last
         if not last or last[1]["game"] != gid or time.monotonic() - last[0] > PLACE_S:
             return None
-        return {k: last[1][k] for k in ("url", "lng", "lat")}
+        return {k: last[1][k] for k in ("url", "lng", "lat", "view") if k in last[1]}     # view: nur der Ausschnitt ist bekannt
 
     async def show(self, ws, gid, nid):
         """Karten-Kachel desselben Geräts zur gemerkten Stelle schicken."""
@@ -208,12 +222,18 @@ class Keep:
             await self.proc.stdin.drain()
 
     async def listen(self, proc):
-        while line := await proc.stdout.readline():
-            try:
-                await self.event(json.loads(line))
-            except Exception as e:  # noqa: BLE001 - z. B. Platte voll
-                log.error("Merken: %s: %s", e.__class__.__name__, e)
-                await self.tell({"t": "keep_info", "why": "error"})
+        try:
+            while line := await proc.stdout.readline():
+                try:
+                    await self.event(json.loads(line))
+                except Exception as e:  # noqa: BLE001 - z. B. Platte voll
+                    log.error("Merken: %s: %s", e.__class__.__name__, e)
+                    await self.tell({"t": "keep_info", "why": "error"})
+        except ValueError as e:                  # Zeile zu lang: neu starten statt taub weiterlaufen
+            log.error("Merken: %s", e)
+            proc.kill()
+        log.warning("Merken: Fenster-Prozess beendet (%s), startet beim nächsten Tipp neu", await proc.wait())
+        await self.tell({"t": "keep_info", "why": "error"})
 
     async def event(self, ev):
         kind, ref = ev["ev"], ev.get("ref") or {}
@@ -227,7 +247,11 @@ class Keep:
             if kind == "shot":
                 self.add_shot(ref, ev)
             elif kind == "note":
-                self.add_note(ref, ev["text"][:MAX_TEXT].strip())
+                try:
+                    self.add_note(ref, ev["text"])
+                except OSError:
+                    save_draft(self.store, ref, ev["text"])
+                    raise
             await self.tell({"t": "keep_info", "why": ""})
             await self.tell(self.msg())
 
@@ -245,7 +269,18 @@ class Keep:
         self.save(gid, d)
         log.info("Bild gemerkt: %s, %dx%d", gid, *ev["size"])
 
+    def drafts(self):
+        """Notizen nachholen, die beim Speichern oder beim Ende des Hubs liegen geblieben sind."""
+        for p in sorted(self.store.glob("entwurf-*.json")):
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                self.add_note(d["ref"], d["text"])
+                p.unlink()
+            except Exception as e:  # noqa: BLE001 - Datei bleibt liegen
+                log.warning("Entwurf %s nicht übernommen: %s", p.name, e.__class__.__name__)
+
     def add_note(self, ref, text):
+        text = text[:MAX_TEXT].strip()
         if not text:
             return
         d, now = self.load(ref["gid"]), time.time()

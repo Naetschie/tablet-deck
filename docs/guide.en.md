@@ -71,6 +71,8 @@ game has its own panel, **Buttons** at the top leads there and **Pictures** lead
   change it.
 - **Done** moves an entry to the **Archive** (top right). There you can restore or delete it.
 - **Timer** keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
+  Restarting the hub drops a running timer.
+- Over Wi-Fi the tile shows the button panels instead.
 - No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on tablets
   connected by USB. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
 

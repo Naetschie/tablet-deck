@@ -17,6 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageEnhance, ImageGrab, ImageTk
 
 from . import i18n, themes
+from .keep import MAX_TEXT, save_draft
 from .mapfollow import foreground
 
 MIN_PX = 24                     # kleinere Rahmen sind ein versehentlicher Klick
@@ -69,11 +70,17 @@ class Snip:
         finally:
             if self.u:
                 self.u.LockSetForegroundWindow(2)
+        self.root.report_callback_exception = self.failed     # sonst verschwindet ein Fehler beim Speichern spurlos
         self.jobs = queue.Queue()
+        self.toasts, self.field, self.store = [], None, None
         self.ref = None                                  # Kennung des Auftrags, geht mit jeder Meldung zurück
 
     def tell(self, ev, **more):
         self.say({"ev": ev, "ref": self.ref, **more})
+
+    def failed(self, kind, e, _tb=None):
+        self.close()
+        self.tell("error", why=f"{kind.__name__}: {e}")
 
     # -------- Fenster nach vorn und zurück
     def front(self, win):
@@ -96,7 +103,7 @@ class Snip:
     def close(self):
         if self.win:
             self.win.destroy()
-            self.win = None
+            self.win = self.field = None
             self.root.update_idletasks()
             if self.game and self.u and self.u.IsWindow(self.game):
                 self.u.SetForegroundWindow(self.game)
@@ -121,6 +128,9 @@ class Snip:
         if not fg:
             return False
         self.game, self.box = self.u.GetForegroundWindow(), fg[1]
+        if self.toasts:                                  # eigene Meldung nicht mit aufnehmen
+            self.untoast()
+            time.sleep(0.05)
         self.img = ImageGrab.grab(self.box, all_screens=True)
         return True
 
@@ -186,6 +196,7 @@ class Snip:
 
     def toast(self, text, ms=1200):
         """Kurze Meldung, nimmt dem Spiel die Tastatur nicht weg."""
+        self.untoast()
         text = i18n.tr(text)
         x, y, r, b = self.box
         t = tk.Toplevel(self.root, bg=ACCENT)
@@ -193,7 +204,13 @@ class Snip:
         t.attributes("-topmost", True, "-disabled", True)
         tk.Label(t, text=text, bg=BG, fg=TEXT, font=("Segoe UI", 14), padx=18, pady=8).pack(padx=2, pady=2)
         t.geometry(f"+{(x + r) // 2 - 130}+{b - 120}")
-        t.after(ms, t.destroy)
+        self.toasts.append(t)
+        self.root.after(ms, lambda: t in self.toasts and self.untoast())
+
+    def untoast(self):
+        while self.toasts:
+            self.toasts.pop().destroy()
+        self.root.update_idletasks()
 
     # -------- Notiz
     def note(self, text=""):
@@ -205,15 +222,20 @@ class Snip:
         tk.Label(win, text=i18n.tr("Notiz"), bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 13)).pack(anchor="w", padx=16, pady=(10, 4))
         f = tk.Text(win, height=4, wrap="word", bg=FIELD, fg=TEXT, insertbackground=TEXT, relief="flat", undo=True,
                     font=("Segoe UI", 14), padx=10, pady=6)
-        tk.Label(win, text=i18n.tr("Enter = fertig  ·  Umschalt+Enter = neue Zeile  ·  Esc = abbrechen"), bg=BG, fg=MUTED,
-                 font=("Segoe UI", 10)).pack(side="bottom", anchor="w", padx=16, pady=(4, 8))
+        hint = tk.Label(win, text=i18n.tr("Enter = fertig  ·  Umschalt+Enter = neue Zeile  ·  Esc = abbrechen"), bg=BG, fg=MUTED,
+                        font=("Segoe UI", 10))
+        hint.pack(side="bottom", anchor="w", padx=16, pady=(4, 8))
         f.pack(fill="both", expand=True, padx=14)
         f.insert("1.0", text)
+        self.field = f
 
         def enter(e):
             if e.state & 1:                              # Umschalt: Zeilenumbruch
                 return None
             value = f.get("1.0", "end").strip()
+            if len(value) > MAX_TEXT:                    # nichts still abschneiden
+                hint.configure(text=i18n.tr(f"Zu lang: {len(value)} von höchstens {MAX_TEXT} Zeichen"), fg=ACCENT)
+                return "break"
             self.close()
             self.tell("note", text=value)
             return "break"
@@ -223,7 +245,6 @@ class Snip:
         ok = self.front(win)
         f.focus_force()
         self.tell("open", what="note", ms=round((time.monotonic() - t0) * 1000), focus=ok)
-        self.field = f
 
     # -------- Befehle vom Hub
     def run(self, job):
@@ -235,7 +256,7 @@ class Snip:
         if self.win:                                     # noch offen: nur wieder nach vorn holen
             self.front(self.win)
             return
-        self.ref = job.get("ref")
+        self.ref, self.store = job.get("ref"), job.get("store")
         if job["cmd"] == "note" and not self.place:      # braucht kein Bild, nur einen Platz
             fg = foreground()
             self.game = self.u.GetForegroundWindow()
@@ -266,7 +287,10 @@ class Snip:
             job = self.jobs.get_nowait()
         except queue.Empty:
             job = {}
-        if job is None:                                  # Hub beendet
+        if job is None:                                  # Hub beendet: Angefangenes sichern, er holt es beim nächsten Start nach
+            text = self.field.get("1.0", "end").strip() if self.field else ""
+            if text and self.store:
+                save_draft(self.store, self.ref, text)
             self.root.destroy()
             return
         if job:

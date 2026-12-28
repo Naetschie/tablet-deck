@@ -780,11 +780,14 @@ class Bridge:
         if self.on_tiles_changed:
             self.on_tiles_changed()      # Taskleiste
 
-    def hello_msg(self):
-        last = self.keep.last()
-        return {"t": "hello", "mode": self.out.name, "web": f"{web_version()}-{i18n.lang()}",
-                "game": self.profiles.summary(self.game) if self.game else None,
-                "last": self.profiles.summary(last) if last else None}
+    def hello_msg(self, ws=None):
+        msg = {"t": "hello", "mode": self.out.name, "web": f"{web_version()}-{i18n.lang()}",
+               "game": self.profiles.summary(self.game) if self.game else None}
+        if ws:                                   # Bilder und Notizen nur per USB: im WLAN bleibt es bei den Tasten-Panels
+            msg["keep"] = is_loopback(ws.remote_address)
+            last = self.keep.last() if msg["keep"] else None
+            msg["last"] = self.profiles.summary(last) if last else None
+        return msg
 
     async def send_theme(self, dev):
         """Farbschema an alle verbundenen Launcher dieses Geräts."""
@@ -1267,7 +1270,8 @@ class Bridge:
             ctype = "application/json"
         elif path.startswith("/gemerkt/"):
             # Bilder vom Bildschirm: nur per USB und nur an gekoppelte Geräte
-            paired = hmac.compare_digest(cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode())
+            paired = not self.require_secret or hmac.compare_digest(
+                cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode())
             body = self.keep.image(path) if paired and is_loopback(connection.remote_address) else None
             if body is None:
                 return connection.respond(404, "not found\n")
@@ -1316,7 +1320,7 @@ class Bridge:
         pcst = self.pc.new_client()
         log.info("Client verbunden: %s (%d aktiv)", peer, len(self.clients))
         try:
-            await ws.send(json.dumps(self.hello_msg()))
+            await ws.send(json.dumps(self.hello_msg(ws)))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
             if self.mixer_state:

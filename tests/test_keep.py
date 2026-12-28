@@ -1,12 +1,15 @@
 """Gemerktes: Ablage, Nachrichten der Tablet-Seite, Timer und das Fenster am PC (bridge/keep.py, bridge/snip.py)."""
 import asyncio
 import json
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
+import bridge.__main__ as hub
 from bridge import keep as k
 
 try:
@@ -102,6 +105,8 @@ class Shots(Base):
         await self.shot()
         items = self.keep.load("spiel")["items"]
         self.assertEqual([i.get("at") for i in items], [at, None])
+        self.bridge.mapfollow.last = (time.monotonic(), {"game": "spiel", "view": True, **at})       # nur der Ausschnitt bekannt
+        self.assertEqual(self.keep.place("spiel"), {**at, "view": True})
         for i in items:
             await self.send("keep_map", id=i["id"])
         self.assertEqual([m["t"] for m in ctl.sent], ["map_show", "map_pos"])
@@ -152,10 +157,75 @@ class Notes(Base):
 
     async def test_nonsense_is_ignored(self):
         for m in ({"t": "keep_done"}, {"t": "keep_del", "kind": "x", "id": 1}, {"t": "keep_done", "kind": "note", "id": []},
+                  {"t": "keep_done", "kind": []},
                   {"t": "keep_map", "id": None}, {"t": "keep_timer", "min": "5"}, {"t": "keep_timer", "min": True},
                   {"t": "keep_timer", "min": -1}, {"t": "keep_was"}):
             await self.keep.on_message(self.ws, m)
         self.assertEqual((self.jobs, self.keep.timer), ([], None))
+
+
+class Robust(Base):
+    async def test_wrong_structure_is_put_aside(self):
+        (self.dir / "spiel").mkdir()
+        for bad in ('[]', '{"items": [{"id": "a"}]}', '{"items": [{"id": "a", "files": [1]}]}', '{"notes": [{"id": 1}]}', '{"notes": 3}'):
+            (self.dir / "spiel" / "liste.json").write_text(bad, encoding="utf-8")
+            with self.assertLogs("merken", "ERROR"):
+                self.assertEqual(self.keep.load("spiel")["notes"], [], bad)
+
+    async def test_note_survives_a_failed_save(self):
+        ev = {"ev": "note", "ref": {"gid": "spiel"}, "text": "Hebel links"}
+        with mock.patch.object(k.os, "replace", side_effect=PermissionError), self.assertRaises(OSError):
+            await self.keep.event(ev)
+        self.assertEqual(self.keep.load("spiel")["notes"], [])
+        await self.send("keep_sub")                          # beim nächsten Öffnen nachgeholt
+        self.assertEqual([n["text"] for n in self.ws.sent[-1]["notes"]], ["Hebel links"])
+        self.assertEqual(list(self.dir.glob("entwurf-*")), [])
+
+    async def test_unreadable_draft_stays(self):
+        (self.dir / "entwurf-1.json").write_text("{", encoding="utf-8")
+        with self.assertLogs("merken", "WARNING"):
+            await self.send("keep_sub")
+        self.assertTrue((self.dir / "entwurf-1.json").exists())
+
+    async def listen(self, code):
+        proc = await asyncio.create_subprocess_exec(sys.executable, "-c", code, stdout=asyncio.subprocess.PIPE)
+        self.keep.subs.add(self.ws)
+        with self.assertLogs("merken", "WARNING"):
+            await asyncio.wait_for(self.keep.listen(proc), 20)
+        return proc
+
+    async def test_window_process_dies(self):
+        proc = await self.listen("raise SystemExit(3)")
+        self.assertEqual((proc.returncode, self.ws.sent), (3, [{"t": "keep_info", "why": "error"}]))
+
+    async def test_endless_line_restarts_the_process(self):
+        proc = await self.listen("import time; print('x' * 200000, flush=True); time.sleep(60)")
+        self.assertIsNotNone(proc.returncode)                # sonst startete start() nichts Neues
+
+
+class Access(unittest.IsolatedAsyncioTestCase):
+    """Bilder und Notizen: nur per USB und nur gekoppelt (bridge/__main__.py)."""
+    def setUp(self):
+        self.hub = SimpleNamespace(secret="geheim", require_secret=True, wlan_server=None, game=None, out=SimpleNamespace(name="x"),
+                                   profiles=SimpleNamespace(summary=lambda g: {"id": g, "panels": []}),
+                                   keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel"))
+
+    def get(self, host, cookie):
+        con = SimpleNamespace(remote_address=(host, 1), respond=lambda code, text: SimpleNamespace(status_code=code))
+        req = SimpleNamespace(path="/gemerkt/spiel/20261228-145103.jpg", headers={"Cookie": cookie, "Host": "127.0.0.1:8765"})
+        return hub.Bridge.http(self.hub, con, req).status_code
+
+    def test_pictures(self):
+        self.assertEqual(self.get("127.0.0.1", "deck=geheim"), 200)
+        self.assertEqual(self.get("127.0.0.1", "deck=falsch"), 404)
+        self.assertEqual(self.get("127.0.0.1", ""), 404)
+        self.assertNotEqual(self.get("192.0.2.7", "deck=geheim"), 200)
+
+    def test_hello(self):
+        say = lambda host: hub.Bridge.hello_msg(self.hub, SimpleNamespace(remote_address=(host, 1)))
+        self.assertEqual((say("127.0.0.1")["keep"], say("127.0.0.1")["last"]["id"]), (True, "spiel"))
+        self.assertEqual((say("192.0.2.7")["keep"], say("192.0.2.7")["last"]), (False, None))
+        self.assertNotIn("keep", hub.Bridge.hello_msg(self.hub))      # an alle: jede Seite behält ihren Stand
 
 
 class Timer(Base):

@@ -1450,6 +1450,7 @@
   "Gemerkt": "Kept",
   "Notiz": "Note",
   "Timer abgelaufen": "Timer finished",
+  "Zu lang: {0} von höchstens {1} Zeichen": "Too long: {0} of at most {1} characters",
   "Rahmen ziehen  ·  Esc = abbrechen": "Draw a frame  ·  Esc = cancel",
   "Enter = fertig  ·  Umschalt+Enter = neue Zeile  ·  Esc = abbrechen": "Enter = done  ·  Shift+Enter = new line  ·  Esc = cancel"
  },

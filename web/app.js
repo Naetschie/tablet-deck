@@ -22,9 +22,9 @@
   }
 
   // Andere Spiele beginnen mit Bildern und Notizen (web/merken/), ohne laufendes Spiel gilt das zuletzt gespielte. ?tasten=1: von dort zu den Tasten gewechselt
-  var wantKeys = /[?&]tasten=1/.test(location.search);
+  var wantKeys = /[?&]tasten=1/.test(location.search), keepOk = false;   // keepOk: nur per USB
   function toKeep(g) {
-    if (!g || g.id === "star-citizen" || wantKeys && g.panels.length) return false;
+    if (!keepOk || !g || g.id === "star-citizen" || wantKeys && g.panels.length) return false;
     location.replace("/merken/");
     return true;
   }
@@ -43,7 +43,8 @@
         // Web-Dateien seit dem Laden geändert (Update, Hub neu gestartet): Seite neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
-        if (toKeep(m.game || m.last)) return;
+        if (m.keep != null) keepOk = m.keep;
+        if (toKeep(m.game) || !m.game && !wantKeys && toKeep(m.last)) return;
         // (Neu-)Verbindung: Bridge evtl. mit geänderten Profilen neu gestartet; laufendes Spiel bevorzugen
         loadGames(m.game && m.game.panels.length ? m.game.id : null);
       } else if (m.t === "profiles") {
@@ -739,7 +740,7 @@
       return r.json();
     }).then(function (l) {
       if (key !== gameId + "/" + panelId) return;   // inzwischen anderes Panel gewählt
-      if (l.view === "sc-live") { location.replace("/sc/"); return; }   // eigene Ansicht mit Telemetrie (web/sc/)
+      if (l.view === "sc-live") { location.replace("/sc/" + (wantKeys ? "?tasten=1" : "")); return; }   // eigene Ansicht mit Telemetrie (web/sc/)
       layout = l;
       unmapped = {};
       (l.unmapped || []).forEach(function (id) { unmapped[id] = 1; });

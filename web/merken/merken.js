@@ -97,22 +97,28 @@
   // ---------------- Anzeige
   function drawBig() {
     var i = current(), big = $("big"), acts = $("acts");
-    big.textContent = acts.textContent = "";
-    img = null;
-    fingers = {};
+    acts.textContent = "";
     if (!i) {
+      big.textContent = "";
+      img = null;
+      fingers = {};
       big.appendChild(el("div", "empty", old ? T("Das Archiv ist leer")
         : T("Öffne im Spiel ein Buch oder ein Rätsel und tippe auf Merken")));
       return;
     }
     page = Math.min(page, i.files.length - 1);
-    z = { s: 1, x: 0, y: 0 };
-    img = el("img");
-    img.alt = "";
-    img.draggable = false;
-    img.addEventListener("load", place);
-    img.src = src(i.files[page]);
-    big.appendChild(img);
+    var url = src(i.files[page]);
+    if (!img || img.getAttribute("src") !== url) {     // dasselbe Bild behält seinen Zoom
+      big.textContent = "";
+      fingers = {};
+      z = { s: 1, x: 0, y: 0 };
+      img = el("img");
+      img.alt = "";
+      img.draggable = false;
+      img.addEventListener("load", place);
+      img.src = url;
+      big.appendChild(img);
+    }
     var nav = el("div", "page");
     if (i.files.length > 1) {
       nav.appendChild(button("‹", function () { turn(-1); }));
@@ -137,10 +143,11 @@
     var del = button(T("Löschen"), function () {
       if (sure === x.id) { sure = null; Hub.send({ t: "keep_del", kind: kind, id: x.id }); return; }
       sure = x.id;
-      del.textContent = T("Wirklich löschen?");
-      del.classList.add("bad");
+      ask();
       setTimeout(function () { if (sure === x.id) { sure = null; draw(); } }, 4000);
     });
+    function ask() { del.textContent = T("Wirklich löschen?"); del.classList.add("bad"); }
+    if (sure === x.id) ask();      // neu gezeichnet, während die Rückfrage offen ist
     to.appendChild(del);
   }
   function drawList() {
@@ -220,7 +227,10 @@
     b.addEventListener("click", function () { tab = b.dataset.tab; draw(); });
   });
   $("old").addEventListener("click", function () { old = !old; draw(); });
-  $("keys").addEventListener("click", function () { location.replace("/?tasten=1"); });
+  $("keys").addEventListener("click", function () { 
+    try { localStorage.setItem("game", state.game); } catch (e) {}   // auch ohne laufendes Spiel dessen Tasten
+    location.replace("/?tasten=1");
+  });
   document.querySelectorAll("[data-do]").forEach(function (b) {
     b.addEventListener("click", function () {
       tab = b.dataset.do === "keep_note" ? "notes" : "pics";
@@ -233,7 +243,8 @@
 
   Hub.onStatus(function (ok) { if (ok) Hub.send({ t: "keep_sub" }); });
   Hub.on(function (m) {
-    if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
+    if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN nur Tasten-Panels
+    else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
     else if (m.t === "game") Hub.send({ t: "keep_sub" });
     else if (m.t === "keep_info") info(m.why);
     else if (m.t === "keep") {
