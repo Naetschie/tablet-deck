@@ -5,7 +5,7 @@ Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletz
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
 {"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n", "title"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
  "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken],
- "qshare": Rahmen um das Tagebuch, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked"}],
+ "qshare": Rahmen um das Tagebuch, "qlow": unterste Zeile darin, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked"}],
  "rshare": Rahmen um das Rezept (None = ganzer Bildschirm), "recipes": [{"id", "title", "ts", "parts": [{"name", "from", "need"}], "done"}],
  "stock": [{"name", "n", "ts"}], "english": {Material: [englischer Name, Herkunft]}, "where": {Material: {"text", "cats", "src"}}}
 "at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
@@ -41,6 +41,7 @@ FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
 PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
+READ_WAIT = 30                  # so viele Sekunden ohne Lebenszeichen vom Fenster-Prozess beim Mitlesen
 KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests", "recipe": "recipes"}
 MAX_LABEL = 40
 WHOLE = [0, 0, 1, 1]            # ganzer Bildschirm
@@ -79,10 +80,11 @@ class Keep:
         self.unnamed = set()     # Spiele, deren Bilder noch einen Titel brauchen
         self.naming = None       # laufende Texterkennung (Task)
         self.read = ocr.read     # None = auf diesem PC nicht verfügbar
-        self.read_best = ocr.read_best
+        self.read_best, self.read_all = ocr.read_best, ocr.read_all
         self.read_fast = lambda path: ocr.read([path])[0]
         self.ask = ai_hints.ask
         self.ask_where, self.ask_names = ai_hints.where, ai_hints.english
+        self.trip = None         # Einlesen von Quests: weitere Bilder beim Scrollen {"files", "over", "wake", ...}
         self.scanning = None     # laufendes Einlesen von Quests oder Rezept (Task)
         self.asking = {}         # (Spiel, Quest oder Material) -> laufende Frage an die KI (Task)
         self.finding = {}        # Gerät -> (Spiel, Material), dessen Fundorte die Karte gerade allein zeigt
@@ -146,7 +148,7 @@ class Keep:
         items += [{"id": f[:-4], "files": [f], "done": False} for f in sorted(have - known)]    # Bild ohne Eintrag
         d = {"share": d.get("share"), "items": items, "notes": list(d.get("notes", [])),
              "marks": list(d.get("marks", [])), "hide": list(d.get("hide", [])),
-             "qshare": d.get("qshare"), "quests": list(d.get("quests", [])),
+             "qshare": d.get("qshare"), "qlow": d.get("qlow") or 0, "quests": list(d.get("quests", [])),
              "rshare": d.get("rshare"), "recipes": list(d.get("recipes", [])), "stock": list(d.get("stock", [])), "where": dict(d.get("where", {})),
              "english": dict(d.get("english", {}))}
         self.number(d)
@@ -356,8 +358,13 @@ class Keep:
                     job["ref"]["at"] = self.place(gid)
             await self.order(job)
         elif t == "keep_quests":                 # Tagebuch einlesen; das Bild ist nur Mittel zum Zweck
+            if msg.get("stop") is True:
+                await self.order({"cmd": "stop"})
+                if not self.trip:                # längst fertig, die Seite hat es nicht mitbekommen
+                    await self.tell({"t": "keep_info", "why": "quests"})
+                return
             d = self.load(gid)
-            await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store),
+            await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store), "watch": True,
                               "ref": {"gid": gid, "read": "quests", "id": nid}, "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"),
                               "done": "Liest die Quests …"})
         elif t == "keep_recipe":                 # ohne eigenen Rahmen: ganzer Bildschirm, auch dieses Bild wird gelöscht
@@ -434,6 +441,7 @@ class Keep:
             d[kind].remove(x)
         else:
             x["done"] = on
+            x.pop("gone", None)                  # von Hand entschieden, das nächste Einlesen ändert daran nichts
             if not on and any(o is not x and not o.get("done") and o.get("n") == x.get("n") for o in d["items"] + d["notes"] + d["quests"]):
                 x.pop("n", None)                 # inzwischen neu vergeben
         self.save(gid, d)
@@ -537,10 +545,21 @@ class Keep:
             await self.tell({"t": "keep_info", "why": "error"})
         elif kind == "shot" and ref.get("read"):
             if not (self.scanning and not self.scanning.done()):
+                self.trip = {"ref": ref, "files": [], "over": False, "wake": asyncio.Event()} if ref["read"] == "quests" else None
                 self.scanning = asyncio.ensure_future(self.scan(ref, ev))
             else:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
                 await self.tell({"t": "keep_info", "why": "read_busy"})
+        elif kind in ("look", "looked"):
+            mine = self.trip and self.trip["ref"] == ref and not self.trip["over"]
+            if mine and kind == "look":
+                self.trip["files"].append(self.store / ref["gid"] / ev["file"])
+            elif kind == "look":
+                (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
+            elif mine:
+                self.trip["over"] = True
+            if mine:
+                self.trip["wake"].set()
         elif kind in ("shot", "note", "cancel"):
             why = ""
             if kind == "shot":
@@ -610,20 +629,60 @@ class Keep:
     async def scan(self, ref, ev):
         """Bild lesen, auswerten, löschen."""
         gid, path, recipe = ref["gid"], self.store / ref["gid"] / ev["file"], ref["read"] == "recipe"
+        trip = quests.start()
         await self.tell({"t": "keep_info", "why": ref["read"] + "_run"})
         out = {"t": "keep_info", "why": "error"}
         try:
             see = (self.see_recipe, path, ev["share"] != WHOLE) if recipe else (self.see_quests, path)
             found = await asyncio.get_running_loop().run_in_executor(None, *see)
-            out.update((self.take_recipe if recipe else self.take_quests)(gid, found, ev["share"], ref.get("id")))
+            out.update(self.take_recipe(gid, found, ev["share"]) if recipe else self.take_quests(gid, found, ev["share"], ref.get("id"), trip))
+            if not recipe:
+                if found["list"]:
+                    await self.read_on(gid, trip)
+                out.update(self.end_quests(gid, trip) if out["why"] == "quests" else {})
         except ocr.Unavailable:
             out["why"] = "read_off"
         except (ocr.Failed, OSError, ValueError) as e:
             log.warning("Nicht gelesen (%s): %s: %s", ref["read"], e.__class__.__name__, e)
         finally:
             path.unlink(missing_ok=True)
+            if not recipe:
+                await self.stop_trip()
         await self.store_changed()
         await self.tell(out)
+
+    async def read_on(self, gid, trip):
+        """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört."""
+        job = self.trip
+        while True:
+            await self.store_changed()
+            await self.tell({"t": "keep_info", "why": "quests_more", "n": len(trip["seen"])})
+            while not job["files"]:
+                if job["over"]:
+                    return
+                job["wake"].clear()
+                try:
+                    await asyncio.wait_for(job["wake"].wait(), READ_WAIT)
+                except asyncio.TimeoutError:                 # Fenster-Prozess weg
+                    return
+            files, job["files"] = job["files"][:4], job["files"][4:]
+            try:
+                pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, files)
+            finally:
+                for f in files:
+                    f.unlink(missing_ok=True)
+            d = self.load(gid)
+            for lines in pages:
+                quests.merge(d["quests"], quests.parse(lines or []), int(time.time() * 1000), trip=trip)
+            self.save(gid, d)
+
+    async def stop_trip(self):
+        job, self.trip = self.trip, None
+        if job:
+            for f in job["files"]:
+                f.unlink(missing_ok=True)
+            if not job["over"]:
+                await self.order({"cmd": "stop"})
 
     def see_quests(self, path):
         return quests.parse(self.read_best(path) or [])
@@ -633,17 +692,25 @@ class Keep:
         fast = self.read_fast(path) or []         # eine einzelne Zeile gilt erst, wenn auch gründliches Lesen nicht mehr findet
         return recipes.parse(fast) or recipes.parse(self.read_best(path) or [], framed) or (recipes.parse(fast, True) if framed else None)
 
-    def take_quests(self, gid, found, share, picked):
+    def take_quests(self, gid, found, share, picked, trip):
         d, page = self.load(gid), found["open"]
+        trip["low"] = d["qlow"] if share == d["qshare"] else 0
         d["qshare"] = share
-        new, changed = quests.merge(d["quests"], found, int(time.time() * 1000), picked)
+        quests.merge(d["quests"], found, int(time.time() * 1000), picked, trip)
         self.save(gid, d)
-        seen = len(found["list"]) + bool(page)
         lost = page and not page["title"] and not quests.home(d["quests"], page, picked)
-        log.info("Quests eingelesen: %s, %d gefunden, %d neu, %d geändert", gid, seen, new, changed)
-        return {"why": "quests_lost" if lost else "quests" if seen else "quests_none", "new": new, "changed": changed}
+        return {"why": "quests_lost" if lost else "quests" if found["list"] or page else "quests_none"}
 
-    def take_recipe(self, gid, found, share, _):
+    def end_quests(self, gid, trip):
+        d = self.load(gid)
+        new, gone = quests.finish(d["quests"], trip)
+        d["qlow"] = trip["low"]
+        self.save(gid, d)
+        log.info("Quests eingelesen: %s, %d Bilder, %d gesehen, %d neu, %d geändert, %d nicht mehr da",
+                 gid, trip["pics"], len(trip["seen"]), new, trip["changed"], len(gone))
+        return {"new": new, "changed": trip["changed"], "gone": gone}
+
+    def take_recipe(self, gid, found, share):
         d = self.load(gid)
         if share != WHOLE:
             d["rshare"] = share

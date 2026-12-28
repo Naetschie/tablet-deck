@@ -30,6 +30,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #big img { max-width: 100%; max-height: 100%; transform-origin: 0 0; will-change: transform; }
 #big .text { align-self: stretch; flex: 1; min-width: 0; overflow-y: auto; touch-action: pan-y; padding: var(--sp-8);
   white-space: pre-wrap; overflow-wrap: anywhere; font: 500 var(--fs-2xl)/1.45 var(--fb); }
+#big .page h1 { font-size: var(--fs-xl); }
 #big .page { padding: var(--sp-6) var(--sp-8); font: 500 var(--fs-lg)/1.5 var(--fb); }
 .page h1 { margin: 0; font: 700 var(--fs-2xl)/1.25 var(--fb); text-wrap: balance; }
 .page p { margin: var(--sp-3) 0 0; max-width: 62ch; }
@@ -60,6 +61,8 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #list .hint + .hint { margin-top: var(--sp-3); }
 .row { width: 100%; min-height: 60px; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 0;
   border-bottom: 1px solid var(--line); text-align: left; touch-action: pan-y; }
+.row.quest { min-height: var(--hit); }
+.row.quest b { font-weight: 500; }
 .row:last-of-type { border-bottom-color: transparent; }
 .row.on { margin: 0 calc(-1 * var(--sp-2)); width: calc(100% + 2 * var(--sp-2)); padding: var(--sp-2);
   border-radius: var(--r); border-bottom-color: transparent; background: var(--s2); }

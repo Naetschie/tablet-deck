@@ -30,9 +30,10 @@ def read(paths, timeout=30):
                             *(str(Path(p).resolve()) for p in paths)],
                            capture_output=True, timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         out = [json.loads(line)["lines"] for line in r.stdout.decode("utf-8").splitlines() if line.strip()]
+        out = [lines and [line(z["words"]) for z in lines] for lines in out]
     except FileNotFoundError as e:
         raise Unavailable("powershell.exe fehlt") from e
-    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.TimeoutExpired) as e:
         raise Failed(e.__class__.__name__) from e
     if r.returncode == 3:                        # keine Sprache mit Texterkennung eingerichtet
         raise Unavailable("keine Sprache")
@@ -41,20 +42,42 @@ def read(paths, timeout=30):
     return out
 
 
+def line(words):
+    """Wörter [Text, x, y, w, h] -> Zeile. Ein Symbol vor dem Text liest Windows als ein bis drei Zeichen mit: Es ist höher als
+    die Wörter daneben und fällt weg. x2: Anfang des zweiten Wortes, wenn das erste so kurz ist."""
+    first, rest = words[0][0], words[1:]
+    maybe = rest and len(first) <= 3 and not re.search(r"\d", first)
+    if maybe and words[0][4] >= (2 if first.isalpha() else 1.3) * max(w[4] for w in rest):
+        words, maybe = rest, False
+    x, y = min(w[1] for w in words), min(w[2] for w in words)
+    z = {"t": " ".join(w[0] for w in words), "x": x, "y": y, "w": max(w[1] + w[3] for w in words) - x, "h": max(w[2] + w[4] for w in words) - y}
+    if maybe:
+        z["x2"] = rest[0][1]                     # könnte auch ein Symbol sein, das zeigt erst der Vergleich mit den anderen Zeilen
+    return z
+
+
 def read_best(path):
-    """Ein Bild in zwei Größen lesen und zusammenführen -> Zeilen oder None. Verzierte Überschriften klappen mal in der einen,
-    mal in der anderen Größe."""
+    return read_all([path])[0]
+
+
+def read_all(paths):
+    """Bilder in zwei Größen lesen und zusammenführen -> je Bild Zeilen oder None. Verzierte Überschriften klappen mal in der
+    einen, mal in der anderen Größe. Alle in einem Durchgang: Der Start von PowerShell dauert so lange wie mehrere Bilder."""
     from PIL import Image
-    big = Path(path).with_suffix(".gross.png")
+    big = {p: Path(p).with_suffix(".gross.png") for p in paths}
     try:
-        with Image.open(path) as im:
-            f = min(2, MAX_SIDE / max(im.size))
-            if f < 1.3:
-                return read([path])[0]
-            im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS).save(big)
-        return join(*read([path, big]))
+        for p in paths:
+            with Image.open(p) as im:
+                f = min(2, MAX_SIDE / max(im.size))
+                if f < 1.3:
+                    big.pop(p)
+                else:
+                    im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS).save(big[p], compress_level=1)
+        got = iter(read([q for p in paths for q in (p, big.get(p)) if q]))
+        return [join(next(got), next(got)) if p in big else next(got) for p in paths]
     finally:
-        big.unlink(missing_ok=True)
+        for p in paths:
+            Path(p).with_suffix(".gross.png").unlink(missing_ok=True)
 
 
 def join(a, b):

@@ -1,4 +1,4 @@
-# Texterkennung von Windows (offline) fuer bridge/ocr.py. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "x", "y", "w", "h"}]}
+# Texterkennung von Windows (offline) fuer bridge/ocr.py. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "words": [[Text, x, y, w, h]]}]}
 # mit y und h als Anteil der Bildhoehe, x und w als Anteil der Breite, bei einem Fehler {"lines": null}. Braucht Windows PowerShell 5.1 (powershell.exe).
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Files)
 $ErrorActionPreference = "Stop"
@@ -25,15 +25,19 @@ foreach ($file in $Files) {
         $decoder = Wait-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
         $bitmap = Wait-Result ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
         $result = Wait-Result ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+        # Haelt Windows das Bild fuer schief, stehen die Lagen im gerade gedrehten Bild: um die Mitte zurueckdrehen
+        $angle = if ($result.TextAngle) { $result.TextAngle * [Math]::PI / 180 } else { 0 }
+        $wide = $bitmap.PixelWidth; $high = $bitmap.PixelHeight; $cos = [Math]::Cos($angle); $sin = [Math]::Sin($angle)
         $lines = @($result.Lines | ForEach-Object {
-            $top = ($_.Words | ForEach-Object { $_.BoundingRect.Top } | Measure-Object -Minimum).Minimum
-            $low = ($_.Words | ForEach-Object { $_.BoundingRect.Bottom } | Measure-Object -Maximum).Maximum
-            $left = ($_.Words | ForEach-Object { $_.BoundingRect.Left } | Measure-Object -Minimum).Minimum
-            $right = ($_.Words | ForEach-Object { $_.BoundingRect.Right } | Measure-Object -Maximum).Maximum
-            @{ t = $_.Text; x = [Math]::Round($left / $bitmap.PixelWidth, 4); w = [Math]::Round(($right - $left) / $bitmap.PixelWidth, 4)
-               y = [Math]::Round($top / $bitmap.PixelHeight, 4); h = [Math]::Round(($low - $top) / $bitmap.PixelHeight, 4) }
+            $words = @($_.Words | ForEach-Object {
+                $r = $_.BoundingRect
+                $dx = $r.Left + $r.Width / 2 - $wide / 2; $dy = $r.Top + $r.Height / 2 - $high / 2
+                $x = $dx * $cos - $dy * $sin + $wide / 2 - $r.Width / 2; $y = $dx * $sin + $dy * $cos + $high / 2 - $r.Height / 2
+                ,@($_.Text, [Math]::Round($x / $wide, 4), [Math]::Round($y / $high, 4), [Math]::Round($r.Width / $wide, 4), [Math]::Round($r.Height / $high, 4))
+            })
+            @{ t = $_.Text; words = $words }
         })
-        ConvertTo-Json -Compress -Depth 4 @{ lines = $lines }
+        ConvertTo-Json -Compress -Depth 6 @{ lines = $lines }
     } catch {
         '{"lines":null}'
     } finally {

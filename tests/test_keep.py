@@ -525,6 +525,34 @@ class Frame(unittest.TestCase):
         self.assertEqual(s, (0.1, 0.1, 0.5, 0.5))
         self.assertEqual(snip.from_share(s, (1920, 1080)), (192, 108, 960, 540))
 
+    def test_reads_along_only_in_the_same_window(self):
+        from PIL import Image, ImageDraw
+        def page(y):
+            im = Image.new("RGB", (400, 300))
+            for i in range(6):
+                ImageDraw.Draw(im).rectangle((20, y + i * 50, 300, y + i * 50 + 14), fill="white")
+            return im
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        said, box, first, folder = [], (0, 0, 800, 600), page(0), Path(tmp.name)
+        s = snip.Snip.__new__(snip.Snip)
+        s.say, s.toasts, s.game, s.box, s.root = said.append, [], 7, box, mock.Mock()
+        s.u = mock.Mock(**{"GetForegroundWindow.return_value": 7})
+        now = time.monotonic()
+        s.looking = job = {"ref": {"gid": "spiel"}, "dir": folder, "box": (0, 0, 400, 300), "last": first, "since": now, "until": now + 99, "n": 0}
+        with mock.patch.object(snip, "foreground", lambda: (1, box)), mock.patch.object(snip.ImageGrab, "grab") as grab:
+            for y in (0, 25, 25):
+                grab.return_value = page(y)
+                s.look(job)
+            self.assertEqual([m["ev"] for m in said], ["look"])           # nur das neue Bild
+            self.assertTrue((folder / said[0]["file"]).exists())
+            s.u.GetForegroundWindow.return_value = 8                        # anderes Fenster vorn
+            grab.reset_mock()
+            s.look(job)
+            self.assertEqual((said[-1]["ev"], s.looking, grab.called), ("looked", None, False))
+            s.look(job)
+        self.assertEqual(len(said), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

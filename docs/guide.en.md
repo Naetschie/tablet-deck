@@ -120,10 +120,14 @@ The **Quests** area gets your tasks from the journal of the game. It works in ev
 
 1. Open the journal in the game and tap **Read** on the tablet. The first time you draw a frame around the journal on the PC, after that
    the tap is enough. **New frame** (three dots) changes it.
-2. The overview in the game fills the list. If a quest is open in the game, reading adds its text. Long lists: scroll on and read again. Known quests are
-   completed, not doubled. The same goes for long texts: if both pages overlap by a few words, the hub joins them.
-3. Take finished quests off the list with **Done**. The hub never ticks anything off by itself. You get rid of misread entries the same way and
-   delete them under **Done (n)**.
+2. The overview in the game fills the list. If it is longer than the screen, tap once and then scroll slowly in the game: the hub reads
+   along until you tap **Done** on the tablet, stop scrolling for 12 seconds or switch to another window. Headings such as “Main” and “Side”
+   structure the list on the tablet too. Known quests are completed, not doubled.
+3. If a quest is open in the game, reading adds its text. Long texts: scroll on and read again. If both pages overlap by a few words, the
+   hub joins them.
+4. A quest that is no longer in the journal moves to **Done (n)** when you read the list. That only happens if its neighbours stand directly
+   below each other in the picture; the hub says nothing about parts of the list it did not see. **Undo** brings it back, and if it
+   shows up again, it returns by itself. Take everything else, misread entries included, off the list with **Done**.
 
 **Set place** gives the quest a number on the map. The text recognition of Windows reads on the PC, and the picture is deleted afterwards.
 

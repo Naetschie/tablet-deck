@@ -5,6 +5,7 @@
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  var reading = false, wasReading = false;               // der Hub liest gerade beim Scrollen mit
   var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main", old = false;
   var open = false, far = false, lit = null;  // Popup über der Karte offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
@@ -19,6 +20,7 @@
     edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
     quests_run: T("Liest die Quests …"),
+    quests_more: T("Liest mit"),
     quests_none: T("Keine Quest erkannt. Ist das Tagebuch offen und der Rahmen richtig?"),
     recipe_run: T("Liest das Rezept …"), recipe: T("Rezept gelesen"),
     recipe_none: T("Kein Rezept erkannt. Neben jedem Material muss „vorhanden/nötig“ stehen, zum Beispiel 3/10."),
@@ -36,6 +38,17 @@
     save_error: T("Kein Backup: Fehler beim Kopieren (Einzelheiten im Log am PC)")
   };
 
+  // Spiele schreiben Titel gern in Großbuchstaben: hier in normaler Schreibweise, das spart Platz und liest sich leichter
+  function calm(text) {
+    var big = (text.match(/[A-ZÄÖÜ]/g) || []).length, small = (text.match(/[a-zäöüß]/g) || []).length;
+    if (big < 3 || big < 3 * small) return text;
+    var n = 0;
+    return text.replace(/[A-Za-zÀ-ÿ'’]+/g, function (w) {
+      if (n++ && /^(of|the|a|an|and|or|in|on|to|at|for|from|by|with|der|die|das|den|dem|des|ein|eine|einen|einem|einer|und|oder|im|am|zu|zum|zur|von|vom|für|mit|auf|aus|bei|nach)$/i.test(w)) return w.toLowerCase();
+      if (/^[IVX]+$/.test(w) && w !== "I") return w;                 // Teil II
+      return w[0] + w.slice(1).toLowerCase();
+    });
+  }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -209,8 +222,8 @@
     big.textContent = "";
     p.dataset.key = e.key;
     p.dataset.n = x.hints.length;
-    p.appendChild(el("h1", "", x.title));
-    if (x.by || x.group) p.appendChild(el("p", "by", x.by && x.group && x.by !== x.group ? x.by + " · " + x.group : x.by || x.group));
+    p.appendChild(el("h1", "", calm(x.title)));
+    if (x.by || x.group) p.appendChild(el("p", "by", x.by && x.group && x.by !== x.group ? x.by + " · " + calm(x.group) : x.by || calm(x.group)));
     p.appendChild(el("p", x.text ? "" : "hint", x.text || T("Öffne die Quest im Spiel und lies noch einmal ein, dann steht hier ihr Text.")));
     x.hints.forEach(function (h, i) {
       var b = el("section", "step");
@@ -369,7 +382,7 @@
   }
   function row(e) {
     var x = e.x, shown = e.key === pick && visible();
-    var r = el("button", "row" + (e.key === lit || shown ? " on" : "")), words = el("span", "words"), t;
+    var r = el("button", "row " + e.kind + (e.key === lit || shown ? " on" : "")), words = el("span", "words"), t;
     if (e.kind === "item") {
       t = el("img", "pic");
       t.loading = "lazy";
@@ -378,7 +391,7 @@
       words.appendChild(el("b", "", x.title || T("Bild")));
       words.appendChild(el("small", "", when(e.ms) + (x.files.length > 1 ? " · " + T("{0} Seiten", x.files.length) : "")));
     } else if (e.kind === "quest") {
-      words.appendChild(el("b", "", x.title));
+      words.appendChild(el("b", "", calm(x.title)));
       if (x.by) words.appendChild(el("small", "", x.by));
     } else {
       t = el("span", "pic");
@@ -460,10 +473,12 @@
       drawRecipes(box);
       drawStock(box);
     }
-    box = section(list, "quests", T("Quests"), 3, T("Einlesen"), function () { readQuests(false); });
+    box = section(list, "quests", T("Quests"), 3, reading ? T("Fertig##lesen") : T("Einlesen"), function () {
+      if (reading) Hub.send({ t: "keep_quests", stop: true }); else readQuests(false);
+    });
     if (!state.quests.length) box.appendChild(el("p", "hint", T("Öffne im Spiel das Tagebuch und tipp auf Einlesen. Beim ersten Mal ziehst du am PC einen Rahmen darum.")));
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
-    groups.forEach(function (g) { rows(box, g, all.filter(function (e) { return e.x.group === g; })); });
+    groups.forEach(function (g) { rows(box, calm(g), all.filter(function (e) { return e.x.group === g; })); });
     doneFold(box, done);
     if (!state.map) return;
     var add = button("", null);
@@ -633,8 +648,15 @@
     if (ms) infoTimer = setTimeout(function () { say(""); }, ms);
   }
   function info(why, m) {
+    if (/^quests_(run|more)/.test(why)) reading = true;
+    else if (/^(quests|read_off|error)/.test(why)) reading = false;
+    if (reading !== wasReading) { wasReading = reading; draw(); }
+    if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel langsam weiter, ich lese mit.", m.n));
     if (why === "quests") {
-      var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · ");
+      var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · "), gone = m.gone || [];
+      if (gone.length) return say((n ? n + " · " : "") + T("{0} nicht mehr im Tagebuch, liegt unter Erledigt", gone.length), "ok", 12000, function () {
+        gone.forEach(function (id) { Hub.send({ t: "keep_done", kind: "quest", id: id, on: false }); });
+      });
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), "ok", 4000);
     }
     var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^(save|quests|hint|recipe|read)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";

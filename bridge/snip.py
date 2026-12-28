@@ -14,7 +14,7 @@ import tkinter as tk
 from ctypes import wintypes as w
 from pathlib import Path
 
-from PIL import Image, ImageEnhance, ImageGrab, ImageTk
+from PIL import Image, ImageChops, ImageEnhance, ImageGrab, ImageTk
 
 from . import i18n, themes
 from .keep import MAX_TEXT, save_draft
@@ -22,6 +22,9 @@ from .mapfollow import foreground
 
 MIN_PX = 24                     # kleinere Rahmen sind ein versehentlicher Klick
 POLL_MS = 15
+LOOK_MS = 350                   # Mitlesen beim Scrollen: so oft nachsehen,
+LOOK_IDLE, LOOK_MAX = 12, 120   # nach so vielen Sekunden ohne Änderung bzw. insgesamt aufhören,
+LOOK_PICS = 80                  # höchstens so viele Bilder
 C = themes.colors(themes.DEFAULT)
 BG, FIELD, TEXT, MUTED, ACCENT = C["bg"], C["s2"], C["tx"], C["dim"], C["ac"]
 
@@ -40,6 +43,12 @@ def to_share(box, size):
 
 def from_share(share, size):
     return tuple(round(v * size[i % 2]) for i, v in enumerate(share))
+
+
+def moved(a, b):
+    """Zeigen zwei Ausschnitte etwas anderes? Kleine Fassungen vergleichen, ein flackerndes Licht zählt nicht."""
+    a, b = (i.convert("L").resize((96, 96), Image.BOX) for i in (a, b))
+    return sum(ImageChops.difference(a, b).histogram()[10:]) >= 92          # 1 % der Fläche
 
 
 def user32():
@@ -73,6 +82,7 @@ class Snip:
         self.root.report_callback_exception = self.failed     # sonst verschwindet ein Fehler beim Speichern spurlos
         self.jobs = queue.Queue()
         self.toasts, self.field, self.store = [], None, None
+        self.looking = None                              # laufendes Mitlesen: {"ref", "store", "box", "last", "since", "until", "n"}
         self.ref = None                                  # Kennung des Auftrags, geht mit jeder Meldung zurück
 
     def tell(self, ev, **more):
@@ -193,6 +203,38 @@ class Snip:
         self.img = None                                  # das ganze Bild nicht länger behalten
         self.tell("shot", file=path.name, size=cut.size, share=self.share)
         self.toast(self.done)
+        if self.watch and not self.place:
+            now = time.monotonic()
+            self.looking = {"ref": self.ref, "dir": path.parent, "box": box, "last": cut, "since": now, "until": now + LOOK_MAX, "n": 0}
+            self.root.after(LOOK_MS, self.look, self.looking)
+
+    # -------- Mitlesen: neue Bilder desselben Ausschnitts, solange der Spieler scrollt
+    def look(self, job):
+        if job is not self.looking:
+            return
+        try:
+            now, fg = time.monotonic(), foreground()
+            # Nur dieses Fenster: Wechselt der Spieler woandershin, ist sofort Schluss
+            if not fg or self.u.GetForegroundWindow() != self.game or fg[1] != self.box or now > job["until"] \
+                    or now - job["since"] > LOOK_IDLE or job["n"] >= LOOK_PICS:
+                return self.looked()
+            if not self.toasts:                          # eigene Meldung nicht mit aufnehmen
+                x, y, (l, t, r, b) = self.box[0], self.box[1], job["box"]
+                cut = ImageGrab.grab((x + l, y + t, x + r, y + b), all_screens=True)
+                if self.u.GetForegroundWindow() == self.game and moved(cut, job["last"]):
+                    job.update(last=cut, since=now, n=job["n"] + 1)
+                    path = job["dir"] / f"lesen-{time.time_ns()}.png"
+                    cut.save(path, compress_level=1)
+                    self.say({"ev": "look", "ref": job["ref"], "file": path.name})
+        except Exception:
+            self.looked()
+            raise
+        self.root.after(LOOK_MS, self.look, job)
+
+    def looked(self):
+        job, self.looking = self.looking, None
+        if job:
+            self.say({"ev": "looked", "ref": job["ref"]})
 
     def toast(self, text, ms=1200):
         """Kurze Meldung, nimmt dem Spiel die Tastatur nicht weg."""
@@ -248,9 +290,13 @@ class Snip:
 
     # -------- Befehle vom Hub
     def run(self, job):
-        """{"cmd": "shot" | "frame" | "note" | "timer", "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
+        """{"cmd": "shot" | "frame" | "note" | "timer" | "stop", "watch": danach mitlesen, "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
         "title": "", "max": Zeichen}"""
         i18n.set_lang(job.get("lang", i18n.SOURCE))
+        if job["cmd"] != "timer":
+            self.looked()
+        if job["cmd"] == "stop":
+            return
         if job["cmd"] == "timer":
             self.ring()
             return
@@ -267,6 +313,7 @@ class Snip:
             self.tell("error", why="kein Fenster vorn")
             return
         self.out, self.share, self.done = job.get("out"), job.get("share"), job.get("done", "Gemerkt")
+        self.watch = job.get("watch") is True
         if job["cmd"] == "note":
             self.note(job.get("text", ""), job.get("title", "Notiz"), job.get("max", MAX_TEXT))
         elif job["cmd"] == "shot" and self.share:

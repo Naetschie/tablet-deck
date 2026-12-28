@@ -23,8 +23,8 @@ PAGE = [z("DAS BANDITENLAGER", 0.1, 0.05, 0.3), z("Neues Lager", 0.18, 0.035), z
 class Parse(unittest.TestCase):
     def test_overview_with_group_and_giver(self):
         f = quests.parse(OVERVIEW)
-        self.assertEqual(f, {"open": None, "list": [{"title": "DAS BANDITENLAGER", "by": "Lee", "group": "NEUES LAGER"},
-                                                    {"title": "DER KRAUTUÄNDLER", "by": "Baal Isidro", "group": "NEUES LAGER"}]})
+        self.assertEqual((f["open"], f["list"]), (None, [{"title": "DAS BANDITENLAGER", "by": "Lee", "group": "NEUES LAGER"},
+                                                    {"title": "DER KRAUTUÄNDLER", "by": "Baal Isidro", "group": "NEUES LAGER"}]))
 
     def test_plain_list_and_cut_off_last_entry(self):
         f = quests.parse([z(t, i / 10, 0.03) for i, t in enumerate(("Erste Aufgabe", "Zweite Aufgabe", "12", "Dritte Aufgabe"))])
@@ -54,7 +54,21 @@ class Parse(unittest.TestCase):
 
     def test_nothing_readable(self):
         for lines in ([], [z("12", 0, 0.1), z("?!", 0.2, 0.1)]):
-            self.assertEqual(quests.parse(lines), {"list": [], "open": None})
+            f = quests.parse(lines)
+            self.assertEqual((f["list"], f["open"]), ([], None))
+
+    def test_indented_quests_below_group_names(self):
+        rows = [("MAIN", 0.064, 0.0228), ("A WORLD To WIN", 0.128, 0.0191), ("SHADOW OF THE HORNS", 0.128, 0.02), ("SIDE", 0.065, 0.0237),
+                ("THE LAST VOYAGE", 0.128, 0.02), ("PUMPKIN PERIL", 0.128, 0.0191), ("PAIN RELIEF", 0.128, 0.0191)]
+        for w in (0.06, 0.03):                               # kurze Namen links sind keine eigene Spalte
+            f = quests.parse([z(t, 0.1 + i / 10, h, x, w if x < 0.1 else 0.2) for i, (t, x, h) in enumerate(rows)])
+            self.assertEqual([(q["title"], q["group"]) for q in f["list"]],
+                             [(t, "MAIN" if i < 3 else "SIDE") for i, (t, x, _) in enumerate(rows) if x > 0.1])
+        rows[5] = "W PUMPKIN PERIL", 0.09, 0.0191              # Symbol als Buchstabe gelesen
+        f = quests.parse([dict(z(t, 0.1 + i / 10, h, x), **({"x2": 0.128} if x == 0.09 else {})) for i, (t, x, h) in enumerate(rows)])
+        self.assertEqual([(q["title"], q["group"]) for q in f["list"][3:]], [("PUMPKIN PERIL", "SIDE"), ("PAIN RELIEF", "SIDE")])
+        flat = quests.parse([z(t, i / 10, 0.03, 0.1 + i % 2 / 100) for i, t in enumerate(("Erste Aufgabe", "Zweite Aufgabe", "Dritte Aufgabe"))])
+        self.assertEqual(len(flat["list"]), 3)
 
     def test_text_without_title(self):
         self.assertEqual(quests.parse(PAGE[2:])["open"]["title"], "")
@@ -68,6 +82,75 @@ class Parse(unittest.TestCase):
         self.assertEqual(quests.merge(q, quests.parse(better), 8), (0, 0))
         self.assertEqual([(x["id"], x["title"], x["by"], x["group"], bool(x["text"])) for x in q],
                          [(5, "DAS BANDITENLAGER", "Lee", "NEUES LAGER", True), (6, "DER KRAUTUÄNDLER", "Baal Isidro", "NEUES LAGER", False)])
+
+    # -------- eine lange Liste in mehreren Bildern
+    NAMES = ["Der Turm", "Das Wrack", "Alte Schuld", "Die Mine", "Verlorener Ring", "Gift im Brunnen", "Letzte Wache", "Roter Mond", "Stille Post", "Zwei Brüder"]
+
+    def view(self, names, top=0.1, skip=()):
+        return quests.parse([z("HAUPT", top, 0.024, 0.05, 0.05)] * (names[0] == "Der Turm") +
+                            [z(n, top + 0.09 * (i + 1), 0.02, 0.1, 0.2) for i, n in enumerate(names) if n not in skip])
+
+    def trip(self, q, *views, low=0):
+        t = quests.start()
+        t["low"] = low
+        for i, v in enumerate(views):
+            quests.merge(q, v, 100 * len(q) + i, trip=t)
+        new, gone = quests.finish(q, t)
+        return new, [x["title"] for x in q if x["id"] in gone], t["low"]
+
+    def test_scrolling_through_a_long_list(self):
+        n, q = self.NAMES, []
+        self.assertEqual(self.trip(q, self.view(n[:5]), self.view(n[3:8]), self.view(n[5:]))[:2], (10, []))
+        self.assertEqual([x["title"] for x in q], n)
+        self.assertEqual({x["group"] for x in q}, {"HAUPT"})
+        self.assertEqual(self.trip(q, self.view(n[:5]))[:2], (0, []))              # nur der Anfang: über den Rest sagt das nichts
+        self.assertEqual(self.trip(q, self.view(n[3:8]))[:2], (0, []))
+
+    def test_vanished_quest_is_done_and_comes_back(self):
+        n, q = self.NAMES, []
+        self.trip(q, self.view(n))
+        left = [x for x in n if x not in ("Der Turm", "Die Mine")]
+        first = quests.parse([z("HAUPT", 0.1, 0.024, 0.05, 0.05)] + [z(x, 0.19 + 0.09 * i, 0.02, 0.1, 0.2) for i, x in enumerate(left[:5])])
+        self.assertEqual(self.trip(q, first)[:2], (0, ["Der Turm", "Die Mine"]))
+        self.assertTrue(q[0]["done"] and q[3]["done"])
+        self.assertEqual(self.trip(q, self.view(n))[:2], (0, []))
+        self.assertFalse(any(x["done"] for x in q))
+        q[4]["done"] = True                                                       # von Hand abgehakt bleibt so
+        self.trip(q, self.view(n))
+        self.assertTrue(q[4]["done"])
+
+    def test_unreadable_line_and_moved_quest_are_not_vanished(self):
+        n, q = self.NAMES, []
+        self.trip(q, self.view(n))
+        self.assertEqual(self.trip(q, self.view(n, skip=("Die Mine",)))[1], [])      # dort bleibt eine Lücke
+        moved = [n[7]] + n[:7] + n[8:]
+        plain = lambda names: quests.parse([z(x, 0.05 + 0.09 * i, 0.02, 0.1, 0.2) for i, x in enumerate(names)])
+        self.assertEqual(self.trip(q, plain(moved[:5]), plain(moved[4:]))[1], [])
+        self.assertEqual([x["title"] for x in q], moved)
+        q.append({"id": 9999, "title": "Nur als Text gelesen", "by": "", "group": "", "text": "x", "done": False})
+        q.insert(2, q.pop())
+        self.assertEqual(self.trip(q, plain(moved))[1], [])
+
+    def test_end_of_the_list_needs_known_free_space(self):
+        n, q = self.NAMES[:8], []
+        low = self.trip(q, self.view(n))[2]
+        self.assertEqual(self.trip(q, self.view(n[:5]))[1], [])                     # vielleicht ragt der Rahmen nur weiter nach unten
+        self.assertEqual(self.trip(q, self.view(n[:5]), low=low)[1], n[5:])
+
+    def test_cut_off_line_at_the_edge_is_dropped(self):
+        n, q = self.NAMES, []
+        self.trip(q, self.view(n[:4] + ["Vorlcrcncr Pinq"]), self.view(n[2:7]), self.view(n[5:]))
+        self.assertEqual([x["title"] for x in q], n)
+
+    def test_most_frequent_reading_wins(self):
+        n, q = self.NAMES, []
+        self.trip(q, self.view(n[:3] + ["Die Mlne"]), self.view(n[:5]), self.view(n[:5]), self.view(n))
+        self.assertEqual([x["title"] for x in q], n)
+
+    def test_group_name_once_read_as_quest_is_removed(self):
+        q = [{"id": 1, "title": "Haupt", "by": "", "group": "", "text": "", "done": False}]
+        self.trip(q, self.view(self.NAMES))
+        self.assertEqual([x["title"] for x in q], self.NAMES)
 
     def test_text_without_title_finds_its_quest(self):
         q, other = [], [z("Etwas ganz anderes steht auf dieser Seite hier", 0.1, 0.03, w=0.7), z("und es gehört zu keiner Quest aus der Liste.", 0.15, 0.03, w=0.7)]
@@ -105,6 +188,15 @@ class Parse(unittest.TestCase):
 
 
 class TwoSizes(unittest.TestCase):
+    def test_icon_before_the_title_is_dropped(self):
+        r = ocr.line([["V/", 0.086, 0.458, 0.02, 0.047], ["THE", 0.128, 0.47, 0.02, 0.019], ["VOYAGE", 0.2, 0.47, 0.07, 0.019]])
+        self.assertEqual((r["t"], r["x"], r["y"]), ("THE VOYAGE", 0.128, 0.47))
+        self.assertAlmostEqual(r["h"], 0.019)
+        self.assertEqual(ocr.line([["u.)", 0.08, 0.458, 0.02, 0.03], ["OATH", 0.2, 0.47, 0.07, 0.019]])["t"], "OATH")
+        for w, h in (("A", 0.02), ("3", 0.05), ("Die", 0.028)):
+            self.assertEqual(ocr.line([[w, 0.1, 0.1, 0.01, h], ["CROW", 0.12, 0.1, 0.05, 0.02]])["t"], w + " CROW")
+        self.assertEqual(ocr.line([["CROW", 0.12, 0.1, 0.05, 0.02]])["t"], "CROW")
+
     def test_better_reading_wins_and_nothing_is_lost(self):
         a = [z("BANDITENLAGER", 0.1, 0.03), z("herausfinden,.vassie iwSchilde", 0.3, 0.03), z("nur klein", 0.5, 0.03)]
         b = [z("DAS BANDITENLAGER", 0.101, 0.03), z("herausfinden, was sie im Schilde", 0.3, 0.03), z("nur groß", 0.7, 0.03)]
@@ -165,14 +257,21 @@ class Ask(unittest.TestCase):
 
 
 class Hub(Base):
-    async def scan(self, lines, **more):
+    async def scan(self, lines, *after, **more):
+        self.keep.read_all = lambda paths: [json.loads(p.read_bytes()) for p in paths]
         self.keep.read_best = mock.Mock(side_effect=lines) if isinstance(lines, Exception) else lambda path: lines
         await self.send("keep_quests", **more)
         job = self.jobs[-1]
         Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
         Path(job["out"]).write_bytes(b"png")
         await self.keep.event({"ev": "shot", "ref": job["ref"], "file": Path(job["out"]).name, "size": [9, 9], "share": [0, 0, 1, 1]})
+        for i, page in enumerate(after):                 # der Spieler scrollt
+            p = Path(job["out"]).with_name(f"lesen-{i}.png")
+            p.write_bytes(json.dumps(page).encode())
+            await self.keep.event({"ev": "look", "ref": job["ref"], "file": p.name})
+        await self.keep.event({"ev": "looked", "ref": job["ref"]})
         await self.keep.scanning
+        self.assertEqual(list(Path(job["out"]).parent.glob("lesen*")), [])
         self.assertFalse(Path(job["out"]).exists())      # das Bild bleibt nicht liegen
         return self.ws.sent[-1]
 
@@ -190,6 +289,37 @@ class Hub(Base):
         self.assertEqual(self.jobs[-1]["cmd"], "frame")
         await self.send("keep_shot")
         self.assertIsNone(self.jobs[-1]["share"])         # der Rahmen für Bücher ist ein anderer
+
+    async def test_scrolling_adds_and_checks_off(self):
+        names = [f"Aufgabe {w}" for w in ("Nebel", "Turm", "Quelle", "Hafen", "Feuer", "Wolf", "Brücke")]
+        page = lambda ns: [z(n, 0.05 + 0.09 * i, 0.02) for i, n in enumerate(ns)]
+        r = await self.scan(page(names[:4]), page(names[2:6]), page(names[3:]))
+        self.assertEqual((r["why"], r["new"], r["gone"]), ("quests", 7, []))
+        self.assertIn({"t": "keep_info", "why": "quests_more", "n": 4}, self.ws.sent)
+        self.assertEqual([q["title"] for q in self.keep.msg()["quests"]], names)
+        r = await self.scan(page(names[:2] + names[3:]))
+        self.assertEqual(len(r["gone"]), 1)
+        self.assertEqual([q["title"] for q in self.keep.msg()["quests"] if q["done"]], ["Aufgabe Quelle"])
+        await self.send("keep_done", kind="quest", id=r["gone"][0], on=False)
+        self.assertFalse(any(q["done"] for q in self.keep.msg()["quests"]))
+        await self.send("keep_quests", stop=True)
+        self.assertEqual((self.jobs[-1], self.ws.sent[-1]["why"]), ({"cmd": "stop"}, "quests"))
+
+    async def test_window_that_falls_silent_does_not_block(self):
+        with mock.patch.object(keep, "READ_WAIT", 0.01):
+            await self.send("keep_quests")
+            job = self.jobs[-1]
+            self.assertTrue(job["watch"])
+            Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
+            Path(job["out"]).write_bytes(b"png")
+            self.keep.read_best = lambda path: OVERVIEW
+            await self.keep.event({"ev": "shot", "ref": job["ref"], "file": Path(job["out"]).name, "size": [9, 9], "share": [0, 0, 1, 1]})
+            await self.keep.scanning
+        self.assertEqual((self.ws.sent[-1]["why"], self.jobs[-1], self.keep.trip), ("quests", {"cmd": "stop"}, None))
+        late = Path(job["out"]).with_name("lesen-9.png")
+        late.write_bytes(b"png")
+        await self.keep.event({"ev": "look", "ref": job["ref"], "file": late.name})
+        self.assertFalse(late.exists())
 
     async def test_scan_problems_are_reported(self):
         self.assertEqual((await self.scan([]))["why"], "quests_none")
