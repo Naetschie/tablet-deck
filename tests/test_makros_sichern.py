@@ -254,7 +254,8 @@ class Hub(Temp):
         me.macros_msg = lambda: {"t": "macros", "rev": rev(me.macro_store.load())}
         old = me.macros_msg()["rev"]
         await hub.Bridge.save_macros(me, a, {"macros": [macro("m1")], "rev": old})
-        self.assertEqual(([x["t"] for x in a.sent], [x["t"] for x in b.sent]), (["macros_saved", "macros"], ["macros"]))
+        self.assertEqual(([x["t"] for x in a.sent], [x["t"] for x in b.sent]), (["macros_saved"], ["macros"]))
+        self.assertEqual(a.sent[0]["rev"], b.sent[0]["rev"])
         for stale in (old, None):
             with self.assertRaises(ValueError):
                 await hub.Bridge.save_macros(me, b, {"macros": [macro("m2")], "rev": stale})

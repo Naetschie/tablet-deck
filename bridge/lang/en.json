@@ -817,6 +817,7 @@
   "key LALT+1 · text o7 · wait 200 (ms) · media playpause. Läuft beim Drücken einmal ab.": "key LALT+1 · text o7 · wait 200 (ms) · media playpause. Runs once when pressed.",
   "Schritte": "Steps",
   "Makro – läuft beim Drücken einmal ab": "Macro – runs once when pressed",
+  "{0} von {1} Schritten. Neue Schritte kommen hinter den gewählten (sonst ans Ende). Der letzte Schritt ist geschützt.": "{0} of {1} steps. New steps go after the selected one (otherwise at the end). The last step is protected.",
   "{0} von {1} Schritten. Neue Schritte kommen hinter den gewählten (sonst ans Ende). Der letzte Schritt und ein einzelner Medien-Schritt (= Art „Medien“) sind geschützt.": "{0} of {1} steps. New steps go after the selected one (otherwise at the end). The last step and a single media step (= “Media” type) are protected.",
   "{0} Tasten gewählt – eine Änderung gilt für alle, bei denen das Feld möglich ist. Verschieben, Ausrichten und Duplizieren geht über die Werkzeugleiste.": "{0} buttons selected – a change applies to all where the field is possible. Use the toolbar to move, align and duplicate.",
   " ({0} von {1})": " ({0} of {1})",

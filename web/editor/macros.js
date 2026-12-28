@@ -70,7 +70,7 @@
     $("macName").select();
   }
   function save() {
-    if (!isDirty()) return;
+    if (!isDirty() || pending !== null) return;      // läuft schon: erst die Antwort abwarten
     if (!api.isOpen()) { api.status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); return; }
     pending = JSON.stringify(list);
     api.send({ t: "macros_save", macros: list, rev: rev });
@@ -84,7 +84,8 @@
       var dl = $("keyNames");
       dl.textContent = "";
       m.keys.forEach(function (k) { dl.appendChild(option(k, "")); });
-      if (isDirty()) newer = m; else take(m);
+      if (loaded && m.rev === rev) return true;       // nichts Neues: Eingabefelder und Meldung bleiben stehen
+      if (isDirty() && JSON.stringify(m.macros) !== JSON.stringify(list)) newer = m; else take(m);
       loaded = true;
       if (!selected()) {
         var first = list.filter(function (x) { return wanted && x.game === wanted; })[0] || list[0];
@@ -95,11 +96,14 @@
     }
     if (m.t === "macros_saved") {
       saved = pending;
+      pending = null;
+      rev = m.rev;
       state();
       if (active && !isDirty()) api.status(T("Gespeichert – Tablet aktualisiert sich"), "ok");
       return true;
     }
     if (m.t === "error" && /^macros_/.test(m.req || "")) {
+      pending = null;
       api.status(T("Nicht gespeichert: {0}", m.msg), "err");
       return true;
     }
@@ -126,7 +130,7 @@
     $("macName").oninput = function () { var m = selected(); if (m) { m.label = this.value; changed(); } };
     $("macGame").onchange = function () { var m = selected(); if (m) { m.game = this.value; changed(); } };
   }
-  function onOpen() { api.send({ t: "macros_get" }); }
+  function onOpen() { pending = null; api.send({ t: "macros_get" }); }
   function activate() { active = true; if (api.isOpen()) api.send({ t: "macros_get" }); if (loaded) render(); }
   function deactivate() { active = false; PanelEditor.stopCapture(); }
   // Vom Tablet geöffnet („+ Neu“): neue Makros gelten zuerst für dieses Spiel

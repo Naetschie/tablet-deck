@@ -1527,10 +1527,10 @@ class Bridge:
         return True
 
     async def save_macros(self, ws, msg):
-        n = len(self.macro_store.save(msg.get("macros"), str(msg.get("rev"))))
-        log.info("Editor: %d Makros gespeichert", n)
-        await ws.send('{"t":"macros_saved"}')
-        for e in list(self.editors):             # andere Editor-Fenster übernehmen den neuen Stand
+        items = self.macro_store.save(msg.get("macros"), str(msg.get("rev")))
+        log.info("Editor: %d Makros gespeichert", len(items))
+        await ws.send(json.dumps({"t": "macros_saved", "rev": macros_rev(items)}))
+        for e in self.editors - {ws}:            # andere Editor-Fenster übernehmen den neuen Stand
             try:
                 await e.send(json.dumps(self.macros_msg()))
             except Exception:  # noqa: BLE001 - Editor gerade geschlossen

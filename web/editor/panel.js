@@ -1278,7 +1278,9 @@
     var msg = h("span", { cls: "hint" + (macroMsg ? " warn" : ""), text: macroMsg });
     box.appendChild(h("div", { cls: "row" }, [macroRecordBar(b, msg)]));
     box.appendChild(msg);
-    box.appendChild(h("span", { cls: "hint", text: T("{0} von {1} Schritten. Neue Schritte kommen hinter den gewählten (sonst ans Ende). Der letzte Schritt und ein einzelner Medien-Schritt (= Art „Medien“) sind geschützt.", b.macro.length, PL.MACRO_MAX) }));
+    box.appendChild(h("span", { cls: "hint", text: host
+      ? T("{0} von {1} Schritten. Neue Schritte kommen hinter den gewählten (sonst ans Ende). Der letzte Schritt ist geschützt.", b.macro.length, PL.MACRO_MAX)
+      : T("{0} von {1} Schritten. Neue Schritte kommen hinter den gewählten (sonst ans Ende). Der letzte Schritt und ein einzelner Medien-Schritt (= Art „Medien“) sind geschützt.", b.macro.length, PL.MACRO_MAX) }));
   }
 
   // Mehrfachauswahl: gemeinsame Felder (nur wo sie bei der Taste gelten), „verschieden“ bei Unterschieden
