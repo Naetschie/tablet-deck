@@ -1,0 +1,300 @@
+"""Fenster über dem Spiel: Rahmen um etwas ziehen und kleine Eingabe für Notizen.
+
+Eigener Prozess (tkinter braucht den Haupt-Thread), gestartet und gesteuert von bridge/keep.py über stdin/stdout,
+je Zeile ein JSON-Objekt. Ausgelöst wird alles am Tablet, hier gibt es keine Tastenkürzel. Aufgenommen wird das
+vordere Fenster, gespeichert allein der Ausschnitt.
+"""
+import ctypes
+import json
+import queue
+import sys
+import threading
+import time
+import tkinter as tk
+from ctypes import wintypes as w
+from pathlib import Path
+
+from PIL import Image, ImageEnhance, ImageGrab, ImageTk
+
+from . import i18n, themes
+from .mapfollow import foreground
+
+MIN_PX = 24                     # kleinere Rahmen sind ein versehentlicher Klick
+POLL_MS = 15
+C = themes.colors(themes.DEFAULT)
+BG, FIELD, TEXT, MUTED, ACCENT = C["bg"], C["s2"], C["tx"], C["dim"], C["ac"]
+
+
+def norm(x0, y0, x1, y1, width, height):
+    """Zwei Ecken -> (links, oben, rechts, unten) innerhalb des Bildes oder None, wenn zu klein."""
+    l, r = sorted((min(max(x0, 0), width), min(max(x1, 0), width)))
+    t, b = sorted((min(max(y0, 0), height), min(max(y1, 0), height)))
+    return (l, t, r, b) if r - l >= MIN_PX and b - t >= MIN_PX else None
+
+
+def to_share(box, size):
+    """Rahmen als Anteil des Fensters: passt auch nach einer anderen Auflösung."""
+    return tuple(round(v / size[i % 2], 5) for i, v in enumerate(box))
+
+
+def from_share(share, size):
+    return tuple(round(v * size[i % 2]) for i, v in enumerate(share))
+
+
+def user32():
+    u = ctypes.WinDLL("user32")
+    u.GetForegroundWindow.restype = u.GetAncestor.restype = w.HWND
+    u.GetAncestor.argtypes = [w.HWND, w.UINT]
+    u.SetForegroundWindow.argtypes = u.IsWindow.argtypes = [w.HWND]
+    u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.c_void_p]
+    u.AttachThreadInput.argtypes = [w.DWORD, w.DWORD, w.BOOL]
+    u.ClipCursor.argtypes = [ctypes.c_void_p]
+    return u
+
+
+class Snip:
+    def __init__(self, say, place=None):
+        self.say, self.place = say, place                # say(dict): Meldung an den Hub; place: fester Bereich statt des Spielfensters (Selbsttest)
+        self.share = None                                # letzter Rahmen
+        self.win = self.game = self.img = None
+        self.u = None if place else user32()
+        # Tk holt sein erstes Fenster beim ersten Zeichnen nach vorn, auch wenn es unsichtbar ist: Das Spiel verlöre die
+        # Tastatur. Solange sperren (1 = sperren, 2 = freigeben).
+        if self.u:
+            self.u.LockSetForegroundWindow(1)
+        try:
+            self.root = tk.Tk()
+            self.root.withdraw()
+            self.root.update()
+        finally:
+            if self.u:
+                self.u.LockSetForegroundWindow(2)
+        self.jobs = queue.Queue()
+        self.ref = None                                  # Kennung des Auftrags, geht mit jeder Meldung zurück
+
+    def tell(self, ev, **more):
+        self.say({"ev": ev, "ref": self.ref, **more})
+
+    # -------- Fenster nach vorn und zurück
+    def front(self, win):
+        """Eigenes Fenster bekommt die Tastatur. Windows erlaubt das nur dem Vordergrund-Thread: kurz anhängen."""
+        win.update_idletasks()
+        if self.place:
+            return True
+        hwnd = self.u.GetAncestor(win.winfo_id(), 2)
+        me, fg = ctypes.windll.kernel32.GetCurrentThreadId(), self.u.GetWindowThreadProcessId(self.game, None)
+        self.u.AttachThreadInput(me, fg, True)
+        try:
+            self.u.SetForegroundWindow(hwnd)
+        finally:
+            self.u.AttachThreadInput(me, fg, False)
+        self.u.ClipCursor(None)                          # das Spiel hält die Maus sonst fest
+        win.focus_force()
+        win.update()
+        return self.u.GetForegroundWindow() == hwnd
+
+    def close(self):
+        if self.win:
+            self.win.destroy()
+            self.win = None
+            self.root.update_idletasks()
+            if self.game and self.u and self.u.IsWindow(self.game):
+                self.u.SetForegroundWindow(self.game)
+
+    def _window(self, x, y, width, height):
+        win = tk.Toplevel(self.root, bg=BG)
+        win.withdraw()
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.geometry(f"{width}x{height}+{x}+{y}")
+        self.win = win
+        return win
+
+    # -------- Rahmen
+    def capture(self):
+        if self.place:
+            self.box = self.place
+            self.img = Image.effect_mandelbrot((self.box[2] - self.box[0], self.box[3] - self.box[1]),
+                                               (-2, -1.5, 1, 1.5), 40).convert("RGB")
+            return True
+        fg = foreground()
+        if not fg:
+            return False
+        self.game, self.box = self.u.GetForegroundWindow(), fg[1]
+        self.img = ImageGrab.grab(self.box, all_screens=True)
+        return True
+
+    def frame(self):
+        t0, (x, y, r, b) = time.monotonic(), self.box
+        width, height = r - x, b - y
+        win = self._window(x, y, width, height)
+        c = tk.Canvas(win, width=width, height=height, highlightthickness=0, cursor="crosshair", bg=BG)
+        c.pack()
+        self.dark = ImageTk.PhotoImage(ImageEnhance.Brightness(self.img).enhance(0.4), master=win)
+        c.create_image(0, 0, image=self.dark, anchor="nw")
+        clear = c.create_image(0, 0, anchor="nw")
+        line = c.create_rectangle(-9, -9, -9, -9, outline=ACCENT, width=3)
+        c.create_text(width // 2, height - 40, text=i18n.tr("Rahmen ziehen  ·  Esc = abbrechen"), fill=TEXT,
+                      font=("Segoe UI", 16))
+        start, last = [], [0.0]
+
+        def draw(box):
+            self.light = ImageTk.PhotoImage(self.img.crop(box), master=win)
+            c.itemconfigure(clear, image=self.light)
+            c.coords(clear, box[0], box[1])
+            c.coords(line, *box)
+
+        def press(e):
+            start[:] = e.x, e.y
+
+        def move(e):
+            box = start and norm(*start, e.x, e.y, width, height)
+            if box and time.monotonic() - last[0] > 0.03:
+                draw(box)
+                last[0] = time.monotonic()
+
+        def release(e):
+            box = start and norm(*start, e.x, e.y, width, height)
+            start.clear()
+            if box:
+                self.share = to_share(box, (width, height))
+                self.close()
+                self.save(box)
+        c.bind("<ButtonPress-1>", press)
+        c.bind("<B1-Motion>", move)
+        c.bind("<ButtonRelease-1>", release)
+        c.bind("<ButtonPress-3>", self.cancel)
+        win.bind("<Escape>", self.cancel)
+        if self.share:
+            draw(from_share(self.share, (width, height)))
+        win.deiconify()
+        ok = self.front(win)
+        self.tell("open", what="frame", ms=round((time.monotonic() - t0) * 1000), focus=ok)
+
+    def cancel(self, _=None):
+        self.close()
+        self.tell("cancel")
+
+    def save(self, box):
+        path = Path(self.out)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        cut = self.img.crop(box)
+        cut.save(path, quality=92, subsampling=0)
+        self.img = None                                  # das ganze Bild nicht länger behalten
+        self.tell("shot", file=path.name, size=cut.size, share=self.share)
+        self.toast("Gemerkt")
+
+    def toast(self, text, ms=1200):
+        """Kurze Meldung, nimmt dem Spiel die Tastatur nicht weg."""
+        text = i18n.tr(text)
+        x, y, r, b = self.box
+        t = tk.Toplevel(self.root, bg=ACCENT)
+        t.overrideredirect(True)
+        t.attributes("-topmost", True, "-disabled", True)
+        tk.Label(t, text=text, bg=BG, fg=TEXT, font=("Segoe UI", 14), padx=18, pady=8).pack(padx=2, pady=2)
+        t.geometry(f"+{(x + r) // 2 - 130}+{b - 120}")
+        t.after(ms, t.destroy)
+
+    # -------- Notiz
+    def note(self, text=""):
+        t0 = time.monotonic()
+        x, y, r, b = self.box
+        width, height = 720, 190
+        win = self._window((x + r - width) // 2, y + (b - y) * 2 // 3, width, height)
+        win.configure(highlightbackground=ACCENT, highlightthickness=2)
+        tk.Label(win, text=i18n.tr("Notiz"), bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 13)).pack(anchor="w", padx=16, pady=(10, 4))
+        f = tk.Text(win, height=4, wrap="word", bg=FIELD, fg=TEXT, insertbackground=TEXT, relief="flat", undo=True,
+                    font=("Segoe UI", 14), padx=10, pady=6)
+        tk.Label(win, text=i18n.tr("Enter = fertig  ·  Umschalt+Enter = neue Zeile  ·  Esc = abbrechen"), bg=BG, fg=MUTED,
+                 font=("Segoe UI", 10)).pack(side="bottom", anchor="w", padx=16, pady=(4, 8))
+        f.pack(fill="both", expand=True, padx=14)
+        f.insert("1.0", text)
+
+        def enter(e):
+            if e.state & 1:                              # Umschalt: Zeilenumbruch
+                return None
+            value = f.get("1.0", "end").strip()
+            self.close()
+            self.tell("note", text=value)
+            return "break"
+        f.bind("<Return>", enter)
+        win.bind("<Escape>", self.cancel)
+        win.deiconify()
+        ok = self.front(win)
+        f.focus_force()
+        self.tell("open", what="note", ms=round((time.monotonic() - t0) * 1000), focus=ok)
+        self.field = f
+
+    # -------- Befehle vom Hub
+    def run(self, job):
+        """{"cmd": "shot" | "frame" | "note" | "timer", "ref": {...}, "out": Pfad, "share": [...] | None, "text": ""}"""
+        i18n.set_lang(job.get("lang", i18n.SOURCE))
+        if job["cmd"] == "timer":
+            self.ring()
+            return
+        if self.win:                                     # noch offen: nur wieder nach vorn holen
+            self.front(self.win)
+            return
+        self.ref = job.get("ref")
+        if job["cmd"] == "note" and not self.place:      # braucht kein Bild, nur einen Platz
+            fg = foreground()
+            self.game = self.u.GetForegroundWindow()
+            self.box = fg[1] if fg else (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+        elif not self.capture():
+            self.tell("error", why="kein Fenster vorn")
+            return
+        self.out, self.share = job.get("out"), job.get("share")
+        if job["cmd"] == "note":
+            self.note(job.get("text", ""))
+        elif job["cmd"] == "shot" and self.share:
+            self.save(from_share(self.share, self.img.size))
+        else:
+            self.frame()
+
+    def ring(self):
+        import winsound
+        fg = foreground()
+        if fg:
+            self.box = fg[1]
+        elif not hasattr(self, "box"):
+            self.box = 0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        winsound.PlaySound("SystemExclamation", winsound.SND_ALIAS | winsound.SND_ASYNC)
+        self.toast("Timer abgelaufen", 6000)
+
+    def poll(self):
+        try:
+            job = self.jobs.get_nowait()
+        except queue.Empty:
+            job = {}
+        if job is None:                                  # Hub beendet
+            self.root.destroy()
+            return
+        if job:
+            try:
+                self.run(job)
+            except Exception as e:  # noqa: BLE001 - z. B. Bildschirm gesperrt: melden, weiterlaufen
+                self.close()
+                self.tell("error", why=f"{e.__class__.__name__}: {e}")
+        self.root.after(POLL_MS, self.poll)
+
+
+def main():
+    ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))      # echte Pixel
+
+    def say(msg):
+        sys.stdout.write(json.dumps(msg) + "\n")
+        sys.stdout.flush()
+    s = Snip(say)
+
+    def read():
+        for line in sys.stdin:
+            s.jobs.put(json.loads(line))
+        s.jobs.put(None)
+    threading.Thread(target=read, daemon=True).start()
+    s.poll()
+    say({"ev": "ready"})
+    s.root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

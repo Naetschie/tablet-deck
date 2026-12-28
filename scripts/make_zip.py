@@ -26,6 +26,7 @@ APK = "android/build/tablet-deck.apk"
 EXCLUDE_DIRS = {"secrets", "tls", "tools", "dist", "__pycache__", ".git", ".gradle", ".idea", ".vscode",
                 ".papierkorb", "graphify-out",
                 "mapfollow",   # Vergleichsdaten der Karten (aus Map Genie abgeleitet)
+                "gemerkt",     # Bilder und Notizen des Nutzers (bridge/keep.py)
                 "eigene"}   # dashboards/eigene/: eigene Dashboards bleiben beim Nutzer
 # Dateinamen-Muster (ohne Ordner, Groß-/Kleinschreibung egal)
 EXCLUDE_NAMES = ["*.key", "*.keystore", "*.log", "*.log.*", "*.pyc", "*.tmp", "bookmarks.json", "web_history.json",

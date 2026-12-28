@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="/lib/base.css">
+<link rel="stylesheet" href="/lib/ui.css">
+<link rel="stylesheet" href="merken.css">
+<title>Gemerkt</title>
+</head>
+<body>
+<header>
+  <nav class="tabs" id="tabs"><button data-tab="pics">Bilder</button><button data-tab="notes">Notizen</button></nav>
+  <button class="chip" id="keys" hidden>Tasten</button>
+  <span id="game"></span>
+  <button class="chip" id="old">Archiv</button>
+</header>
+<main id="pics">
+  <div id="list"></div>
+  <div id="view">
+    <div id="big"></div>
+    <div id="acts"></div>
+  </div>
+</main>
+<main id="notes" hidden></main>
+<div id="info" aria-live="polite"></div>
+<footer>
+  <button class="key primary" data-do="keep_shot">Merken</button>
+  <button class="key" data-do="keep_frame">Neuer Rahmen</button>
+  <button class="key" data-do="keep_note">Notiz</button>
+  <button class="key" id="timer">Timer</button>
+</footer>
+<div id="sheet" hidden></div>
+<script src="/lib/lang.js"></script>
+<script src="/lib/i18n.js"></script>
+<script src="/lib/hub.js"></script>
+<script src="merken.js"></script>
+</body>
+</html>

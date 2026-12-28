@@ -57,6 +57,24 @@ Die Startseite zeigt Lesezeichen, vom PC gesendete Seiten und den Verlauf. Ein T
 Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben lässt sich eine Adresse eingeben.
 
 ## 2. Spiel-Panels
+### Bilder, Notizen und Timer
+Läuft ein Spiel, zeigt die Kachel **Panel** das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten).
+Hat das Spiel ein eigenes Panel, führt **Tasten** oben dorthin und **Bilder** wieder zurück.
+
+- **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf **Merken** tippen. Beim ersten Mal ziehst du am PC
+  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Neuer Rahmen** ändert ihn, Esc bricht ab.
+  Der Rahmen gilt je Spiel.
+- **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an. Wischen blättert, zwei Finger oder ein Doppeltipp zoomen.
+- **Karte** erscheint, wenn du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen hattest, und zeigt die Stelle
+  auf Map Genie (siehe [Karte springt mit](#karte-springt-mit)).
+- **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Zum Ändern tippst du
+  die Notiz am Tablet an.
+- **Erledigt** räumt einen Eintrag ins **Archiv** (oben rechts). Dort kannst du ihn zurückholen oder löschen.
+- **Timer** läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
+- Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf per USB verbundenen
+  Tablets zu sehen. Im exklusiven Vollbild kann das Spiel beim Rahmenziehen minimieren, dann hilft randloses Fenster.
+
+### Tasten-Panels
 ![Star-Citizen-Panel Cockpit Live, Seite Kampf (Beispieldaten)](bilder/panel-kampf.png)
 
 - Oben stehen das Spiel (Tipp auf den Namen = anderes Spiel, wenn mehrere Panels haben), daneben die Panels

@@ -57,6 +57,24 @@ The start page shows bookmarks, pages sent from the PC and the history. A tap on
 **Clear all** empties the history after holding for 1 second. You can enter an address at the top.
 
 ## 2. Game panels
+### Pictures, notes and timer
+While a game is running, the **Panel** tile shows what you kept for it; without a running game, the last one played counts. Star Citizen keeps its cockpit (see below). If the
+game has its own panel, **Buttons** at the top leads there and **Pictures** leads back.
+
+- **Keep:** open a book, puzzle or map in the game and tap **Keep** on the tablet. The first time you draw a frame on the
+  PC with the mouse; after that every tap captures the same area right away. **New frame** changes it, Esc cancels. The
+  frame is stored per game.
+- **+ Page** adds the next page of a book to the entry shown. Swipe to turn pages, use two fingers or a double tap to zoom.
+- **Map** appears if you had the map open in the game no more than 15 minutes before keeping, and shows the place on Map
+  Genie (see [The map follows the game](#the-map-follows-the-game)).
+- **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. Tap a note on the tablet to
+  change it.
+- **Done** moves an entry to the **Archive** (top right). There you can restore or delete it.
+- **Timer** keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
+- No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on tablets
+  connected by USB. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
+
+### Button panels
 ![Star Citizen panel Cockpit Live, Combat page (sample data)](bilder/en/panel-kampf.png)
 
 - At the top is the game (tap the name = another game, if several have panels), next to it the panels of the game (if

@@ -911,7 +911,21 @@
   "nur a-z, 0-9, _ und -": "only a-z, 0-9, _ and -",
   " (neu, ungespeichert)": " (new, unsaved)",
   "100 bis 900": "100 to 900",
-  "5 bis 600": "5 to 600"
+  "5 bis 600": "5 to 600",
+  "Zieh am PC einen Rahmen um das, was du merken willst": "Draw a frame on the PC around what you want to keep",
+  "Schreib am PC, Enter speichert": "Type on the PC, Enter saves",
+  "Das hat nicht geklappt": "That did not work",
+  "Timer abgelaufen": "Timer finished",
+  "Das Archiv ist leer": "The archive is empty",
+  "Öffne im Spiel ein Buch oder ein Rätsel und tippe auf Merken": "Open a book or a puzzle in the game and tap Keep",
+  "+ Seite": "+ Page",
+  "Erledigt": "Done",
+  "Zurückholen": "Restore",
+  "Wirklich löschen?": "Really delete?",
+  "Tippe auf Notiz und schreib am PC. Zum Ändern tippst du die Notiz an.": "Tap Note and type on the PC. Tap a note to change it.",
+  "Timer": "Timer",
+  "{0} min": "{0} min",
+  "Bilder": "Pictures"
  },
  "html": {
   "Ansagen": "Callouts",
@@ -1119,7 +1133,16 @@
   "Prüfen": "Check",
   "Deck-Steuerung": "Deck control",
   "Gerade gibt keine App Ton aus": "No app is playing sound right now",
-  " · ohne Belegung": " · no key bindings"
+  " · ohne Belegung": " · no key bindings",
+  "Gemerkt": "Kept",
+  "Bilder": "Pictures",
+  "Notizen": "Notes",
+  "Tasten": "Buttons",
+  "Merken": "Keep",
+  "Neuer Rahmen": "New frame",
+  "Notiz": "Note",
+  "Timer": "Timer",
+  "Archiv": "Archive"
  },
  "hub": {
   "Pause laut Community-Liste": "Pause according to the community list",
@@ -1423,7 +1446,12 @@
   "maps.json braucht ein Objekt 'games'": "maps.json needs an object 'games'",
   "maps.json: ungültige Spiel-id {0}": "maps.json: invalid game id {0}",
   "FPS (angezeigt)": "FPS (displayed)",
-  "+3,3 V": "+3.3 V"
+  "+3,3 V": "+3.3 V",
+  "Gemerkt": "Kept",
+  "Notiz": "Note",
+  "Timer abgelaufen": "Timer finished",
+  "Rahmen ziehen  ·  Esc = abbrechen": "Draw a frame  ·  Esc = cancel",
+  "Enter = fertig  ·  Umschalt+Enter = neue Zeile  ·  Esc = abbrechen": "Enter = done  ·  Shift+Enter = new line  ·  Esc = cancel"
  },
  "panels": {
   "Geschütz: Platz wechseln": "Turret: change position",

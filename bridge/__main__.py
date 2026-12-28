@@ -54,6 +54,7 @@ from .voice import Voice
 from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
+from .keep import Keep
 from .mapfollow import MapFollow
 from .loopwatch import watch_loop
 from .priority import raise_adb, raise_self
@@ -138,6 +139,7 @@ class Bridge:
                                  legacy_layout=ROOT / cfg.get("layout", "layout.json"),
                                  bundled=ROOT / cfg.get("panels_bundled", "panels"))
         self.game = None       # laufendes Spiel (games.py)
+        self.keep = Keep(self)             # Gemerktes: Bilder und Notizen je Spiel
         self.mapfollow = MapFollow(self)   # Karten-Kachel springt zur Position im Spiel
         self.ai_busy = False   # KI-Vorlage läuft (Editor)
         self.learn_snaps = {}  # Lernmodus: Spiel -> Dateizustand vor der Tastenänderung im Spiel
@@ -779,8 +781,10 @@ class Bridge:
             self.on_tiles_changed()      # Taskleiste
 
     def hello_msg(self):
+        last = self.keep.last()
         return {"t": "hello", "mode": self.out.name, "web": f"{web_version()}-{i18n.lang()}",
-                "game": self.profiles.summary(self.game) if self.game else None}
+                "game": self.profiles.summary(self.game) if self.game else None,
+                "last": self.profiles.summary(last) if last else None}
 
     async def send_theme(self, dev):
         """Farbschema an alle verbundenen Launcher dieses Geräts."""
@@ -946,6 +950,10 @@ class Bridge:
                 self.ctl_say.discard(ws)
                 await self.send_voice()
             await self.head.launcher_gone(ws)
+
+    @staticmethod
+    def device_of(ws):
+        return device_cookie(ws)
 
     def camera_allowed(self, ws, dev):
         """Kamera-Knopf: nur wenn eingerichtet, nur am Hauptgerät und nur per USB (Bilder gehen nie ins Netz)."""
@@ -1257,6 +1265,13 @@ class Bridge:
                     extra["bindings"] = self.sc_keys.info()
                 body = json.dumps(dict(prof["layout"], **extra)).encode()
             ctype = "application/json"
+        elif path.startswith("/gemerkt/"):
+            # Bilder vom Bildschirm: nur per USB und nur an gekoppelte Geräte
+            paired = hmac.compare_digest(cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode())
+            body = self.keep.image(path) if paired and is_loopback(connection.remote_address) else None
+            if body is None:
+                return connection.respond(404, "not found\n")
+            ctype = "image/jpeg"
         elif path == "/lib/lang.js":
             body = i18n.script().encode()
             ctype = "text/javascript; charset=utf-8"
@@ -1324,6 +1339,10 @@ class Bridge:
                 pk = self.panel_of(ws) if pk is None else pk
                 if t == "ping":
                     await ws.send('{"t":"pong"}')
+                    continue
+                if isinstance(t, str) and t.startswith("keep_"):
+                    if is_loopback(ws.remote_address):       # Bilder vom Bildschirm gehen nie ins Netz
+                        await self.keep.on_message(ws, msg)
                     continue
                 if t == "stats_sub":
                     self.stats.subscribe(ws)
@@ -1425,6 +1444,7 @@ class Bridge:
             if held:
                 log.warning("Client weg - %d gehaltene Taste(n) losgelassen", len(held))
             self.clients.pop(ws, None)
+            self.keep.gone(ws)
             self.client_panel.pop(ws, None)
             log.info("Client getrennt: %s (%d aktiv)", peer, len(self.clients))
 

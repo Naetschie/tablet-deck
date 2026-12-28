@@ -88,3 +88,5 @@ sc_map.tmp
 sc_quantum.json
 sc_quantum.tmp
 docs/bilder/web-start.png
+# Bilder und Notizen des Nutzers (bridge/keep.py)
+/gemerkt/

@@ -165,6 +165,8 @@ async def watch_games(bridge, cfg, interval=3):
                 was, bridge.game = bridge.game, gid
                 info = bridge.profiles.summary(gid) if gid else None
                 log.info("Spiel: %s", info["name"] if info else "keins")
+                if gid:
+                    bridge.keep.played(gid)
                 await bridge.game_changed()                # Gehaltenes (eingerastetes VoIP) loslassen
                 await bridge.broadcast({"t": "game", "game": info})
                 await bridge.ctl_send(bridge.maps_msg())   # Karten-Kachel: Karte des Spiels

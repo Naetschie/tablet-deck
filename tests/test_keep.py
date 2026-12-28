@@ -1,0 +1,193 @@
+"""Gemerktes: Ablage, Nachrichten der Tablet-Seite, Timer und das Fenster am PC (bridge/keep.py, bridge/snip.py)."""
+import asyncio
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from bridge import keep as k
+
+try:
+    from bridge import snip
+except ImportError:             # Python ohne tkinter (Linux)
+    snip = None
+
+
+class FakeWs:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, data):
+        self.sent.append(json.loads(data))
+
+
+class Base(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.bridge = SimpleNamespace(
+            game="spiel", ctl_device={}, device_of=lambda ws: "tab", mapfollow=SimpleNamespace(last=None),
+            profiles=SimpleNamespace(game=lambda g: g != "weg", summary=lambda g: {"name": g.title(), "panels": []}))
+        self.keep = k.Keep(self.bridge, self.dir)
+        self.jobs, self.ws = [], FakeWs()
+
+        async def order(job):
+            self.jobs.append(job)
+
+        async def start():
+            pass
+        self.keep.order, self.keep.start = order, start
+
+    async def send(self, t, **more):
+        await self.keep.on_message(self.ws, {"t": t, **more})
+
+    async def shot(self, share=(0.1, 0.1, 0.5, 0.5), **more):
+        """Auftrag vom Tablet, Bild und Meldung wie von bridge/snip.py."""
+        await self.send("keep_shot", **more)
+        job = self.jobs[-1]
+        out = Path(job["out"])
+        while out.exists():                               # zwei Bilder in derselben Millisekunde
+            out = out.with_name(out.stem[:-3] + f"{int(out.stem[-3:]) + 1:03d}.jpg")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"jpg")
+        await self.keep.event({"ev": "shot", "ref": job["ref"], "file": out.name, "size": [10, 10], "share": list(share)})
+        return out.name
+
+
+class Shots(Base):
+    async def test_frame_is_remembered_per_game(self):
+        await self.shot()
+        self.assertIsNone(self.jobs[0]["share"])
+        await self.shot()
+        self.assertEqual(self.jobs[1]["share"], [0.1, 0.1, 0.5, 0.5])
+        self.bridge.game = "anderes"
+        await self.send("keep_shot")
+        self.assertIsNone(self.jobs[2]["share"])
+        self.assertIn("anderes", Path(self.jobs[2]["out"]).parts)
+
+    async def test_pages_belong_to_one_entry(self):
+        a = await self.shot()
+        nid = self.keep.load("spiel")["items"][0]["id"]
+        b = await self.shot(id=nid)
+        c = await self.shot()
+        self.assertEqual([i["files"] for i in self.keep.load("spiel")["items"]], [[a, b], [c]])
+
+    async def test_done_then_delete(self):
+        name = await self.shot()
+        nid = self.keep.load("spiel")["items"][0]["id"]
+        await self.send("keep_del", kind="item", id=nid)       # nur Erledigtes lässt sich löschen
+        self.assertTrue((self.dir / "spiel" / name).exists())
+        await self.send("keep_done", kind="item", id=nid, on=True)
+        self.assertTrue(self.keep.load("spiel")["items"][0]["done"])
+        await self.send("keep_del", kind="item", id=nid)
+        self.assertEqual(self.keep.load("spiel")["items"], [])
+        self.assertFalse((self.dir / "spiel" / name).exists())
+
+    async def test_pictures_without_entry_are_shown(self):
+        (self.dir / "spiel").mkdir()
+        (self.dir / "spiel" / "20261228-145103.jpg").write_bytes(b"x")
+        (self.dir / "spiel" / "fremd.jpg").write_bytes(b"x")
+        self.assertEqual([i["files"] for i in self.keep.load("spiel")["items"]], [["20261228-145103.jpg"]])
+
+    async def test_place_on_the_map(self):
+        at = {"url": "https://mapgenie.io/spiel/maps/a", "lng": 1.5, "lat": 2.5}
+        ctl, other = FakeWs(), FakeWs()
+        self.bridge.ctl_device = {ctl: "tab", other: "handy"}
+        self.bridge.mapfollow.last = (time.monotonic(), {"t": "map_pos", "game": "spiel", "dir": 3, **at})
+        await self.shot()
+        self.bridge.mapfollow.last = (time.monotonic() - k.PLACE_S - 1, {"game": "spiel", **at})     # zu lange her
+        await self.shot()
+        items = self.keep.load("spiel")["items"]
+        self.assertEqual([i.get("at") for i in items], [at, None])
+        for i in items:
+            await self.send("keep_map", id=i["id"])
+        self.assertEqual([m["t"] for m in ctl.sent], ["map_show", "map_pos"])
+        self.assertEqual((ctl.sent[1]["lng"], ctl.sent[1]["lat"], other.sent), (1.5, 2.5, []))
+
+    def test_only_own_pictures_are_served(self):
+        (self.dir / "spiel").mkdir()
+        (self.dir / "spiel" / "20261228-145103-007.jpg").write_bytes(b"x")
+        (self.dir / "20261228-145103.jpg").write_bytes(b"x")
+        self.assertEqual(self.keep.image("/gemerkt/spiel/20261228-145103-007.jpg"), b"x")
+        for p in ("/gemerkt/spiel/liste.json", "/gemerkt/../20261228-145103.jpg", "/gemerkt/spiel/../20261228-145103.jpg",
+                  "/gemerkt/20261228-145103.jpg", "/gemerkt/spiel/20261228-145103.jpg"):
+            self.assertIsNone(self.keep.image(p), p)
+
+
+class Notes(Base):
+    async def test_write_and_edit(self):
+        await self.send("keep_note")
+        await self.keep.event({"ev": "note", "ref": self.jobs[0]["ref"], "text": "Hebel: links\nrechts"})
+        n = self.keep.load("spiel")["notes"][0]
+        await self.send("keep_note", id=n["id"])
+        self.assertEqual(self.jobs[1]["text"], "Hebel: links\nrechts")
+        await self.keep.event({"ev": "note", "ref": self.jobs[1]["ref"], "text": "neu"})
+        await self.keep.event({"ev": "note", "ref": self.jobs[1]["ref"], "text": "  "})              # leer ändert nichts
+        self.assertEqual([x["text"] for x in self.keep.load("spiel")["notes"]], ["neu"])
+
+    async def test_game_change_while_writing(self):
+        await self.send("keep_note")
+        self.bridge.game = "anderes"
+        await self.keep.event({"ev": "note", "ref": self.jobs[0]["ref"], "text": "gehört zu spiel"})
+        self.assertEqual((len(self.keep.load("spiel")["notes"]), len(self.keep.load("anderes")["notes"])), (1, 0))
+
+    async def test_last_game_stays_visible(self):
+        self.bridge.game = None
+        self.assertEqual(self.keep.msg()["game"], k.FREE)
+        self.keep.played("spiel")
+        self.assertEqual(k.Keep(self.bridge, self.dir).msg()["game"], "spiel")       # auch nach einem Neustart
+        for bad in ("weg", "../spiel", ""):
+            self.keep.played(bad)
+            self.assertEqual(self.keep.msg()["game"], k.FREE, bad)
+
+    async def test_broken_list_is_put_aside(self):
+        (self.dir / "spiel").mkdir()
+        (self.dir / "spiel" / "liste.json").write_text('{"notes": [', encoding="utf-8")
+        with self.assertLogs("merken", "ERROR"):
+            self.assertEqual(self.keep.load("spiel")["notes"], [])
+        self.assertEqual(len(list((self.dir / "spiel").glob("liste-kaputt-*.json"))), 1)
+
+    async def test_nonsense_is_ignored(self):
+        for m in ({"t": "keep_done"}, {"t": "keep_del", "kind": "x", "id": 1}, {"t": "keep_done", "kind": "note", "id": []},
+                  {"t": "keep_map", "id": None}, {"t": "keep_timer", "min": "5"}, {"t": "keep_timer", "min": True},
+                  {"t": "keep_timer", "min": -1}, {"t": "keep_was"}):
+            await self.keep.on_message(self.ws, m)
+        self.assertEqual((self.jobs, self.keep.timer), ([], None))
+
+
+class Timer(Base):
+    async def test_start_replace_stop(self):
+        await self.send("keep_timer", min=10)
+        first = self.keep.timer[1]
+        await self.send("keep_timer", min=5)
+        self.assertAlmostEqual(self.keep.msg()["left"], 300, delta=2)
+        await self.send("keep_timer", min=0)
+        await asyncio.sleep(0)
+        self.assertTrue(first.cancelled())
+        self.assertIsNone(self.keep.msg()["left"])
+
+    async def test_ring(self):
+        await self.send("keep_sub")
+        await self.keep.ring(0)
+        self.assertEqual(self.jobs, [{"cmd": "timer"}])
+        self.assertEqual(self.ws.sent[-1], {"t": "keep_info", "why": "timer"})
+
+
+@unittest.skipUnless(snip, "braucht tkinter")
+class Frame(unittest.TestCase):
+    def test_norm(self):
+        self.assertEqual(snip.norm(500, 400, 100, 90, 1000, 800), (100, 90, 500, 400))      # rückwärts gezogen
+        self.assertEqual(snip.norm(-50, 10, 5000, 900, 1000, 800), (0, 10, 1000, 800))      # über den Rand
+        self.assertIsNone(snip.norm(100, 100, 105, 300, 1000, 800))                          # nur ein Klick
+
+    def test_share_follows_the_resolution(self):
+        s = snip.to_share((512, 144, 2560, 720), (5120, 1440))
+        self.assertEqual(s, (0.1, 0.1, 0.5, 0.5))
+        self.assertEqual(snip.from_share(s, (1920, 1080)), (192, 108, 960, 540))
+
+
+if __name__ == "__main__":
+    unittest.main()

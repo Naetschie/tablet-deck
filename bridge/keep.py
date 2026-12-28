@@ -1,0 +1,258 @@
+"""Gemerktes je Spiel: Bildausschnitte, Notizen und ein Timer. Ausgelöst am Tablet (web/merken/), Rahmen und Text am
+PC (bridge/snip.py, eigener Prozess).
+
+Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel). liste.json:
+{"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at"}], "notes": [{"id", "text", "ts", "done"}]}
+"at" = Stelle auf der Map-Genie-Karte, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py).
+Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
+"""
+import asyncio
+import json
+import logging
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+from . import i18n
+
+log = logging.getLogger("merken")
+ROOT = Path(__file__).resolve().parent.parent
+STORE = ROOT / "gemerkt"
+MAX_TEXT = 4000
+MAX_PAGES = 40                  # Seiten je Eintrag
+FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
+PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
+TIMER_MAX = 600                 # Minuten
+FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
+KINDS = {"item": "items", "note": "notes"}
+
+
+class Keep:
+    def __init__(self, bridge, store=STORE):
+        self.bridge, self.store = bridge, Path(store)
+        self.subs = set()
+        self.proc = None
+        self.lock = asyncio.Lock()
+        self.timer = None        # (Ende monotonic, Task)
+
+    def played(self, gid):
+        """Spiel gestartet: Ohne laufendes Spiel zeigt das Panel später dessen Gemerktes."""
+        try:
+            self.store.mkdir(parents=True, exist_ok=True)
+            (self.store / "zuletzt.txt").write_text(gid, encoding="utf-8")
+        except OSError as e:
+            log.warning("Zuletzt gespieltes Spiel nicht gespeichert: %s", e)
+
+    def last(self):
+        """Zuletzt gelaufenes Spiel, das es noch gibt, oder None."""
+        try:
+            gid = (self.store / "zuletzt.txt").read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            return None
+        return gid if re.fullmatch(r"[a-z0-9-]{1,80}", gid) and self.bridge.profiles.game(gid) else None
+
+    def gid(self):
+        return self.bridge.game or self.last() or FREE
+
+    # -------- Ablage
+    def load(self, gid):
+        p, d = self.store / gid / "liste.json", {}
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(d, dict):
+                raise ValueError("kein Objekt")
+        except FileNotFoundError:
+            pass
+        except ValueError as e:                  # nie überschreiben: Notizen lassen sich so noch retten
+            bad = p.with_name(time.strftime("liste-kaputt-%Y%m%d-%H%M%S.json"))
+            os.replace(p, bad)
+            log.error("Gemerktes von %s nicht lesbar (%s), beiseitegelegt: %s", gid, e, bad.name)
+            d = {}
+        have = {f.name for f in (self.store / gid).glob("*.jpg") if FILE.fullmatch(f.name)}
+        items = [dict(i, files=[f for f in i["files"] if f in have]) for i in d.get("items", [])]
+        items = [i for i in items if i["files"]]
+        known = {f for i in items for f in i["files"]}
+        items += [{"id": f[:-4], "files": [f], "done": False} for f in sorted(have - known)]    # Bild ohne Eintrag
+        return {"share": d.get("share"), "items": items, "notes": list(d.get("notes", []))}
+
+    def save(self, gid, data):
+        p = self.store / gid / "liste.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, p)
+
+    def image(self, path):
+        """HTTP-Pfad /gemerkt/<spiel>/<datei> -> Bilddaten oder None."""
+        m = re.fullmatch(r"/gemerkt/([a-z0-9-]+)/([0-9-]+\.jpg)", path)
+        f = self.store / m.group(1) / m.group(2) if m and FILE.fullmatch(m.group(2)) else None
+        return f.read_bytes() if f and f.is_file() else None
+
+    def msg(self):
+        gid = self.gid()
+        d = self.load(gid)
+        s = self.bridge.profiles.summary(gid) if gid != FREE else {"name": "", "panels": []}
+        left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
+        return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
+                "items": sorted(d["items"], key=lambda i: i["id"], reverse=True),
+                "notes": sorted(d["notes"], key=lambda n: -n["ts"])}
+
+    # -------- Nachrichten der Tablet-Seite
+    async def on_message(self, ws, msg):
+        t, gid, nid = msg["t"], self.gid(), msg.get("id")
+        if t == "keep_sub":
+            self.subs.add(ws)
+            await ws.send(json.dumps(self.msg()))
+            async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
+                await self.start()
+        elif t in ("keep_shot", "keep_frame", "keep_note"):
+            d = self.load(gid)
+            job = {"cmd": t[5:], "share": d["share"], "ref": {"gid": gid}}
+            if t == "keep_note":
+                note = next((n for n in d["notes"] if n["id"] == nid), None)
+                if note:
+                    job["text"], job["ref"]["id"] = note["text"], nid
+            else:
+                now = time.time()
+                job["out"] = str(self.store / gid / (time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
+                                                     + f"-{int(now * 1000) % 1000:03d}.jpg"))
+                item = next((i for i in d["items"] if i["id"] == nid), None)
+                if item and len(item["files"]) < MAX_PAGES:
+                    job["ref"]["id"] = nid       # weitere Seite
+                else:
+                    job["ref"]["at"] = self.place(gid)
+            await self.order(job)
+        elif t in ("keep_done", "keep_del") and msg.get("kind") in KINDS:
+            self.change(gid, KINDS[msg["kind"]], nid, t == "keep_del", msg.get("on") is True)
+            await self.tell(self.msg())
+        elif t == "keep_map":
+            await self.show(ws, gid, nid)
+        elif t == "keep_timer":
+            self.set_timer(msg.get("min"))
+            await self.tell(self.msg())
+
+    def change(self, gid, kind, nid, delete, on):
+        """Eintrag abhaken/zurückholen oder löschen. Gelöscht wird nur Erledigtes."""
+        d = self.load(gid)
+        x = next((x for x in d[kind] if x["id"] == nid), None)
+        if not x or delete and not x.get("done"):
+            return
+        if delete:
+            d[kind].remove(x)
+        else:
+            x["done"] = on
+        self.save(gid, d)
+        if delete:
+            for f in x.get("files", []):
+                (self.store / gid / f).unlink(missing_ok=True)
+
+    def gone(self, ws):
+        self.subs.discard(ws)
+
+    async def tell(self, msg):
+        for ws in list(self.subs):
+            try:
+                await ws.send(json.dumps(msg))
+            except Exception:  # noqa: BLE001 - gerade getrennt
+                self.subs.discard(ws)
+
+    # -------- Karte
+    def place(self, gid):
+        """Stelle der Figur, wenn die Karte im Spiel kurz vorher offen war, sonst None."""
+        last = self.bridge.mapfollow.last
+        if not last or last[1]["game"] != gid or time.monotonic() - last[0] > PLACE_S:
+            return None
+        return {k: last[1][k] for k in ("url", "lng", "lat")}
+
+    async def show(self, ws, gid, nid):
+        """Karten-Kachel desselben Geräts zur gemerkten Stelle schicken."""
+        at = next((i.get("at") for i in self.load(gid)["items"] if i["id"] == nid), None)
+        if not at:
+            return
+        dev = self.bridge.device_of(ws)
+        for ctl, d in list(self.bridge.ctl_device.items()):
+            if d != dev:
+                continue
+            await ctl.send(json.dumps({"t": "map_show", "game": gid, "url": at["url"]}))
+            await ctl.send(json.dumps({"t": "map_pos", "id": int(time.time() * 1000), "game": gid, **at}))
+
+    # -------- Timer: läuft im Hub weiter, wenn das Tablet etwas anderes zeigt
+    def set_timer(self, minutes):
+        if self.timer:
+            self.timer[1].cancel()
+            self.timer = None
+        if isinstance(minutes, int) and not isinstance(minutes, bool) and 0 < minutes <= TIMER_MAX:
+            self.timer = time.monotonic() + minutes * 60, asyncio.ensure_future(self.ring(minutes * 60))
+
+    async def ring(self, seconds):
+        await asyncio.sleep(seconds)
+        self.timer = None
+        await self.tell(self.msg())
+        await self.tell({"t": "keep_info", "why": "timer"})
+        await self.order({"cmd": "timer"})
+
+    # -------- Fenster am PC
+    async def start(self):
+        if not self.proc or self.proc.returncode is not None:
+            self.proc = await asyncio.create_subprocess_exec(
+                sys.executable, "-m", "bridge.snip", cwd=ROOT, stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+            asyncio.ensure_future(self.listen(self.proc))
+
+    async def order(self, job):
+        async with self.lock:
+            await self.start()
+            self.proc.stdin.write((json.dumps(dict(job, lang=i18n.lang())) + "\n").encode())
+            await self.proc.stdin.drain()
+
+    async def listen(self, proc):
+        while line := await proc.stdout.readline():
+            try:
+                await self.event(json.loads(line))
+            except Exception as e:  # noqa: BLE001 - z. B. Platte voll
+                log.error("Merken: %s: %s", e.__class__.__name__, e)
+                await self.tell({"t": "keep_info", "why": "error"})
+
+    async def event(self, ev):
+        kind, ref = ev["ev"], ev.get("ref") or {}
+        if kind == "open":
+            log.info("Fenster offen: %s, Tastatur %s, %s ms", ev["what"], "ja" if ev["focus"] else "NEIN", ev["ms"])
+            await self.tell({"t": "keep_info", "why": ev["what"]})
+        elif kind == "error":
+            log.warning("Merken: %s", ev["why"])
+            await self.tell({"t": "keep_info", "why": "error"})
+        elif kind in ("shot", "note", "cancel"):
+            if kind == "shot":
+                self.add_shot(ref, ev)
+            elif kind == "note":
+                self.add_note(ref, ev["text"][:MAX_TEXT].strip())
+            await self.tell({"t": "keep_info", "why": ""})
+            await self.tell(self.msg())
+
+    def add_shot(self, ref, ev):
+        gid, name = ref["gid"], ev["file"]
+        d = self.load(gid)                       # das neue Bild steht hier schon als eigener Eintrag
+        d["share"] = ev["share"]
+        new = next(i for i in d["items"] if i["files"] == [name])
+        item = next((i for i in d["items"] if i["id"] == ref.get("id")), None)
+        if item:
+            d["items"].remove(new)
+            item["files"].append(name)
+        elif ref.get("at"):
+            new["at"] = ref["at"]
+        self.save(gid, d)
+        log.info("Bild gemerkt: %s, %dx%d", gid, *ev["size"])
+
+    def add_note(self, ref, text):
+        if not text:
+            return
+        d, now = self.load(ref["gid"]), time.time()
+        old = next((n for n in d["notes"] if n["id"] == ref.get("id")), None)
+        if old:
+            old["text"] = text
+        else:
+            d["notes"].append({"id": int(now * 1000), "text": text, "ts": int(now), "done": False})
+        self.save(ref["gid"], d)
+        log.info("Notiz gespeichert: %s, %d Zeichen", ref["gid"], len(text))

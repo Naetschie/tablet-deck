@@ -21,6 +21,14 @@
     document.body.classList.toggle("offline", !ok);
   }
 
+  // Andere Spiele beginnen mit Bildern und Notizen (web/merken/), ohne laufendes Spiel gilt das zuletzt gespielte. ?tasten=1: von dort zu den Tasten gewechselt
+  var wantKeys = /[?&]tasten=1/.test(location.search);
+  function toKeep(g) {
+    if (!g || g.id === "star-citizen" || wantKeys && g.panels.length) return false;
+    location.replace("/merken/");
+    return true;
+  }
+
   var webVer = null;   // Stand der Web-Dateien beim ersten "hello"
   function connect() {
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
@@ -35,11 +43,14 @@
         // Web-Dateien seit dem Laden geändert (Update, Hub neu gestartet): Seite neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
+        if (toKeep(m.game || m.last)) return;
         // (Neu-)Verbindung: Bridge evtl. mit geänderten Profilen neu gestartet; laufendes Spiel bevorzugen
         loadGames(m.game && m.game.panels.length ? m.game.id : null);
       } else if (m.t === "profiles") {
         loadGames(null);
       } else if (m.t === "game") {
+        wantKeys = false;
+        if (toKeep(m.game)) return;
         // Spiel gestartet: dessen Panel zeigen (Wahl von Hand gilt bis zum nächsten Spielwechsel)
         if (m.game && m.game.panels.length && m.game.id !== gameId) loadGames(m.game.id);
       } else if (m.t === "released") {
@@ -679,6 +690,11 @@
     gameEl.querySelector(".gn").textContent = g ? g.name : "";
     gameEl.classList.toggle("multi", games.length > 1);
     panelsEl.innerHTML = "";
+    if (wantKeys) {
+      var back = h("button", "chip", T("Bilder"));
+      back.addEventListener("click", function () { cancelAll(); location.replace("/merken/"); });
+      panelsEl.appendChild(back);
+    }
     (g ? g.panels : []).forEach(function (p) {
       var c = h("button", "chip" + (p.id === panelId ? " on" : ""), p.title);
       c.addEventListener("click", function () {
@@ -690,7 +706,7 @@
       });
       panelsEl.appendChild(c);
     });
-    panelsEl.style.display = g && g.panels.length > 1 ? "" : "none";
+    panelsEl.style.display = wantKeys || g && g.panels.length > 1 ? "" : "none";
   }
 
   // Spielwahl von Hand (nur wenn mehrere Spiele Panels haben)
