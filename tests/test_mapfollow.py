@@ -237,9 +237,16 @@ class Keys(unittest.IsolatedAsyncioTestCase):
         def position(cv, np, img, refs, player):
             time.sleep(0.15)
             return {"map": ("spiel", "a"), "x": 1, "y": 0, "dir": None, "n": 50} if img else None
-        f._capture = capture
+        f._capture, left, down = capture, sorted(times), []
+
+        def key(vk):                                     # je Druck einmal True, auch wenn die Abfrage hängt
+            if left and not down and time.monotonic() - t0 >= left[0]:
+                down.append(left.pop(0))
+                return True
+            down.clear()
+            return False
         with mock.patch.object(m, "position", position), mock.patch.object(m, "OPEN_S", 0.1), mock.patch.object(
-                m, "key_down", lambda vk: any(t <= time.monotonic() - t0 < t + 0.04 for t in times)):
+                m, "key_down", key):
             task = asyncio.ensure_future(f.run(0.005))
             await asyncio.sleep(1.6)
             task.cancel()
@@ -364,6 +371,7 @@ class Vision(unittest.TestCase):
         self.assertIsNone(m.find_mark(cv, np, img, rule))
         (x, y), _ = m.find_mark(cv, np, img, rule, (600, 100, 1900, 1300))  # das zweite liegt neben der Karte
         self.assertTrue(abs(x - 900) <= 3 and abs(y - 700) <= 3, (x, y))
+        self.assertIsNone(m.find_mark(cv, np, img, rule, (320, 100, 1900, 1300)))  # knapp am Rand: nicht eindeutig
 
     def test_bad_shots(self):
         good = self.shot(0, 0)

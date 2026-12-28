@@ -51,6 +51,7 @@ FRAME_S = 0.07, 0.2             # Abstand der Bilder: bis OPEN_S dicht (kurzer B
 FRAME_H = 1080                  # Höhe, in der die Bilder bis zur Auswertung im Speicher liegen
 MAX_FAILS = 2                   # so oft eine Karte je Hub-Start vergeblich einlesen
 QUEUE = 100                     # wartende Nachrichten je Tablet
+EDGE = 0.05                     # Rand um den erkannten Kartenbereich, in dem das eigene Zeichen noch zählt
 LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
 KEEP_S = 6 * 3600               # so lange bekommt eine neu geladene Karte die letzte Position
@@ -224,11 +225,10 @@ def find_mark(cv, np, img, rule, area=None):
     mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
     cs, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
     hits = [c for c in cs if rule["area"][0] <= cv.contourArea(c) * 1000 / h / h <= rule["area"][1]]
-    for edge in (0.1, 0) if area else ():        # erst mit etwas Rand (dort sind kaum Merkmale), dann genau
-        dx, dy = (area[2] - area[0]) * edge, (area[3] - area[1]) * edge
-        if len(hits) != 1 or edge:
-            hits = [c for c in hits if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx
-                    and area[1] - dy <= r[1] + r[3] / 2 <= area[3] + dy]
+    if area:                                     # mit etwas Rand: Dort sind kaum Merkmale, die Figur kann da aber stehen
+        dx, dy = (area[2] - area[0]) * EDGE, (area[3] - area[1]) * EDGE
+        hits = [c for c in hits if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx
+                and area[1] - dy <= r[1] + r[3] / 2 <= area[3] + dy]
     if len(hits) != 1:
         return None
     c = hits[0]

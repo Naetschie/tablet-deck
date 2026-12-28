@@ -419,7 +419,7 @@ public class MapPane extends FrameLayout {
     /** Kachel sichtbar/verdeckt: Karte im Hintergrund anhalten (JS, Timer, WebGL). */
     void onShown() {
         if (browser.web != null) browser.web.onResume();
-        seen(true);
+        seen(!a.paused);              // pausiert (andere App vorn, Bildschirm aus): erst onResume
         poke();
         if (!a.paused) watch(true);   // pausiert (andere App vorn): erst onResume misst
     }
