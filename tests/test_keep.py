@@ -179,6 +179,15 @@ class Titles(Base):
             self.assertEqual(self.keep.msg()["items"][0].get("title"), want)
         self.assertEqual(asked, [1, 1, 1])
 
+    async def test_unreadable_picture_is_given_up_after_three_times(self):
+        asked = []
+        self.keep.read = lambda paths: asked.append(1) or [None for p in paths]
+        await self.shot()
+        for _ in range(5):
+            self.keep.name_later("spiel")
+            await self.keep.naming
+        self.assertEqual(len(asked), 3)
+
     async def test_second_game_is_not_forgotten(self):
         self.keep.read = lambda paths: [[{"t": "Buch", "y": 0, "h": 0.03}] for p in paths]
         for gid in ("a", "b"):
@@ -237,6 +246,22 @@ class Map(Base):
         self.assertEqual({x["text"]: x["n"] for x in self.keep.load("spiel")["notes"]}, {"a": 3, "b": 1, "c": 2})
         await self.send("keep_done", kind="note", id=c, on=True)
         self.assertNotIn("n", next(x for x in self.keep.msg()["notes"] if x["id"] == c))
+        await self.send("keep_done", kind="note", id=a, on=True)
+        d = await self.note("d")
+        await self.send("keep_place", kind="note", id=d, at=self.AT)            # bekommt die 2
+        await self.send("keep_done", kind="note", id=c, on=False)               # hatte die 2, d behält sie
+        self.assertEqual({x["text"]: x["n"] for x in self.keep.msg()["notes"] if not x["done"]}, {"b": 1, "c": 3, "d": 2})
+
+    async def test_too_many_marks_are_reported(self):
+        with mock.patch.object(k, "MAX_MARKS", 1):
+            self.assertTrue(self.keep.add_mark("spiel", self.AT, "Eisen"))
+            self.keep.subs.add(self.ws)
+            for send in (self.send("keep_mark", at=self.AT, label="Harz"),
+                         self.keep.event({"ev": "note", "ref": {"gid": "spiel", "mark": self.AT}, "text": "Harz"})):
+                self.ws.sent.clear()
+                await send
+                self.assertIn({"t": "keep_info", "why": "marks_full"}, self.ws.sent)
+        self.assertEqual(len(self.keep.load("spiel")["marks"]), 1)
 
     async def test_mark_colors_stay(self):
         for label in ("Eisen", "Harz", "Eisen", "Salz"):

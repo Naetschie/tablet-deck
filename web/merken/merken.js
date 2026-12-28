@@ -372,7 +372,7 @@
     $("mark").classList.toggle("on", !!placing && "mark" in placing);
   }
   function closeSheet() {
-    sure = null;
+    if (sure != null) { sure = null; drawBig(); }
     $("sheet").hidden = true;
     $("list").hidden = $("acts").hidden = false;
     $("mark").classList.remove("on");
@@ -531,7 +531,7 @@
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN nur Tasten-Panels
     else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
     else if (m.t === "game") Hub.send({ t: "keep_sub" });
-    else if (m.t === "keep_info") info(m.why);
+    else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why); }
     else if (m.t === "keep") take(m);
     else if (m.t === "keep_pick" && tab === "map" && !placing) {      // auf der Karte angetippt
       if (m.key[0] === "m") showMark(m.key);

@@ -68,6 +68,7 @@ class Keep:
         self.timer = None        # (Ende monotonic, Task)
         self.boxes = {}          # ws der Seite -> Gerät, solange dort die Karte im Panel liegt
         self.maps_at = {}        # Gerät -> letzte Meldung dazu, für einen später verbundenen Launcher
+        self.unread = {}         # (Spiel, Bild) -> Fehlversuche, nach dreien ist bis zum Neustart Schluss
         self.unnamed = set()     # Spiele, deren Bilder noch einen Titel brauchen
         self.naming = None       # laufende Texterkennung (Task)
         self.read = ocr.read     # None = auf diesem PC nicht verfügbar
@@ -306,11 +307,10 @@ class Keep:
         elif t == "keep_map":
             await self.show(ws, gid, nid)
         elif t == "keep_mark" and (at := self.spot(gid, msg.get("at"))) and isinstance(msg.get("label"), str):
-            if len(self.load(gid)["marks"]) >= MAX_MARKS:
+            if self.add_mark(gid, at, msg["label"]):
+                await self.store_changed()
+            else:
                 await ws.send(json.dumps({"t": "keep_info", "why": "marks_full"}))
-                return
-            self.add_mark(gid, at, msg["label"])
-            await self.store_changed()
         elif t == "keep_place" and msg.get("kind") in ("item", "note") and (at := self.spot(gid, msg.get("at"))):
             d = self.load(gid)
             x = next((x for x in d[KINDS[msg["kind"]]] if x["id"] == nid), None)
@@ -363,6 +363,8 @@ class Keep:
             d[kind].remove(x)
         else:
             x["done"] = on
+            if not on and any(o is not x and not o.get("done") and o.get("n") == x.get("n") for o in d["items"] + d["notes"]):
+                x.pop("n", None)                 # inzwischen neu vergeben
         self.save(gid, d)
         if delete:
             for f in x.get("files", []):
@@ -461,15 +463,16 @@ class Keep:
             log.warning("Merken: %s", ev["why"])
             await self.tell({"t": "keep_info", "why": "error"})
         elif kind in ("shot", "note", "cancel"):
+            why = ""
             if kind == "shot":
                 self.add_shot(ref, ev)
             elif kind == "note":
                 try:
-                    self.add_note(ref, ev["text"])
+                    why = "" if self.add_note(ref, ev["text"]) else "marks_full"
                 except OSError:
                     save_draft(self.store, ref, ev["text"])
                     raise
-            await self.tell({"t": "keep_info", "why": ""})
+            await self.tell({"t": "keep_info", "why": why})
             await self.store_changed()
             if kind == "shot":
                 self.name_later(ref["gid"])
@@ -508,12 +511,15 @@ class Keep:
 
     async def name_items(self, gid):
         failed = set()                           # nicht lesbar: ohne Titel lassen, in diesem Lauf nicht noch einmal
-        while todo := {i["id"]: i["files"][0] for i in self.load(gid)["items"] if "title" not in i and i["id"] not in failed}:
-            some = dict(list(todo.items())[:20])
+        while todo := {i["id"]: i["files"][0] for i in self.load(gid)["items"] if "title" not in i and i["id"] not in failed
+                       and self.unread.get((gid, i["id"]), 0) < 3}:
+            some = dict(list(todo.items())[:10])
             pages = await asyncio.get_running_loop().run_in_executor(
                 None, self.read, [self.store / gid / f for f in some.values()])
             titles = {x: ocr.title(p) for x, p in zip(some, pages) if p is not None}
-            failed |= some.keys() - titles.keys()
+            for x in some.keys() - titles.keys():
+                failed.add(x)
+                self.unread[gid, x] = self.unread.get((gid, x), 0) + 1
             d = self.load(gid)
             for i in d["items"]:
                 if i["id"] in titles:
@@ -540,24 +546,28 @@ class Keep:
                 pass
 
     def add_mark(self, gid, at, label):
+        """-> False, wenn das Spiel schon MAX_MARKS Marken hat."""
         label = " ".join(label.split())[:MAX_LABEL]
         d = self.load(gid)
-        if not label or len(d["marks"]) >= MAX_MARKS:
-            return
+        if len(d["marks"]) >= MAX_MARKS:
+            return False
+        if not label:
+            return True
         nid = max([int(time.time() * 1000)] + [m["id"] + 1 for m in d["marks"]])
         d["marks"].append({"id": nid, "label": label, "at": at})
         self.paint(d)
         d["hide"] = [h for h in d["hide"] if h != label]      # sonst verschwände die neue Marke sofort
         self.save(gid, d)
+        return True
 
     def add_note(self, ref, text, draft=False):
-        """draft: ändert die Notiz nur, wenn sie noch den Stand von damals hat, sonst entsteht eine eigene."""
+        """draft: ändert die Notiz nur, wenn sie noch den Stand von damals hat, sonst entsteht eine eigene.
+        -> False, wenn eine Marke nicht mehr ging (MAX_MARKS)."""
         text = text.strip()
         if not text:
-            return
+            return True
         if ref.get("mark"):
-            self.add_mark(ref["gid"], ref["mark"], text)
-            return
+            return self.add_mark(ref["gid"], ref["mark"], text)
         d, now = self.load(ref["gid"]), time.time()
         old = next((n for n in d["notes"] if n["id"] == ref.get("id")), None)
         if old and (not draft or stamp(old["text"]) == ref.get("was")):
@@ -569,3 +579,4 @@ class Keep:
             text = text[MAX_TEXT:]
         self.save(ref["gid"], d)
         log.info("Notiz gespeichert: %s", ref["gid"])
+        return True
