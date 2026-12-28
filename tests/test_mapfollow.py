@@ -219,7 +219,7 @@ class Keys(unittest.IsolatedAsyncioTestCase):
     """run(): Kartentaste zu bestimmten Zeiten; die Aufnahme dauert 0,2 s, jede Auswertung 0,15 s."""
 
     async def press(self, times, opened):
-        """opened(t) -> ist die Karte t s nach dem Start zu sehen? Ergebnis: Zahl der gesendeten Positionen."""
+        """opened(n) -> ist die Karte nach n Drücken zu sehen? Ergebnis: Zahl der gesendeten Positionen."""
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         f = m.MapFollow(FakeBridge(), store=Path(d.name))
@@ -230,7 +230,7 @@ class Keys(unittest.IsolatedAsyncioTestCase):
         def capture(gid, look):
             start = time.monotonic()
             while time.monotonic() - start < 0.2 and not look.stop.is_set():
-                look.frames.append((time.monotonic() - start, opened(time.monotonic() - t0)))
+                look.frames.append((time.monotonic() - start, bool(look.frames) and opened(len(times) - len(left))))
                 time.sleep(0.05)
             look.done.set()
 
@@ -255,16 +255,16 @@ class Keys(unittest.IsolatedAsyncioTestCase):
         return len(f.bridge.sent)
 
     async def test_closed_while_still_computing(self):
-        self.assertEqual(await self.press([0.1, 0.38], lambda t: 0.12 < t < 0.4), 1)
+        self.assertEqual(await self.press([0.1, 0.38], lambda n: n == 1), 1)
 
     async def test_quick_look(self):
-        self.assertEqual(await self.press([0.1, 0.22], lambda t: 0.12 < t < 0.23), 1)
+        self.assertEqual(await self.press([0.1, 0.22], lambda n: n == 1), 1)
 
     async def test_stay_open(self):
-        self.assertEqual(await self.press([0.1], lambda t: t > 0.12), 1)
+        self.assertEqual(await self.press([0.1], lambda n: n == 1), 1)
 
     async def test_no_map(self):
-        self.assertEqual(await self.press([0.1, 0.5], lambda t: False), 0)
+        self.assertEqual(await self.press([0.1, 0.5], lambda n: False), 0)
 
 
 class Burst(unittest.TestCase):
