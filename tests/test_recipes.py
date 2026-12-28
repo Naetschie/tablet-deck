@@ -35,17 +35,29 @@ class Parse(unittest.TestCase):
         self.assertEqual([(p["name"], p["from"], p["have"]) for p in recipes.parse(rows)["parts"]], [("Holz", "", 0), ("Stein", "", 1), ("Lehm", "", 2)])
 
     def test_nothing(self):
-        for lines in ([], [z("Seite 1/0", 0, 0.1)], [z("3/10", 0.5, 0.02, 0.5)], [z("Das Banditenlager", 0.1, 0.03)]):
+        for lines in ([], [z("Seite 1/0", 0, 0.1)], [z("Banditen besiegt 0/1", 0.1, 0.02)], [z("Titel", 0, 0.05), z("Speicherstand 12/2026", 0.1, 0.02)],
+                      [z("Titel", 0, 0.05), z("Gewicht 12,5/50", 0.1, 0.02)], [z("3/10", 0.5, 0.02, 0.5)], [z("Das Banditenlager", 0.1, 0.03)]):
             self.assertIsNone(recipes.parse(lines))
 
     def test_stock_updates_older_recipes(self):
         d = {"recipes": [], "stock": []}
         recipes.merge(d, recipes.parse(SCREEN), 1)
         recipes.merge(d, {"title": "Glas", "parts": [{"name": "Salt", "from": "", "have": 44, "need": 2}]}, 2)
-        recipes.merge(d, dict(recipes.parse(SCREEN[:8]), title="Purified SIime"), 3)       # Lesefehler: dasselbe Rezept
+        recipes.merge(d, dict(recipes.parse(SCREEN), title="Purified SIime"), 3)       # Lesefehler: dasselbe Rezept
         self.assertEqual([(r["title"], [(p["name"], p["have"]) for p in r["parts"]]) for r in recipes.view(d)],
-                         [("Purified SIime", [("Charcoal", 22)]), ("Glas", [("Salt", 44)])])
-        self.assertEqual([s["n"] for s in d["stock"] if s["name"] == "Salt"], [44])
+                         [("Purified SIime", [("Charcoal", 22), ("Salt", 6), ("Toxic Slime", 0)]), ("Glas", [("Salt", 6)])])
+        self.assertEqual([s["n"] for s in d["stock"] if s["name"] == "Salt"], [6])
+
+    def test_similar_materials_keep_their_own_stock(self):
+        d = {"recipes": [], "stock": []}
+        for now in (1, 2):
+            recipes.merge(d, {"title": "Kiste", "parts": [{"name": n, "from": "", "have": h, "need": 5} for n, h in (("Ironwood", 9), ("Ironwool", 0))]}, now)
+            self.assertEqual([(p["name"], p["have"]) for p in recipes.view(d)[0]["parts"]], [("Ironwood", 9), ("Ironwool", 0)])
+        self.assertEqual((len(d["recipes"]), len(d["stock"])), (1, 2))
+
+    def test_health_bar_next_to_a_single_material(self):
+        bar = [z("Leben", 0.9, 0.03, 0.2, 0.05), z("120/120", 0.9, 0.03, 0.3)]
+        self.assertEqual([p["name"] for p in recipes.parse(bar + SCREEN[:9])["parts"]], ["Charcoal"])
 
 
 class Where(Ask):
@@ -100,16 +112,19 @@ class Hub(Base):
         self.assertEqual([c for c in self.ctl if c["t"] == "map_find"], [])
         await self.send("keep_find", name="Toxic Slime")
         self.assertEqual(self.ctl[-1]["find"], {"name": "Toxic Slime", "names": ["Toxic Slime"], "from": ["Mined in Hollow Halls"], "cats": []})
-        await self.keep.found(dev, {"name": "Salt", "n": 4})               # ältere Antwort
-        await self.keep.found(dev, {"name": "Toxic Slime", "n": 0, "cats": ["Hollow Halls", 5, "x" * 99]})
+        url = "https://mapgenie.io/spiel/maps/a"
+        await self.keep.found(dev, {"url": url, "name": "Salt", "n": 4})                             # ältere Antwort
+        await self.keep.found(dev, {"url": url[:-1] + "b", "name": "Toxic Slime", "n": 7})           # Karte eines anderen Spiels
+        await self.keep.found(dev, {"url": url, "name": "Toxic Slime", "n": 0, "cats": ["Hollow \n Halls", 5, "x" * 99]})
         self.assertEqual(self.ws.sent[-1], {"t": "keep_found", "name": "Toxic Slime", "n": 0})
-        self.keep.maps = lambda gid: {"x": "https://mapgenie.io/spiel/maps/a"}
         self.keep.ask_names = mock.Mock(return_value={"Toxic Slime": ["Giftschleim", "Hallen"], "Salt": ["Salz", ""]})
         await self.send("keep_where", name="Toxic Slime")                  # erst die Namen, für das ganze Rezept auf einmal
+        await self.send("keep_where", name="Salt")                         # wartet auf dieselbe Antwort
         await self.keep.asking["spiel", "Toxic Slime"]
+        self.assertEqual((self.keep.ask_names.call_count, self.keep.asking), (1, {}))
         self.assertEqual([p["name"] for p in self.keep.ask_names.call_args.args[2]], ["Charcoal", "Salt", "Toxic Slime"])
         self.assertEqual((self.ctl[-1]["find"]["names"], self.ctl[-1]["find"]["from"]), (["Toxic Slime", "Giftschleim"], ["Mined in Hollow Halls", "Hallen"]))
-        self.assertEqual([p["english"] for p in self.keep.msg()["recipes"][0]["parts"]], [None, "Salz", "Giftschleim"])
+        self.assertEqual([p["english"] for p in self.keep.msg()["recipes"][0]["parts"]], ["Charcoal", "Salz", "Giftschleim"])
         self.keep.ask_where = mock.Mock(return_value={"text": "In den Hallen.", "cats": ["Hollow Halls"], "src": ["https://wiki.example/x"]})
         await self.send("keep_where", name="Toxic Slime")
         await self.keep.asking["spiel", "Toxic Slime"]
@@ -118,8 +133,18 @@ class Hub(Base):
         await self.send("keep_where", name="Toxic Slime")                  # gespeichert, kostet nicht noch einmal
         self.assertEqual(self.keep.ask_where.call_count, 1)
         self.assertEqual(self.keep.msg()["recipes"][0]["parts"][2]["where"], {"text": "In den Hallen.", "src": ["wiki.example"]})
+        self.keep.ask_where = mock.Mock(side_effect=ai_hints.Nothing())
+        await self.send("keep_where", name="Salt")
+        await self.keep.asking["spiel", "Salt"]
+        await self.send("keep_where", name="Salt")                         # nichts gefunden: auch das ist bezahlt
+        self.assertEqual((self.keep.ask_where.call_count, self.keep.msg()["recipes"][0]["parts"][1]["where"]), (1, {"text": "", "src": []}))
+        clear = {"t": "map_find", "game": "spiel", "find": None}
+        with mock.patch.object(self.keep, "start"):
+            await self.send("keep_sub")                                    # Seite neu geladen oder anderes Spiel
+        self.assertEqual((self.keep.finds[dev], self.keep.finding), (clear, {}))
+        await self.send("keep_find", name="Salt")
         await self.keep.gone(self.ws)                                      # Karte wieder wie vorher
-        self.assertIn({"t": "map_find", "game": "spiel", "find": None}, self.ctl)
+        self.assertEqual(self.keep.finds[dev], clear)
 
     async def test_done_and_undo(self):
         await self.read(SCREEN)

@@ -5,13 +5,16 @@ Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletz
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
 {"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n", "title"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
  "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken],
- "qshare": Rahmen um das Tagebuch, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked"}]}
+ "qshare": Rahmen um das Tagebuch, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked"}],
+ "rshare": Rahmen um das Rezept (None = ganzer Bildschirm), "recipes": [{"id", "title", "ts", "parts": [{"name", "from", "need"}], "done"}],
+ "stock": [{"name", "n", "ts"}], "english": {Material: [englischer Name, Herkunft]}, "where": {Material: {"text", "cats", "src"}}}
 "at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
 sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „Eisen“.
 "n" = feste Nummer auf der Karte, solange der Eintrag offen ist.
 "title" = erste Zeile des Bildes laut Texterkennung (bridge/ocr.py), "" wenn dort nichts zu lesen war.
 Quests liest bridge/quests.py aus einem Bild des Tagebuchs, das danach gelöscht wird. "hints" sind drei Hinweise der KI
-(bridge/ai_hints.py); ans Tablet gehen nur die ersten "shown". "asked" = Tagebuchtext, zu dem sie gehören, "none" = Text, zu dem sich nichts fand. Die Karte im Panel ist die
+(bridge/ai_hints.py); ans Tablet gehen nur die ersten "shown". "asked" = Tagebuchtext, zu dem sie gehören, "none" = Text, zu dem sich nichts fand.
+Rezepte liest bridge/recipes.py; der Bestand ist die zuletzt gelesene Menge je Material. Die Karte im Panel ist die
 Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
 Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
 """
@@ -83,6 +86,7 @@ class Keep:
         self.scanning = None     # laufendes Einlesen von Quests oder Rezept (Task)
         self.asking = {}         # (Spiel, Quest oder Material) -> laufende Frage an die KI (Task)
         self.finding = {}        # Gerät -> (Spiel, Material), dessen Fundorte die Karte gerade allein zeigt
+        self.finds = {}          # Gerät -> letzte Nachricht dazu, für einen später verbundenen Launcher
         self.cats = {}           # Spiel -> Kategorien seiner Karte (vom Tablet gemeldet)
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
         for f in self.store.glob("*/lesen-*.png"):      # beim Einlesen beendet
@@ -320,6 +324,7 @@ class Keep:
             self.drafts()
             await ws.send(json.dumps(self.msg()))
             await self.bridge.ctl_usb(self.pins())
+            await self.find(self.bridge.device_of(ws), gid, None)      # neue Seite oder anderes Spiel: nichts ist angetippt
             self.name_later(gid)                 # Bilder von früher
             async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
                 await self.start()
@@ -441,7 +446,8 @@ class Keep:
         dev = self.boxes.pop(ws, False)
         if dev is not False and dev not in self.boxes.values():     # neu geladen: die neue Seite war schneller
             self.maps_at.pop(dev, None)
-            await self.find(dev, self.gid(), None)
+            if dev in self.finding:
+                await self.find(dev, self.gid(), None)
             await self.bridge.ctl_usb({"t": "panel_map", "game": self.gid(), "box": None}, dev)
 
     async def tell(self, msg):
@@ -653,20 +659,23 @@ class Keep:
             w, en = d["where"].get(name), d["english"].get(name)
             out = {"name": name, "names": [name] + en[:1] if en else [name], "from": [p["from"]] + en[1:] if en else [p["from"]],
                    "cats": w["cats"] if w else []}
-        elif self.finding.pop(dev, None):
+        elif name is None:
+            self.finding.pop(dev, None)
             out = None
         else:
             return
-        await self.bridge.ctl_usb({"t": "map_find", "game": gid, "find": out}, dev)
+        self.finds[dev] = {"t": "map_find", "game": gid, "find": out}
+        await self.bridge.ctl_usb(self.finds[dev], dev)
 
     async def found(self, dev, msg):
         """Launcher: so viele Stellen zeigt die Karte. Alles daran kommt von der fremden Kartenseite."""
         gid, name = self.finding.get(dev, (None, None))
         n, cats = msg.get("n"), msg.get("cats")
-        if name is None or name != msg.get("name") or not isinstance(n, int) or isinstance(n, bool):
+        if name is None or name != msg.get("name") or not isinstance(n, int) or isinstance(n, bool) \
+                or parse_url(msg.get("url")) not in self.maps(gid):       # Antwort einer anderen Karte
             return
         if isinstance(cats, list):
-            self.cats[gid] = [c for c in cats if isinstance(c, str) and 0 < len(c) <= 60][:200]
+            self.cats[gid] = [c for c in (" ".join(c.split()) for c in cats if isinstance(c, str)) if 0 < len(c) <= 60][:200]
         for ws in [w for w, d in self.boxes.items() if d == dev]:
             try:
                 await ws.send(json.dumps({"t": "keep_found", "name": name, "n": max(0, n)}))
@@ -681,11 +690,17 @@ class Keep:
         p = next((p for p in r["parts"] if p["name"] == name), None) if r else None
         if not p or gid == FREE or name in d["where"] or (gid, name) in self.asking:
             return
-        if len(self.asking) >= 3:
+        if not self.free():
             return await self.tell({"t": "keep_info", "why": "hint_busy"})
-        self.asking[gid, name] = asyncio.ensure_future(
-            self.ask_place(dev, gid, dict(p), None if name in d["english"] or not self.maps(gid) else r["parts"]))
+        names = [] if name in d["english"] or not self.maps(gid) else [q for q in r["parts"] if q["name"] not in d["english"]]
+        task = asyncio.ensure_future(self.ask_place(dev, gid, dict(p), names))
+        for q in names or [p]:                   # eine Frage für alle: ein zweites Material wartet auf dieselbe Antwort
+            self.asking[gid, q["name"]] = task
         await self.tell(self.msg())
+
+    def free(self):
+        """Höchstens drei Fragen an die KI gleichzeitig."""
+        return len({id(t) for t in self.asking.values()}) < 3
 
     async def ask_place(self, dev, gid, part, names):
         """names: Materialien des Rezepts, deren englische Namen noch fehlen."""
@@ -694,27 +709,33 @@ class Keep:
             game = self.bridge.profiles.summary(gid)["name"]
             loop = asyncio.get_running_loop()
             if names:
-                r = await loop.run_in_executor(None, self.ask_names, ROOT, game, names)
+                try:
+                    r = await loop.run_in_executor(None, self.ask_names, ROOT, game, names)
+                except ai_hints.Nothing:
+                    r = {}
                 d = self.load(gid)
-                d["english"].update({name: [name, ""], **r})
+                d["english"].update({**{p["name"]: [p["name"], ""] for p in names}, **r})
             else:
-                r = await loop.run_in_executor(None, self.ask_where, ROOT, game, part, self.cats.get(gid, []), i18n.lang())
+                try:
+                    r = await loop.run_in_executor(None, self.ask_where, ROOT, game, part, self.cats.get(gid, []), i18n.lang())
+                except ai_hints.Nothing:         # auch das merken, sonst kostet jeder Tipp eine neue Suche
+                    r = {"text": "", "cats": [], "src": []}
                 d = self.load(gid)
                 d["where"][name] = r
             self.save(gid, d)
             why = ""
         except ai_hints.NoKey:
             why = "hint_key"
-        except ai_hints.Nothing:
-            why = "where_none"
         except Exception as e:  # noqa: BLE001 - wie bei ask_hints
             log.warning("KI-Fundort: %s", e if type(e) is ValueError else e.__class__.__name__)
         finally:
-            self.asking.pop((gid, name), None)
+            for p in names or [part]:
+                self.asking.pop((gid, p["name"]), None)
         await self.tell(self.msg())
         await self.tell({"t": "keep_info", "why": why})
-        if not why and self.finding.get(dev) == (gid, name):      # noch einmal auf der Karte suchen, jetzt mit mehr Wissen
-            await self.find(dev, gid, name)
+        now = self.finding.get(dev, (None, None))
+        if not why and now[0] == gid and now[1] in [p["name"] for p in names or [part]]:      # noch einmal suchen, jetzt mit mehr Wissen
+            await self.find(dev, gid, now[1])
 
     async def hint(self, gid, nid, again=False):
         """Nächste Stufe zeigen; beim ersten Mal und nach neuem Text im Tagebuch (again) die KI fragen."""
@@ -722,13 +743,13 @@ class Keep:
         q = next((q for q in d["quests"] if q["id"] == nid), None)
         if not q or (gid, nid) in self.asking:
             return
-        if gid == FREE or "none" in q and not self.news(q, "none"):      # schon bezahlt und nichts gefunden
+        if gid == FREE or (again or not q.get("hints")) and "none" in q and not self.news(q, "none"):      # schon bezahlt und nichts gefunden
             await self.tell({"t": "keep_info", "why": "hint_none"})
         elif q.get("hints") and not (again and self.news(q, "asked")):
             q["shown"] = min(len(q["hints"]), q.get("shown", 0) + 1)
             self.save(gid, d)
             await self.tell(self.msg())
-        elif len(self.asking) < 3:
+        elif self.free():
             self.asking[gid, nid] = asyncio.ensure_future(self.ask_hints(gid, nid, dict(q)))
             await self.tell(self.msg())
         else:

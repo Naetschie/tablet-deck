@@ -6,12 +6,13 @@ Enshrouded. Aus den gelesenen Mengen entsteht nebenbei der Bestand, Kisten werde
 import re
 
 from .ocr import MAX_TITLE, letters
-from .quests import clean, same
+from .quests import clean, key, same
 
 MAX_RECIPES = 30                # je Spiel, das älteste fällt heraus
 MAX_PARTS = 24
 MAX_STOCK = 300
-NUMBER = r"\d[\d.,'’ ]*|[oO]"
+NUMBER = r"\d{1,3}(?:[.,'’ ]\d{3})+|\d+|[oO]"      # 1.204, aber nicht 12,5
+MAX_NEED = 99_999
 COUNT = rf"[(\[]?\s*({NUMBER})\s*/\s*({NUMBER})\s*[)\]]?"
 
 
@@ -31,7 +32,10 @@ def counted(text):
         have, need, name = m.groups()
     else:
         return None
-    return (clean(name), number(have), number(need)) if number(need) and (not name or letters(name) >= 3) else None
+    have, need = number(have), number(need)
+    if not 0 < need <= MAX_NEED or have <= 31 and 2000 <= need <= 2100 or name and letters(name) < 3:      # 12/2026 ist ein Datum
+        return None
+    return clean(name), have, need
 
 
 def middle(z):
@@ -69,7 +73,7 @@ def parse(lines):
     # Lebensbalken und andere Anzeigen stehen für sich, die Materialien unter- oder nebeneinander
     groups = [[r for r in rows if abs(r["at"][k] - o["at"][k]) < 0.02] for o in rows for k in "xy"]
     best = max(groups, key=len)
-    rows = best if len(best) > 1 else rows
+    rows = best if len(best) > 1 else [r for r in rows if r["from"]] or rows
     names = [r["at"]["t"] for r in rows]
     parts, seen = [], set()
     for r in rows[:MAX_PARTS]:
@@ -79,19 +83,27 @@ def parse(lines):
             parts.append({"name": name, "from": "" if source in names else source[:MAX_TITLE * 2], "have": r["have"], "need": r["need"]})
     top, left, right = min(r["at"]["y"] for r in rows), min(r["at"]["x"] for r in rows) - 0.1, max(r["end"] for r in rows)
     heads = [w for w in words if w["y"] + w["h"] <= top + 0.005 and w["x"] >= left and w["x"] + w["w"] <= right + 0.05]
+    if len(rows) == 1 and not rows[0]["from"] and not heads:      # eine einzelne Zahl irgendwo am Rand
+        return None
     return {"title": max(heads, key=lambda w: w["h"])["t"][:MAX_TITLE] if heads else "", "parts": parts}
 
 
 def merge(d, found, now):
     """Gelesenes Rezept eintragen, Bestand fortschreiben. d: Ablage des Spiels (recipes, stock)."""
     title = found["title"] or " + ".join(p["name"] for p in found["parts"])[:MAX_TITLE]
-    old = next((r for r in d["recipes"] if same(r["title"], title)), None)
-    d["recipes"] = [r for r in d["recipes"] if r is not old and not r.get("done")]
+    def twin(r):                                 # ähnlicher Titel gilt nur mit denselben Materialien als Lesefehler
+        return same(r["title"], title) and len(r["parts"]) == len(found["parts"]) and all(
+            same(a["name"], b["name"]) for a, b in zip(r["parts"], found["parts"]))
+    old = next((r for r in d["recipes"] if key(r["title"]) == key(title)), None) or next((r for r in d["recipes"] if twin(r)), None)
+    d["recipes"] = [r for r in d["recipes"] if r is not old]
     d["recipes"].append({"id": old["id"] if old else max([now] + [r["id"] + 1 for r in d["recipes"]]), "title": title, "ts": now,
                          "parts": [{k: p[k] for k in ("name", "from", "need")} for p in found["parts"]]})
     d["recipes"] = d["recipes"][-MAX_RECIPES:]
+    names = {key(p["name"]) for p in found["parts"]}
     for p in found["parts"]:
-        s = next((s for s in d["stock"] if same(s["name"], p["name"])), None)
+        # Unscharf nur, was in dieser Lesung nicht selbst vorkommt: „Ironwood“ und „Ironwool“ sind zwei Materialien
+        s = next((s for s in d["stock"] if key(s["name"]) == key(p["name"])), None) or next(
+            (s for s in d["stock"] if key(s["name"]) not in names and same(s["name"], p["name"])), None)
         if s:
             d["stock"].remove(s)
         d["stock"].append({"name": p["name"], "n": p["have"], "ts": now})
@@ -100,7 +112,10 @@ def merge(d, found, now):
 
 def view(d):
     """Rezepte mit dem zuletzt gelesenen Bestand, neueste zuerst. So stimmen auch ältere Rezepte mit demselben Material."""
+    exact = {key(s["name"]): s["n"] for s in d["stock"]}
+
     def have(name):
-        return next((s["n"] for s in d["stock"] if same(s["name"], name)), 0)
+        n = exact.get(key(name))
+        return n if n is not None else next((s["n"] for s in d["stock"] if same(s["name"], name)), 0)
     return [{"id": r["id"], "title": r["title"], "ts": r["ts"], "parts": [dict(p, have=have(p["name"])) for p in r["parts"]]}
             for r in reversed(d["recipes"]) if not r.get("done")]

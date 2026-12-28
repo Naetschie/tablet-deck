@@ -133,12 +133,16 @@ def news(old, new):
 
 def extend(old, new, top):
     """Zweite Lesung eines langen Textes, der im Spiel weitergeblättert wurde, an die erste anschließen -> Text oder None,
-    wenn sich beide nicht überschneiden. top: Die neue Lesung zeigt den Anfang (ihre Überschrift war zu sehen)."""
+    wenn keiner den anderen fortsetzt oder enthält. top: Die neue Lesung zeigt den Anfang (ihre Überschrift war zu sehen)."""
     a, b = (list(re.finditer(r"\S+", t)) for t in (old, new))
-    hits = [m for m in difflib.SequenceMatcher(None, [w[0] for w in a], [w[0] for w in b], autojunk=False).get_matching_blocks() if m.size >= 4]
+    hits = [m for m in difflib.SequenceMatcher(None, [w[0] for w in a], [w[0] for w in b], autojunk=False).get_matching_blocks() if m.size >= 3]
     if not hits:
         return None
     m, n = hits[0], hits[-1]
+    # Eine gemeinsame Floskel mitten im Text reicht nicht: Die Überschneidung liegt an den Enden und ist fast lückenlos
+    total, span = sum(h.size for h in hits), max(n.a + n.size - m.a, n.b + n.size - m.b)
+    if total < 6 or total < 0.6 * span or min(m.a, m.b) > 3 or min(len(a) - n.a - n.size, len(b) - n.b - n.size) > 3:
+        return None
     head = old[:a[m.a].start()] if not top and m.b <= 3 and m.a > m.b else new[:b[m.b].start()]
     i, j = n.a + n.size, n.b + n.size
     more = len(b) - j <= 3 and len(a) - i > len(b) - j

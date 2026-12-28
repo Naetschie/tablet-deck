@@ -21,7 +21,6 @@
     quests_none: T("Keine Quest erkannt. Ist das Tagebuch offen und der Rahmen richtig?"),
     recipe_run: T("Liest das Rezept …"), recipe: T("Rezept gelesen"),
     recipe_none: T("Kein Rezept erkannt. Neben jedem Material muss „vorhanden/nötig“ stehen, zum Beispiel 3/10."),
-    where_none: T("Zu diesem Material gibt es nichts Verlässliches"),
     read_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
     quests_lost: T("Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein."),
     read_busy: T("Liest noch. Tipp gleich noch einmal."),
@@ -256,7 +255,10 @@
   function seek(p) {                                  // Karte zeigt nur die Fundorte dieses Materials, null = wieder alles
     if (!p && !found) return;
     found = p ? { name: p.name, n: null } : null;
-    if (state.map) Hub.send({ t: "keep_find", name: p ? p.name : null });
+    if (!state.map) return;
+    Hub.send({ t: "keep_find", name: p ? p.name : null });
+    var asked = found;                                // andere Karte offen oder App zu alt: nicht ewig suchen
+    if (p) setTimeout(function () { if (found === asked && asked.n == null) { asked.n = 0; draw(); } }, 6000);
   }
   function drawRecipes(list) {
     state.recipes.forEach(function (r) {
@@ -285,8 +287,8 @@
     if (state.map) box.appendChild(el("p", "hint", found.n == null ? T("Sucht auf der Karte …") : found.n
       ? T("{0} Stellen auf der Karte. Noch ein Tipp zeigt wieder alles.", found.n) : T("Auf der Karte steht nichts dazu.")));
     if (p.where) {
-      box.appendChild(el("p", "", p.where.text));
-      box.appendChild(el("p", "hint", T("Aus dem Netz, zusammengefasst von einer KI: {0}", p.where.src.join(", "))));
+      box.appendChild(el("p", p.where.text ? "" : "hint", p.where.text || T("Zu diesem Material gibt es nichts Verlässliches")));
+      if (p.where.text) box.appendChild(el("p", "hint", T("Aus dem Netz, zusammengefasst von einer KI: {0}", p.where.src.join(", "))));
     } else if (!state.map || found.n === 0) {
       var ask = button(p.asking ? T("Fragt die KI …") : state.map && !p.english ? T("Unter dem englischen Namen suchen") : T("KI fragen, woher"), function () { Hub.send({ t: "keep_where", name: p.name }); });
       ask.disabled = p.asking;
@@ -607,7 +609,7 @@
       var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · ");
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), "ok", 4000);
     }
-    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^(save|quests|hint|recipe|read|where)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^(save|quests|hint|recipe|read)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
   }

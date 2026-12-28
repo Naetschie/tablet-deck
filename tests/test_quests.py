@@ -80,11 +80,18 @@ class Parse(unittest.TestCase):
         self.assertIsNone(quests.home(q[:1], quests.parse(other)["open"]))
 
     def test_scrolled_text_is_joined(self):
-        a, b = "eins zwei drei vier fünf sechs sieben acht", "fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn"
+        a, b = "eins zwei drei vier fünf sechs sieben acht", "drei vier fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn"
         self.assertEqual(quests.extend(a, b, False), "eins zwei drei vier fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn")
         self.assertEqual(quests.extend(quests.extend(a, b, False), a, True), quests.extend(a, b, False))
         self.assertEqual(quests.extend(a, "Neu davor: " + a, True), "Neu davor: " + a)
         self.assertIsNone(quests.extend(a, "ganz etwas anderes steht hier", False))
+
+    def test_common_phrase_does_not_join_two_quests(self):
+        net = "Repariere das Netz am Ufer und sprich mit dem alten Fischer. Kehre danach zu mir zurück und hol dir den Lohn."
+        iron = "Bring mir zehn Barren Eisen aus der Mine im Süden. Kehre danach zu mir zurück und wir reden über deine Aufnahme im Lager."
+        q = [{"id": 1, "title": "Netz", "by": "", "group": "", "text": net}, {"id": 2, "title": "Eisen", "by": "", "group": "", "text": ""}]
+        self.assertEqual(quests.merge(q, {"list": [], "open": {"title": "", "by": "", "text": iron}}, 9, picked=2), (0, 1))
+        self.assertEqual([x["text"] for x in q], [net, iron])
 
     def test_numbered_quests_stay_apart(self):
         for a, b in (("Lieferung 1", "Lieferung 2"), ("Die Prüfung I", "Die Prüfung II"), ("Der erste Schritt", "Der letzte Schritt"),
@@ -231,6 +238,11 @@ class Hub(Base):
         await self.keep.asking["spiel", qid]
         q = self.keep.msg()["quests"][1]
         self.assertEqual((len(asked), q["hints"], q["stale"]), (2, ["eins"], False))
+        d = self.keep.load("spiel")                       # die nächste Suche fand nichts: die bezahlten Stufen bleiben erreichbar
+        d["quests"][1]["none"] = d["quests"][1]["text"]
+        self.keep.save("spiel", d)
+        await self.send("keep_hint", id=qid)
+        self.assertEqual(self.keep.msg()["quests"][1]["hints"], ["eins", "zwei"])
 
     async def test_hint_problems(self):
         await self.scan(OVERVIEW)
@@ -247,7 +259,7 @@ class Hub(Base):
         await self.keep.asking["spiel", qid]
         await self.send("keep_hint", id=qid)               # schon bezahlt: nicht noch einmal fragen
         self.assertEqual((self.keep.ask.call_count, self.ws.sent[-1]["why"]), (1, "hint_none"))
-        self.keep.asking = {("spiel", n): None for n in range(3)}
+        self.keep.asking = {("spiel", n): object() for n in range(3)}
         await self.send("keep_hint", id=self.keep.msg()["quests"][1]["id"])
         self.assertEqual(self.ws.sent[-1]["why"], "hint_busy")
 

@@ -901,6 +901,8 @@ class Bridge:
                 await ws.send(json.dumps(self.keep.pins()))
                 if dev in self.keep.maps_at:             # die Seite war schneller verbunden als der Launcher
                     await ws.send(json.dumps(self.keep.maps_at[dev]))
+                # Ein alter Filter bleibt sonst auf der Karte, wenn der Hub neu gestartet wurde oder die Nachricht verloren ging
+                await ws.send(json.dumps(self.keep.finds.get(dev, {"t": "map_find", "find": None})))
             # Feste Ausrichtung: der Launcher stellt sie selbst wieder her, sobald er nach vorn kommt
             # (spacedesk schaltet beim Start die automatische Drehung mit Hochformat ein). -1 = nicht anfassen
             await ws.send(json.dumps(self.rotation_msg(dev)))
