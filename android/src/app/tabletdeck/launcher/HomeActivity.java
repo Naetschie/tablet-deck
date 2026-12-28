@@ -1603,6 +1603,7 @@ public class HomeActivity extends Activity {
         if (maps != null && maps.getVisibility() == View.VISIBLE) {
             maps.watch(false);   // neu beginnen: die Zeit im Hintergrund ist kein Hänger
             maps.watch(true);
+            maps.seen(true);
         }
         ui.removeCallbacks(showHandle);   // noch nicht gestarteten Griff verwerfen
         stopService(new Intent(this, OverlayService.class));
@@ -1618,7 +1619,10 @@ public class HomeActivity extends Activity {
         // Cookies sofort sichern (auch Bildschirm aus): sonst schreibt WebView nur alle ~30 s, ein
         // Ausschalten des Tablets verliert dann frische Logins.
         android.webkit.CookieManager.getInstance().flush();
-        if (maps != null) maps.watch(false);
+        if (maps != null) {
+            maps.watch(false);
+            maps.seen(false);   // verdeckt zeichnet die Karte nicht: Einlesen abbrechen, später von vorn
+        }
         closeSound();
         closeBright();
         if (camState != CAM_OFF) {   // andere App vorn oder Bildschirm aus: nie unbemerkt weiterfilmen

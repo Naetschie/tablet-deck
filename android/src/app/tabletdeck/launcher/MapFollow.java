@@ -117,7 +117,8 @@ class MapFollow {
         w.evaluateJavascript("__tdMap.take()", r -> {
             if (g != gen) return;
             String s = unquote(r);
-            if (s == null || s.equals("done") || ++takes > MAX_TAKES) {
+            if (++takes == MAX_TAKES) abort();   // räumt in der Seite auf; danach kommt "done"
+            if (s == null || s.equals("done") || takes > MAX_TAKES + 100) {
                 scanning = false;
                 if (again) {
                     again = false;

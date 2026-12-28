@@ -29,6 +29,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlparse
 
+from websockets.exceptions import ConnectionClosed
+
 from . import mapgenie
 
 log = logging.getLogger("karte")
@@ -40,7 +42,7 @@ VERSION = 1                     # Format der Vergleichsdaten; höher = neu einle
 MAX_SHOTS = 40
 MAX_IMG = 900_000               # Zeichen Base64 je Aufnahme
 SHOT_FEATURES = 1500
-QUERY_FEATURES = 5000
+QUERY_FEATURES = 2500
 QUERY_H = 720                   # Höhe, auf die das Spielbild verkleinert wird
 MIN_INLIERS = 25
 BURST_S = 1.6                   # so lange nach dem Tastendruck Bilder aufnehmen (die Karte blendet ein)
@@ -171,8 +173,9 @@ class Reference:
         os.replace(tmp, path)
 
     def locate(self, kp, desc):
-        """Spielbild (Punkte, Merkmale) -> (Matrix 2x3 Bild -> Karte in Einheiten von unit ab origin, Treffer) oder None.
-        Karten sind nie gespiegelt oder verzerrt: nur Verschieben, Vergrößern, (kaum) Drehen."""
+        """Spielbild (Punkte, Merkmale) -> (Matrix 2x3 Bild -> Karte in Einheiten von unit ab origin, Treffer,
+        Bereich der Karte im Bild (x0, y0, x1, y1)) oder None. Karten sind nie gespiegelt oder verzerrt: nur Verschieben,
+        Vergrößern, (kaum) Drehen."""
         cv, np = self.cv, self.np
         if desc is None or len(desc) < MIN_INLIERS:
             return None
@@ -193,7 +196,8 @@ class Reference:
         scale, turn = math.hypot(M[0, 0], M[1, 0]), math.degrees(math.atan2(M[1, 0], M[0, 0]))
         if not 0.05 < scale < 20 or abs(turn) > 3:
             return None
-        return M, n
+        at = src[inl.ravel() > 0]
+        return M, n, (*np.percentile(at, 1, 0), *np.percentile(at, 99, 0))   # ohne einzelne Ausreißer
 
     def local(self, pts):
         """Kartenkoordinaten -> Pixel der Aufnahme (y nach unten wie im Bild)."""
@@ -205,9 +209,10 @@ class Reference:
         return float(o[0] + xy[0] * self.unit), float(o[1] - xy[1] * self.unit)
 
 
-def find_mark(cv, np, img, rule):
+def find_mark(cv, np, img, rule, area=None):
     """Farbiges Zeichen der eigenen Figur: ((x, y), Richtung in Grad ab Norden oder None) oder None. Mehrere passende
-    Flecken sind nicht eindeutig (z. B. selbst gesetzte Markierungen) - dann lieber keine Position."""
+    Flecken sind nicht eindeutig (z. B. selbst gesetzte Markierungen) - dann lieber keine Position.
+    area = Bereich der Karte im Bild: Daneben ist die Spielwelt zu sehen, z. B. rote Büsche."""
     h = img.shape[0]
     hsv = cv.cvtColor(img, cv.COLOR_BGR2HSV)
     a, b = rule["hue"]
@@ -219,6 +224,11 @@ def find_mark(cv, np, img, rule):
     mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
     cs, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
     hits = [c for c in cs if rule["area"][0] <= cv.contourArea(c) * 1000 / h / h <= rule["area"][1]]
+    for edge in (0.1, 0) if area else ():        # erst mit etwas Rand (dort sind kaum Merkmale), dann genau
+        dx, dy = (area[2] - area[0]) * edge, (area[3] - area[1]) * edge
+        if len(hits) != 1 or edge:
+            hits = [c for c in hits if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx
+                    and area[1] - dy <= r[1] + r[3] / 2 <= area[3] + dy]
     if len(hits) != 1:
         return None
     c = hits[0]
@@ -249,10 +259,10 @@ def position(cv, np, img, refs, player):
     for name, ref in refs.items():
         hit = ref.locate(kp, d)
         if hit and (best is None or hit[1] > best[2]):
-            best = (name, hit[0], hit[1])
+            best = (name, *hit)
     if not best:
         return None
-    name, M, n = best
+    name, M, n, area = best
     if player is None:
         h, w = img.shape[:2]
         x0, y0 = refs[name].world(M @ np.array([0, 0, 1.0]))
@@ -264,7 +274,7 @@ def position(cv, np, img, refs, player):
     if player == "center":
         at, turn = (img.shape[1] / 2, img.shape[0] / 2), None
     else:
-        mark = find_mark(cv, np, img, player)
+        mark = find_mark(cv, np, img, player, area)
         if not mark:
             return {"map": name, "n": n}
         at, turn = mark
@@ -293,14 +303,14 @@ def pick(n, hits):
     return max(todo, key=lambda i: min(abs(i - k) for k in hits))
 
 
-def evaluate(frames, done, closed, find, quit_=None, wait=0.02):
+def evaluate(frames, done, closed, find, wait=0.02):
     """Wachsende Bilderserie [(Zeit, Bild)] auswerten (Reihenfolge: pick).
 
     Die Kartentaste schließt die Karte auch. Das zählt nicht als Öffnen: Verschiebt man die Karte und schließt sie,
     läge die Bildmitte sonst irgendwo. Erkennbar daran, dass die Karte im ersten Bild da ist und am Ende nicht mehr -
     außer sie wurde inzwischen mit einem zweiten Druck geschlossen (closed), dann war es ein kurzer Blick."""
     hits, late = {}, 0
-    while not (quit_ and quit_.is_set()):
+    while True:
         finished = done.is_set()                 # vor dem Blick auf die Liste: danach kommt nichts mehr hinzu
         n = len(frames)
         i = pick(n, hits)
@@ -318,8 +328,10 @@ def evaluate(frames, done, closed, find, quit_=None, wait=0.02):
             if near and (not hits[0] or closed.is_set() or max(frames[k][0] for k in near + [i]) >= OPEN_S):
                 return hits[max(near + [i])]
     good = [h for h in hits.values() if h]
-    if not good or quit_ and quit_.is_set():
+    if not good:
         return None
+    if hits.get(0) and not hits.get(len(frames) - 1) and not closed.is_set():
+        return None                              # wie oben, wenn alles gerechnet war, bevor done kam
     return max(good, key=lambda h: ("x" in h, h["n"]))
 
 
@@ -433,7 +445,7 @@ class Look:
     def __init__(self):
         self.frames = []
         self.stop, self.done = threading.Event(), threading.Event()        # Aufnahme beenden / ist beendet
-        self.closed, self.quit = threading.Event(), threading.Event()      # Karte schon wieder zu / Ergebnis verwerfen
+        self.closed = threading.Event()                                    # Karte schon wieder zu
 
 
 class MapFollow:
@@ -494,6 +506,8 @@ class MapFollow:
             msg = await q.get()
             try:
                 await self.on_message(ws, msg)
+            except ConnectionClosed:             # kurz getrennt: Die Karte kann nichts dafür
+                self.shots.pop(ws, None)
             except Exception as e:  # noqa: BLE001 - z. B. Platte voll: Karte überspringen, Verbindung behalten
                 key = parse_url(msg.get("url"))
                 log.error("Karte %s: %s: %s", "/".join(key or ("?",)), e.__class__.__name__, e)
@@ -627,7 +641,7 @@ class MapFollow:
             if not refs:
                 return None
             return evaluate(look.frames, look.done, look.closed,
-                            lambda img: position(*self.libs, img, refs, rule["player"]), look.quit)
+                            lambda img: position(*self.libs, img, refs, rule["player"]))
         finally:
             look.stop.set()
             look.done.wait(2)
@@ -675,8 +689,8 @@ class MapFollow:
                         look.closed.set()        # schon wieder zu: nichts mehr aufnehmen, aber fertig auswerten
                         look.stop.set()
                     else:
-                        if job and not job.done() and not look.closed.is_set():
-                            look.quit.set()      # rechnet noch an einer alten Serie ohne Ergebnis: die neue zählt
+                        # Läuft die Auswertung der vorigen Serie noch, rechnet sie zu Ende (höchstens LATE Bilder ohne
+                        # Treffer): Der Druck kann das Schließen sein. Die neue Serie wird sofort aufgenommen.
                         look = Look()
                         job = asyncio.ensure_future(self.follow(*act, look))
                         job.add_done_callback(lambda t: t.cancelled() or (e := t.exception()) is None

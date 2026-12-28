@@ -408,18 +408,24 @@ public class MapPane extends FrameLayout {
         }
     }
 
+    /** Zeichnet die Karte gerade (Kachel vorn, Bildschirm an, App vorn)? Nur dann kann sie eingelesen werden. */
+    void seen(boolean on) {
+        if (on == visible) return;
+        visible = on;
+        if (on) follow.shown();
+        else follow.hidden();
+    }
+
     /** Kachel sichtbar/verdeckt: Karte im Hintergrund anhalten (JS, Timer, WebGL). */
     void onShown() {
         if (browser.web != null) browser.web.onResume();
-        visible = true;
-        follow.shown();
+        seen(true);
         poke();
         if (!a.paused) watch(true);   // pausiert (andere App vorn): erst onResume misst
     }
 
     void onHidden() {
-        follow.hidden();
-        visible = false;
+        seen(false);
         if (browser.web != null) browser.web.onPause();
         removeCallbacks(hide);
         watch(false);

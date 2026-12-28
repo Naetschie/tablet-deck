@@ -4,8 +4,10 @@ import base64
 import json
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from bridge import mapfollow as m
 
@@ -213,6 +215,51 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(f.active())
 
 
+class Keys(unittest.IsolatedAsyncioTestCase):
+    """run(): Kartentaste zu bestimmten Zeiten; die Aufnahme dauert 0,2 s, jede Auswertung 0,15 s."""
+
+    async def press(self, times, opened):
+        """opened(t) -> ist die Karte t s nach dem Start zu sehen? Ergebnis: Zahl der gesendeten Positionen."""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        f = m.MapFollow(FakeBridge(), store=Path(d.name))
+        f.installed, f.libs, f.refs = (lambda: True), (None, None), {("spiel", "a"): object()}
+        f.bridge.ctl_clients = {1: None}
+        t0 = time.monotonic()
+
+        def capture(gid, look):
+            start = time.monotonic()
+            while time.monotonic() - start < 0.2 and not look.stop.is_set():
+                look.frames.append((time.monotonic() - start, opened(time.monotonic() - t0)))
+                time.sleep(0.05)
+            look.done.set()
+
+        def position(cv, np, img, refs, player):
+            time.sleep(0.15)
+            return {"map": ("spiel", "a"), "x": 1, "y": 0, "dir": None, "n": 50} if img else None
+        f._capture = capture
+        with mock.patch.object(m, "position", position), mock.patch.object(m, "OPEN_S", 0.1), mock.patch.object(
+                m, "key_down", lambda vk: any(t <= time.monotonic() - t0 < t + 0.04 for t in times)):
+            task = asyncio.ensure_future(f.run(0.005))
+            await asyncio.sleep(1.6)
+            task.cancel()
+        f.pool.shutdown()
+        f.eye.shutdown()
+        return len(f.bridge.sent)
+
+    async def test_closed_while_still_computing(self):
+        self.assertEqual(await self.press([0.1, 0.38], lambda t: 0.12 < t < 0.4), 1)
+
+    async def test_quick_look(self):
+        self.assertEqual(await self.press([0.1, 0.22], lambda t: 0.12 < t < 0.23), 1)
+
+    async def test_stay_open(self):
+        self.assertEqual(await self.press([0.1], lambda t: t > 0.12), 1)
+
+    async def test_no_map(self):
+        self.assertEqual(await self.press([0.1, 0.5], lambda t: False), 0)
+
+
 class Burst(unittest.TestCase):
     """Bilderserie: Buchstabe = Karte an dieser Stelle, "-" = keine Karte im Bild, "?" = Karte ohne eigene Position."""
 
@@ -257,10 +304,12 @@ class Burst(unittest.TestCase):
         self.assertEqual(self.run_("-???", closed=True)[0], "?")
         self.assertLessEqual(self.run_("-" * 14)[1], m.LATE)
 
-    def test_quit(self):
-        done, q = threading.Event(), threading.Event()
-        q.set()
-        self.assertIsNone(m.evaluate([(0, "a")], done, threading.Event(), lambda c: self.fail(), q))
+    def test_closing_is_ignored_when_everything_is_done_early(self):
+        done, frames = threading.Event(), [(0, "a"), (0.1, "-"), (0.2, "-")]
+        threading.Timer(0.1, done.set).start()          # Ende der Aufnahme kommt erst nach der letzten Auswertung
+        r = m.evaluate(frames, done, threading.Event(), lambda c: None if c == "-" else {
+            "map": "k", "x": 1, "y": 0, "dir": None, "n": 50})
+        self.assertIsNone(r)
 
 
 @unittest.skipUnless(LIBS, "OpenCV nicht installiert")
@@ -313,6 +362,8 @@ class Vision(unittest.TestCase):
         self.assertAlmostEqual(turn, 90, delta=6)
         cv.circle(img, (300, 300), 16, (30, 30, 210), -1)  # zweites rotes Zeichen: nicht eindeutig
         self.assertIsNone(m.find_mark(cv, np, img, rule))
+        (x, y), _ = m.find_mark(cv, np, img, rule, (600, 100, 1900, 1300))  # das zweite liegt neben der Karte
+        self.assertTrue(abs(x - 900) <= 3 and abs(y - 700) <= 3, (x, y))
 
     def test_bad_shots(self):
         good = self.shot(0, 0)
