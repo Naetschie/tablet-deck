@@ -173,8 +173,8 @@ class Page(Temp):
         super().setUp()
         self.started, self.stopped, self.edited = [], [], []
         self.bridge = SimpleNamespace(
-            game="spiel", ctl_device={}, mapfollow=SimpleNamespace(last=None),
-            profiles=SimpleNamespace(game=lambda g: True, summary=lambda g: {"name": g, "panels": []}),
+            game="spiel", ctl_device={}, ctl_usb=mock.AsyncMock(), mapfollow=SimpleNamespace(last=None),
+            profiles=SimpleNamespace(game=lambda g: {"id": g, "maps": []}, summary=lambda g: {"name": g, "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=s.Saves(self.dir / "orte.json", self.dir / "sicherungen", 0),
             start_macro=lambda *a: self.started.append(a), cancel_macros=lambda owner: self.stopped.append(owner),
             open_macro_editor=lambda gid: self.edited.append(gid) or True)
@@ -221,6 +221,7 @@ class Hub(Temp):
             me = mock.MagicMock(clients={}, client_panel={}, volume_state=None, mixer_state=None)
             me.hello_msg.return_value = {}
             me.keep.on_message = mock.AsyncMock()
+            me.keep.gone = mock.AsyncMock()
 
             class Ws(FakeWs):
                 remote_address = (host, 1)

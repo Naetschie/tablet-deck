@@ -213,13 +213,13 @@ class Snip:
         self.root.update_idletasks()
 
     # -------- Notiz
-    def note(self, text=""):
+    def note(self, text="", title="Notiz", most=MAX_TEXT):
         t0 = time.monotonic()
         x, y, r, b = self.box
         width, height = 720, 190
         win = self._window((x + r - width) // 2, y + (b - y) * 2 // 3, width, height)
         win.configure(highlightbackground=ACCENT, highlightthickness=2)
-        tk.Label(win, text=i18n.tr("Notiz"), bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 13)).pack(anchor="w", padx=16, pady=(10, 4))
+        tk.Label(win, text=i18n.tr(title), bg=BG, fg=ACCENT, font=("Segoe UI Semibold", 13)).pack(anchor="w", padx=16, pady=(10, 4))
         f = tk.Text(win, height=4, wrap="word", bg=FIELD, fg=TEXT, insertbackground=TEXT, relief="flat", undo=True,
                     font=("Segoe UI", 14), padx=10, pady=6)
         hint = tk.Label(win, text=i18n.tr("Enter = fertig  ·  Umschalt+Enter = neue Zeile  ·  Esc = abbrechen"), bg=BG, fg=MUTED,
@@ -233,8 +233,8 @@ class Snip:
             if e.state & 1:                              # Umschalt: Zeilenumbruch
                 return None
             value = f.get("1.0", "end").strip()
-            if len(value) > MAX_TEXT:                    # nichts still abschneiden
-                hint.configure(text=i18n.tr(f"Zu lang: {len(value)} von höchstens {MAX_TEXT} Zeichen"), fg=ACCENT)
+            if len(value) > most:                    # nichts still abschneiden
+                hint.configure(text=i18n.tr(f"Zu lang: {len(value)} von höchstens {most} Zeichen"), fg=ACCENT)
                 return "break"
             self.close()
             self.tell("note", text=value)
@@ -248,7 +248,8 @@ class Snip:
 
     # -------- Befehle vom Hub
     def run(self, job):
-        """{"cmd": "shot" | "frame" | "note" | "timer", "ref": {...}, "out": Pfad, "share": [...] | None, "text": ""}"""
+        """{"cmd": "shot" | "frame" | "note" | "timer", "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
+        "title": "", "max": Zeichen}"""
         i18n.set_lang(job.get("lang", i18n.SOURCE))
         if job["cmd"] == "timer":
             self.ring()
@@ -266,7 +267,7 @@ class Snip:
             return
         self.out, self.share = job.get("out"), job.get("share")
         if job["cmd"] == "note":
-            self.note(job.get("text", ""))
+            self.note(job.get("text", ""), job.get("title", "Notiz"), job.get("max", MAX_TEXT))
         elif job["cmd"] == "shot" and self.share:
             self.save(from_share(self.share, self.img.size))
         else:

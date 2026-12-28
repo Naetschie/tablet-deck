@@ -58,24 +58,40 @@ The start page shows bookmarks, pages sent from the PC and the history. A tap on
 
 ## 2. Game panels
 ### Pictures, notes and timer
-While a game is running, the **Panel** tile shows what you kept for it; without a running game, the last one played counts. Star Citizen keeps its cockpit (see below).
-At the top you switch between **Kept** and [**Macros**](#macros). If the game has its own panel, **Buttons** next to them
-leads there and **Kept** leads back.
+While a game is running, the **Panel** tile shows the map and what you kept for it; without a running game, the last one
+played counts. Star Citizen keeps its cockpit (see below). At the top you switch between three views:
 
-Pictures and notes are listed together on the left, newest first. A tap shows the entry large; after a new picture or a new
-or changed note, that one is already selected.
+- **Map** (only for games with a Map Genie map): the same map as in the **Maps** tile, and it
+  [follows the game](#the-map-follows-the-game) here too. The button at the bottom left opens it large. What you kept is
+  listed next to it. The funnel at the top of the map opens and closes the filters of Map Genie.
+- **All:** the whole list, newest first, with everything done under **Older (n)**.
+- [**Macros**](#macros)
 
+If the game has its own panel, **Buttons** next to them leads there and **Kept** leads back.
+
+#### Places on the map
+- **Numbers:** if you had the map open in the game no more than 15 minutes before keeping, the entry gets a number at that
+  place. A tap on the number or on the entry opens it in place of the map, **✕ Map** leads back.
+- **Set place** or **Change place** sets the place by hand: tap the button, then the map. **Go to place** moves the map
+  there.
+- **Nearby:** if the hub knows your position, entries around you come first (up to a tenth of the map width). Entries
+  without a place follow, the rest is behind **Further away (n)**.
+- **Mark** sets points of your own, for example for resources: tap it, tap the map, choose a name. **Custom name …** opens a
+  text field on the PC. The names you use most come first next time. On the right, a tap on a name hides or shows all
+  marks of that kind; a tap on a mark offers to delete it.
+- Numbers and marks also appear in the **Maps** tile. The map page sees their number, name and place, never the text of
+  your notes or your pictures.
+
+#### Keeping and notes
 - **Keep:** open a book, puzzle or map in the game and tap **Keep** on the tablet. The first time you draw a frame on the
   PC with the mouse; after that every tap captures the same area right away. **Frame** changes it, Esc cancels. The
   frame is stored per game.
 - **+ Page** adds the next page of a book to the entry shown; the list shows the number of pages. Swipe or use the arrows
   at the bottom of the picture to turn pages, use two fingers or a double tap to zoom.
-- **Map** appears if you had the map open in the game no more than 15 minutes before keeping, and shows the place on Map
-  Genie (see [The map follows the game](#the-map-follows-the-game)).
 - **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. A note is shown large, long
   texts can be scrolled. **Edit** opens it on the PC again.
-- **Done** takes an entry off the list. You find it under **Older (n)** at the bottom left, where you can restore or
-  delete it; **‹ Back** returns to the list.
+- **Done** or the ✓ next to the map takes an entry off the list. In **All** you find it under **Older (n)**, where you can
+  restore or delete it; **‹ Back** returns to the list.
 - **Timer** keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
   Restarting the hub drops a running timer.
 - Over Wi-Fi the tile shows the button panels instead.
@@ -270,7 +286,7 @@ viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
 - **Which games:** all with a flat map that is drawn the same way on Map Genie. Tested with Tainted Grail: The Fall of
   Avalon (recognition) and Gothic 1 Remake (in the game). Rotating 3D maps and maps drawn differently are not recognized.
 - **The first time**, the tablet reads the maps of the running game once (about 10 to 30 seconds per map; with more than
-  eight maps only the ones you open). Keep the maps tile open while it does. To read a map again, for example after a
+  eight maps only the ones you open). Keep the map open while it does; in the panel it fills the whole view for that time. To read a map again, for example after a
   major map update: delete the file of the game in the `mapfollow` folder on the PC and restart the hub.
 - **Map key and your character** are set in `mapfollow.json`: the default is **M**. For games without their own entry, the
   map jumps to the visible section, without a dot.

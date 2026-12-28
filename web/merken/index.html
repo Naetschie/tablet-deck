@@ -10,9 +10,10 @@
 </head>
 <body>
 <header>
-  <nav class="tabs" id="tabs"><button data-tab="kept">Gemerkt</button><button data-tab="macros">Makros</button></nav>
+  <nav class="tabs" id="tabs"><button data-tab="map" hidden>Karte</button><button data-tab="kept">Alles</button><button data-tab="macros">Makros</button></nav>
   <button class="chip" id="keys" hidden>Tasten</button>
   <span id="game"></span>
+  <div id="info" aria-live="polite"></div>
 </header>
 <main id="kept">
   <div id="side">
@@ -20,6 +21,7 @@
     <div id="list"></div>
     <button class="chip" id="old" hidden></button>
   </div>
+  <div id="mapbox"><div class="empty">Die Karte erscheint hier am Tablet.</div></div>
   <div id="view">
     <div id="stage">
       <div id="big"></div>
@@ -29,11 +31,11 @@
   </div>
 </main>
 <main id="macros" hidden></main>
-<div id="info" aria-live="polite"></div>
 <footer>
   <button class="key primary" data-do="keep_shot">Merken</button>
   <button class="key" data-do="keep_frame">Rahmen</button>
   <button class="key" data-do="keep_note">Notiz</button>
+  <button class="key" id="mark" hidden>Marke</button>
   <button class="key" id="timer">Timer</button>
   <button class="key" id="backup" hidden><span>Sichern</span><span class="sub" id="backupAge"></span></button>
 </footer>

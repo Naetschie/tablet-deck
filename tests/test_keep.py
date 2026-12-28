@@ -20,6 +20,9 @@ except (ImportError, AttributeError):       # nicht Windows
     hub = snip = None
 
 
+MAP = "https://mapgenie.io/spiel/maps/a"
+
+
 class FakeWs:
     def __init__(self):
         self.sent = []
@@ -33,9 +36,14 @@ class Base(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
+        self.ctl = []                                    # an die Launcher geschickt: (Gerät, Nachricht)
+
+        async def ctl_usb(msg, dev=False):
+            self.ctl.append((dev, msg))
         self.bridge = SimpleNamespace(
-            game="spiel", ctl_device={}, device_of=lambda ws: "tab", mapfollow=SimpleNamespace(last=None),
-            profiles=SimpleNamespace(game=lambda g: g != "weg", summary=lambda g: {"name": g.title(), "panels": []}),
+            game="spiel", ctl_device={}, device_of=lambda ws: "tab", ctl_usb=ctl_usb,
+            mapfollow=SimpleNamespace(last=None, near=lambda at: 0.5 if at["lng"] < 2 else None),
+            profiles=SimpleNamespace(game=lambda g: g != "weg" and {"id": g, "maps": [{"name": "A", "url": MAP}]}, summary=lambda g: {"name": g.title(), "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=Saves(self.dir / "orte.json", self.dir / "sicherungen", 0))
         self.keep = k.Keep(self.bridge, self.dir)
         self.jobs, self.ws = [], FakeWs()
@@ -98,10 +106,12 @@ class Shots(Base):
         (self.dir / "spiel" / "fremd.jpg").write_bytes(b"x")
         self.assertEqual([i["files"] for i in self.keep.load("spiel")["items"]], [["20261228-145103.jpg"]])
 
+    def test_time_from_the_name(self):
+        old, new = k.made("20261228-145103.jpg"), k.made("20261228-145103-007.jpg")
+        self.assertEqual((new - old, time.localtime(old / 1000)[:5]), (7, (2026, 12, 28, 14, 51)))
+
     async def test_place_on_the_map(self):
         at = {"url": "https://mapgenie.io/spiel/maps/a", "lng": 1.5, "lat": 2.5}
-        ctl, other = FakeWs(), FakeWs()
-        self.bridge.ctl_device = {ctl: "tab", other: "handy"}
         self.bridge.mapfollow.last = (time.monotonic(), {"t": "map_pos", "game": "spiel", "dir": 3, **at})
         await self.shot()
         self.bridge.mapfollow.last = (time.monotonic() - k.PLACE_S - 1, {"game": "spiel", **at})     # zu lange her
@@ -110,10 +120,10 @@ class Shots(Base):
         self.assertEqual([i.get("at") for i in items], [at, None])
         self.bridge.mapfollow.last = (time.monotonic(), {"game": "spiel", "view": True, **at})       # nur der Ausschnitt bekannt
         self.assertEqual(self.keep.place("spiel"), {**at, "view": True})
+        self.ctl.clear()
         for i in items:
             await self.send("keep_map", id=i["id"])
-        self.assertEqual([m["t"] for m in ctl.sent], ["map_show", "map_pos"])
-        self.assertEqual((ctl.sent[1]["lng"], ctl.sent[1]["lat"], other.sent), (1.5, 2.5, []))
+        self.assertEqual(self.ctl, [("tab", {"t": "map_go", "game": "spiel", **at})])
 
     def test_only_own_pictures_are_served(self):
         (self.dir / "spiel").mkdir()
@@ -123,6 +133,85 @@ class Shots(Base):
         for p in ("/gemerkt/spiel/liste.json", "/gemerkt/../20261228-145103.jpg", "/gemerkt/spiel/../20261228-145103.jpg",
                   "/gemerkt/20261228-145103.jpg", "/gemerkt/spiel/20261228-145103.jpg"):
             self.assertIsNone(self.keep.image(p), p)
+
+
+class Map(Base):
+    AT = {"url": MAP, "lng": 1.5, "lat": 2.5}
+
+    async def note(self, text):
+        await self.send("keep_note")
+        await self.keep.event({"ev": "note", "ref": self.jobs[-1]["ref"], "text": text})
+        return max(n["id"] for n in self.keep.load("spiel")["notes"])
+
+    async def test_place_by_tap_and_numbers(self):
+        a, b, c = [await self.note(t) for t in "abc"]
+        await self.send("keep_place", kind="note", id=b, at=self.AT)
+        await self.send("keep_place", kind="note", id=c, at={**self.AT, "lng": 9})
+        n = {x["text"]: (x.get("n"), x.get("near")) for x in self.keep.msg()["notes"]}
+        self.assertEqual(n, {"a": (None, None), "b": (1, 0.5), "c": (2, None)})
+        pins = self.keep.pins()["pins"]
+        self.assertEqual(pins[0], {"id": f"n{b}", "path": "/spiel/maps/a", "lng": 1.5, "lat": 2.5, "n": 1})
+        self.assertNotIn("text", json.dumps(pins))           # die Kartenseite ist fremd
+        await self.send("keep_done", kind="note", id=b, on=True)
+        self.assertEqual([p["n"] for p in self.keep.pins()["pins"]], [1])
+
+    async def test_marks(self):
+        for label in ("Eisen", " Eisen ", "Harz", "", "x" * 60):
+            await self.send("keep_mark", label=label, at=self.AT)
+        d = self.keep.load("spiel")
+        self.assertEqual([m["label"] for m in d["marks"]], ["Eisen", "Eisen", "Harz", "x" * k.MAX_LABEL])
+        await self.send("keep_hide", label="Eisen", on=True)
+        self.assertEqual([p["label"] for p in self.keep.pins()["pins"]], ["Harz", "x" * k.MAX_LABEL])
+        await self.send("keep_mark", label="Eisen", at=self.AT)       # neu gesetzt: wieder sichtbar
+        self.assertEqual(self.keep.load("spiel")["hide"], [])
+        await self.send("keep_done", kind="mark", id=d["marks"][0]["id"], on=True)      # nur löschen, nicht abhaken
+        await self.send("keep_del", kind="mark", id=d["marks"][2]["id"])
+        self.assertNotIn("Harz", [m["label"] for m in self.keep.load("spiel")["marks"]])
+        self.assertFalse(any("done" in m for m in self.keep.load("spiel")["marks"]))
+
+    async def test_mark_with_own_name(self):
+        await self.send("keep_note", mark=self.AT)
+        job = self.jobs[-1]
+        self.assertEqual((job["max"], job["ref"]["mark"]), (k.MAX_LABEL, self.AT))
+        k.save_draft(self.dir, job["ref"], "Höhle")          # Hub endet beim Tippen
+        self.keep.drafts()
+        d = self.keep.load("spiel")
+        self.assertEqual(([m["label"] for m in d["marks"]], d["notes"]), (["Höhle"], []))
+
+    async def test_foreign_places_are_refused(self):
+        for at in (None, [], {}, {**self.AT, "url": "https://mapgenie.io/anderes/maps/a"}, {**self.AT, "url": "https://example.org/"},
+                   {**self.AT, "lng": "1"}, {**self.AT, "lng": True}, {**self.AT, "lat": 90}, {**self.AT, "lat": float("nan")},
+                   {**self.AT, "lng": float("inf")}, {**self.AT, "lng": 1000}):
+            await self.send("keep_mark", label="x", at=at)
+            await self.send("keep_note", mark=at)
+        self.assertEqual((self.keep.load("spiel")["marks"], self.jobs), ([], []))
+
+    async def test_box_and_taps_stay_on_the_device(self):
+        other = FakeWs()
+        self.bridge.device_of = lambda ws: "handy" if ws is other else "tab"
+        await self.send("keep_map_box", box=[0, 0.1, 0.7, 0.8], set=True)
+        self.assertEqual(self.ctl, [("tab", {"t": "panel_map", "game": "spiel", "box": [0, 0.1, 0.7, 0.8], "set": True})])
+        await self.keep.on_message(other, {"t": "keep_map_box", "box": [0, 0, 1, 1]})
+        await self.send("keep_mark", label="Eisen", at=self.AT)
+        pin = self.keep.pins()["pins"][0]["id"]
+        await self.keep.picked("tab", {"id": pin, "url": MAP})
+        await self.keep.picked("tab", {**self.AT, "t": "map_pick"})
+        await self.keep.picked("tab", {"id": "m1"})          # gibt es nicht
+        self.assertEqual(self.ws.sent, [{"t": "keep_pick", "key": pin}, {"t": "keep_spot", "game": "spiel", "at": self.AT}])
+        self.assertEqual(other.sent, [])
+
+    async def test_map_goes_when_the_page_goes(self):
+        for bad in ([0, 0, 1], [0, 0, 2, 1], "x", None, [0, 0, True, 1]):
+            await self.send("keep_map_box", box=bad)
+            self.assertIsNone(self.ctl[-1][1]["box"], bad)
+        await self.send("keep_map_box", box=[0, 0, 1, 1])
+        again = FakeWs()
+        await self.keep.on_message(again, {"t": "keep_map_box", "box": [0, 0, 1, 1]})
+        self.ctl.clear()
+        await self.keep.gone(self.ws)                        # Seite neu geladen: die neue war schneller
+        self.assertEqual(self.ctl, [])
+        await self.keep.gone(again)
+        self.assertEqual([(d, m["box"]) for d, m in self.ctl], [("tab", None)])
 
 
 class Notes(Base):
@@ -162,7 +251,8 @@ class Notes(Base):
         for m in ({"t": "keep_done"}, {"t": "keep_del", "kind": "x", "id": 1}, {"t": "keep_done", "kind": "note", "id": []},
                   {"t": "keep_done", "kind": []},
                   {"t": "keep_map", "id": None}, {"t": "keep_timer", "min": "5"}, {"t": "keep_timer", "min": True},
-                  {"t": "keep_timer", "min": -1}, {"t": "keep_was"}):
+                  {"t": "keep_timer", "min": -1}, {"t": "keep_was"},
+                  {"t": "keep_mark"}, {"t": "keep_place", "kind": [], "id": 1}, {"t": "keep_hide", "label": 3}):
             await self.keep.on_message(self.ws, m)
         self.assertEqual((self.jobs, self.keep.timer), ([], None))
 
@@ -170,7 +260,8 @@ class Notes(Base):
 class Robust(Base):
     async def test_wrong_structure_is_put_aside(self):
         (self.dir / "spiel").mkdir()
-        for bad in ('[]', '{"items": [{"id": "a"}]}', '{"items": [{"id": "a", "files": [1]}]}', '{"notes": [{"id": 1}]}', '{"notes": 3}'):
+        for bad in ('[]', '{"items": [{"id": "a"}]}', '{"items": [{"id": "a", "files": [1]}]}', '{"notes": [{"id": 1}]}', '{"notes": 3}',
+                    '{"marks": [{"id": 1, "label": "a"}]}', '{"hide": [1]}'):
             (self.dir / "spiel" / "liste.json").write_text(bad, encoding="utf-8")
             with self.assertLogs("merken", "ERROR"):
                 self.assertEqual(self.keep.load("spiel")["notes"], [], bad)

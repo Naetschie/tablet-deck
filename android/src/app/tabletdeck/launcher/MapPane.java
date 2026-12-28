@@ -38,6 +38,8 @@ public class MapPane extends FrameLayout {
     final BrowserPane browser;
     final MapFollow follow;
     final LinearLayout left, right;
+    final View grow;         // nur im Panel: zur großen Karten-Kachel
+    android.graphics.Rect box;   // Platz im Panel; null = Karten-Kachel, füllt alles
     final TextView pillTitle, pillSub, pillCover;
     final View scrim;
     final ScrollView drawer;
@@ -116,6 +118,18 @@ public class MapPane extends FrameLayout {
         LayoutParams rp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         rp.setMargins(0, a.dp(16), a.dp(16), 0);
         addView(right, rp);
+
+        grow = iconButton(R.drawable.ic_fullscreen, Txt.t("Große Karte"), v -> a.showBigMap());
+        LayoutParams gp = new LayoutParams(a.dp(48), a.dp(48), Gravity.BOTTOM | Gravity.START);   // rechts liegt der Zoom der Karte
+        gp.setMargins(a.dp(8), 0, 0, a.dp(8));
+        grow.setVisibility(GONE);
+        addView(grow, gp);
+        setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), a.dp(18));
+            }
+        });
 
         // Auswahl-Menü (Overlay)
         scrim = new View(a);
@@ -348,6 +362,42 @@ public class MapPane extends FrameLayout {
         }
     }
 
+    /** Karte im Panel (Platz in Pixeln) oder als eigene Kachel (null). */
+    void setBox(android.graphics.Rect r) {
+        if (java.util.Objects.equals(r, box)) return;
+        boolean other = (r == null) != (box == null);
+        box = r;
+        place();
+        if (!other) return;
+        if (r != null) {
+            if (full) setFull(false);
+            scrim.setVisibility(GONE);
+            drawer.setVisibility(GONE);
+        }
+        if (visible) poke();
+        follow.drawPins();
+        // Im Panel zeigt Map Genie die schmale Ansicht ohne Seitenleisten; beim Wechsel zur großen klappen sie wieder auf
+        if (r == null) browser.closeSidebars();
+    }
+
+    void place() {
+        android.graphics.Rect r = follow != null && follow.scanning ? null : box;
+        LayoutParams p = (LayoutParams) getLayoutParams();
+        if (p == null) return;
+        p.width = r == null ? -1 : r.width();
+        p.height = r == null ? -1 : r.height();
+        p.leftMargin = r == null ? 0 : r.left;
+        p.topMargin = r == null ? 0 : r.top;
+        setLayoutParams(p);
+        setClipToOutline(r != null);
+        grow.setVisibility(r != null ? VISIBLE : GONE);
+    }
+
+    /** Karte dieses Spiels zeigen, wenn gerade ein anderes gezeigt wird. */
+    void showGame(String gid) {
+        if (!gid.equals(gameId)) select(gid, null);
+    }
+
     void setFull(boolean on) {
         full = on;
         a.setRailVisible(!on);
@@ -368,6 +418,11 @@ public class MapPane extends FrameLayout {
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         int act = ev.getActionMasked();
+        if (box != null) {
+            boolean r = super.dispatchTouchEvent(ev);
+            if (act == MotionEvent.ACTION_UP) postDelayed(follow::askPicked, 80);
+            return r;
+        }
         // Hinweis (Hänger) sichtbar: normal verteilen, damit seine Knöpfe ankommen
         if (drawer.getVisibility() != VISIBLE && hint.getVisibility() != VISIBLE) {
             if (act == MotionEvent.ACTION_DOWN) {
@@ -395,6 +450,14 @@ public class MapPane extends FrameLayout {
 
     /** Ausgeblendet = INVISIBLE (nicht nur durchsichtig): dann nehmen die Knöpfe keine Berührungen an. */
     void setControls(boolean on) {
+        if (box != null) {            // im Panel nur der Knopf zur großen Karte
+            shown = false;
+            for (View v : new View[]{left, right}) {
+                v.animate().cancel();
+                v.setVisibility(INVISIBLE);
+            }
+            return;
+        }
         shown = on;
         for (View v : new View[]{left, right}) {
             v.animate().cancel();

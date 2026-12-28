@@ -877,6 +877,16 @@ class Bridge:
             except Exception:  # noqa: BLE001
                 pass
 
+    async def ctl_usb(self, msg, dev=False):
+        """Nachricht an die per USB verbundenen Launcher (dev: nur an dieses Gerät)."""
+        data = json.dumps(msg)
+        for ws, d in list(self.ctl_device.items()):
+            if is_loopback(ws.remote_address) and (dev is False or d == dev):
+                try:
+                    await ws.send(data)
+                except Exception:  # noqa: BLE001 - gerade getrennt
+                    pass
+
     async def ctl_handler(self, ws):
         peer = ws.remote_address[0] if ws.remote_address else "?"
         self.ctl_clients[ws] = None
@@ -887,6 +897,8 @@ class Bridge:
             if self.tiles:
                 await ws.send(json.dumps({"t": "tiles", "tiles": self.tiles_for(dev)}))
             await ws.send(json.dumps(self.maps_msg()))
+            if is_loopback(ws.remote_address):
+                await ws.send(json.dumps(self.keep.pins()))
             # Feste Ausrichtung: der Launcher stellt sie selbst wieder her, sobald er nach vorn kommt
             # (spacedesk schaltet beim Start die automatische Drehung mit Hochformat ein). -1 = nicht anfassen
             await ws.send(json.dumps(self.rotation_msg(dev)))
@@ -930,6 +942,8 @@ class Bridge:
                     self.head.submit(ws, msg, self.camera_allowed(ws, dev))
                 elif msg.get("t") in ("map_ready", "map_shot", "map_scanned"):
                     self.mapfollow.submit(ws, msg)
+                elif msg.get("t") == "map_pick":
+                    await self.keep.picked(dev, msg)
                 elif msg.get("t") == "visited":
                     # Web-Kachel hat eine Seite geladen -> Verlauf (am PC, auf der Startseite löschbar)
                     if self.web.add_history(msg.get("url"), msg.get("title")):
@@ -1457,7 +1471,7 @@ class Bridge:
             if held:
                 log.warning("Client weg - %d gehaltene Taste(n) losgelassen", len(held))
             self.clients.pop(ws, None)
-            self.keep.gone(ws)
+            await self.keep.gone(ws)
             self.client_panel.pop(ws, None)
             log.info("Client getrennt: %s (%d aktiv)", peer, len(self.clients))
 

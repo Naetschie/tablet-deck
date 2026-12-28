@@ -111,6 +111,11 @@ def lat_of(y):
     return math.degrees(2 * math.atan(math.exp(math.radians(y))) - math.pi / 2)
 
 
+def y_of(lat):
+    """Umkehrung von lat_of."""
+    return math.degrees(math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)))
+
+
 # ---------------------------------------------------------------- Bildteil (blockierend, im Hilfs-Thread)
 
 def shot_features(cv, np, msg):
@@ -154,7 +159,7 @@ class Reference:
 
     def __init__(self, cv, np, pts, desc, unit):
         self.cv, self.np, self.pts, self.desc, self.unit = cv, np, pts, desc, float(unit)
-        self.matcher = None
+        self.matcher = self._span = None
 
     @classmethod
     def load(cls, cv, np, path):
@@ -199,6 +204,12 @@ class Reference:
             return None
         at = src[inl.ravel() > 0]
         return M, n, (*np.percentile(at, 1, 0), *np.percentile(at, 99, 0))   # ohne einzelne Ausreißer
+
+    def span(self):
+        """Größere Seite der Karte in Grad, ohne einzelne Ausreißer."""
+        if self._span is None:
+            self._span = float(self.np.ptp(self.np.percentile(self.pts, (2, 98), 0), 0).max())
+        return self._span
 
     def local(self, pts):
         """Kartenkoordinaten -> Pixel der Aufnahme (y nach unten wie im Bild)."""
@@ -647,6 +658,17 @@ class MapFollow:
             look.done.wait(2)
             look.frames.clear()
 
+    def near(self, at, share=0.1):
+        """Entfernung einer Stelle {url, lng, lat} von der letzten eigenen Position, wenn sie höchstens share der
+        Kartenbreite beträgt, sonst None."""
+        key = parse_url(at["url"])
+        here = self.last and self.last[1]
+        ref = self.refs.get(key)
+        if not here or not ref or parse_url(here["url"]) != key:
+            return None
+        d = math.hypot(at["lng"] - here["lng"], y_of(at["lat"]) - y_of(here["lat"]))
+        return d if d <= share * ref.span() else None
+
     async def follow(self, gid, rule, urls, look=None):
         """Kartentaste gedrückt: sofort aufnehmen, Position suchen und senden."""
         t0, look = time.monotonic(), look or Look()
@@ -664,6 +686,7 @@ class MapFollow:
         if hit.get("view"):
             msg["view"] = True
         self.last = (time.monotonic(), msg)
+        await self.bridge.keep.moved()
         log.info("Position auf %s nach %.1f s (%d Punkte)", hit["map"][1], time.monotonic() - t0, hit["n"])
         await self.bridge.ctl_send(msg)
         return True

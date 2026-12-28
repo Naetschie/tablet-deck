@@ -41,6 +41,7 @@ class FakeProfiles:
 class FakeBridge:
     def __init__(self, names=("a",)):
         self.game, self.profiles, self.sent = "spiel", FakeProfiles(names), []
+        self.keep = mock.MagicMock(moved=mock.AsyncMock())
 
     async def ctl_send(self, msg):
         self.sent.append(msg)
@@ -195,7 +196,11 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(r)
         msg = f.bridge.sent[0]
         self.assertEqual((msg["t"], msg["url"], msg["lng"], msg["dir"]), ("map_pos", U + "a", 0.5, 90))
-        f.refs[k] = object()
+        f.bridge.keep.moved.assert_awaited_once()
+        f.refs[k] = mock.MagicMock(span=lambda: 2.0)
+        near = [f.near({"url": U + u, "lng": x, "lat": m.lat_of(0.25)}) for u, x in (("a", 0.6), ("a", 0.8), ("b", 0.5))]
+        self.assertAlmostEqual(near[0], 0.1)                           # höchstens ein Zehntel der Kartenbreite
+        self.assertEqual(near[1:], [None, None])
         ws = FakeWs()
         await f.on_message(ws, {"t": "map_ready", "url": U + "a"})     # Karte neu geladen
         self.assertEqual(ws.sent, [msg])

@@ -83,6 +83,7 @@
     note.textContent = label;
     map.getContainer().appendChild(note);
     if (dot) dot.style.display = "none";
+    if (layer) layer.style.display = "none";
     var todo = [[0, 0]], seen = { "0,0": 1 }, n = 0, size = null;
     function end(err) {
       hidden.forEach(function (x) { try { map.setLayoutProperty(x[0], "visibility", x[1] || "visible"); } catch (e) { /* Ebene weg */ } });
@@ -90,6 +91,7 @@
       note.remove();
       cover.remove();
       if (dot) dot.style.display = "";
+      if (layer) layer.style.display = "";
       if (stopped) out = [];
       else out.push({ t: "map_scanned", n: n, err: err || "", cut: !err && todo.length > 0 });
       busy = false;
@@ -166,7 +168,71 @@
     return true;
   }
 
+  // ---- Nummern des Gemerkten und eigene Marken (bridge/keep.py). Texte nur als textContent.
+  var layer = null, marks = [], hit = null, setting = false, down = null;
+  var COLORS = ["#ffb020", "#36d399", "#4cc2ff", "#ff6b6b", "#c792ff", "#f7e463", "#ff8fd0", "#7ee8e0"];
+  function color(text) {
+    for (var i = 0, h = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+    return COLORS[h % COLORS.length];
+  }
+  function placeMarks() {
+    marks.forEach(function (m) {
+      var p = map.project([m.lng, m.lat]);
+      m.el.style.transform = "translate(" + p.x + "px," + p.y + "px)";
+    });
+  }
+  function near(e) { return down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12; }
+  function pins(list, tap, set) {
+    if (!find()) return false;
+    var box = map.getContainer(), path = location.pathname.replace(/\/+$/, "");
+    setting = !!set;
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;z-index:1";
+      box.appendChild(layer);
+      map.on("move", placeMarks);
+      map.on("resize", placeMarks);
+      // Stelle setzen: ein Tipp ohne Schieben. Die Seite selbst bekommt ihn dabei nicht (sonst öffnet sie ihre Punkte).
+      window.addEventListener("pointerdown", function (e) {
+        down = e.isPrimary && box.contains(e.target) ? { x: e.clientX, y: e.clientY } : null;
+      }, true);
+      window.addEventListener("pointerup", function (e) {
+        if (!setting || !near(e)) return;
+        var r = map.getCanvas().getBoundingClientRect(), at = map.unproject([e.clientX - r.left, e.clientY - r.top]);
+        hit = { lng: at.lng, lat: at.lat };
+      }, true);
+      window.addEventListener("click", function (e) {
+        if (setting && box.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
+      }, true);
+    }
+    layer.textContent = "";
+    marks = list.filter(function (m) { return m.path === path; }).map(function (m) {
+      var el = document.createElement("div"), sign = document.createElement("div"), c = m.label ? color(m.label) : "#ff2bd6";
+      el.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;pointer-events:none";
+      sign.style.cssText = "position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;white-space:nowrap;" +
+        "border:2px solid #fff;font:700 14px/1 sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.6);" + (m.label
+          ? "padding:5px 9px;border-radius:9px;color:#101418;background:" + c
+          : "min-width:28px;height:28px;line-height:24px;padding:0 5px;border-radius:14px;text-align:center;color:#fff;background:" + c);
+      sign.textContent = m.label || String(m.n);
+      if (tap && !setting) {
+        sign.style.pointerEvents = "auto";
+        sign.addEventListener("pointerup", function (e) { if (near(e)) hit = { id: m.id }; });
+        ["click", "mousedown", "touchstart"].forEach(function (n) { sign.addEventListener(n, function (e) { e.stopPropagation(); }); });
+      }
+      el.appendChild(sign);
+      layer.appendChild(el);
+      return { lng: +m.lng, lat: +m.lat, el: el };
+    });
+    placeMarks();
+    return true;
+  }
+
   window.__tdMap = {
+    pins: pins,
+    picked: function () { var h = hit; hit = null; return h ? JSON.stringify(h) : null; },
+    go: function (lng, lat) {
+      if (find() && !busy) map.jumpTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), start().zoom) });
+    },
     ready: function () { return !!(find() && map.loaded()); },
     scan: scan,
     show: show,

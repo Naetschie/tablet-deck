@@ -441,11 +441,8 @@ public class HomeActivity extends Activity {
 
     /** Karten-Kachel: eigene Ansicht, bleibt beim Wechsel erhalten (Position auf der Karte). */
     void showMaps(Tile t) {
-        if (maps == null) {
-            maps = new MapPane(this);
-            content.addView(maps, new FrameLayout.LayoutParams(-1, -1));
-            if (mapsData != null) maps.setData(mapsData);
-        }
+        needMaps();
+        maps.setBox(null);
         for (WebView w : webViews.values()) w.setVisibility(View.GONE);
         if (browser != null) browser.setVisibility(View.GONE);
         maps.setVisibility(View.VISIBLE);
@@ -456,6 +453,84 @@ public class HomeActivity extends Activity {
         }
         entered(t);
         ui.post(this::report);
+    }
+
+    void needMaps() {
+        if (maps != null) return;
+        maps = new MapPane(this);
+        content.addView(maps, new FrameLayout.LayoutParams(-1, -1));
+        if (mapsData != null) maps.setData(mapsData);
+        if (mapPins != null) maps.follow.pins(mapPins);
+    }
+
+    // ---- Karte im Panel: Die Seite /merken/ meldet über den Hub, wo Platz ist; dort liegt dann dieselbe Karte wie in der
+    // Karten-Kachel über der Seite.
+    JSONObject panelMap;   // {game, box: [x, y, b, h] als Anteil der Seite, set: Tipp setzt eine Stelle} oder null
+    String mapPins;        // letzte Marken vom Hub (für eine später erzeugte MapPane)
+
+    void panelMap(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            panelMap = o.optJSONArray("box") == null ? null : o;
+            placePanelMap();
+        } catch (org.json.JSONException e) {
+            Log.w(TAG, "Karte im Panel: Nachricht ungültig");
+        }
+    }
+
+    /** Web-Ansicht vorn: Karte in ihren Platz legen oder verstecken. */
+    void placePanelMap() {
+        Tile t = find(mode);
+        if (t == null || !t.type.equals("web")) return;
+        WebView w = webViews.get(t.id);
+        String url = w == null ? null : w.getUrl();
+        org.json.JSONArray b = panelMap == null ? null : panelMap.optJSONArray("box");
+        if (b == null || url == null || !"/merken/".equals(Uri.parse(url).getPath())) {
+            hideMaps();
+            return;
+        }
+        int pw = content.getWidth(), ph = content.getHeight();
+        if (pw == 0) {
+            content.post(this::placePanelMap);
+            return;
+        }
+        android.graphics.Rect r = new android.graphics.Rect((int) Math.round(b.optDouble(0, 0) * pw), (int) Math.round(b.optDouble(1, 0) * ph),
+                (int) Math.round((b.optDouble(0, 0) + b.optDouble(2, 0)) * pw), (int) Math.round((b.optDouble(1, 0) + b.optDouble(3, 0)) * ph));
+        if (!r.intersect(0, 0, pw, ph) || r.width() < dp(80) || r.height() < dp(80)) {
+            hideMaps();
+            return;
+        }
+        needMaps();
+        boolean was = maps.getVisibility() == View.VISIBLE;
+        maps.setBox(r);
+        maps.follow.setPlacing(panelMap.optBoolean("set"));
+        maps.showGame(panelMap.optString("game"));
+        maps.setVisibility(View.VISIBLE);
+        maps.bringToFront();
+        for (PopPane p : new PopPane[]{sound, bright}) if (p != null && p.isOpen()) raise(p);
+        if (noHubBanner != null) noHubBanner.bringToFront();
+        if (!was || !maps.visible) maps.onShown();
+    }
+
+    /** Knopf auf der Karte im Panel: dieselbe Karte in der Karten-Kachel. */
+    void showBigMap() {
+        for (Tile x : tiles) if (x.type.equals("maps")) {
+            setMode(x.id);
+            return;
+        }
+    }
+
+    void mapPins(String json) {
+        mapPins = json;
+        if (maps != null) maps.follow.pins(json);
+    }
+
+    void mapGo(String json) {
+        try {
+            if (maps != null) maps.follow.go(new JSONObject(json));
+        } catch (org.json.JSONException e) {
+            Log.w(TAG, "Kartenstelle ungültig");
+        }
     }
 
     /** Editor am PC: „Auf dem Tablet zeigen“ - Karten-Kachel mit dieser Karte nach vorn. */
@@ -722,8 +797,8 @@ public class HomeActivity extends Activity {
         for (Map.Entry<String, WebView> e : webViews.entrySet())
             e.getValue().setVisibility(e.getKey().equals(t.id) ? View.VISIBLE : View.GONE);
         if (browser != null) browser.setVisibility(View.GONE);
-        hideMaps();
         entered(t);
+        placePanelMap();   // Karte im Panel zeigen, sonst verstecken
         // verzögert: nach einem Renderer-Absturz erst die übrigen Callbacks laufen lassen (tote ctlView)
         ui.post(this::report);
     }

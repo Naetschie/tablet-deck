@@ -3,13 +3,17 @@ PC (bridge/snip.py, eigener Prozess).
 
 Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel) und
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
-{"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at"}], "notes": [{"id", "text", "ts", "done"}]}
-"at" = Stelle auf der Map-Genie-Karte, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py).
+{"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at"}], "notes": [{"id", "text", "ts", "done", "at"}],
+ "marks": [{"id", "label", "at"}], "hide": [ausgeblendete Marken]}
+"at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
+sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „Eisen“. Die Karte im Panel ist die
+Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
 Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
 """
 import asyncio
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -18,6 +22,7 @@ import zlib
 from pathlib import Path
 
 from . import i18n, saves
+from .mapfollow import parse_url
 
 log = logging.getLogger("merken")
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,13 +33,15 @@ FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
 PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
-KINDS = {"item": "items", "note": "notes"}
+KINDS = {"item": "items", "note": "notes", "mark": "marks"}
+MAX_LABEL = 40
+MAX_MARKS = 500                 # je Spiel
 
 
 def made(name):
     """Zeit eines Bildes aus seinem Namen in Millisekunden (für die gemeinsame Liste mit den Notizen)."""
     try:
-        return int(time.mktime(time.strptime(name[:15], "%Y%m%d-%H%M%S"))) * 1000 + int(name[16:19] or 0)
+        return int(time.mktime(time.strptime(name[:15], "%Y%m%d-%H%M%S"))) * 1000 + int(Path(name).stem[16:19] or 0)
     except (ValueError, OverflowError):
         return 0
 
@@ -57,6 +64,7 @@ class Keep:
         self.proc = self.listener = None
         self.lock = asyncio.Lock()
         self.timer = None        # (Ende monotonic, Task)
+        self.boxes = {}          # ws der Seite -> Gerät, solange dort die Karte im Panel liegt
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
 
     def played(self, gid):
@@ -87,6 +95,9 @@ class Keep:
                 i["id"], [FILE.fullmatch(f) for f in i["files"]]
             for n in d.get("notes", []):
                 n["id"], n["text"] + "", n["ts"] + 0
+            for m in d.get("marks", []):
+                m["id"], m["label"] + "", m["at"]["url"] + "", m["at"]["lng"] + 0, m["at"]["lat"] + 0
+            [h + "" for h in d.get("hide", [])]
         except FileNotFoundError:
             pass
         except (ValueError, TypeError, KeyError, AttributeError) as e:    # nie überschreiben: Notizen lassen sich so noch retten
@@ -99,7 +110,8 @@ class Keep:
         items = [i for i in items if i["files"]]
         known = {f for i in items for f in i["files"]}
         items += [{"id": f[:-4], "files": [f], "done": False} for f in sorted(have - known)]    # Bild ohne Eintrag
-        return {"share": d.get("share"), "items": items, "notes": list(d.get("notes", []))}
+        return {"share": d.get("share"), "items": items, "notes": list(d.get("notes", [])),
+                "marks": list(d.get("marks", [])), "hide": list(d.get("hide", []))}
 
     def save(self, gid, data):
         p = self.store / gid / "liste.json"
@@ -122,11 +134,92 @@ class Keep:
         d = self.load(gid)
         s = self.bridge.profiles.summary(gid) if gid != FREE else {"name": "", "panels": []}
         left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
+        n, last = self.numbers(d), self.bridge.mapfollow.last
+
+        def more(x):
+            if x.get("at"):
+                x = dict(x, n=n.get(x["id"]), near=self.bridge.mapfollow.near(x["at"]))
+            return x
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
-                "items": [dict(i, ms=made(i["files"][0])) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
-                "notes": sorted(d["notes"], key=lambda n: -n["ts"]),
+                "map": bool(self.maps(gid)), "here": bool(last and last[1]["game"] == gid),
+                "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
+                "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
+                "marks": [{"id": m["id"], "label": m["label"]} for m in d["marks"]], "hide": d["hide"],
                 "macros": self.bridge.macro_store.buttons(gid),
                 "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
+
+    # -------- Orte: Nummern und Marken auf der Karte
+    def maps(self, gid):
+        """{(spiel, karte): url} der Map-Genie-Karten eines Spiels."""
+        g = self.bridge.profiles.game(gid) if gid != FREE else None
+        return {k: m["url"] for m in (g or {}).get("maps", []) if (k := parse_url(m["url"]))}
+
+    @staticmethod
+    def numbers(d):
+        """Offene Einträge mit Ort der Reihe nach nummeriert, älteste zuerst: {id: Nummer}."""
+        open_ = [(made(i["files"][0]), i["id"]) for i in d["items"] if i.get("at") and not i.get("done")]
+        open_ += [(n["id"], n["id"]) for n in d["notes"] if n.get("at") and not n.get("done")]
+        return {x[1]: k for k, x in enumerate(sorted(open_, key=lambda x: x[0]), 1)}
+
+    def pins(self):
+        """Nummern und Marken für die Karte im Launcher. Der Text der Notizen geht nicht mit: Die Kartenseite ist fremd."""
+        gid, out = self.gid(), []
+        d = self.load(gid)
+
+        def add(key, at, **more):
+            k = parse_url(at["url"])
+            if k:
+                out.append({"id": key, "path": f"/{k[0]}/maps/{k[1]}", "lng": at["lng"], "lat": at["lat"], **more})
+        for m in d["marks"]:
+            if m["label"] not in d["hide"]:
+                add("m%s" % m["id"], m["at"], label=m["label"])
+        n = self.numbers(d)
+        for kind in ("items", "notes"):
+            for x in d[kind]:
+                if x["id"] in n:
+                    add(("p%s" if kind == "items" else "n%s") % x["id"], x["at"], n=n[x["id"]])
+        return {"t": "map_pins", "game": gid, "pins": out}
+
+    def spot(self, gid, at):
+        """Angetippte Stelle prüfen -> {url, lng, lat} oder None. Die Zahlen kommen von der fremden Kartenseite."""
+        if not isinstance(at, dict):
+            return None
+        url, v = self.maps(gid).get(parse_url(at.get("url"))), [at.get("lng"), at.get("lat")]
+        if not url or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in v):
+            return None
+        return {"url": url, "lng": round(v[0], 7), "lat": round(v[1], 7)} if abs(v[0]) <= 360 and abs(v[1]) < 90 else None
+
+    async def picked(self, dev, msg):
+        """Launcher: Auf der Karte im Panel wurde eine Marke oder eine Stelle angetippt."""
+        gid, key = self.gid(), msg.get("id")
+        if isinstance(key, str) and key in {p["id"] for p in self.pins()["pins"]}:
+            out = {"t": "keep_pick", "key": key}
+        elif at := self.spot(gid, msg):
+            out = {"t": "keep_spot", "game": gid, "at": at}
+        else:
+            return
+        for ws in [w for w, d in self.boxes.items() if d == dev]:
+            await ws.send(json.dumps(out))
+
+    async def moved(self):
+        """Neue eigene Position: „In der Nähe“ stimmt nicht mehr."""
+        if self.subs:
+            await self.tell(self.msg())
+
+    async def box(self, ws, msg):
+        """Platz für die Karte auf der Seite (Anteile der Seite) oder keiner."""
+        b, dev = msg.get("box"), self.bridge.device_of(ws)
+        if isinstance(b, list) and len(b) == 4 and all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in b):
+            self.boxes[ws] = dev
+        else:
+            b = None
+            self.boxes.pop(ws, None)
+        await self.bridge.ctl_usb({"t": "panel_map", "game": self.gid(), "box": b, "set": msg.get("set") is True}, dev)
+
+    async def store_changed(self):
+        await self.tell(self.msg())
+        await self.bridge.ctl_usb(self.pins())
 
     # -------- Nachrichten der Tablet-Seite
     async def on_message(self, ws, msg):
@@ -135,6 +228,7 @@ class Keep:
             self.subs.add(ws)
             self.drafts()
             await ws.send(json.dumps(self.msg()))
+            await self.bridge.ctl_usb(self.pins())
             async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
                 await self.start()
         elif t in ("keep_shot", "keep_frame", "keep_note"):
@@ -146,6 +240,13 @@ class Keep:
                 note = next((n for n in d["notes"] if n["id"] == nid), None)
                 if note:
                     job["text"], job["ref"]["id"], job["ref"]["was"] = note["text"], nid, stamp(note["text"])
+                elif "mark" in msg:              # eigener Name für eine Marke
+                    at = self.spot(gid, msg["mark"])
+                    if not at:
+                        return
+                    job["ref"]["mark"], job["title"], job["max"] = at, "Name der Marke", MAX_LABEL
+                else:
+                    job["ref"]["at"] = self.place(gid)
             else:
                 now = time.time()
                 job["out"] = str(self.store / gid / (time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
@@ -158,9 +259,28 @@ class Keep:
             await self.order(job)
         elif t in ("keep_done", "keep_del") and msg.get("kind") in list(KINDS):
             self.change(gid, KINDS[msg["kind"]], nid, t == "keep_del", msg.get("on") is True)
-            await self.tell(self.msg())
+            await self.store_changed()
+        elif t == "keep_map_box":
+            await self.box(ws, msg)
         elif t == "keep_map":
             await self.show(ws, gid, nid)
+        elif t == "keep_mark" and (at := self.spot(gid, msg.get("at"))) and isinstance(msg.get("label"), str):
+            self.add_mark(gid, at, msg["label"])
+            await self.store_changed()
+        elif t == "keep_place" and msg.get("kind") in ("item", "note") and (at := self.spot(gid, msg.get("at"))):
+            d = self.load(gid)
+            x = next((x for x in d[KINDS[msg["kind"]]] if x["id"] == nid), None)
+            if x:
+                x["at"] = at
+                self.save(gid, d)
+                await self.store_changed()
+        elif t == "keep_hide" and isinstance(msg.get("label"), str):
+            d = self.load(gid)
+            d["hide"] = [h for h in d["hide"] if h != msg["label"]]
+            if msg.get("on") is True and any(m["label"] == msg["label"] for m in d["marks"]):
+                d["hide"].append(msg["label"])
+            self.save(gid, d)
+            await self.store_changed()
         elif t == "keep_timer":
             self.set_timer(msg.get("min"))
             await self.tell(self.msg())
@@ -190,10 +310,10 @@ class Keep:
         await self.tell({"t": "keep_info", "why": why})
 
     def change(self, gid, kind, nid, delete, on):
-        """Eintrag abhaken/zurückholen oder löschen. Gelöscht wird nur Erledigtes."""
+        """Eintrag abhaken/zurückholen oder löschen. Gelöscht wird nur Erledigtes; Marken lassen sich nur löschen."""
         d = self.load(gid)
         x = next((x for x in d[kind] if x["id"] == nid), None)
-        if not x or delete and not x.get("done"):
+        if not x or (not delete if kind == "marks" else delete and not x.get("done")):
             return
         if delete:
             d[kind].remove(x)
@@ -204,8 +324,12 @@ class Keep:
             for f in x.get("files", []):
                 (self.store / gid / f).unlink(missing_ok=True)
 
-    def gone(self, ws):
+    async def gone(self, ws):
+        """Seite weg: Die Karte darf nicht über einer anderen Seite liegen bleiben."""
         self.subs.discard(ws)
+        dev = self.boxes.pop(ws, False)
+        if dev is not False and dev not in self.boxes.values():     # neu geladen: die neue Seite war schneller
+            await self.bridge.ctl_usb({"t": "panel_map", "game": self.gid(), "box": None}, dev)
 
     async def tell(self, msg):
         for ws in list(self.subs):
@@ -223,16 +347,12 @@ class Keep:
         return {k: last[1][k] for k in ("url", "lng", "lat", "view") if k in last[1]}     # view: nur der Ausschnitt ist bekannt
 
     async def show(self, ws, gid, nid):
-        """Karten-Kachel desselben Geräts zur gemerkten Stelle schicken."""
-        at = next((i.get("at") for i in self.load(gid)["items"] if i["id"] == nid), None)
-        if not at:
-            return
-        dev = self.bridge.device_of(ws)
-        for ctl, d in list(self.bridge.ctl_device.items()):
-            if d != dev:
-                continue
-            await ctl.send(json.dumps({"t": "map_show", "game": gid, "url": at["url"]}))
-            await ctl.send(json.dumps({"t": "map_pos", "id": int(time.time() * 1000), "game": gid, **at}))
+        """Karte im Panel desselben Geräts an die Stelle eines Eintrags setzen."""
+        d = self.load(gid)
+        at = next((x.get("at") for kind in KINDS.values() for x in d[kind] if x["id"] == nid), None)
+        if at:
+            await self.bridge.ctl_usb({"t": "map_go", "game": gid, **{k: at[k] for k in ("url", "lng", "lat")}},
+                                      self.bridge.device_of(ws))
 
     # -------- Timer: läuft im Hub weiter, wenn das Tablet etwas anderes zeigt
     def set_timer(self, minutes):
@@ -305,7 +425,7 @@ class Keep:
                     save_draft(self.store, ref, ev["text"])
                     raise
             await self.tell({"t": "keep_info", "why": ""})
-            await self.tell(self.msg())
+            await self.store_changed()
 
     def add_shot(self, ref, ev):
         gid, name = ref["gid"], ev["file"]
@@ -339,10 +459,23 @@ class Keep:
             except OSError:
                 pass
 
+    def add_mark(self, gid, at, label):
+        label = " ".join(label.split())[:MAX_LABEL]
+        d = self.load(gid)
+        if not label or len(d["marks"]) >= MAX_MARKS:
+            return
+        nid = max([int(time.time() * 1000)] + [m["id"] + 1 for m in d["marks"]])
+        d["marks"].append({"id": nid, "label": label, "at": at})
+        d["hide"] = [h for h in d["hide"] if h != label]      # sonst verschwände die neue Marke sofort
+        self.save(gid, d)
+
     def add_note(self, ref, text, draft=False):
         """draft: ändert die Notiz nur, wenn sie noch den Stand von damals hat, sonst entsteht eine eigene."""
         text = text.strip()
         if not text:
+            return
+        if ref.get("mark"):
+            self.add_mark(ref["gid"], ref["mark"], text)
             return
         d, now = self.load(ref["gid"]), time.time()
         old = next((n for n in d["notes"] if n["id"] == ref.get("id")), None)
@@ -350,7 +483,8 @@ class Keep:
             old["text"], text = text[:MAX_TEXT], text[MAX_TEXT:]
         while text:                              # überlanger Entwurf: mehrere Notizen, nichts geht verloren
             nid = max([int(now * 1000)] + [n["id"] + 1 for n in d["notes"]])
-            d["notes"].append({"id": nid, "text": text[:MAX_TEXT], "ts": int(now), "done": False})
+            d["notes"].append({"id": nid, "text": text[:MAX_TEXT], "ts": int(now), "done": False,
+                               **({"at": ref["at"]} if ref.get("at") else {})})
             text = text[MAX_TEXT:]
         self.save(ref["gid"], d)
         log.info("Notiz gespeichert: %s", ref["gid"])

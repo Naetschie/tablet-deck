@@ -194,6 +194,11 @@ public class BrowserPane extends LinearLayout {
         }
     }
 
+    /** Seitenleisten von Map Genie noch einmal einklappen. */
+    void closeSidebars() {
+        if (!chrome && web != null) web.evaluateJavascript("window.__tdSidebars=0;" + SIDEBAR_JS, null);
+    }
+
     /** Light-Modus an/aus: geladene Seite neu laden (die Dichte gilt ab dem Seitenaufbau). */
     void setLowDpr(boolean on) {
         if (on == lowDpr) return;

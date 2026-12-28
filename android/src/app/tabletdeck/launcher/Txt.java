@@ -62,6 +62,7 @@ final class Txt {
         EN.put("Neu laden", "Reload");
         EN.put("Karte wird einmalig eingelesen …", "Reading the map once …");
         EN.put("Vollbild", "Full screen");
+        EN.put("Große Karte", "Large map");
         EN.put("Die Karte bremst dieses Gerät.", "The map slows down this device.");
         EN.put("Der Light-Modus zeichnet Karten in geringerer Auflösung und gibt verdeckte Seiten frei.",
                 "Light mode draws maps at a lower resolution and releases hidden pages.");

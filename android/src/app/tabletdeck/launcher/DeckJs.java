@@ -53,6 +53,23 @@ public class DeckJs {
         a.ui.post(() -> a.mapOpen(game, url));
     }
 
+    /** Karte im Panel (/merken/): Platz auf der Seite, siehe HomeActivity.panelMap. */
+    @JavascriptInterface
+    public void panelMap(String json) {
+        a.ui.post(() -> a.panelMap(json));
+    }
+
+    /** Nummern und eigene Marken auf der Karte bzw. Karte an eine Stelle setzen. */
+    @JavascriptInterface
+    public void mapPins(String json) {
+        a.ui.post(() -> a.mapPins(json));
+    }
+
+    @JavascriptInterface
+    public void mapGo(String json) {
+        a.ui.post(() -> a.mapGo(json));
+    }
+
     /** Karte einmalig für den Abgleich einlesen. */
     @JavascriptInterface
     public void mapScan(String url) {

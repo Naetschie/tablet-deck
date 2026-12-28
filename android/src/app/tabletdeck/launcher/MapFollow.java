@@ -31,6 +31,9 @@ class MapFollow {
     boolean again;        // nach dem Abbruch des Einlesens neu melden
     int takes;
     long posAt;
+    String pins;          // Nummern und Marken vom Hub (JSON-Liste)
+    boolean placing;      // Tipp auf die Karte setzt eine Stelle
+    JSONObject goal;      // Stelle, zu der die Karte springt, sobald sie steht
     boolean applied;      // pos auf dieser Seite schon gezeigt (nach einem Neuverbinden nicht noch einmal springen)
 
     MapFollow(HomeActivity a, MapPane pane) {
@@ -47,7 +50,7 @@ class MapFollow {
     void pageStarted() {
         gen++;
         readyUrl = null;
-        scanning = false;
+        setScanning(false);
         again = false;
         applied = false;
     }
@@ -70,6 +73,8 @@ class MapFollow {
             }
             readyUrl = url;
             apply();
+            drawPins();
+            go(goal);
             hello();
         });
     }
@@ -104,11 +109,27 @@ class MapFollow {
         WebView w = pane.browser.web;
         if (w == null || scanning || !pane.visible || readyUrl == null || !samePage(url, readyUrl)) return;
         int g = gen;
-        scanning = true;
+        setScanning(true);
         takes = 0;
+        // Im Panel füllt die Karte dafür kurz die ganze Ansicht: kleine Ausschnitte erfassen große Karten nicht
+        a.ui.postDelayed(() -> startScan(w, g), pane.box != null ? 1000 : 0);
+    }
+
+    void setScanning(boolean on) {
+        if (scanning == on) return;
+        scanning = on;
+        pane.place();
+    }
+
+    void startScan(WebView w, int g) {
+        if (g != gen || w != pane.browser.web) return;
+        if (!pane.visible) {
+            setScanning(false);
+            return;
+        }
         w.evaluateJavascript("__tdMap.scan(" + JSONObject.quote(Txt.t("Karte wird einmalig eingelesen …")) + ")", r -> {
             if ("true".equals(r)) take(w, g);
-            else scanning = false;
+            else setScanning(false);
         });
     }
 
@@ -119,7 +140,7 @@ class MapFollow {
             String s = unquote(r);
             if (++takes == MAX_TAKES) abort();   // räumt in der Seite auf; danach kommt "done"
             if (s == null || s.equals("done") || takes > MAX_TAKES + 100) {
-                scanning = false;
+                setScanning(false);
                 if (again) {
                     again = false;
                     hello();
@@ -160,6 +181,64 @@ class MapFollow {
         } catch (JSONException e) {
             Log.w(HomeActivity.TAG, "Karte: Position ungültig");
         }
+    }
+
+    // ---- Nummern und eigene Marken
+
+    void pins(String json) {
+        pins = json;
+        drawPins();
+    }
+
+    void setPlacing(boolean on) {
+        if (on == placing) return;
+        placing = on;
+        drawPins();
+    }
+
+    /** Antippen lassen sie sich nur im Panel: In der Karten-Kachel gehört jeder Tipp der Karte. */
+    void drawPins() {
+        WebView w = pane.browser.web;
+        if (w == null || readyUrl == null) return;
+        String list = "[]";
+        try {
+            if (pins != null) list = new JSONObject(pins).getJSONArray("pins").toString();
+        } catch (JSONException e) {
+            Log.w(HomeActivity.TAG, "Karte: Marken ungültig");
+        }
+        boolean tap = pane.box != null;
+        w.evaluateJavascript("window.__tdMap&&__tdMap.pins(" + list + "," + tap + "," + (tap && placing) + ")", null);
+    }
+
+    /** Karte an eine Stelle setzen {game, url, lng, lat}; die eigene Position bleibt, wie sie ist. */
+    void go(JSONObject o) {
+        goal = o;
+        WebView w = pane.browser.web;
+        if (o == null || w == null) return;
+        if (readyUrl == null || !samePage(o.optString("url"), readyUrl)) {
+            pane.follow(o.optString("game"), o.optString("url"));   // weiter, sobald die Karte steht
+            return;
+        }
+        goal = null;
+        try {
+            w.evaluateJavascript("window.__tdMap&&__tdMap.go(" + o.getDouble("lng") + "," + o.getDouble("lat") + ")", null);
+        } catch (JSONException e) {
+            Log.w(HomeActivity.TAG, "Karte: Stelle ungültig");
+        }
+    }
+
+    /** Nach dem Loslassen: Wurde eine Marke oder (beim Setzen) eine Stelle angetippt? */
+    void askPicked() {
+        WebView w = pane.browser.web;
+        if (w == null || readyUrl == null || scanning) return;
+        w.evaluateJavascript("window.__tdMap?__tdMap.picked():null", r -> {
+            String s = unquote(r);
+            if (s != null && s.length() < 300) try {
+                send("map_pick", new JSONObject(s));
+            } catch (JSONException e) {
+                Log.w(HomeActivity.TAG, "Karte: Antwort ungültig");
+            }
+        });
     }
 
     void send(String t, JSONObject o) {

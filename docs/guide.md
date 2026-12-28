@@ -58,24 +58,40 @@ Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben l�
 
 ## 2. Spiel-Panels
 ### Bilder, Notizen und Timer
-Läuft ein Spiel, zeigt die Kachel **Panel** das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten).
-Oben wechselst du zwischen **Gemerkt** und [**Makros**](#makros). Hat das Spiel ein eigenes Panel, führt **Tasten** daneben
-dorthin und **Gemerkt** wieder zurück.
+Läuft ein Spiel, zeigt die Kachel **Panel** die Karte und das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das
+zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten). Oben wechselst du zwischen drei Ansichten:
 
-Bilder und Notizen stehen gemeinsam in der Liste links, das Neueste oben. Ein Tipp zeigt den Eintrag groß; nach einem neuen
-Bild oder einer neuen oder geänderten Notiz ist dieser schon gewählt.
+- **Karte** (nur bei Spielen mit Map-Genie-Karte): dieselbe Karte wie in der Kachel **Karten**, sie
+  [springt auch hier mit](#karte-springt-mit). Der Knopf unten links öffnet sie groß. Rechts daneben steht das Gemerkte.
+  Der Trichter oben auf der Karte öffnet und schließt die Filter von Map Genie.
+- **Alles:** die ganze Liste, das Neueste oben, dazu unter **Älter (n)** das Erledigte.
+- [**Makros**](#makros)
 
+Hat das Spiel ein eigenes Panel, führt **Tasten** daneben dorthin und **Gemerkt** wieder zurück.
+
+#### Orte auf der Karte
+- **Nummern:** Hattest du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen, bekommt der Eintrag dort eine Nummer.
+  Ein Tipp auf die Nummer oder auf den Eintrag rechts öffnet ihn an Stelle der Karte, **✕ Karte** führt zurück.
+- **Ort setzen** bzw. **Ort ändern** legt die Stelle von Hand fest: Knopf antippen, dann auf die Karte tippen. **Zum Ort**
+  setzt die Karte an die Stelle.
+- **In der Nähe:** Kennt der Hub deine Position, steht das Gemerkte aus deiner Umgebung oben (bis zu einem Zehntel der
+  Kartenbreite). Einträge ohne Ort folgen darunter, der Rest steckt hinter **Weiter weg (n)**.
+- **Marke** setzt eigene Punkte, zum Beispiel für Ressourcen: antippen, auf die Karte tippen, Namen wählen. **Eigener Name …**
+  öffnet am PC ein Eingabefeld. Deine häufigsten Namen stehen beim nächsten Mal vorn. Rechts blendet ein Tipp auf den Namen
+  alle Marken dieser Art aus und wieder ein, ein Tipp auf eine Marke bietet das Löschen an.
+- Nummern und Marken stehen auch in der Kachel **Karten**. Die Kartenseite sieht davon Nummer, Name und Stelle, nie den Text
+  deiner Notizen oder Bilder.
+
+#### Merken und Notizen
 - **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf **Merken** tippen. Beim ersten Mal ziehst du am PC
   mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Rahmen** ändert ihn, Esc bricht ab.
   Der Rahmen gilt je Spiel.
 - **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; links steht die Seitenzahl. Wischen oder die Pfeile
   unten im Bild blättern, zwei Finger oder ein Doppeltipp zoomen.
-- **Karte** erscheint, wenn du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen hattest, und zeigt die Stelle
-  auf Map Genie (siehe [Karte springt mit](#karte-springt-mit)).
 - **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Eine Notiz steht
   groß im Feld, lange Texte lassen sich schieben. **Ändern** öffnet sie wieder am PC.
-- **Erledigt** nimmt einen Eintrag aus der Liste. Unter **Älter (n)** unten links findest du ihn wieder, kannst ihn
-  zurückholen oder löschen; **‹ Zurück** führt zur Liste.
+- **Erledigt** oder das ✓ neben der Karte nimmt einen Eintrag aus der Liste. In **Alles** findest du ihn unter **Älter (n)**
+  wieder, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
 - **Timer** läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
   Startet der Hub neu, ist ein laufender Timer weg.
 - Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
@@ -276,7 +292,7 @@ das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
 - **Welche Spiele:** alle mit einer flachen Karte, die bei Map Genie gleich gezeichnet ist. Geprüft sind Tainted Grail:
   The Fall of Avalon (Erkennung) und Gothic 1 Remake (im Spiel). Drehbare 3D-Karten und anders gezeichnete Karten erkennt der PC nicht.
 - **Beim ersten Mal** liest das Tablet die Karten des laufenden Spiels einmal ein (je Karte etwa 10 bis 30 Sekunden, bei
-  mehr als acht Karten nur die geöffneten). Lass die Karten-Kachel dabei offen. Neu einlesen, etwa nach einem großen
+  mehr als acht Karten nur die geöffneten). Lass die Karte dabei offen; im Panel füllt sie so lange die ganze Ansicht. Neu einlesen, etwa nach einem großen
   Karten-Update: die Datei des Spiels im Ordner `mapfollow` am PC löschen und den Hub neu starten.
 - **Kartentaste und eigene Figur** stehen in `mapfollow.json`: Standard ist **M**. Bei Spielen ohne eigenen Eintrag springt
   die Karte zum sichtbaren Ausschnitt, ohne Punkt.
