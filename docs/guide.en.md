@@ -99,7 +99,8 @@ The tools are below the list. As long as nothing is kept, the list explains them
 #### Keeping and notes
 - **Keep:** open a book, puzzle or map in the game and tap the floppy disk on the tablet. The first time you draw a frame on the
   PC with the mouse; after that every tap captures the same area right away. The square changes it, Esc cancels. The
-  frame is stored per game.
+  frame is stored per game. The first line of the picture becomes the title: the text recognition of Windows reads it on
+  the PC, without internet. It does not always read ornate fonts correctly.
 - **+ Page** adds the next page of a book to the entry shown; the list shows the number of pages. Swipe or use the arrows
   at the bottom of the picture to turn pages, use two fingers or a double tap to zoom.
 - **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. A note is shown large, long

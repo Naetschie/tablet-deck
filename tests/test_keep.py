@@ -53,7 +53,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
 
         async def start():
             pass
-        self.keep.order, self.keep.start = order, start
+        self.keep.order, self.keep.start, self.keep.read = order, start, None
 
     async def send(self, t, **more):
         await self.keep.on_message(self.ws, {"t": t, **more})
@@ -133,6 +133,47 @@ class Shots(Base):
         for p in ("/gemerkt/spiel/liste.json", "/gemerkt/../20261228-145103.jpg", "/gemerkt/spiel/../20261228-145103.jpg",
                   "/gemerkt/20261228-145103.jpg", "/gemerkt/spiel/20261228-145103.jpg"):
             self.assertIsNone(self.keep.image(p), p)
+
+
+class Titles(Base):
+    async def test_new_and_old_pictures_get_a_title_once(self):
+        asked = []
+        a = await self.shot()                            # noch ohne Texterkennung
+
+        def read(paths):
+            asked.append([p.name for p in paths])
+            return [[{"t": "Chromanin", "y": 0, "h": 0.03}] if p.name == a else [] for p in paths]
+        self.keep.read = read
+        b = await self.shot()
+        await self.keep.naming
+        self.assertEqual({i["files"][0]: i["title"] for i in self.keep.msg()["items"]}, {a: "Chromanin", b: ""})
+        self.keep.name_later("spiel")
+        await self.keep.naming
+        self.assertEqual(asked, [[a, b]])                # auch das leere Ergebnis gilt
+
+    async def test_without_recognition_everything_still_works(self):
+        def read(paths):
+            raise k.ocr.Unavailable("x")
+        self.keep.read = read
+        with self.assertLogs("merken", "WARNING"):
+            await self.shot()
+            await self.keep.naming
+        await self.shot()
+        self.assertEqual((self.keep.read, len(self.keep.msg()["items"])), (None, 2))
+
+    def test_title_line(self):
+        def lines(*rows):
+            return [{"t": t, "y": 0, "h": h} for t, h in rows]
+        for rows, want in (((("Elementare  Arcanei", 0.026), ("Einordnung der Magie", 0.028)), "Elementare Arcanei"),
+                           ((("Neues Lager", 0.026), ("DAS BANDITENLAGER", 0.04), ("Ich soll", 0.026), ("finden", 0.026)), "DAS BANDITENLAGER"),
+                           ((("1/4", 0.03), ("< >", 0.03), ("Buch der Kreise", 0.03)), "Buch der Kreise"), ((("12", 0.1),), ""), ((), "")):
+            self.assertEqual(k.ocr.title(lines(*rows)), want)
+        long = k.ocr.title(lines(("Wort " * 30, 0.03)))
+        self.assertTrue(long.endswith("…") and len(long) <= k.ocr.MAX_TITLE)
+
+    def test_missing_program_is_reported(self):
+        with mock.patch.object(k.ocr.subprocess, "run", side_effect=FileNotFoundError), self.assertRaises(k.ocr.Unavailable):
+            k.ocr.read([self.dir / "a.jpg"])
 
 
 class Map(Base):

@@ -99,7 +99,8 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
 #### Merken und Notizen
 - **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf die Diskette tippen. Beim ersten Mal ziehst du am PC
   mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. Das Viereck ändert ihn, Esc bricht ab.
-  Der Rahmen gilt je Spiel.
+  Der Rahmen gilt je Spiel. Als Titel dient die erste Zeile des Bildes: Die Texterkennung von Windows liest sie auf dem PC,
+  ohne Internet. Verzierte Schriften liest sie nicht immer fehlerfrei.
 - **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; in der Liste steht die Seitenzahl. Wischen oder die Pfeile
   unten im Bild blättern, zwei Finger oder ein Doppeltipp zoomen.
 - **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Eine Notiz steht

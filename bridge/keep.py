@@ -3,11 +3,12 @@ PC (bridge/snip.py, eigener Prozess).
 
 Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel) und
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
-{"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
+{"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n", "title"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
  "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken]}
 "at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
 sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „Eisen“.
-"n" = feste Nummer auf der Karte, solange der Eintrag offen ist. Die Karte im Panel ist die
+"n" = feste Nummer auf der Karte, solange der Eintrag offen ist.
+"title" = erste Zeile des Bildes laut Texterkennung (bridge/ocr.py), "" wenn dort nichts zu lesen war. Die Karte im Panel ist die
 Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
 Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
 """
@@ -22,7 +23,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import i18n, saves, themes
+from . import i18n, ocr, saves, themes
 from .mapfollow import parse_url
 
 log = logging.getLogger("merken")
@@ -67,6 +68,8 @@ class Keep:
         self.timer = None        # (Ende monotonic, Task)
         self.boxes = {}          # ws der Seite -> Gerät, solange dort die Karte im Panel liegt
         self.maps_at = {}        # Gerät -> letzte Meldung dazu, für einen später verbundenen Launcher
+        self.naming = None       # laufende Texterkennung (Task)
+        self.read = ocr.read     # None = auf diesem PC nicht verfügbar
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
 
     def played(self, gid):
@@ -260,6 +263,7 @@ class Keep:
             self.drafts()
             await ws.send(json.dumps(self.msg()))
             await self.bridge.ctl_usb(self.pins())
+            self.name_later(gid)                 # Bilder von früher
             async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
                 await self.start()
         elif t in ("keep_shot", "keep_frame", "keep_note"):
@@ -458,6 +462,8 @@ class Keep:
                     raise
             await self.tell({"t": "keep_info", "why": ""})
             await self.store_changed()
+            if kind == "shot":
+                self.name_later(ref["gid"])
 
     def add_shot(self, ref, ev):
         gid, name = ref["gid"], ev["file"]
@@ -472,6 +478,28 @@ class Keep:
             new["at"] = ref["at"]
         self.save(gid, d)
         log.info("Bild gemerkt: %s, %dx%d", gid, *ev["size"])
+
+    def name_later(self, gid):
+        """Titel für neue Bilder lesen, ohne darauf zu warten."""
+        if self.read and not (self.naming and not self.naming.done()):
+            self.naming = asyncio.ensure_future(self.name_items(gid))
+
+    async def name_items(self, gid):
+        while todo := {i["id"]: i["files"][0] for i in self.load(gid)["items"] if "title" not in i}:
+            some = dict(list(todo.items())[:20])
+            try:
+                pages = await asyncio.get_running_loop().run_in_executor(
+                    None, self.read, [self.store / gid / f for f in some.values()])
+            except ocr.Unavailable as e:
+                log.warning("Texterkennung nicht verfügbar (%s): Bilder bleiben ohne Titel", e)
+                self.read = None
+                return
+            titles, d = dict(zip(some, map(ocr.title, pages))), self.load(gid)
+            for i in d["items"]:
+                if i["id"] in titles:
+                    i.setdefault("title", titles[i["id"]])
+            self.save(gid, d)
+            await self.tell(self.msg())
 
     def drafts(self):
         """Notizen nachholen, die beim Speichern oder beim Ende des Hubs liegen geblieben sind."""

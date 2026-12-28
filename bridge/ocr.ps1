@@ -1,0 +1,39 @@
+# Texterkennung von Windows (offline) fuer bridge/ocr.py. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "y", "h"}]}
+# mit y und h als Anteil der Bildhoehe, bei einem Fehler {"lines": null}. Braucht Windows PowerShell 5.1 (powershell.exe).
+param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Files)
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+[void][Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+[void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq "AsTask" -and $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Wait-Result($op, $type) {
+    $task = $asTask.MakeGenericMethod($type).Invoke($null, @($op))
+    if (-not $task.Wait(15000)) { throw "Zeit" }
+    $task.Result
+}
+$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+if (-not $engine) { exit 3 }
+foreach ($file in $Files) {
+    $stream = $null
+    try {
+        $sf = Wait-Result ([Windows.Storage.StorageFile]::GetFileFromPathAsync($file)) ([Windows.Storage.StorageFile])
+        $stream = Wait-Result ($sf.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+        $decoder = Wait-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+        $bitmap = Wait-Result ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+        $result = Wait-Result ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+        $lines = @($result.Lines | ForEach-Object {
+            $top = ($_.Words | ForEach-Object { $_.BoundingRect.Top } | Measure-Object -Minimum).Minimum
+            $low = ($_.Words | ForEach-Object { $_.BoundingRect.Bottom } | Measure-Object -Maximum).Maximum
+            @{ t = $_.Text; y = [Math]::Round($top / $bitmap.PixelHeight, 4); h = [Math]::Round(($low - $top) / $bitmap.PixelHeight, 4) }
+        })
+        ConvertTo-Json -Compress -Depth 4 @{ lines = $lines }
+    } catch {
+        '{"lines":null}'
+    } finally {
+        if ($stream) { $stream.Dispose() }
+    }
+}

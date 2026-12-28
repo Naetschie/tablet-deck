@@ -302,7 +302,7 @@
       });
       list.appendChild(box1);
     }
-    if (tab === "kept" && done.length) fold(T("Erledigt ({0})", done.length), function () { old = true; pick = null; draw(); });
+    if (tab === "kept" && done.length) fold("▸ " + T("Erledigt ({0})", done.length), function () { old = true; pick = null; draw(); });
     list.scrollTop = at;
   }
   function legend(list) {                             // noch nichts da: was die Knöpfe unten tun
