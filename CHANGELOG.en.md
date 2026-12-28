@@ -4,6 +4,21 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## 5.9 – December 28, 2026
+
+The brightness of the tablet can now be changed directly in the bar.
+
+### Tablet
+- **Brightness:** the new half circle at the bottom of the bar opens a slider, even without a connection to the PC. At the
+  far left the screen stays dimly lit. The slider turns off automatic brightness. In companion mode it only applies while
+  Tablet Deck is in front. Phones do not get the button, there is not enough room in the bar.
+- **Panels close by themselves:** the brightness 3 seconds after the last touch, the sound panel after 6 seconds. They stay
+  open while a finger is down or the device list is open.
+
+### Updating
+- Update the project folder (`git pull` or a new zip), then run `.\install.ps1` with the tablet on the USB cable: the
+  launcher app is new.
+
 ## 5.8 – December 27, 2026
 
 Cockpit Live gets a system map, spoken callouts and new pages for quantum travel, landing and turrets, and it responds

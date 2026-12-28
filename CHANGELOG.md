@@ -2,6 +2,21 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## 5.9 – 28.12.2026
+
+Die Helligkeit des Tablets lässt sich jetzt direkt in der Leiste verstellen.
+
+### Tablet
+- **Helligkeit:** Der neue Halbkreis unten in der Leiste klappt einen Regler auf, auch ohne Verbindung zum PC. Ganz links
+  bleibt der Bildschirm schwach an. Eine automatische Helligkeit schaltet der Regler aus. Im Begleit-Modus gilt er nur,
+  solange Tablet Deck vorn ist. Auf Handys fehlt der Knopf, dort reicht der Platz in der Leiste nicht.
+- **Felder schließen sich selbst:** die Helligkeit 3 Sekunden nach der letzten Berührung, das Ton-Feld nach 6 Sekunden.
+  Solange ein Finger aufliegt oder die Geräteliste offen ist, bleiben sie stehen.
+
+### Aktualisieren
+- Projektordner aktualisieren (`git pull` oder neues Zip), dann `.\install.ps1` mit dem Tablet am USB-Kabel: Die
+  Launcher-App ist neu.
+
 ## 5.8 – 27.12.2026
 
 Cockpit Live bekommt eine Systemkarte, gesprochene Ansagen und neue Seiten für Sprung, Landung und Geschütz, und es
