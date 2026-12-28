@@ -95,7 +95,7 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
   Karte tippen und mit **Fertig** beenden. Bei **Eigener Name …** tippst du einmal auf die Karte und schreibst den Namen am PC.
   Deine häufigsten Namen stehen beim nächsten Mal vorn. Jeder Name hat seine Farbe, auf der Karte wie in der Liste. Dort
   blendet ein Tipp auf den Namen alle Marken dieser Art aus und wieder ein, ein Tipp auf eine Marke bietet das Löschen an.
-  Bei vielen Marken stehen weit herausgezoomt nur Farbpunkte auf der Karte.
+  Auf der Karte ist jede Marke ein kleiner Farbpunkt mit ihrem Namen. Bei vielen Marken fehlt der Name, solange du weit herausgezoomt bist.
 - Nummern und Marken stehen auch in der Kachel **Karten**. Die Kartenseite sieht davon Nummer, Name und Stelle, nie den Text
   deiner Notizen oder Bilder.
 

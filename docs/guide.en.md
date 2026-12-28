@@ -94,8 +94,8 @@ The tools are below the list. As long as nothing is kept, the list explains them
 - **Marks** stay on the map in every tab. They are points of your own, for example for resources: tap the map pin, choose a name, then tap the map as often as
   you like and end with **Finish**. With **Custom name …** you tap the map once and type the name on the PC. The names you
   use most come first next time. Every name has its color, on the map and in the list. There, a tap on a name hides or
-  shows all marks of that kind; a tap on a mark offers to delete it. With many marks, only colored dots remain when you
-  zoom far out.
+  shows all marks of that kind; a tap on a mark offers to delete it. On the map every mark is a small colored dot
+  with its name. With many marks, the names are hidden while you are zoomed far out.
 - Numbers and marks also appear in the **Maps** tile. The map page sees their number, name and place, never the text of
   your notes or your pictures.
 

@@ -170,17 +170,12 @@
 
   // ---- Nummern des Gemerkten und eigene Marken (bridge/keep.py). Texte nur als textContent.
   var layer = null, marks = [], hit = null, setting = false, down = null;
-  // Weit herausgezoomt verdecken viele Namensschilder die Karte: dann nur Farbpunkte
-  var zoom0 = null, FULL = "border-radius:9px;padding:5px 9px;", DOT = "border-radius:8px;width:16px;height:16px;";
+  var zoom0 = null;
   function placeMarks() {
-    var small = marks.length > 8 && map.getZoom() < zoom0 + 1;
+    // Weit herausgezoomt verdecken viele Namen die Karte: dann nur die Farbpunkte
+    var bare = marks.length > 8 && map.getZoom() < zoom0 + 1;
     marks.forEach(function (m) {
-      if (!m.label || m.small === small) return;
-      m.small = small;
-      m.sign.style.cssText = m.css + (small ? DOT : FULL);
-      m.sign.textContent = small ? "" : m.label;
-    });
-    marks.forEach(function (m) {
+      if (m.name) m.name.style.display = bare ? "none" : "";
       var p = map.project([m.lng, m.lat]);
       m.el.style.transform = "translate(" + p.x + "px," + p.y + "px)";
     });
@@ -217,19 +212,32 @@
       var c = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : "#ffffff";
       el.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;pointer-events:none";
       // Nummern hell mit dunklem Rand (wie in der Liste im Panel), so gleichen sie weder den Punkten der Karte noch der
-      // eigenen Position. Antippbar je nach Zustand: gehört zum Stil, weil placeMarks ihn neu setzt.
-      var css = "position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;white-space:nowrap;color:#101418;" +
-        "font:700 14px/1 sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.6);background:" + c + ";" + (tap && !setting ? "pointer-events:auto;" : "") +
-        (m.label ? "border:2px solid #fff;" : "border:2px solid #101418;min-width:28px;height:28px;line-height:24px;padding:0 5px;border-radius:14px;text-align:center;");
-      sign.style.cssText = css;
-      if (!m.label) sign.textContent = String(m.n);
+      // eigenen Position. Marken sind kleine Farbpunkte mit dem Namen darunter; antippen lässt sich etwas mehr als der Punkt.
+      var css = "position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;white-space:nowrap;" +
+        (tap && !setting ? "pointer-events:auto;" : ""), name = null;
+      if (m.label) {
+        sign.style.cssText = css + "width:34px;height:34px;";
+        var dot1 = document.createElement("div");
+        dot1.style.cssText = "position:absolute;left:10px;top:10px;box-sizing:border-box;width:14px;height:14px;border-radius:7px;" +
+          "border:2px solid #fff;box-shadow:0 0 0 1px #101418,0 1px 4px rgba(0,0,0,.6);background:" + c;
+        name = document.createElement("div");
+        name.style.cssText = "position:absolute;left:50%;top:26px;transform:translateX(-50%);pointer-events:none;color:#fff;" +
+          "font:600 11px/1.2 sans-serif;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,0 1px 3px #000";
+        name.textContent = m.label;
+        sign.appendChild(dot1);
+        sign.appendChild(name);
+      } else {
+        sign.style.cssText = css + "color:#101418;font:700 14px/1 sans-serif;box-shadow:0 1px 5px rgba(0,0,0,.6);background:" + c +
+          ";border:2px solid #101418;min-width:28px;height:28px;line-height:24px;padding:0 5px;border-radius:14px;text-align:center;";
+        sign.textContent = String(m.n);
+      }
       if (tap && !setting) {
         sign.addEventListener("pointerup", function (e) { if (near(e)) hit = { id: m.id }; });
         ["click", "mousedown", "touchstart"].forEach(function (n) { sign.addEventListener(n, function (e) { e.stopPropagation(); }); });
       }
       el.appendChild(sign);
       layer.appendChild(el);
-      return { lng: +m.lng, lat: +m.lat, el: el, sign: sign, label: m.label, css: css };
+      return { lng: +m.lng, lat: +m.lat, el: el, name: name };
     });
     placeMarks();
     return true;
