@@ -2,9 +2,10 @@
 import json
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from bridge import ai_hints, recipes
+from bridge import ai_hints, keep as k, recipes
 from tests.test_keep import Base
 from tests.test_quests import Ask, z
 
@@ -71,6 +72,13 @@ class Parse(unittest.TestCase):
         one = [z("Holz 3/10", 0.1, 0.02)]
         self.assertIsNone(recipes.parse(one))
         self.assertEqual(recipes.parse(one, True)["parts"][0]["need"], 10)
+
+    def test_single_line_does_not_stop_the_thorough_reading(self):
+        one, all3 = [z("Holz 3/10", 0.1, 0.02)], [z(f"{n} 3/10", y, 0.02) for n, y in (("Holz", 0.1), ("Stein", 0.2), ("Harz", 0.3))]
+        for best, framed, names in ((all3, True, ["Holz", "Stein", "Harz"]), ([], True, ["Holz"]), ([], False, None)):
+            me = SimpleNamespace(read_fast=lambda path: one, read_best=lambda path, b=best: b)
+            r = k.Keep.see_recipe(me, "x.png", framed)
+            self.assertEqual(r and [p["name"] for p in r["parts"]], names)
 
     def test_health_bar_next_to_a_single_material(self):
         bar = [z("Leben", 0.9, 0.03, 0.2, 0.05), z("120/120", 0.9, 0.03, 0.3)]

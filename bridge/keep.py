@@ -629,7 +629,8 @@ class Keep:
 
     def see_recipe(self, path, framed):
         """Ein Durchgang reicht meist und ist beim ganzen Bildschirm viermal so schnell."""
-        return recipes.parse(self.read_fast(path) or [], framed) or recipes.parse(self.read_best(path) or [], framed)
+        fast = self.read_fast(path) or []         # eine einzelne Zeile gilt erst, wenn auch gründliches Lesen nicht mehr findet
+        return recipes.parse(fast) or recipes.parse(self.read_best(path) or [], framed) or (recipes.parse(fast, True) if framed else None)
 
     def take_quests(self, gid, found, share, picked):
         d, page = self.load(gid), found["open"]
@@ -736,7 +737,7 @@ class Keep:
         await self.tell(self.msg())
         await self.tell({"t": "keep_info", "why": why})
         for tab, now in list(self.finding.items()):               # noch einmal suchen, jetzt mit mehr Wissen
-            if not why and now[0] == gid and now[1] in [p["name"] for p in names or [part]]:
+            if not why and self.finding.get(tab) == now and now[0] == gid and now[1] in [p["name"] for p in names or [part]]:
                 await self.find(tab, gid, now[1])
 
     async def hint(self, gid, nid, again=False):
