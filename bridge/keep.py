@@ -366,7 +366,7 @@ class Keep:
         elif t == "keep_find":
             await self.find(self.bridge.device_of(ws), gid, msg.get("name"))
         elif t == "keep_where":
-            await self.where(self.bridge.device_of(ws), gid, msg.get("name"))
+            await self.where(gid, msg.get("name"))
         elif t == "keep_hint":
             await self.hint(gid, nid, msg.get("again") is True)
         elif t in ("keep_done", "keep_del") and msg.get("kind") in list(KINDS):
@@ -612,7 +612,8 @@ class Keep:
         await self.tell({"t": "keep_info", "why": ref["read"] + "_run"})
         out = {"t": "keep_info", "why": "error"}
         try:
-            found = await asyncio.get_running_loop().run_in_executor(None, self.see_recipe if recipe else self.see_quests, path)
+            see = (self.see_recipe, path, ev["share"] != WHOLE) if recipe else (self.see_quests, path)
+            found = await asyncio.get_running_loop().run_in_executor(None, *see)
             out.update((self.take_recipe if recipe else self.take_quests)(gid, found, ev["share"], ref.get("id")))
         except ocr.Unavailable:
             out["why"] = "read_off"
@@ -626,9 +627,9 @@ class Keep:
     def see_quests(self, path):
         return quests.parse(self.read_best(path) or [])
 
-    def see_recipe(self, path):
+    def see_recipe(self, path, framed):
         """Ein Durchgang reicht meist und ist beim ganzen Bildschirm viermal so schnell."""
-        return recipes.parse(self.read_fast(path) or []) or recipes.parse(self.read_best(path) or [])
+        return recipes.parse(self.read_fast(path) or [], framed) or recipes.parse(self.read_best(path) or [], framed)
 
     def take_quests(self, gid, found, share, picked):
         d, page = self.load(gid), found["open"]
@@ -682,7 +683,7 @@ class Keep:
             except Exception:  # noqa: BLE001 - Seite gerade getrennt
                 pass
 
-    async def where(self, dev, gid, name):
+    async def where(self, gid, name):
         """Material, das die Karte nicht kennt: erst die englischen Namen des ganzen Rezepts holen (die Karte ist englisch), hilft das
         nicht, beim nächsten Tipp im Netz suchen lassen, woher es kommt."""
         d = self.load(gid)
@@ -692,8 +693,9 @@ class Keep:
             return
         if not self.free():
             return await self.tell({"t": "keep_info", "why": "hint_busy"})
-        names = [] if name in d["english"] or not self.maps(gid) else [q for q in r["parts"] if q["name"] not in d["english"]]
-        task = asyncio.ensure_future(self.ask_place(dev, gid, dict(p), names))
+        names = [] if name in d["english"] or not self.maps(gid) else [
+            q for q in r["parts"] if q["name"] not in d["english"] and (gid, q["name"]) not in self.asking]
+        task = asyncio.ensure_future(self.ask_place(gid, dict(p), names))
         for q in names or [p]:                   # eine Frage für alle: ein zweites Material wartet auf dieselbe Antwort
             self.asking[gid, q["name"]] = task
         await self.tell(self.msg())
@@ -702,7 +704,7 @@ class Keep:
         """Höchstens drei Fragen an die KI gleichzeitig."""
         return len({id(t) for t in self.asking.values()}) < 3
 
-    async def ask_place(self, dev, gid, part, names):
+    async def ask_place(self, gid, part, names):
         """names: Materialien des Rezepts, deren englische Namen noch fehlen."""
         name, why = part["name"], "hint_error"
         try:
@@ -733,9 +735,9 @@ class Keep:
                 self.asking.pop((gid, p["name"]), None)
         await self.tell(self.msg())
         await self.tell({"t": "keep_info", "why": why})
-        now = self.finding.get(dev, (None, None))
-        if not why and now[0] == gid and now[1] in [p["name"] for p in names or [part]]:      # noch einmal suchen, jetzt mit mehr Wissen
-            await self.find(dev, gid, now[1])
+        for tab, now in list(self.finding.items()):               # noch einmal suchen, jetzt mit mehr Wissen
+            if not why and now[0] == gid and now[1] in [p["name"] for p in names or [part]]:
+                await self.find(tab, gid, now[1])
 
     async def hint(self, gid, nid, again=False):
         """Nächste Stufe zeigen; beim ersten Mal und nach neuem Text im Tagebuch (again) die KI fragen."""

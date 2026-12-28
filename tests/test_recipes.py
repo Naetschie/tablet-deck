@@ -55,6 +55,23 @@ class Parse(unittest.TestCase):
             self.assertEqual([(p["name"], p["have"]) for p in recipes.view(d)[0]["parts"]], [("Ironwood", 9), ("Ironwool", 0)])
         self.assertEqual((len(d["recipes"]), len(d["stock"])), (1, 2))
 
+    def test_similar_material_in_another_recipe(self):
+        d = {"recipes": [], "stock": []}
+        recipes.merge(d, {"title": "Bogen", "parts": [{"name": "Ironwood", "from": "", "have": 9, "need": 5}]}, 1)
+        recipes.merge(d, {"title": "Mantel", "parts": [{"name": "Ironwool", "from": "", "have": 0, "need": 5}]}, 2)
+        self.assertEqual([r["parts"][0]["have"] for r in recipes.view(d)], [0, 9])
+
+    def test_done_recipes_make_room_first(self):
+        d = {"recipes": [{"id": i, "title": f"R{i}", "ts": i, "parts": [], "done": i == 7} for i in range(recipes.MAX_RECIPES)], "stock": []}
+        recipes.merge(d, recipes.parse(SCREEN), 99)
+        self.assertEqual((len(d["recipes"]), [i for i in range(9) if i not in {r["id"] for r in d["recipes"]}]), (recipes.MAX_RECIPES, [7]))
+
+    def test_large_amount_and_single_line_in_a_frame(self):
+        self.assertEqual(recipes.counted("Holz 0/2000"), ("Holz", 0, 2000))
+        one = [z("Holz 3/10", 0.1, 0.02)]
+        self.assertIsNone(recipes.parse(one))
+        self.assertEqual(recipes.parse(one, True)["parts"][0]["need"], 10)
+
     def test_health_bar_next_to_a_single_material(self):
         bar = [z("Leben", 0.9, 0.03, 0.2, 0.05), z("120/120", 0.9, 0.03, 0.3)]
         self.assertEqual([p["name"] for p in recipes.parse(bar + SCREEN[:9])["parts"]], ["Charcoal"])

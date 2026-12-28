@@ -33,7 +33,7 @@ def counted(text):
     else:
         return None
     have, need = number(have), number(need)
-    if not 0 < need <= MAX_NEED or have <= 31 and 2000 <= need <= 2100 or name and letters(name) < 3:      # 12/2026 ist ein Datum
+    if not 0 < need <= MAX_NEED or 1 <= have <= 12 and 2020 <= need <= 2040 or name and letters(name) < 3:      # 12/2026 ist ein Datum
         return None
     return clean(name), have, need
 
@@ -57,8 +57,9 @@ def beside(z, words):
     return name, next((w for w in near if middle(w) > middle(name)), None)
 
 
-def parse(lines):
-    """-> {"title", "parts": [{"name", "from", "have", "need"}]} oder None"""
+def parse(lines, framed=False):
+    """framed: eigener Rahmen um das Rezept, dann zählt auch eine einzelne Zeile ohne Überschrift.
+    -> {"title", "parts": [{"name", "from", "have", "need"}]} oder None"""
     words = [dict(z, t=t) for z in lines if not counted(z["t"]) and letters(t := clean(z["t"])) >= 3]
     rows = []
     for z in sorted(lines, key=lambda z: (z["y"], z["x"])):
@@ -83,7 +84,7 @@ def parse(lines):
             parts.append({"name": name, "from": "" if source in names else source[:MAX_TITLE * 2], "have": r["have"], "need": r["need"]})
     top, left, right = min(r["at"]["y"] for r in rows), min(r["at"]["x"] for r in rows) - 0.1, max(r["end"] for r in rows)
     heads = [w for w in words if w["y"] + w["h"] <= top + 0.005 and w["x"] >= left and w["x"] + w["w"] <= right + 0.05]
-    if len(rows) == 1 and not rows[0]["from"] and not heads:      # eine einzelne Zahl irgendwo am Rand
+    if not framed and len(rows) == 1 and not rows[0]["from"] and not heads:      # eine einzelne Zahl irgendwo am Rand
         return None
     return {"title": max(heads, key=lambda w: w["h"])["t"][:MAX_TITLE] if heads else "", "parts": parts}
 
@@ -98,10 +99,11 @@ def merge(d, found, now):
     d["recipes"] = [r for r in d["recipes"] if r is not old]
     d["recipes"].append({"id": old["id"] if old else max([now] + [r["id"] + 1 for r in d["recipes"]]), "title": title, "ts": now,
                          "parts": [{k: p[k] for k in ("name", "from", "need")} for p in found["parts"]]})
-    d["recipes"] = d["recipes"][-MAX_RECIPES:]
-    names = {key(p["name"]) for p in found["parts"]}
+    while len(d["recipes"]) > MAX_RECIPES:       # Erledigte zuerst, sie warten nur noch auf „Rückgängig“
+        d["recipes"].remove(next((r for r in d["recipes"] if r.get("done")), d["recipes"][0]))
+    names = {key(p["name"]) for r in d["recipes"] for p in r["parts"]}
     for p in found["parts"]:
-        # Unscharf nur, was in dieser Lesung nicht selbst vorkommt: „Ironwood“ und „Ironwool“ sind zwei Materialien
+        # Unscharf nur, was in keinem Rezept steht: „Ironwood“ und „Ironwool“ sind zwei Materialien
         s = next((s for s in d["stock"] if key(s["name"]) == key(p["name"])), None) or next(
             (s for s in d["stock"] if key(s["name"]) not in names and same(s["name"], p["name"])), None)
         if s:

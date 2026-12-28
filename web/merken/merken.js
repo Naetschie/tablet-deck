@@ -258,7 +258,7 @@
     if (!state.map) return;
     Hub.send({ t: "keep_find", name: p ? p.name : null });
     var asked = found;                                // andere Karte offen oder App zu alt: nicht ewig suchen
-    if (p) setTimeout(function () { if (found === asked && asked.n == null) { asked.n = 0; draw(); } }, 6000);
+    if (p) setTimeout(function () { if (found === asked && asked.n == null) { asked.n = 0; draw(); } }, 20000);
   }
   function drawRecipes(list) {
     state.recipes.forEach(function (r) {
@@ -709,7 +709,7 @@
   Hub.on(function (m) {
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN nur Tasten-Panels
     else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
-    else if (m.t === "game") Hub.send({ t: "keep_sub" });
+    else if (m.t === "game") { found = null; Hub.send({ t: "keep_sub" }); }      // der Hub zeigt auf der Karte wieder alles
     else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }
     else if (m.t === "keep") take(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
