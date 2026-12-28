@@ -153,7 +153,25 @@ class Map(Base):
         self.assertEqual(pins[0], {"id": f"n{b}", "path": "/spiel/maps/a", "lng": 1.5, "lat": 2.5, "n": 1})
         self.assertNotIn("text", json.dumps(pins))           # die Kartenseite ist fremd
         await self.send("keep_done", kind="note", id=b, on=True)
-        self.assertEqual([p["n"] for p in self.keep.pins()["pins"]], [1])
+        self.assertEqual([p["n"] for p in self.keep.pins()["pins"]], [2])       # c behält seine Nummer
+        await self.send("keep_place", kind="note", id=a, at=self.AT)
+        await self.send("keep_done", kind="note", id=b, on=False)               # zurückgeholt: hinten angestellt
+        self.assertEqual({x["text"]: x["n"] for x in self.keep.load("spiel")["notes"]}, {"a": 3, "b": 4, "c": 2})
+
+    async def test_mark_colors_stay(self):
+        for label in ("Eisen", "Harz", "Eisen", "Salz"):
+            await self.send("keep_mark", label=label, at=self.AT)
+        d = self.keep.load("spiel")
+        by = {m["label"]: m["color"] for m in d["marks"]}
+        self.assertEqual(([m["color"] for m in d["marks"]][0::2], len(set(by.values()))), ([by["Eisen"]] * 2, 3))
+        await self.send("keep_del", kind="mark", id=d["marks"][1]["id"])        # „Harz“ weg: die anderen bleiben, wie sie sind
+        await self.send("keep_mark", label="Lehm", at=self.AT)
+        now = {m["label"]: m["color"] for m in self.keep.load("spiel")["marks"]}
+        self.assertEqual((now["Eisen"], now["Salz"], now["Lehm"]), (by["Eisen"], by["Salz"], by["Harz"]))
+        self.assertEqual({p["label"]: p["color"] for p in self.keep.pins()["pins"]}, now)
+        d["marks"][0]["color"] = "url(x)"                                       # geht an eine fremde Seite: nur bekannte Farben
+        self.keep.save("spiel", d)
+        self.assertTrue(all(m["color"] in k.themes.MARKS for m in self.keep.load("spiel")["marks"]))
 
     async def test_old_position_does_not_sort(self):
         nid = await self.note("a")

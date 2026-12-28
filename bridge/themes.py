@@ -32,6 +32,9 @@ ACCENTS = {
     "pink": ("Pink", "#F28BCB"),
     "weiss": ("Weiß", "#D5DCE3"),
 }
+# Eigene Marken auf der Karte (/merken/): je Name eine Farbe, gleich auf Karte und in der Liste, dunkler Text darauf
+MARKS = ("#FFB020", "#36D399", "#4CC2FF", "#FF8A7A", "#C792FF", "#F7E463", "#FF8FD0", "#7EE8E0", "#B5E655", "#E0B894",
+         "#9FB4FF", "#D5DCE3")
 AC_TEXT = "#04121D"   # Text auf dem Akzent
 DEFAULT = {"surface": "standard", "accent": "blau"}
 

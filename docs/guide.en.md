@@ -59,40 +59,54 @@ The start page shows bookmarks, pages sent from the PC and the history. A tap on
 ## 2. Game panels
 ### Pictures, notes and timer
 While a game is running, the **Panel** tile shows the map and what you kept for it; without a running game, the last one
-played counts. Star Citizen keeps its cockpit (see below). At the top you switch between three views:
+played counts. Star Citizen keeps its cockpit (see below). The map, the opened picture or the macros
+fill the left side, the list is on the right. Above it you switch between three views:
 
 - **Map** (only for games with a Map Genie map): the same map as in the **Maps** tile, and it
-  [follows the game](#the-map-follows-the-game) here too. The button at the bottom left opens it large. What you kept is
-  listed next to it. The funnel at the top of the map opens and closes the filters of Map Genie.
-- **All:** the whole list, newest first, with everything done under **Older (n)**.
+  [follows the game](#the-map-follows-the-game) here too. The button at the bottom left opens it large.
+  The funnel at the top of the map opens and closes the filters of Map Genie.
+- **All:** the whole list, newest first, with **Done (n)** at the very bottom.
 - [**Macros**](#macros)
 
 If the game has its own panel, **Buttons** next to them leads there and **Kept** leads back.
 
+The tools are below the list. As long as nothing is kept, the list explains them:
+
+| Symbol | Function |
+|---|---|
+| Floppy disk | **Keep** a book or puzzle from the screen |
+| Square | Draw a new frame for it |
+| Pencil | Write a **note** on the PC |
+| Map pin | Set a **mark** on the map |
+| Three dots | Timer and [saved game backup](#saved-game-backup) |
+
 #### Places on the map
 - **Numbers:** if you had the map open in the game no more than 15 minutes before keeping, the entry gets a number at that
-  place. A tap on the number or on the entry opens it in place of the map, **✕ Map** leads back.
+  place and keeps it until it is done. A tap on the number or on the entry opens it in place of the map, **Back to the map**
+  leads back.
 - **Set place** or **Change place** sets the place by hand: tap the button, then the map. **Go to place** moves the map
   there.
-- **Nearby:** if the hub knows your position, entries around you come first (up to a tenth of the map width). Entries
+- **Nearby:** if the hub knows your position (at most one hour old), entries around you come first (up to a tenth of the map width). Entries
   without a place follow, the rest is behind **Further away (n)**.
-- **Mark** sets points of your own, for example for resources: tap it, tap the map, choose a name. **Custom name …** opens a
-  text field on the PC. The names you use most come first next time. On the right, a tap on a name hides or shows all
-  marks of that kind; a tap on a mark offers to delete it.
+- **Marks** are points of your own, for example for resources: tap the map pin, choose a name, then tap the map as often as
+  you like and end with **Finish**. With **Custom name …** you tap the map once and type the name on the PC. The names you
+  use most come first next time. Every name has its color, on the map and in the list. There, a tap on a name hides or
+  shows all marks of that kind; a tap on a mark offers to delete it. With many marks, only colored dots remain when you
+  zoom far out.
 - Numbers and marks also appear in the **Maps** tile. The map page sees their number, name and place, never the text of
   your notes or your pictures.
 
 #### Keeping and notes
-- **Keep:** open a book, puzzle or map in the game and tap **Keep** on the tablet. The first time you draw a frame on the
-  PC with the mouse; after that every tap captures the same area right away. **Frame** changes it, Esc cancels. The
+- **Keep:** open a book, puzzle or map in the game and tap the floppy disk on the tablet. The first time you draw a frame on the
+  PC with the mouse; after that every tap captures the same area right away. The square changes it, Esc cancels. The
   frame is stored per game.
 - **+ Page** adds the next page of a book to the entry shown; the list shows the number of pages. Swipe or use the arrows
   at the bottom of the picture to turn pages, use two fingers or a double tap to zoom.
 - **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. A note is shown large, long
   texts can be scrolled. **Edit** opens it on the PC again.
-- **Done** or the ✓ next to the map takes an entry off the list. In **All** you find it under **Older (n)**, where you can
-  restore or delete it; **‹ Back** returns to the list.
-- **Timer** keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
+- **Done** takes the opened entry off the list, **Undo** brings it right back. Later you find it in **All** under
+  **Done (n)**, where you can restore or delete it; **‹ Back** returns to the list.
+- The **timer** (three dots) keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
   Restarting the hub drops a running timer.
 - Over Wi-Fi the tile shows the button panels instead.
 - No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on tablets
@@ -103,14 +117,15 @@ A macro is a sequence of keys, text, pauses and media keys that one tap runs onc
 game** and **For all games**.
 
 - You create, change and delete them on the PC in the [editor](#5-editing-panels-editor), **Macros** tab, with the same
-  macro builder as for panel buttons. **+ New** on the tablet opens that tab on the PC.
+  macro builder as for panel buttons. **Create on the PC** on the tablet opens that tab.
 - The tablet only sends which macro to run. If the connection drops or you switch the view, a running macro is aborted;
   nothing stays pressed.
 - They are stored in `makros.json` on the PC. Some games forbid macros, especially online.
 
-#### Backing up saves
-**Back up** copies the save of the game shown to `sicherungen/<game>/<date-time>/` in the project folder. Below it you see
-how long ago the last copy was made. The save is only read. The last 20 copies per game are kept, older ones are removed.
+#### Saved game backup
+**Back up saved game** (three dots) copies the saves of the game shown to `sicherungen/<game>/<date-time>/` in the project folder,
+for example before a risky moment or in games that delete your save when you die. It does not save inside the game: save
+there first. The button shows how old the last copy is. The save is only read. The last 20 copies per game are kept, older ones are removed.
 If the game is writing at that moment, the hub tries twice more and reports the error otherwise.
 
 The button only exists for games whose location is listed in `spielstaende.json` and present on this PC:

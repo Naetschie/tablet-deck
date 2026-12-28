@@ -1,4 +1,4 @@
-"""Kopie eines Spielstands (Knopf „Sichern“ auf /merken/). Die Spielstände werden nur gelesen.
+"""Kopie eines Spielstands („Backup vom Spielstand“ auf /merken/). Die Spielstände werden nur gelesen.
 
 Wo sie liegen, steht in spielstaende.json: {"<spiel>": {"pfad": "%LOCALAPPDATA%\\...", "ohne": ["Unterordner"]}}.
 Kopien: sicherungen/<spiel>/<JJJJMMTT-HHMMSS-mmm>/. Zurückspielen ist Handarbeit (docs/guide.md).

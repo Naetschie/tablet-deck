@@ -1405,7 +1405,7 @@ public class HomeActivity extends Activity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 // Neue Seite in der vorderen Ansicht: Die Karte darf nicht über ihr liegen bleiben, bis /merken/ wieder Platz meldet
                 Tile t = find(mode);
-                if (panelMap == null || t == null || webViews.get(t.id) != view) return;
+                if (t == null || webViews.get(t.id) != view) return;
                 panelMap = null;
                 hideMaps();
             }

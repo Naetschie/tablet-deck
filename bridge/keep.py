@@ -3,10 +3,11 @@ PC (bridge/snip.py, eigener Prozess).
 
 Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel) und
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
-{"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at"}], "notes": [{"id", "text", "ts", "done", "at"}],
- "marks": [{"id", "label", "at"}], "hide": [ausgeblendete Marken]}
+{"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
+ "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken]}
 "at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
-sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „Eisen“. Die Karte im Panel ist die
+sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „Eisen“.
+"n" = feste Nummer auf der Karte, solange der Eintrag offen ist. Die Karte im Panel ist die
 Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
 Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
 """
@@ -21,7 +22,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import i18n, saves
+from . import i18n, saves, themes
 from .mapfollow import parse_url
 
 log = logging.getLogger("merken")
@@ -111,8 +112,11 @@ class Keep:
         items = [i for i in items if i["files"]]
         known = {f for i in items for f in i["files"]}
         items += [{"id": f[:-4], "files": [f], "done": False} for f in sorted(have - known)]    # Bild ohne Eintrag
-        return {"share": d.get("share"), "items": items, "notes": list(d.get("notes", [])),
-                "marks": list(d.get("marks", [])), "hide": list(d.get("hide", []))}
+        d = {"share": d.get("share"), "items": items, "notes": list(d.get("notes", [])),
+             "marks": list(d.get("marks", [])), "hide": list(d.get("hide", []))}
+        self.number(d)
+        self.paint(d)
+        return d
 
     def save(self, gid, data):
         p = self.store / gid / "liste.json"
@@ -135,17 +139,17 @@ class Keep:
         d = self.load(gid)
         s = self.bridge.profiles.summary(gid) if gid != FREE else {"name": "", "panels": []}
         left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
-        n, here = self.numbers(d), self.bridge.mapfollow.here(gid)
+        here = self.bridge.mapfollow.here(gid)
 
         def more(x):
             if x.get("at"):
-                x = dict(x, n=n.get(x["id"]), near=self.bridge.mapfollow.near(x["at"]) if here else None)
+                x = dict(x, near=self.bridge.mapfollow.near(x["at"]) if here else None)
             return x
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
                 "map": bool(self.maps(gid)), "here": here,
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
-                "marks": [{"id": m["id"], "label": m["label"]} for m in d["marks"]], "hide": d["hide"],
+                "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
                 "macros": self.bridge.macro_store.buttons(gid),
                 "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
 
@@ -156,11 +160,34 @@ class Keep:
         return {k: m["url"] for m in (g or {}).get("maps", []) if (k := parse_url(m["url"]))}
 
     @staticmethod
-    def numbers(d):
-        """Offene Einträge mit Ort der Reihe nach nummeriert, älteste zuerst: {id: Nummer}."""
-        open_ = [(made(i["files"][0]), i["id"]) for i in d["items"] if i.get("at") and not i.get("done")]
-        open_ += [(n["id"], n["id"]) for n in d["notes"] if n.get("at") and not n.get("done")]
-        return {x[1]: k for k, x in enumerate(sorted(open_, key=lambda x: x[0]), 1)}
+    def number(d):
+        """Offene Einträge mit Ort bekommen eine Nummer und behalten sie, auch wenn andere erledigt sind."""
+        used, new = set(), []
+        for ms, x in sorted([(made(i["files"][0]), i) for i in d["items"]] + [(n["id"], n) for n in d["notes"]], key=lambda e: e[0]):
+            n = x.pop("n", None)
+            if not x.get("at") or x.get("done"):
+                continue
+            if isinstance(n, int) and n > 0 and n not in used:
+                x["n"] = n
+                used.add(n)
+            else:
+                new.append(x)
+        for x in new:
+            x["n"] = max(used, default=0) + 1
+            used.add(x["n"])
+
+    @staticmethod
+    def paint(d):
+        """Jeder Markenname hat eine feste Farbe, solange es Marken mit ihm gibt."""
+        by = {}
+        for m in d["marks"]:
+            if m.get("color") in themes.MARKS:
+                by.setdefault(m["label"], m["color"])
+        for m in d["marks"]:
+            if m["label"] not in by:
+                used = list(by.values())
+                by[m["label"]] = min(themes.MARKS, key=used.count)       # die erste freie, sonst die seltenste
+            m["color"] = by[m["label"]]
 
     def pins(self):
         """Nummern und Marken für die Karte im Launcher. Der Text der Notizen geht nicht mit: Die Kartenseite ist fremd."""
@@ -173,12 +200,11 @@ class Keep:
                 out.append({"id": key, "path": f"/{k[0]}/maps/{k[1]}", "lng": at["lng"], "lat": at["lat"], **more})
         for m in d["marks"]:
             if m["label"] not in d["hide"]:
-                add("m%s" % m["id"], m["at"], label=m["label"])
-        n = self.numbers(d)
+                add("m%s" % m["id"], m["at"], label=m["label"], color=m["color"])
         for kind in ("items", "notes"):
             for x in d[kind]:
-                if x["id"] in n:
-                    add(("p%s" if kind == "items" else "n%s") % x["id"], x["at"], n=n[x["id"]])
+                if x.get("n"):
+                    add(("p%s" if kind == "items" else "n%s") % x["id"], x["at"], n=x["n"])
         return {"t": "map_pins", "game": gid, "pins": out}
 
     def spot(self, gid, at):
@@ -202,8 +228,8 @@ class Keep:
         for ws in [w for w, d in self.boxes.items() if d == dev]:
             try:
                 await ws.send(json.dumps(out))
-            except Exception:  # noqa: BLE001 - Seite gerade getrennt, der Launcher bleibt verbunden
-                self.boxes.pop(ws, None)
+            except Exception:  # noqa: BLE001 - Seite gerade getrennt: gone() räumt auf, der Launcher bleibt verbunden
+                pass
 
     async def moved(self):
         """Neue eigene Position: „In der Nähe“ stimmt nicht mehr."""
@@ -472,6 +498,7 @@ class Keep:
             return
         nid = max([int(time.time() * 1000)] + [m["id"] + 1 for m in d["marks"]])
         d["marks"].append({"id": nid, "label": label, "at": at})
+        self.paint(d)
         d["hide"] = [h for h in d["hide"] if h != label]      # sonst verschwände die neue Marke sofort
         self.save(gid, d)
 

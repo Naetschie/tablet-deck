@@ -9,37 +9,29 @@
 <title>Gemerkt</title>
 </head>
 <body>
-<header>
-  <nav class="tabs" id="tabs"><button data-tab="map" hidden>Karte</button><button data-tab="kept">Alles</button><button data-tab="macros">Makros</button></nav>
-  <button class="chip" id="keys" hidden>Tasten</button>
-  <span id="game"></span>
-  <div id="info" aria-live="polite"></div>
-</header>
-<main id="kept">
-  <div id="side">
-    <div id="oldHead" class="label" hidden>Erledigt</div>
-    <div id="list"></div>
-    <button class="chip" id="old" hidden></button>
-  </div>
+<main>
   <div id="mapbox"><div class="empty">Die Karte erscheint hier am Tablet.</div></div>
   <div id="view">
-    <div id="stage">
-      <div id="big"></div>
-      <div id="pager"></div>
-    </div>
-    <div id="acts"></div>
+    <div id="big"></div>
+    <div id="pager"></div>
   </div>
+  <div id="macros" hidden></div>
 </main>
-<main id="macros" hidden></main>
-<footer>
-  <button class="key primary" data-do="keep_shot">Merken</button>
-  <button class="key" data-do="keep_frame">Rahmen</button>
-  <button class="key" data-do="keep_note">Notiz</button>
-  <button class="key" id="mark" hidden>Marke</button>
-  <button class="key" id="timer">Timer</button>
-  <button class="key" id="backup" hidden><span>Sichern</span><span class="sub" id="backupAge"></span></button>
-</footer>
-<div id="sheet" hidden></div>
+<aside id="side">
+  <nav id="tabs"><button data-tab="map" hidden>Karte</button><button data-tab="kept">Alles</button><button data-tab="macros">Makros</button><button id="keys" hidden>Tasten</button></nav>
+  <div id="list"></div>
+  <div id="acts"></div>
+  <div id="sheet" hidden></div>
+  <button id="clock" hidden></button>
+  <div id="info" aria-live="polite"></div>
+  <footer>
+    <button class="tool main" data-do="keep_shot" aria-label="Merken"><svg class="ic"><use href="/lib/icons.svg#save"/></svg></button>
+    <button class="tool" data-do="keep_frame" aria-label="Rahmen neu ziehen"><svg class="ic"><use href="/lib/icons.svg#frame"/></svg></button>
+    <button class="tool" data-do="keep_note" aria-label="Notiz"><svg class="ic"><use href="/lib/icons.svg#pencil"/></svg></button>
+    <button class="tool" id="mark" aria-label="Marke" hidden><svg class="ic"><use href="/lib/icons.svg#pin"/></svg></button>
+    <button class="tool" id="more" aria-label="Timer und mehr"><svg class="ic"><use href="/lib/icons.svg#more"/></svg></button>
+  </footer>
+</aside>
 <script src="/lib/lang.js"></script>
 <script src="/lib/i18n.js"></script>
 <script src="/lib/hub.js"></script>

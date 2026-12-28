@@ -34,7 +34,7 @@ class MapFollow {
     String pins;          // Nummern und Marken vom Hub (JSON-Liste)
     boolean placing;      // Tipp auf die Karte setzt eine Stelle
     JSONObject goal;      // Stelle, zu der die Karte springt, sobald sie steht
-    long wentAt;          // zuletzt auf Wunsch an eine Stelle gesprungen
+    long wentAt;          // zuletzt auf Wunsch an eine Stelle dieser Karte gesprungen
     boolean applied;      // pos auf dieser Seite schon gezeigt (nach einem Neuverbinden nicht noch einmal springen)
 
     MapFollow(HomeActivity a, MapPane pane) {
@@ -54,6 +54,7 @@ class MapFollow {
         setScanning(false);
         again = false;
         applied = false;
+        wentAt = 0;
     }
 
     /** Seite geladen: Hilfen einfügen und warten, bis die Karte gezeichnet ist. */

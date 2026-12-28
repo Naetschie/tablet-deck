@@ -59,40 +59,54 @@ Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben l�
 ## 2. Spiel-Panels
 ### Bilder, Notizen und Timer
 Läuft ein Spiel, zeigt die Kachel **Panel** die Karte und das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das
-zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten). Oben wechselst du zwischen drei Ansichten:
+zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten). Links liegt groß die Karte, das geöffnete Bild oder die
+Makros, rechts die Liste. Über ihr wechselst du zwischen drei Ansichten:
 
 - **Karte** (nur bei Spielen mit Map-Genie-Karte): dieselbe Karte wie in der Kachel **Karten**, sie
-  [springt auch hier mit](#karte-springt-mit). Der Knopf unten links öffnet sie groß. Rechts daneben steht das Gemerkte.
+  [springt auch hier mit](#karte-springt-mit). Der Knopf unten links öffnet sie groß.
   Der Trichter oben auf der Karte öffnet und schließt die Filter von Map Genie.
-- **Alles:** die ganze Liste, das Neueste oben, dazu unter **Älter (n)** das Erledigte.
+- **Alles:** die ganze Liste, das Neueste oben, dazu ganz unten **Erledigt (n)**.
 - [**Makros**](#makros)
 
 Hat das Spiel ein eigenes Panel, führt **Tasten** daneben dorthin und **Gemerkt** wieder zurück.
 
+Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die Liste sie:
+
+| Symbol | Funktion |
+|---|---|
+| Diskette | **Merken:** Buch oder Rätsel vom Bildschirm |
+| Viereck | Rahmen dafür neu ziehen |
+| Stift | **Notiz** am PC schreiben |
+| Kartennadel | **Marke** auf die Karte setzen |
+| Drei Punkte | Timer und [Backup vom Spielstand](#backup-vom-spielstand) |
+
 #### Orte auf der Karte
 - **Nummern:** Hattest du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen, bekommt der Eintrag dort eine Nummer.
-  Ein Tipp auf die Nummer oder auf den Eintrag rechts öffnet ihn an Stelle der Karte, **✕ Karte** führt zurück.
+  Er behält sie, bis er erledigt ist. Ein Tipp auf die Nummer oder auf den Eintrag öffnet ihn an Stelle der Karte,
+  **Zur Karte** führt zurück.
 - **Ort setzen** bzw. **Ort ändern** legt die Stelle von Hand fest: Knopf antippen, dann auf die Karte tippen. **Zum Ort**
   setzt die Karte an die Stelle.
-- **In der Nähe:** Kennt der Hub deine Position, steht das Gemerkte aus deiner Umgebung oben (bis zu einem Zehntel der
+- **In der Nähe:** Kennt der Hub deine Position (höchstens eine Stunde alt), steht das Gemerkte aus deiner Umgebung oben (bis zu einem Zehntel der
   Kartenbreite). Einträge ohne Ort folgen darunter, der Rest steckt hinter **Weiter weg (n)**.
-- **Marke** setzt eigene Punkte, zum Beispiel für Ressourcen: antippen, auf die Karte tippen, Namen wählen. **Eigener Name …**
-  öffnet am PC ein Eingabefeld. Deine häufigsten Namen stehen beim nächsten Mal vorn. Rechts blendet ein Tipp auf den Namen
-  alle Marken dieser Art aus und wieder ein, ein Tipp auf eine Marke bietet das Löschen an.
+- **Marken** sind eigene Punkte, zum Beispiel für Ressourcen: Kartennadel antippen, Namen wählen, dann beliebig oft auf die
+  Karte tippen und mit **Fertig** beenden. Bei **Eigener Name …** tippst du einmal auf die Karte und schreibst den Namen am PC.
+  Deine häufigsten Namen stehen beim nächsten Mal vorn. Jeder Name hat seine Farbe, auf der Karte wie in der Liste. Dort
+  blendet ein Tipp auf den Namen alle Marken dieser Art aus und wieder ein, ein Tipp auf eine Marke bietet das Löschen an.
+  Bei vielen Marken stehen weit herausgezoomt nur Farbpunkte auf der Karte.
 - Nummern und Marken stehen auch in der Kachel **Karten**. Die Kartenseite sieht davon Nummer, Name und Stelle, nie den Text
   deiner Notizen oder Bilder.
 
 #### Merken und Notizen
-- **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf **Merken** tippen. Beim ersten Mal ziehst du am PC
-  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Rahmen** ändert ihn, Esc bricht ab.
+- **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf die Diskette tippen. Beim ersten Mal ziehst du am PC
+  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. Das Viereck ändert ihn, Esc bricht ab.
   Der Rahmen gilt je Spiel.
-- **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; links steht die Seitenzahl. Wischen oder die Pfeile
+- **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; in der Liste steht die Seitenzahl. Wischen oder die Pfeile
   unten im Bild blättern, zwei Finger oder ein Doppeltipp zoomen.
 - **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Eine Notiz steht
   groß im Feld, lange Texte lassen sich schieben. **Ändern** öffnet sie wieder am PC.
-- **Erledigt** oder das ✓ neben der Karte nimmt einen Eintrag aus der Liste. In **Alles** findest du ihn unter **Älter (n)**
-  wieder, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
-- **Timer** läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
+- **Erledigt** nimmt den geöffneten Eintrag aus der Liste, **Rückgängig** holt ihn gleich wieder. Später findest du ihn in
+  **Alles** unter **Erledigt (n)**, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
+- Der **Timer** (drei Punkte) läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
   Startet der Hub neu, ist ein laufender Timer weg.
 - Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
 - Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf per USB verbundenen
@@ -103,14 +117,15 @@ Ein Makro ist eine Folge aus Tasten, Text, Pausen und Medientasten, die ein Tipp
 getrennt in **Für dieses Spiel** und **Für alle Spiele**.
 
 - Anlegen, ändern und löschen kannst du sie am PC im [Editor](#5-panels-bearbeiten-editor), Reiter **Makros**, mit
-  demselben Makro-Baukasten wie bei Panel-Tasten. **+ Neu** am Tablet öffnet diesen Reiter am PC.
+  demselben Makro-Baukasten wie bei Panel-Tasten. **Am PC anlegen** am Tablet öffnet diesen Reiter.
 - Das Tablet schickt nur, welches Makro laufen soll. Trennt die Verbindung oder wechselst du die Ansicht, bricht ein
   laufendes Makro ab; gedrückt bleibt nichts.
 - Sie liegen in `makros.json` am PC. Bei manchen Spielen verbieten die Regeln Makros, vor allem online.
 
-#### Spielstand sichern
-**Sichern** kopiert den Spielstand des gezeigten Spiels nach `sicherungen/<spiel>/<Datum-Uhrzeit>/` im Projektordner.
-Darunter steht, wie lange die letzte Kopie her ist. Der Spielstand wird dabei nur gelesen. Je Spiel bleiben die letzten
+#### Backup vom Spielstand
+**Backup vom Spielstand** (drei Punkte) kopiert die gespeicherten Spielstände des gezeigten Spiels nach `sicherungen/<spiel>/<Datum-Uhrzeit>/` im Projektordner,
+zum Beispiel vor einer riskanten Stelle oder bei Spielen, die deinen Spielstand beim Tod löschen. Es speichert nicht im
+Spiel: Speichere vorher selbst. Auf dem Knopf steht, wie alt die letzte Kopie ist. Der Spielstand wird dabei nur gelesen. Je Spiel bleiben die letzten
 20 Kopien, ältere werden entfernt. Schreibt das Spiel gerade, versucht es der Hub noch zweimal und meldet sonst den Fehler.
 
 Den Knopf gibt es nur für Spiele, deren Speicherort in `spielstaende.json` steht und auf diesem PC vorhanden ist:

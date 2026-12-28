@@ -124,12 +124,6 @@ public class MapPane extends FrameLayout {
         gp.setMargins(a.dp(8), 0, 0, a.dp(8));
         grow.setVisibility(GONE);
         addView(grow, gp);
-        setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), a.dp(18));
-            }
-        });
 
         // Auswahl-Menü (Overlay)
         scrim = new View(a);
@@ -390,7 +384,6 @@ public class MapPane extends FrameLayout {
         p.leftMargin = r == null ? 0 : r.left;
         p.topMargin = r == null ? 0 : r.top;
         setLayoutParams(p);
-        setClipToOutline(r != null);
         grow.setVisibility(r != null && a.mapsTile() != null ? VISIBLE : GONE);
     }
 
