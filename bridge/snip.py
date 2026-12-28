@@ -46,10 +46,10 @@ def from_share(share, size):
 
 
 def beside(box, size):
-    """Größerer Rest des Fensters links oder rechts neben dem Rahmen, dort stehen oft die Einzelheiten -> Rahmen oder None"""
+    """Größerer Rest des Fensters links oder rechts neben dem Rahmen, dort stehen oft die Einzelheiten, ihre Überschrift auch höher -> Rahmen oder None"""
     l, t, r, b = box
     x0, x1 = (r, size[0]) if size[0] - r >= l else (0, l)
-    return (x0, t, x1, b) if x1 - x0 >= 0.2 * size[0] else None
+    return (x0, t // 2, x1, b) if x1 - x0 >= 0.2 * size[0] else None
 
 
 def moved(a, b):
@@ -67,22 +67,46 @@ def user32():
     u.AttachThreadInput.argtypes = [w.DWORD, w.DWORD, w.BOOL]
     u.ClipCursor.argtypes = [ctypes.c_void_p]
     u.IsWindowVisible.argtypes = u.IsIconic.argtypes = [w.HWND]
+    u.ShowWindow.argtypes = [w.HWND, ctypes.c_int]
     return u
 
 
+def program(hwnd):
+    """Dateiname des Programms, dem ein Fenster gehört, auch wenn es minimiert ist."""
+    pid = w.DWORD()
+    ctypes.windll.user32.GetWindowThreadProcessId(w.HWND(hwnd), ctypes.byref(pid))
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype, k.CloseHandle.argtypes = w.HANDLE, [w.HANDLE]
+    k.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)]
+    h = k.OpenProcess(0x1000, False, pid.value)          # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ""
+    buf, size = ctypes.create_unicode_buffer(32768), w.DWORD(32768)
+    ok = k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size))
+    k.CloseHandle(h)
+    return Path(buf.value).name if ok else ""
+
+
 def game_window(u, exe):
-    """Größtes sichtbares Fenster dieses Programms -> (Fenster, (links, oben, rechts, unten)) oder None"""
-    hits = []
+    """Größtes sichtbares Fenster dieses Programms -> (Fenster, (links, oben, rechts, unten)) oder None. Minimiert: vorher öffnen."""
+    hits, small = [], []
 
     @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     def each(hwnd, _):
-        if u.IsWindowVisible(hwnd) and not u.IsIconic(hwnd):
+        if u.IsWindowVisible(hwnd) and u.IsIconic(hwnd):
+            small.append(hwnd)
+        elif u.IsWindowVisible(hwnd):
             win = foreground(hwnd)
             if win and Path(win[0]).name.lower() == exe.lower():
                 x, y, r, b = win[1]
                 hits.append(((r - x) * (b - y), hwnd, win[1]))
         return True
     u.EnumWindows(each, 0)
+    if not hits:
+        for hwnd in [h for h in small if program(h).lower() == exe.lower()][:1]:
+            u.ShowWindow(hwnd, 9)                        # SW_RESTORE
+            time.sleep(0.8)
+            each(hwnd, 0)
     return max(hits)[1:] if hits else None
 
 
@@ -146,7 +170,7 @@ class Snip:
             if self.u.GetForegroundWindow() != self.game:
                 self.raise_(self.game)
                 time.sleep(0.3)                          # bis es gezeichnet ist
-            return True
+            return self.u.GetForegroundWindow() == self.game          # sonst käme das Fenster davor aufs Bild
         fg = foreground()
         if fg:
             self.game, self.box = self.u.GetForegroundWindow(), fg[1]
@@ -245,7 +269,7 @@ class Snip:
         self.toast(self.done)
         if self.watch and not self.place:
             now = time.monotonic()
-            self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, cut], "page": [beside(box, size), None]}, "since": now, "until": now + LOOK_MAX, "n": 0}
+            self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, cut], "page": [beside(box, size), None]}, "still": None, "since": now, "until": now + LOOK_MAX, "n": 0}
             self.root.after(LOOK_MS, self.look, self.looking)
 
     # -------- Mitlesen: neue Bilder der Liste und der Fläche daneben, solange der Spieler scrollt oder Quests anwählt
@@ -266,6 +290,10 @@ class Snip:
                     return self.looked()
                 for part, cut in cuts.items():
                     last = job["parts"][part][1]
+                    if part == "page":                   # erst, wenn sie stillsteht: Neben dem Tagebuch kann sich auch etwas bewegen
+                        before, job["still"] = job["still"], cut
+                        if not before or moved(cut, before):
+                            continue
                     if last and not moved(cut, last):
                         continue
                     job["parts"][part][1] = cut
@@ -356,7 +384,7 @@ class Snip:
             if not self.aim(job.get("exe")):
                 self.game, self.box = None, (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight())
         elif not self.capture(job.get("exe")):
-            self.tell("error", why="kein Fenster vorn")
+            self.tell("error", why="game_back" if job.get("exe") else "kein Fenster vorn")
             return
         self.out, self.share, self.done = job.get("out"), job.get("share"), job.get("done", "Gemerkt")
         self.watch = job.get("watch") is True

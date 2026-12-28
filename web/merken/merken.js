@@ -16,6 +16,7 @@
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
     frame: T("Zieh am PC einen Rahmen um das, was du merken willst"), note: T("Schreib am PC, Enter speichert"),
     error: T("Das hat nicht geklappt. Versuch es noch einmal."), timer: T("Timer abgelaufen"),
+    game_back: T("Das Spiel ließ sich nicht nach vorn holen. Klick kurz hinein und tipp noch einmal."),
     marks_full: T("Mehr als 500 Markierungen je Spiel gehen nicht"),
     edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
@@ -649,7 +650,7 @@
   }
   function info(why, m) {
     if (/^quests_(run|more)/.test(why)) reading = true;
-    else if (/^(quests|read_off|error)/.test(why)) reading = false;
+    else if (/^(quests|read_off|error|game_back)/.test(why)) reading = false;
     if (reading !== wasReading) { wasReading = reading; draw(); }
     if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel weiter oder wähl Quests an, ich lese mit.", m.n));
     if (why === "quests") {
@@ -659,7 +660,7 @@
       });
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), "ok", 4000);
     }
-    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^(save|quests|hint|recipe|read)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || /^(save|quests|hint|recipe|read)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
   }

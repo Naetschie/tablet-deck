@@ -13,6 +13,12 @@ log = logging.getLogger("merken")
 SCRIPT = Path(__file__).with_name("ocr.ps1")
 MAX_TITLE = 60
 MAX_SIDE = 9900                 # größere Bilder nimmt Windows nicht an (10000)
+SLANTS = [i / 20 for i in range(11)]    # so schräg kann Kursivschrift stehen: Versatz je Zeilenhöhe
+SLANTED = 0.1                   # ab hier vor dem Lesen aufrichten
+LONG = 26                       # so viele Buchstaben hat eine Zeile Fließtext mindestens
+WORDS = {"de": "der die das und ist nicht ein eine ich zu den mit für von auf dem sich", "en": "the and of to is in that it for you with his him was me this are",
+         "fr": "le les des et est une dans que pour qui sur pas du je vous", "es": "el los las y es una que para por con del se no su",
+         "it": "il gli di e che un una per non con del della sono mi"}
 
 
 class Unavailable(Exception):
@@ -23,11 +29,12 @@ class Failed(Exception):
     """Diesmal nicht gelesen, später noch einmal versuchen."""
 
 
-def read(paths, timeout=30):
-    """Bilder lesen (blockierend) -> je Bild eine Liste von Zeilen {"t": Text, "x", "y", "w", "h"} oder None, wenn es nicht ging."""
+def read(paths, langs=None, timeout=30):
+    """Bilder lesen (blockierend), langs: je Bild eine Sprache wie "en" oder "" -> je Bild eine Liste von Zeilen {"t": Text, "x", "y", "w", "h"} oder None, wenn es nicht ging."""
     try:
         r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
-                            *(str(Path(p).resolve()) for p in paths)],
+                            *(a for p, lang in zip(paths, langs or [None] * len(paths))
+                              for a in (["lang:" + lang] if lang is not None else []) + [str(Path(p).resolve())])],
                            capture_output=True, timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         out = [json.loads(line)["lines"] for line in r.stdout.decode("utf-8").splitlines() if line.strip()]
         out = [lines and [line(z["words"]) for z in lines] for lines in out]
@@ -45,14 +52,20 @@ def read(paths, timeout=30):
 def line(words):
     """Wörter [Text, x, y, w, h] -> Zeile. Ein Symbol vor dem Text liest Windows als ein bis drei Zeichen mit: Es ist höher als
     die Wörter daneben und fällt weg. rest: die Zeile ohne das erste Wort, wenn es so kurz ist. Ob auch das ein Symbol war,
-    zeigt erst der Vergleich mit den anderen Zeilen."""
+    zeigt erst der Vergleich mit den anderen Zeilen (box: der Abstand spricht dafür)."""
     first, rest = words[0][0], words[1:]
     short = rest and len(first) <= 3
-    if short and words[0][4] >= (2 if first.isalnum() else 1.3) * max(w[4] for w in rest):
+    if short and not re.search(r"\d", first) and words[0][4] >= (2 if first.isalpha() else 1.3) * max(w[4] for w in rest):
         words, short = rest, False
     x, y = min(w[1] for w in words), min(w[2] for w in words)
-    z = {"t": " ".join(w[0] for w in words), "x": x, "y": y, "w": max(w[1] + w[3] for w in words) - x, "h": max(w[2] + w[4] for w in words) - y}
-    return dict(z, rest=line([["", *rest[0][1:]]] + rest[1:]) | {"t": " ".join(w[0] for w in rest)}) if short else z
+    text = re.sub(r" (?=['’](?:s|t|re|ll|ve|d|m)\b)", "", " ".join(w[0] for w in words))
+    z = {"t": text, "x": x, "y": y, "w": max(w[1] + w[3] for w in words) - x, "h": max(w[2] + w[4] for w in words) - y}
+    if not short:
+        return z
+    gaps = sorted(b[1] - a[1] - a[3] for a, b in zip(rest, rest[1:]))
+    # Steht das erste Zeichen weit abgesetzt, ist es ein Kästchen zum Abhaken oder ein Aufzählungszeichen
+    box = len(first) <= 2 and len(gaps) > 1 and rest[0][1] - words[0][1] - words[0][3] > 2 * max(gaps[len(gaps) // 2], 0.001)
+    return dict(z, box=box, rest=line([["Text", *rest[0][1:]]] + rest[1:]) | {"t": text.split(" ", 1)[1]})
 
 
 def read_best(path):
@@ -79,13 +92,86 @@ def read_all(paths):
             Path(p).with_suffix(".gross.png").unlink(missing_ok=True)
 
 
+def slant(im, z):
+    """Wie schräg eine Zeile steht: Aufgerichtet liegen die Striche übereinander, Spalten sind dann ganz hell oder ganz dunkel."""
+    from PIL import Image
+    x, y, r, b = z["x"] * im.width, z["y"] * im.height, (z["x"] + z["w"]) * im.width, (z["y"] + z["h"]) * im.height
+    cut = im.crop((round(x), round(y), round(r), round(b)))
+    if cut.width < 20 or cut.height < 8:
+        return 0
+    paper = sorted(cut.resize((64, 8)).tobytes())[256]
+
+    def sharp(k):
+        up = cut.transform((cut.width + int(k * cut.height), cut.height), Image.AFFINE, (1, -k, 0, 0, 1, 0), Image.BILINEAR, fillcolor=paper)
+        return sum((v - paper) ** 2 for v in up.resize((up.width, 1), Image.BOX).tobytes())
+    return max(SLANTS, key=sharp)
+
+
+def language(lines):
+    """Sprache eines längeren Textes an seinen häufigsten Wörtern -> "en" ... oder "" """
+    text = re.findall(r"[^\W\d_]+", " ".join(z["t"] for z in lines).lower())
+    hits = sorted(((sum(w in words.split() for w in text), code) for code, words in WORDS.items()), reverse=True)
+    return hits[0][1] if hits[0][0] >= 4 and hits[0][0] > 1.5 * hits[1][0] else ""
+
+
+def read_text(paths):
+    """Wie read_all, für Bilder mit Fließtext: Kursive Schrift liest Windows ohne Leerzeichen und englischen Text mit der
+    deutschen Erkennung schlechter. Beides zeigt die erste Lesung, dann folgt eine zweite, aufgerichtet und in der Sprache."""
+    from PIL import Image
+    pages, jobs = read_all(paths), []
+    try:
+        for n, (p, lines) in enumerate(zip(paths, pages)):
+            long = [z for z in lines or [] if letters(z["t"]) >= LONG]
+            if not long:
+                continue
+            with Image.open(p) as im:
+                gray, lang = im.convert("L"), language(lines)
+            tilts = {i: slant(gray, z) for i, z in enumerate(lines) if letters(z["t"]) >= 3}
+            some = sorted(tilts[i] for i, z in enumerate(lines) if z in long and tilts[i] >= SLANTED)
+            f = min(2, MAX_SIDE / (max(gray.size) * 1.3))
+            for k in [some[len(some) // 2]] * bool(some) + [0] * bool(lang):
+                up = gray.transform((gray.width + int(k * gray.height), gray.height), Image.AFFINE, (1, -k, 0, 0, 1, 0), Image.BICUBIC, fillcolor=gray.getpixel((0, 0)))
+                file = Path(p).with_suffix(f".text{len(jobs)}.png")
+                jobs.append((file, lang, n, k, tilts, gray.size, up.width))
+                up.resize((round(up.width * f), round(up.height * f)), Image.LANCZOS).save(file, compress_level=1)
+        if jobs:
+            again = read([j[0] for j in jobs], [j[1] for j in jobs])
+            for (_, _, n, k, tilts, size, width), lines in zip(jobs, again):
+                pages[n] = better(pages[n], [back(z, k, size, width) for z in lines or []], tilts, k)
+        return pages
+    finally:
+        for j in jobs:
+            j[0].unlink(missing_ok=True)
+
+
+def back(z, k, size, width):
+    """Lage aus dem aufgerichteten Bild in das ursprüngliche umrechnen."""
+    out = dict(z, x=(z["x"] * width - k * (z["y"] + z["h"] / 2) * size[1]) / size[0], w=z["w"] * width / size[0])
+    if "rest" in z:
+        out["rest"] = back(z["rest"], k, size, width)
+    return out
+
+
+def better(lines, again, tilts, k):
+    """Zeilen durch die zweite Lesung ersetzen, soweit sie dafür gemacht war: aufgerichtet nur die schrägen, sonst nur die geraden."""
+    out = []
+    for i, z in enumerate(lines):
+        same = [o for o in again if over(z, o)]
+        fits = i in tilts and (tilts[i] >= SLANTED) == (k > 0)
+        out.append(same[0] if fits and len(same) == 1 and letters(same[0]["t"]) >= 0.9 * letters(z["t"]) else z)
+    return out
+
+
+def over(z, o):
+    """Liegen zwei gelesene Zeilen aufeinander?"""
+    return min(z["y"] + z["h"], o["y"] + o["h"]) - max(z["y"], o["y"]) > 0.5 * min(z["h"], o["h"]) \
+        and min(z["x"] + z["w"], o["x"] + o["w"]) > max(z["x"], o["x"])
+
+
 def join(a, b):
     """Zwei Lesungen desselben Bildes: gemeinsame Zeilen in der saubereren Fassung, dazu alles, was nur eine gesehen hat."""
     if not a or not b:
         return a or b
-    def over(z, o):
-        return min(z["y"] + z["h"], o["y"] + o["h"]) - max(z["y"], o["y"]) > 0.5 * min(z["h"], o["h"]) \
-            and min(z["x"] + z["w"], o["x"] + o["w"]) > max(z["x"], o["x"])
     out, left = [], [o for o in b if sum(over(z, o) for z in a) < 2]        # eine Zeile, die a in zwei Teilen hat, steht dort schon
     for z in a:
         same = [o for o in left if over(z, o)]

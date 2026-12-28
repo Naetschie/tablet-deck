@@ -166,7 +166,7 @@ class Parse(unittest.TestCase):
 
     def test_cut_line_at_the_top_is_no_group(self):
         n, q = self.NAMES, []
-        self.trip(q, self.view(n[:6]), quests.parse([z("r KUM", 0.1, 0.03, 0.05, 0.05)] + [z(x, 0.19 + 0.09 * i, 0.02, 0.1, 0.2) for i, x in enumerate(n[3:])]))
+        self.trip(q, self.view(n[:6]), quests.parse([z("r KUM", 0.1, 0.011, 0.05, 0.05)] + [z(x, 0.19 + 0.09 * i, 0.02, 0.1, 0.2) for i, x in enumerate(n[3:])]))
         self.assertEqual(([x["title"] for x in q], {x["group"] for x in q}), (n, {"HAUPT"}))
 
     def test_group_name_taken_for_a_quest_once_goes_again(self):
@@ -175,6 +175,28 @@ class Parse(unittest.TestCase):
         q.insert(3, dict(q[3], id=1, title="HAUPT"))
         self.trip(q, self.view(n))
         self.assertEqual([x["title"] for x in q], n)
+
+    def test_scrolling_up_loses_nothing(self):
+        n = self.NAMES
+        for views in ((n[5:], n[1:6], n[:5]), (n[5:], n[:6])):
+            q = []
+            self.assertEqual(self.trip(q, *map(self.view, views))[:2], (10, []))
+            self.assertEqual({x["title"] for x in q}, set(n))
+        self.assertEqual({x["group"] for x in q if x["title"] in n[:5]}, {"HAUPT"})
+
+    def test_scrolled_details_keep_the_beginning(self):
+        words = [f"Wort{i}" for i in range(60)]
+        q = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "text": "", "done": False}]
+        page = lambda a, b: {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": " ".join(words[a:b])}}
+        for a, b in ((0, 36), (24, 60), (0, 36)):
+            quests.merge(q, page(a, b), 9)
+        self.assertEqual(q[0]["text"].split(), words)
+        quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": "Geh zum Turm 120 m"}}, 9)
+        self.assertEqual(q[0]["text"].split(), words)
+        self.assertFalse(quests.misread("Du sollst den Turm betreten", "Du sollst den Turm nicht betreten"))
+        q[0]["text"] = "Ihelped Vidareliminate the Children ofMorrigan"
+        quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": "I helped Vidar eliminate the Children of Morrigan"}}, 9)
+        self.assertEqual(q[0]["text"], "I helped Vidar eliminate the Children of Morrigan")      # sauberer gelesen
 
     def test_symbol_read_into_the_title_makes_no_second_quest(self):
         n, q = self.NAMES, []
@@ -258,13 +280,35 @@ class Parse(unittest.TestCase):
         self.assertFalse(quests.same("Der Krauthändler", "Der Buchhändler von Khorinis"))
 
 
+class Slanted(unittest.TestCase):
+    def test_slant_and_language(self):
+        from PIL import Image, ImageDraw
+        im = Image.new("L", (400, 60), 20)
+        for x in range(20, 380, 14):
+            ImageDraw.Draw(im).rectangle((x, 10, x + 3, 50), fill=200)
+        row = z("x", 10 / 60, 41 / 60, 0.02, 0.96)
+        self.assertEqual(ocr.slant(im, row), 0)
+        self.assertAlmostEqual(ocr.slant(im.transform(im.size, Image.AFFINE, (1, 0.25, -8, 0, 1, 0), Image.BICUBIC, fillcolor=20), row), 0.25, delta=0.051)
+        self.assertEqual([ocr.language([{"t": t}]) for t in ("The gate guard told me that I should report to the captain of the horns", "Ich soll mit dem Wächter reden und die Tür zu der Mine finden", "Truhe")],
+                         ["en", "de", ""])
+
+    def test_second_reading_replaces_only_its_lines(self):
+        a = [z("ACTIVE OBJECTIVES", 0.1, 0.03), z("Ihelped Vidareliminate", 0.2, 0.03), z("Unten", 0.3, 0.03)]
+        b = [z("ACTTVE OBJECTTVES", 0.1, 0.03), z("I helped Vidar eliminate", 0.2, 0.03), z("U", 0.3, 0.03)]
+        self.assertEqual([x["t"] for x in ocr.better(a, b, {0: 0, 1: 0.3, 2: 0.3}, 0.3)], ["ACTIVE OBJECTIVES", "I helped Vidar eliminate", "Unten"])
+        self.assertEqual([x["t"] for x in ocr.better(a, b, {0: 0, 1: 0.3, 2: 0.3}, 0)], ["ACTTVE OBJECTTVES", "Ihelped Vidareliminate", "Unten"])
+
+
 class TwoSizes(unittest.TestCase):
     def test_icon_before_the_title_is_dropped(self):
         r = ocr.line([["V/", 0.086, 0.458, 0.02, 0.047], ["THE", 0.128, 0.47, 0.02, 0.019], ["VOYAGE", 0.2, 0.47, 0.07, 0.019]])
         self.assertEqual((r["t"], r["x"], r["y"]), ("THE VOYAGE", 0.128, 0.47))
         self.assertAlmostEqual(r["h"], 0.019)
         self.assertEqual(ocr.line([["u.)", 0.08, 0.458, 0.02, 0.03], ["OATH", 0.2, 0.47, 0.07, 0.019]])["t"], "OATH")
-        self.assertEqual(ocr.line([["2", 0.08, 0.1, 0.01, 0.045], ["CROW", 0.12, 0.1, 0.05, 0.02]])["t"], "CROW")
+        for n in ("2", "3×", "1/3"):                                                   # eine Menge bleibt, auch wenn sie höher ist
+            self.assertEqual(ocr.line([[n, 0.1, 0.1, 0.01, 0.045], ["raw", 0.12, 0.1, 0.05, 0.02]])["t"], n + " raw")
+        r = ocr.line([["Ü", 0.1, 0.1, 0.01, 0.028]] + [[w, 0.15 + i / 20, 0.1, 0.04, 0.02] for i, w in enumerate(("I", "won", "'t", "go", "there"))])
+        self.assertEqual((r["box"], r["rest"]["t"]), (True, "I won't go there"))
         for w, h in (("A", 0.02), ("3", 0.028), ("Die", 0.028)):
             self.assertEqual(ocr.line([[w, 0.1, 0.1, 0.01, h], ["CROW", 0.12, 0.1, 0.05, 0.02]])["t"], w + " CROW")
         self.assertEqual(ocr.line([["CROW", 0.12, 0.1, 0.05, 0.02]])["t"], "CROW")
@@ -386,6 +430,12 @@ class Hub(Base):
         names = ["Der Turm", "Das Wrack", "Alte Schuld"]
         await self.scan([z(n, 0.05 + 0.09 * i, 0.02) for i, n in enumerate(names)], {"page": Parse.DETAIL}, {"page": [z("Goldbarren erhalten", 0.3, 0.02)]})
         self.assertEqual([bool(q["text"]) for q in self.keep.msg()["quests"]], [True, False, False])
+
+    async def test_tracker_after_closing_changes_no_text(self):
+        names = ["Der Turm", "Das Wrack", "Alte Schuld"]
+        hud = [z("Goldbarren erhalten", 0.3, 0.02, 0.4)]
+        await self.scan([z(n, 0.05 + 0.09 * i, 0.02) for i, n in enumerate(names)], hud, {"page": Parse.DETAIL})
+        self.assertFalse(any(q["text"] for q in self.keep.msg()["quests"]))
 
     async def test_closed_journal_and_reading_errors(self):
         names = [f"Aufgabe {w}" for w in ("Nebel", "Turm", "Quelle", "Hafen", "Feuer", "Wolf")]

@@ -80,7 +80,7 @@ class Keep:
         self.unnamed = set()     # Spiele, deren Bilder noch einen Titel brauchen
         self.naming = None       # laufende Texterkennung (Task)
         self.read = ocr.read     # None = auf diesem PC nicht verfügbar
-        self.read_best, self.read_all = ocr.read_best, ocr.read_all
+        self.read_best, self.read_all = lambda path: ocr.read_text([path])[0], ocr.read_text
         self.read_fast = lambda path: ocr.read([path])[0]
         self.ask = ai_hints.ask
         self.ask_where, self.ask_names = ai_hints.where, ai_hints.english
@@ -542,7 +542,7 @@ class Keep:
             await self.tell({"t": "keep_info", "why": ev["what"]})
         elif kind == "error":
             log.warning("Merken: %s", ev["why"])
-            await self.tell({"t": "keep_info", "why": "error"})
+            await self.tell({"t": "keep_info", "why": "game_back" if ev["why"] == "game_back" else "error"})
         elif kind == "shot" and ref.get("read"):
             if not (self.scanning and not self.scanning.done()):
                 self.trip = {"ref": ref, "files": [], "over": False, "wake": asyncio.Event()} if ref["read"] == "quests" else None
@@ -678,7 +678,7 @@ class Keep:
             d = self.load(gid)
             for lines, (_, page) in sorted(zip(pages, files), key=lambda x: x[1][1]):      # erst die Listen: Daraus sind die Namen bekannt
                 if page:
-                    opened = quests.detail(lines or [], d["quests"])
+                    opened = None if strange else quests.detail(lines or [], d["quests"])      # nur, solange das Tagebuch offen ist
                     if opened:
                         trip["changed"] += quests.merge(d["quests"], {"list": [], "open": opened}, int(time.time() * 1000))[1]
                     continue

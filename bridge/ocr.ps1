@@ -1,4 +1,5 @@
-# Texterkennung von Windows (offline) fuer bridge/ocr.py. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "words": [[Text, x, y, w, h]]}]}
+# Texterkennung von Windows (offline) fuer bridge/ocr.py. "lang:en" liest die folgenden Bilder in dieser Sprache, falls
+# eingerichtet. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "words": [[Text, x, y, w, h]]}]}
 # mit y und h als Anteil der Bildhoehe, x und w als Anteil der Breite, bei einem Fehler {"lines": null}. Braucht Windows PowerShell 5.1 (powershell.exe).
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Files)
 $ErrorActionPreference = "Stop"
@@ -15,9 +16,17 @@ function Wait-Result($op, $type) {
     if (-not $task.Wait(15000)) { throw "Zeit" }
     $task.Result
 }
-$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-if (-not $engine) { exit 3 }
+$usual = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+if (-not $usual) { exit 3 }
+$engine = $usual
 foreach ($file in $Files) {
+    if ($file -like "lang:*") {
+        $code = $file.Substring(5)
+        $lang = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -like "$code-*" -or $_.LanguageTag -eq $code } | Select-Object -First 1
+        $engine = if ($code -and $lang -and $usual.RecognizerLanguage.LanguageTag -notlike "$code*") { [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang) } else { $usual }
+        if (-not $engine) { $engine = $usual }
+        continue
+    }
     $stream = $null
     try {
         $sf = Wait-Result ([Windows.Storage.StorageFile]::GetFileFromPathAsync($file)) ([Windows.Storage.StorageFile])
