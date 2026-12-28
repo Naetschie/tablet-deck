@@ -8,8 +8,8 @@ Die Helligkeit des Tablets lässt sich jetzt direkt in der Leiste verstellen.
 
 ### Tablet
 - **Helligkeit:** Der neue Halbkreis unten in der Leiste klappt einen Regler auf, auch ohne Verbindung zum PC. Ganz links
-  bleibt der Bildschirm schwach an. Eine automatische Helligkeit schaltet der Regler aus. Im Begleit-Modus gilt er nur,
-  solange Tablet Deck vorn ist. Auf Handys fehlt der Knopf, dort reicht der Platz in der Leiste nicht.
+  bleibt der Bildschirm schwach an. Eine automatische Helligkeit schaltet der Regler dabei aus. Im Begleit-Modus gilt
+  er nur, solange Tablet Deck vorn ist, und lässt die Einstellungen des Geräts unverändert. Auf Handys fehlt der Knopf, dort reicht der Platz in der Leiste nicht.
 - **Felder schließen sich selbst:** die Helligkeit 3 Sekunden nach der letzten Berührung, das Ton-Feld nach 6 Sekunden.
   Solange ein Finger aufliegt oder die Geräteliste offen ist, bleiben sie stehen.
 

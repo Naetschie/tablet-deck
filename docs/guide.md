@@ -120,7 +120,7 @@ In der Vollbild-Karte und über anderen Apps (spacedesk) gibt es den Knopf nicht
 Der **Halbkreis** unten in der Leiste klappt einen Regler für die Helligkeit des Tablets auf, auch ohne Verbindung zum PC.
 Er schließt sich 3 Sekunden nach der letzten Berührung selbst, sonst wie das Ton-Feld. Ganz links bleibt der Bildschirm
 schwach an. Eine automatische Helligkeit schaltet der Regler aus. Im Begleit-Modus gilt er nur, solange Tablet Deck
-vorn ist; die Einstellung des Geräts bleibt unverändert.
+vorn ist; die Einstellungen des Geräts (auch die automatische Helligkeit) bleiben unverändert.
 
 ### Farbschema
 Am PC im Editor unter **⚙ Einstellungen → Geräte** wählst du je Gerät die **Fläche** (Standard, Schwarz, Hoher Kontrast, HUD)

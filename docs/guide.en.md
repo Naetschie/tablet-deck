@@ -119,7 +119,7 @@ and on top of other apps (spacedesk).
 The **half circle** at the bottom of the bar opens a slider for the brightness of the tablet, even without a connection to
 the PC. It closes by itself 3 seconds after the last touch, otherwise like the sound panel. At the far left the screen
 stays dimly lit. The slider turns off automatic brightness. In companion mode it only applies while Tablet Deck is in
-front; the setting of the device stays unchanged.
+front; the settings of the device (including automatic brightness) stay unchanged.
 
 ### Color scheme
 On the PC, in the editor under **⚙ Settings → Devices**, you choose the **surface** (Default, Black, High contrast, HUD)
