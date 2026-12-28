@@ -127,7 +127,7 @@ Images only go to your own PC via USB and are not stored. Details: [docs/headtra
 
 ## Sound: volume, mixer, playback
 The small speaker button in the bar opens the page `/ton/` on top of the current view (no change of mode, held keys
-stay; `SoundPane.java`). If you prefer a tile: in `launcher.json`
+stay; `SoundPane.java`, shared with the brightness slider `BrightPane.java`: `PopPane.java`). If you prefer a tile: in `launcher.json`
 `{"id": "sound", "title": "Sound", "type": "web", "path": "/ton/"}`.
 Below the main slider the page shows a slider with a mute button per app (apps with several audio sessions appear
 once, system sounds as "System sounds") and the playback devices below; one tap switches the default output.

@@ -45,6 +45,7 @@ Below are small icons (long press shows the name):
 | **Speaker** | opens the [sound panel](#sound-panel) |
 | **Gear** | Android settings |
 | **Camera** | head tracking on/off; only after setup with `-HeadTracking`, see [headtracking.en.md](headtracking.en.md) |
+| **Half circle** | [brightness](#brightness) of the tablet (not on phones) |
 
 `"small": true` in `launcher.json` decides which tiles are small. The dot at the bottom shows the connection (**USB** or
 **Wi-Fi**). When a known game is running, the tablet switches to its panel by itself (games and program names in `games.json`).
@@ -105,13 +106,20 @@ enough by itself. More about the Star Citizen bindings: [star-citizen.en.md](sta
 ![Sound panel on top of the game panel](bilder/en/tablet-ton.png)
 
 The **speaker** at the bottom of the bar opens the sound panel on top of the current view (panel, map, web …). Tap it
-again or tap outside to close it; that tap triggers nothing, and held keys stay held. The button is not available in the
-full-screen map and on top of other apps (spacedesk).
+again or tap outside to close it; that tap triggers nothing, and held keys stay held. Otherwise it closes by itself
+6 seconds after the last touch; with the device list open it stays. The button is not available in the full-screen map
+and on top of other apps (spacedesk).
 
 - **Volume** of the PC and **mixer** per program, each with a mute button. If the PC is muted, the speaker in the bar is
   crossed out in red.
 - **Output:** choose the playback device.
 - **Playback:** quieter / previous / play or pause / next / louder.
+
+### Brightness
+The **half circle** at the bottom of the bar opens a slider for the brightness of the tablet, even without a connection to
+the PC. It closes by itself 3 seconds after the last touch, otherwise like the sound panel. At the far left the screen
+stays dimly lit. The slider turns off automatic brightness. In companion mode it only applies while Tablet Deck is in
+front; the setting of the device stays unchanged.
 
 ### Color scheme
 On the PC, in the editor under **⚙ Settings → Devices**, you choose the **surface** (Default, Black, High contrast, HUD)

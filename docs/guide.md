@@ -45,6 +45,7 @@ Darunter sitzen kleine Symbole (langes Drücken zeigt den Namen):
 | **Lautsprecher** | öffnet das [Ton-Feld](#ton-feld) |
 | **Zahnrad** | Android-Einstellungen |
 | **Kamera** | Headtracking an/aus; nur nach der Einrichtung mit `-HeadTracking`, siehe [headtracking.md](headtracking.md) |
+| **Halbkreis** | [Helligkeit](#helligkeit) des Tablets (nicht auf Handys) |
 
 Welche Kacheln klein sind, legt `"small": true` in `launcher.json` fest. Der Punkt unten zeigt die Verbindung (**USB** oder **WLAN**). Läuft ein bekanntes Spiel, wechselt das
 Tablet von selbst auf dessen Panel (Spiele und Programmnamen in `games.json`).
@@ -107,12 +108,19 @@ Panel hält sie dann von selbst lange genug. Mehr zur Star-Citizen-Belegung: [st
 
 Der **Lautsprecher** unten in der Leiste klappt das Ton-Feld über der aktuellen Ansicht auf (Panel, Karte, Web …).
 Noch einmal tippen oder daneben tippen schließt es; dieser Tipp löst nichts aus, gehaltene Tasten bleiben gehalten.
+Sonst schließt es sich 6 Sekunden nach der letzten Berührung selbst; bei offener Geräteliste bleibt es stehen.
 In der Vollbild-Karte und über anderen Apps (spacedesk) gibt es den Knopf nicht.
 
 - **Lautstärke** des PCs und **Mixer** je Programm, jeweils mit Stumm-Knopf. Ist der PC stumm, ist der Lautsprecher
   in der Leiste rot durchgestrichen.
 - **Ausgabe:** Wiedergabegerät wählen.
 - **Wiedergabe:** Leiser / Zurück / Abspielen oder Pause / Weiter / Lauter.
+
+### Helligkeit
+Der **Halbkreis** unten in der Leiste klappt einen Regler für die Helligkeit des Tablets auf, auch ohne Verbindung zum PC.
+Er schließt sich 3 Sekunden nach der letzten Berührung selbst, sonst wie das Ton-Feld. Ganz links bleibt der Bildschirm
+schwach an. Eine automatische Helligkeit schaltet der Regler aus. Im Begleit-Modus gilt er nur, solange Tablet Deck
+vorn ist; die Einstellung des Geräts bleibt unverändert.
 
 ### Farbschema
 Am PC im Editor unter **⚙ Einstellungen → Geräte** wählst du je Gerät die **Fläche** (Standard, Schwarz, Hoher Kontrast, HUD)

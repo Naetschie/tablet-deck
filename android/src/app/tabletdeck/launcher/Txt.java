@@ -76,5 +76,7 @@ final class Txt {
         EN.put("Rücksprung-Griff", "Return handle");
         EN.put("Griff am linken Rand führt zurück", "The handle on the left edge takes you back");
         EN.put("Ton schließen", "Close sound");
+        EN.put("Helligkeit", "Brightness");
+        EN.put("Helligkeit schließen", "Close brightness");
     }
 }

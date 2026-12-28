@@ -74,6 +74,9 @@ public class HomeActivity extends Activity {
     SoundPane sound;       // Ton-Feld über der aktuellen Ansicht (beim ersten Öffnen gebaut)
     android.widget.ImageView soundIcon;
     View soundButton;
+    BrightPane bright;     // Helligkeits-Feld (beim ersten Öffnen gebaut)
+    android.widget.ImageView brightIcon;
+    View brightButton;
     int volume = -1;       // Lautstärke des PCs in Prozent (-1 = unbekannt)
     boolean muted;
     boolean soundHub;      // der Hub kennt /ton/ (meldet volume oder theme); bei einem älteren bleibt der Knopf weg
@@ -586,9 +589,15 @@ public class HomeActivity extends Activity {
         railEdge.setBackgroundColor(LINE);
         boolean soundOpen = sound != null && sound.isOpen();
         if (sound != null) {
+            sound.hide();
             sound.drop();
             content.removeView(sound);
             sound = null;
+        }
+        if (bright != null) {   // Farben stehen fest im Feld: beim nächsten Tipp neu bauen
+            bright.hide();
+            content.removeView(bright);
+            bright = null;
         }
         buildBar();
         for (WebView w : webViews.values()) themePage(w);
@@ -698,11 +707,12 @@ public class HomeActivity extends Activity {
         ui.post(this::report);
     }
 
-    /** Ansicht steht: andere Kachel -> Ton-Feld zu; dieselbe (neu gebaut) -> es bleibt obenauf. */
+    /** Ansicht steht: andere Kachel -> Ton-/Helligkeits-Feld zu; dieselbe (neu gebaut) -> es bleibt obenauf. */
     void entered(Tile t) {
-        if (sound != null && sound.isOpen()) {
-            if (t.id.equals(mode)) raiseSound();
-            else closeSound();
+        for (PopPane p : new PopPane[]{sound, bright}) {
+            if (p == null || !p.isOpen()) continue;
+            if (t.id.equals(mode)) raise(p);
+            else p.close();
         }
         mode = t.id;
         updateBar();
@@ -717,23 +727,22 @@ public class HomeActivity extends Activity {
             sound = new SoundPane(this);
             content.addView(sound, new FrameLayout.LayoutParams(-1, -1));
         }
+        closeBright();
         ui.removeCallbacks(dropSound);
-        raiseSound();
-        sound.setVisibility(View.VISIBLE);
+        raise(sound);
         sound.open();
         updateSound();
     }
 
-    /** Ton-Feld nach vorn - der Hinweis „Keine Verbindung“ (Begleit-Modus) bleibt darüber. */
-    void raiseSound() {
-        sound.bringToFront();
+    /** Feld nach vorn - der Hinweis „Keine Verbindung“ (Begleit-Modus) bleibt darüber. */
+    void raise(PopPane p) {
+        p.bringToFront();
         if (noHubBanner != null) noHubBanner.bringToFront();
     }
 
     void closeSound() {
         if (sound == null || !sound.isOpen()) return;
-        sound.animate().cancel();
-        sound.setVisibility(View.GONE);
+        sound.hide();
         ui.removeCallbacks(dropSound);
         // Die Seite kostet rund 28 MB und ist in 250 ms neu geladen: nach dem Schließen nicht behalten
         if (light) sound.drop();
@@ -749,7 +758,9 @@ public class HomeActivity extends Activity {
     void resetSound() {
         if (sound == null) return;
         sound.drop();
-        if (sound.isOpen()) sound.ensureWeb();
+        if (!sound.isOpen()) return;
+        sound.ensureWeb();
+        sound.arm();   // eine Rückfrage an die alte Seite bleibt ohne Antwort
     }
 
     /** Vom Hub: Lautstärke des PCs. Der Knopf zeigt stumm/nicht stumm. */
@@ -774,6 +785,50 @@ public class HomeActivity extends Activity {
         soundIcon.setImageTintList(android.content.res.ColorStateList.valueOf(muted ? BAD : open ? ACCENT : DIM));
         soundButton.setContentDescription(Txt.t("Ton") + (volume < 0 ? "" : muted ? Txt.t(", stumm") : ", " + volume + " %"));
         soundButton.setBackground(open ? activeBg(true) : null);
+    }
+
+    // ------------------------------------------------------------------ Helligkeit des Tablets
+
+    void toggleBright() {
+        if (bright != null && bright.isOpen()) {
+            closeBright();
+            return;
+        }
+        if (bright == null) {
+            bright = new BrightPane(this);
+            content.addView(bright, new FrameLayout.LayoutParams(-1, -1));
+        }
+        closeSound();
+        raise(bright);
+        bright.open();
+        updateBright();
+    }
+
+    void closeBright() {
+        if (bright == null || !bright.isOpen()) return;
+        bright.hide();
+        updateBright();
+    }
+
+    View buildBrightButton() {
+        FrameLayout b = smallButton(Txt.t("Helligkeit"), v -> toggleBright());
+        brightIcon = (android.widget.ImageView) b.getChildAt(0);
+        brightIcon.setImageResource(R.drawable.ic_contrast);
+        brightButton = b;
+        updateBright();
+        return b;
+    }
+
+    void updateBright() {
+        if (brightButton == null) return;
+        boolean open = bright != null && bright.isOpen();
+        brightIcon.setImageTintList(android.content.res.ColorStateList.valueOf(open ? ACCENT : DIM));
+        brightButton.setBackground(open ? activeBg(true) : null);
+    }
+
+    /** Handys haben keinen Platz in der Leiste (und den Regler in den Schnelleinstellungen). */
+    boolean brightFits() {
+        return getResources().getConfiguration().smallestScreenWidthDp >= 480;
     }
 
     // ------------------------------------------------------------------ Kamera (Headtracking)
@@ -1050,6 +1105,8 @@ public class HomeActivity extends Activity {
         if (soundHub) tools.add(Math.min(1, tools.size()), buildSoundButton());
         camButton = null;
         if (camHub) tools.add(buildCameraButton());
+        brightButton = null;
+        if (brightFits()) tools.add(buildBrightButton());
         View status = buildStatus();
         int tileH = 68;
         if (bottomBar) {
@@ -1090,7 +1147,7 @@ public class HomeActivity extends Activity {
 
     /** Hochkant: passen alle Kacheln groß nebeneinander (wenige Kacheln), bleibt alles groß. */
     boolean allFitBelow() {
-        int w = getResources().getConfiguration().screenWidthDp - 16 - SMALL - 68;
+        int w = getResources().getConfiguration().screenWidthDp - 16 - (brightFits() ? 2 : 1) * SMALL - 68;
         return tiles.size() * 88 <= w;
     }
 
@@ -1534,6 +1591,7 @@ public class HomeActivity extends Activity {
         android.webkit.CookieManager.getInstance().flush();
         if (maps != null) maps.watch(false);
         closeSound();
+        closeBright();
         if (camState != CAM_OFF) {   // andere App vorn oder Bildschirm aus: nie unbemerkt weiterfilmen
             tellCamera(false);
             cameraOff(Txt.t("Kamera aus"));
@@ -1651,6 +1709,7 @@ public class HomeActivity extends Activity {
         // Startbildschirm-Modus: Zurück-Taste ohne Wirkung. Begleit-Modus (normale App): in den Hintergrund,
         // wie bei jeder App - sonst kommt man ohne Startbildschirm-Geste nicht mehr heraus.
         if (sound != null && sound.isOpen()) closeSound();
+        else if (bright != null && bright.isOpen()) closeBright();
         else if (companion) moveTaskToBack(true);
     }
 

@@ -123,7 +123,7 @@ ein mitgeliefertes ist nur der Rückfall. Tasten mit `sc` bekommen beim Laden di
 
 ## Ton-Feld: Lautstärke, Mixer, Wiedergabe
 Der kleine Lautsprecher-Knopf in der Leiste klappt die Seite `/ton/` über der aktuellen Ansicht auf (kein
-Moduswechsel, gehaltene Tasten bleiben; `SoundPane.java`). Wer lieber eine Kachel möchte: in `launcher.json`
+Moduswechsel, gehaltene Tasten bleiben; `SoundPane.java`, gemeinsam mit dem Helligkeits-Regler `BrightPane.java`: `PopPane.java`). Wer lieber eine Kachel möchte: in `launcher.json`
 `{"id": "sound", "title": "Ton", "type": "web", "path": "/ton/"}`.
 Unter dem Gesamt-Regler zeigt die Seite je App einen Regler mit Stumm-Knopf (Apps mit mehreren
 Audio-Sitzungen erscheinen einmal, Systemklänge als „Systemklänge“) und darunter die Wiedergabegeräte; ein Tipp
