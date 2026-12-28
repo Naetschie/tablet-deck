@@ -14,6 +14,7 @@
   var keyNames = [], mediaNames = [], info = { game: "", panels: [], panel: "" };
   var actionsData = null, actionsGame = null, actionsError = "", actionsQuery = "", openKeys = {};
   var dups = { groups: [], byId: Object.create(null), count: 0, keys: 0 }, dupHintEl = null;
+  var host = null;                  // Makro-Baukasten im Reiter „Makros“ (macros.js): { changed(), render() }
   var scale = 1, drag = null, dragPayload = null, listDrag = -1, dropMark = null, marquee = null, toastTimer = 0;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -81,6 +82,7 @@
   function touch() { if (api) api.changed(); }
   // Aktion abschließen: Verlauf (ein Schritt je Aktion), Anzeige, Status
   function commit() {
+    if (host) return host.render();      // Schritte dazu, weg oder umsortiert: Baukasten neu zeichnen
     hist.push(snap());
     renderAll();
     touch();
@@ -817,7 +819,7 @@
   window.addEventListener("blur", stopCapture);
 
   // Ansicht nach Änderungen an einer Taste (Eingabefelder bleiben unangetastet)
-  function refresh() { renderPage(); renderOverlay(); renderList(); renderActions(); updateDupHint(); touch(); }
+  function refresh() { if (host) return host.changed(); renderPage(); renderOverlay(); renderList(); renderActions(); updateDupHint(); touch(); }
 
   // Tastenfeld mit „Aufnehmen“: get/set lesen und schreiben den Wert an der Taste (set("") = entfernen).
   // Die Übersetzung KeyboardEvent.code -> Name (Zusatztasten, AltGr, Esc = Abbruch) liegt in panellib.js.
@@ -919,6 +921,7 @@
   }
 
   function renderProps() {
+    if (host) return host.render();
     stopCapture(); dupHintEl = null; calcDups();
     renderPageProps();
     var box = $("buttonProps"); clear(box); propsInputs = {};
@@ -1322,7 +1325,10 @@
   }
   function setInfo(i) { info = i; renderHead(); }
   function setKeys(keys, media) { keyNames = keys; mediaNames = media; }
-  function activate() { active = true; layoutStage(); renderOverlay(); }
+  function activate() {
+    if (host) { host = null; stopCapture(); renderAll(); }    // der Reiter „Makros“ hatte den Baukasten
+    active = true; layoutStage(); renderOverlay();
+  }
   function deactivate() { active = false; stopCapture(); }
 
   function init(a) {
@@ -1358,7 +1364,9 @@
     renderAll();
   }
 
-  window.PanelEditor = { init: init, load: load, clear: clearAll, setInfo: setInfo, setKeys: setKeys, onMessage: onMessage,
+  // Makro-Baukasten für den Reiter „Makros“ (macros.js): b ist dort das Makro selbst ({id, macro})
+  function hostedMacroBuilder(box, b, hooks) { host = hooks; macroBuilder(box, b); }
+  window.PanelEditor = { macroBuilder: hostedMacroBuilder, init: init, load: load, clear: clearAll, setInfo: setInfo, setKeys: setKeys, onMessage: onMessage,
     requestActions: requestActions, activate: activate, deactivate: deactivate, stopCapture: stopCapture,
     checkpoint: function () { if (hist) { hist.push(snap()); renderToolbar(); } } };
 })();

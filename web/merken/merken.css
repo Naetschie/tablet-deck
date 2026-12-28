@@ -1,4 +1,4 @@
-/* Gemerkt (/merken/): Bilder, Notizen und Timer zum laufenden Spiel. Grundlage: lib/base.css, lib/ui.css */
+/* Gemerkt (/merken/): Bilder, Notizen, Makros und Timer zum laufenden Spiel. Grundlage: lib/base.css, lib/ui.css */
 body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 [hidden] { display: none !important; }
 button { border: 0; }
@@ -10,35 +10,54 @@ header .tabs button { min-width: 120px; }
 .chip { border: 1px solid var(--line); background: var(--s1); color: var(--tx); padding: 0 var(--sp-4); }
 
 main { flex: 1; min-height: 0; display: flex; gap: var(--sp-3); }
-#list { width: 168px; flex: none; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column;
+#side { width: 168px; flex: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+#list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column;
   gap: var(--sp-2); }
+#old { flex: none; }
 .thumb { position: relative; flex: none; width: 100%; height: 100px; padding: 0; overflow: hidden; background: var(--s1);
   border: 2px solid var(--line); border-radius: var(--r); touch-action: pan-y; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb.on { border-color: var(--ac); }
-.thumb span { position: absolute; right: 6px; bottom: 6px; padding: 2px 8px; border-radius: var(--r-pill);
+.thumb .pages { position: absolute; right: 6px; bottom: 6px; padding: 2px 8px; border-radius: var(--r-pill);
   background: var(--bgVeil); font: 600 var(--fs-sm) var(--fb); }
+.thumb.memo { display: flex; flex-direction: column; padding: var(--sp-2) var(--sp-3); text-align: left; color: var(--tx); }
+.memo p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+  white-space: pre-line; overflow-wrap: anywhere; font: 500 var(--fs-sm)/1.45 var(--fb); }
 
 #view { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-#big { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--s1);
+#stage { position: relative; flex: 1; min-height: 0; display: flex; }
+#big { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--s1);
   border: 1px solid var(--line); border-radius: var(--r-lg); display: flex; align-items: center; justify-content: center; }
 #big img { max-width: 100%; max-height: 100%; transform-origin: 0 0; will-change: transform; }
+#big .text { align-self: stretch; flex: 1; min-width: 0; overflow-y: auto; touch-action: pan-y; padding: var(--sp-6);
+  white-space: pre-wrap; overflow-wrap: anywhere; font: 500 var(--fs-2xl)/1.45 var(--fb); }
+#pager { position: absolute; right: var(--sp-3); bottom: var(--sp-3); display: flex; align-items: center;
+  gap: var(--sp-2); padding: var(--sp-1); border-radius: var(--r); background: var(--bgVeil);
+  font: 600 var(--fs-md) var(--fb); }
+#pager:empty { display: none; }
+#pager .chip { width: var(--hit); padding: 0; }
 #acts { flex: none; display: flex; align-items: center; gap: var(--sp-2); min-height: var(--hit); }
-#acts .page { margin-right: auto; display: flex; align-items: center; gap: var(--sp-2); font: 600 var(--fs-md) var(--fb); }
-#acts .page .chip { width: var(--hit); padding: 0; }
+#acts .chip { min-width: 130px; }
 .chip.bad { border-color: var(--bad); background: var(--badSoft); }
 
-#notes { flex-direction: column; gap: var(--sp-2); overflow-y: auto; touch-action: pan-y; }
-.note { flex: none; display: flex; align-items: center; gap: var(--sp-3); touch-action: pan-y; }
-.note p { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 var(--fs-lg)/1.4 var(--fb); }
+#macros { flex-direction: column; overflow-y: auto; touch-action: pan-y; }
+#macros .grid { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-3); }
+#macros .label { flex: none; }
+#macros .key { min-height: 96px; font: 700 var(--fs-lg)/1.25 var(--fb); touch-action: pan-y; }
+#macros .key:active { background: var(--ac); border-color: var(--ac); color: var(--acTx); }
+#macros .new { flex: none; align-self: flex-start; }
+#macros .empty { margin-bottom: var(--sp-3); }
+#macros .empty + .new { align-self: center; margin-bottom: auto; }
 .empty { margin: auto; max-width: 520px; padding: var(--sp-6); color: var(--dim); text-align: center;
   font: 500 var(--fs-lg)/1.5 var(--fb); }
 
 #info { flex: none; color: var(--ac); font: 600 var(--fs-md) var(--fb); text-align: center; }
 #info:empty { display: none; }
 #info.ring { padding: var(--sp-3); border-radius: var(--r); background: var(--warn); color: var(--warnTx); }
-footer { flex: none; display: grid; grid-template-columns: 2fr 1.2fr 1.2fr 1fr; gap: var(--sp-3); }
-footer .key { min-height: 68px; font: 700 var(--fs-lg) var(--fb); }
+#info.fail { color: var(--warn); }
+footer { flex: none; display: flex; gap: var(--sp-3); }
+footer .key { flex: 1; min-width: 0; min-height: 68px; font: 700 var(--fs-lg) var(--fb); }
+footer .key.primary { flex: 1.7; }
 #timer.on { border-color: var(--ac); font-variant-numeric: tabular-nums; }
 
 #sheet { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: flex-end;
@@ -46,10 +65,13 @@ footer .key { min-height: 68px; font: 700 var(--fs-lg) var(--fb); }
 #sheet .card { display: grid; grid-template-columns: repeat(3, 110px); gap: var(--sp-2); }
 #sheet .key { min-height: 64px; font: 600 var(--fs-md) var(--fb); }
 
-/* Hochkant und Handy: Leiste der Bilder oben */
+/* Hochkant und Handy: Liste oben */
 @media (orientation: portrait) {
-  #pics { flex-direction: column; }
-  #list { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
+  #kept { flex-direction: column; }
+  #side { width: auto; flex-direction: row; }
+  #oldHead { display: none; }
+  #list { flex-direction: row; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; }
   .thumb { width: 130px; height: 84px; touch-action: pan-x; }
-  footer { grid-template-columns: 1fr 1fr; }
+  footer { flex-wrap: wrap; }
+  footer .key { flex-basis: 30%; }
 }

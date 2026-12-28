@@ -10,25 +10,32 @@
 </head>
 <body>
 <header>
-  <nav class="tabs" id="tabs"><button data-tab="pics">Bilder</button><button data-tab="notes">Notizen</button></nav>
+  <nav class="tabs" id="tabs"><button data-tab="kept">Gemerkt</button><button data-tab="macros">Makros</button></nav>
   <button class="chip" id="keys" hidden>Tasten</button>
   <span id="game"></span>
-  <button class="chip" id="old">Archiv</button>
 </header>
-<main id="pics">
-  <div id="list"></div>
+<main id="kept">
+  <div id="side">
+    <div id="oldHead" class="label" hidden>Erledigt</div>
+    <div id="list"></div>
+    <button class="chip" id="old" hidden></button>
+  </div>
   <div id="view">
-    <div id="big"></div>
+    <div id="stage">
+      <div id="big"></div>
+      <div id="pager"></div>
+    </div>
     <div id="acts"></div>
   </div>
 </main>
-<main id="notes" hidden></main>
+<main id="macros" hidden></main>
 <div id="info" aria-live="polite"></div>
 <footer>
   <button class="key primary" data-do="keep_shot">Merken</button>
-  <button class="key" data-do="keep_frame">Neuer Rahmen</button>
+  <button class="key" data-do="keep_frame">Rahmen</button>
   <button class="key" data-do="keep_note">Notiz</button>
   <button class="key" id="timer">Timer</button>
+  <button class="key" id="backup" hidden><span>Sichern</span><span class="sub" id="backupAge"></span></button>
 </footer>
 <div id="sheet" hidden></div>
 <script src="/lib/lang.js"></script>

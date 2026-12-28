@@ -10,6 +10,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 from bridge import keep as k
+from bridge.macros import Macros
+from bridge.saves import Saves
 
 try:
     import bridge.__main__ as hub
@@ -33,7 +35,8 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.dir = Path(tmp.name)
         self.bridge = SimpleNamespace(
             game="spiel", ctl_device={}, device_of=lambda ws: "tab", mapfollow=SimpleNamespace(last=None),
-            profiles=SimpleNamespace(game=lambda g: g != "weg", summary=lambda g: {"name": g.title(), "panels": []}))
+            profiles=SimpleNamespace(game=lambda g: g != "weg", summary=lambda g: {"name": g.title(), "panels": []}),
+            macro_store=Macros(self.dir / "makros.json"), saves=Saves(self.dir / "orte.json", self.dir / "sicherungen", 0))
         self.keep = k.Keep(self.bridge, self.dir)
         self.jobs, self.ws = [], FakeWs()
 

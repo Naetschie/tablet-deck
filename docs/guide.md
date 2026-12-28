@@ -59,22 +59,57 @@ Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben l�
 ## 2. Spiel-Panels
 ### Bilder, Notizen und Timer
 Läuft ein Spiel, zeigt die Kachel **Panel** das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten).
-Hat das Spiel ein eigenes Panel, führt **Tasten** oben dorthin und **Bilder** wieder zurück.
+Oben wechselst du zwischen **Gemerkt** und [**Makros**](#makros). Hat das Spiel ein eigenes Panel, führt **Tasten** daneben
+dorthin und **Gemerkt** wieder zurück.
+
+Bilder und Notizen stehen gemeinsam in der Liste links, das Neueste oben. Ein Tipp zeigt den Eintrag groß; nach einem neuen
+Bild oder einer neuen oder geänderten Notiz ist dieser schon gewählt.
 
 - **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf **Merken** tippen. Beim ersten Mal ziehst du am PC
-  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Neuer Rahmen** ändert ihn, Esc bricht ab.
+  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Rahmen** ändert ihn, Esc bricht ab.
   Der Rahmen gilt je Spiel.
-- **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an. Wischen blättert, zwei Finger oder ein Doppeltipp zoomen.
+- **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; links steht die Seitenzahl. Wischen oder die Pfeile
+  unten im Bild blättern, zwei Finger oder ein Doppeltipp zoomen.
 - **Karte** erscheint, wenn du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen hattest, und zeigt die Stelle
   auf Map Genie (siehe [Karte springt mit](#karte-springt-mit)).
-- **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Zum Ändern tippst du
-  die Notiz am Tablet an.
-- **Erledigt** räumt einen Eintrag ins **Archiv** (oben rechts). Dort kannst du ihn zurückholen oder löschen.
+- **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Eine Notiz steht
+  groß im Feld, lange Texte lassen sich schieben. **Ändern** öffnet sie wieder am PC.
+- **Erledigt** nimmt einen Eintrag aus der Liste. Unter **Älter (n)** unten links findest du ihn wieder, kannst ihn
+  zurückholen oder löschen; **‹ Zurück** führt zur Liste.
 - **Timer** läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
   Startet der Hub neu, ist ein laufender Timer weg.
 - Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
 - Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf per USB verbundenen
   Tablets zu sehen. Im exklusiven Vollbild kann das Spiel beim Rahmenziehen minimieren, dann hilft randloses Fenster.
+
+#### Makros
+Ein Makro ist eine Folge aus Tasten, Text, Pausen und Medientasten, die ein Tipp einmal ablaufen lässt. Die Tasten sind
+getrennt in **Für dieses Spiel** und **Für alle Spiele**.
+
+- Anlegen, ändern und löschen kannst du sie am PC im [Editor](#5-panels-bearbeiten-editor), Reiter **Makros**, mit
+  demselben Makro-Baukasten wie bei Panel-Tasten. **+ Neu** am Tablet öffnet diesen Reiter am PC.
+- Das Tablet schickt nur, welches Makro laufen soll. Trennt die Verbindung oder wechselst du die Ansicht, bricht ein
+  laufendes Makro ab; gedrückt bleibt nichts.
+- Sie liegen in `makros.json` am PC. Bei manchen Spielen verbieten die Regeln Makros, vor allem online.
+
+#### Spielstand sichern
+**Sichern** kopiert den Spielstand des gezeigten Spiels nach `sicherungen/<spiel>/<Datum-Uhrzeit>/` im Projektordner.
+Darunter steht, wie lange die letzte Kopie her ist. Der Spielstand wird dabei nur gelesen. Je Spiel bleiben die letzten
+20 Kopien, ältere werden entfernt. Schreibt das Spiel gerade, versucht es der Hub noch zweimal und meldet sonst den Fehler.
+
+Den Knopf gibt es nur für Spiele, deren Speicherort in `spielstaende.json` steht und auf diesem PC vorhanden ist:
+
+| Spiel | Ordner |
+|---|---|
+| Gothic 1 Remake | `%LOCALAPPDATA%\G1R\Saved\SaveGames` |
+| Tainted Grail: The Fall of Avalon | `%USERPROFILE%\AppData\LocalLow\Questline\Fall of Avalon` (ohne `Logs` und `Unity`) |
+
+Weitere Spiele trägst du dort nach: Spielkennung (wie der Ordner unter `gemerkt`), `pfad` mit Umgebungsvariablen und bei
+Bedarf `ohne` für Unterordner, die nicht mit sollen.
+
+**Zurückspielen geht nur von Hand:** Spiel beenden (bei Steam- oder Cloud-Spielständen auch die Cloud-Synchronisierung
+ausschalten, sonst überschreibt sie die Dateien wieder), den jetzigen Spielstand-Ordner zur Sicherheit umbenennen oder
+wegkopieren, dann den Inhalt der gewünschten Kopie in den Ordner aus der Tabelle kopieren.
 
 ### Tasten-Panels
 ![Star-Citizen-Panel Cockpit Live, Seite Kampf (Beispieldaten)](bilder/panel-kampf.png)
@@ -176,6 +211,8 @@ Der Editor läuft im Browser am PC: Taskleisten-Symbol des Hubs → **Panel-Edit
 - Gelb markierte Tasten teilen sich eine Tastenkombination. Das ist nur ein Hinweis, Speichern geht trotzdem.
 
 Gespeichert wird in `profiles/<spiel>/<panel>.json`; das Tablet übernimmt Änderungen sofort.
+
+Der Reiter **Makros** verwaltet die [Makros](#makros) der Kachel **Panel**: Name, Spiel (oder alle) und Schritte.
 
 ## 6. Panel automatisch erzeugen
 **Automatisch …** im Editor baut ein Panel aus einer Vorlage und deiner echten Tastenbelegung.

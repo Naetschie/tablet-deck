@@ -90,3 +90,7 @@ sc_quantum.tmp
 docs/bilder/web-start.png
 # Bilder und Notizen des Nutzers (bridge/keep.py)
 /gemerkt/
+# Makros des Nutzers (bridge/macros.py) und Kopien der Spielstände (bridge/saves.py)
+makros*.json
+makros.tmp
+/sicherungen/

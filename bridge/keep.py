@@ -17,7 +17,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import i18n
+from . import i18n, saves
 
 log = logging.getLogger("merken")
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +29,14 @@ PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchsten
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
 KINDS = {"item": "items", "note": "notes"}
+
+
+def made(name):
+    """Zeit eines Bildes aus seinem Namen in Millisekunden (für die gemeinsame Liste mit den Notizen)."""
+    try:
+        return int(time.mktime(time.strptime(name[:15], "%Y%m%d-%H%M%S"))) * 1000 + int(name[16:19] or 0)
+    except (ValueError, OverflowError):
+        return 0
 
 
 def stamp(text):
@@ -49,6 +57,7 @@ class Keep:
         self.proc = self.listener = None
         self.lock = asyncio.Lock()
         self.timer = None        # (Ende monotonic, Task)
+        self.saving = None       # laufende Sicherung eines Spielstands (Task)
 
     def played(self, gid):
         """Spiel gestartet: Ohne laufendes Spiel zeigt das Panel später dessen Gemerktes."""
@@ -114,8 +123,10 @@ class Keep:
         s = self.bridge.profiles.summary(gid) if gid != FREE else {"name": "", "panels": []}
         left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
-                "items": sorted(d["items"], key=lambda i: i["id"], reverse=True),
-                "notes": sorted(d["notes"], key=lambda n: -n["ts"])}
+                "items": [dict(i, ms=made(i["files"][0])) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
+                "notes": sorted(d["notes"], key=lambda n: -n["ts"]),
+                "macros": self.bridge.macro_store.buttons(gid),
+                "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
 
     # -------- Nachrichten der Tablet-Seite
     async def on_message(self, ws, msg):
@@ -153,6 +164,30 @@ class Keep:
         elif t == "keep_timer":
             self.set_timer(msg.get("min"))
             await self.tell(self.msg())
+        elif t == "keep_macro" and isinstance(nid, str):      # vom Tablet kommt nur die Kennung, nie Schritte
+            m = self.bridge.macro_store.find(nid, gid)
+            if m:
+                self.bridge.start_macro("makro/" + m["id"], m["macro"], ws, m["id"])
+        elif t == "keep_macro_stop":
+            self.bridge.cancel_macros(owner=ws)
+        elif t == "keep_macro_edit":
+            opened = self.bridge.open_macro_editor("" if gid == FREE else gid)
+            await ws.send(json.dumps({"t": "keep_info", "why": "edit" if opened else "edit_hint"}))
+        elif t == "keep_backup" and self.bridge.saves.source(gid) and not (self.saving and not self.saving.done()):
+            self.saving = asyncio.ensure_future(self.backup(gid))    # nicht warten: die Seite schickt weiter Pings
+
+    async def backup(self, gid):
+        await self.tell({"t": "keep_info", "why": "save_run"})
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, self.bridge.saves.backup, gid)
+            why = "saved"
+        except saves.Failed as e:
+            why = "save_" + e.args[0]
+        except Exception as e:  # noqa: BLE001
+            log.error("Sichern %s: %s", gid, e.__class__.__name__)
+            why = "save_error"
+        await self.tell(self.msg())
+        await self.tell({"t": "keep_info", "why": why})
 
     def change(self, gid, kind, nid, delete, on):
         """Eintrag abhaken/zurückholen oder löschen. Gelöscht wird nur Erledigtes."""

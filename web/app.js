@@ -693,7 +693,7 @@
     panelsEl.innerHTML = "";
     var pics = wantKeys && keepOk && gameId !== "star-citizen";   // zurück zu Bildern und Notizen
     if (pics) {
-      var back = h("button", "chip", T("Bilder"));
+      var back = h("button", "chip", T("Gemerkt"));
       back.addEventListener("click", function () { cancelAll(); location.replace("/merken/"); });
       panelsEl.appendChild(back);
     }

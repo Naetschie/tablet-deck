@@ -15,6 +15,7 @@
     <button class="on" id="tabBtnPanels" data-tab="panels" role="tab">Panels</button>
     <button id="tabBtnDash" data-tab="dash" role="tab">Dashboards</button>
     <button id="tabBtnMaps" data-tab="maps" role="tab">Karten</button>
+    <button id="tabBtnMacros" data-tab="macros" role="tab">Makros</button>
   </nav>
   <span class="grow"></span>
   <span id="status"></span>
@@ -194,6 +195,27 @@
     </div>
   </section>
 </main>
+<main id="viewMacros" class="workspace mapsview" hidden>
+  <aside class="col">
+    <h2>Makros</h2>
+    <ul id="macList"></ul>
+    <button id="macAdd" class="ghost small">+ Makro</button>
+    <p class="hint gap">Makros erscheinen am Tablet im Reiter „Makros“ der Kachel „Panel“. Ein Tipp dort lässt die Schritte einmal ablaufen.</p>
+  </aside>
+  <section class="col">
+    <p id="macEmpty" class="hint">Mit „+ Makro“ anlegen oder links eines wählen.</p>
+    <div id="macEdit" class="props" hidden>
+      <label>Name <input id="macName" maxlength="30"></label>
+      <label>Spiel <select id="macGame"></select></label>
+      <div id="macSteps" class="props"></div>
+      <button id="macDelete" class="del">Makro löschen</button>
+    </div>
+    <div class="row end gap">
+      <button id="macRevert" class="ghost" disabled>Verwerfen</button>
+      <button id="macSave" title="Speichern (Strg+S)" disabled>Speichern</button>
+    </div>
+  </section>
+</main>
 <dialog id="genDlg">
   <h2>Panel automatisch erzeugen</h2>
   <p class="hint" id="genSource"></p>
@@ -309,6 +331,7 @@
 <script src="maps.js"></script>
 <script src="panellib.js"></script>
 <script src="panel.js"></script>
+<script src="macros.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

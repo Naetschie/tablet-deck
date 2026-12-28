@@ -55,6 +55,8 @@ from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
 from .keep import Keep
+from .macros import Macros
+from .saves import Saves
 from .mapfollow import MapFollow
 from .loopwatch import watch_loop
 from .priority import raise_adb, raise_self
@@ -140,6 +142,9 @@ class Bridge:
                                  bundled=ROOT / cfg.get("panels_bundled", "panels"))
         self.game = None       # laufendes Spiel (games.py)
         self.keep = Keep(self)             # Gemerktes: Bilder und Notizen je Spiel
+        self.macro_store = Macros()        # Makros der Seite /merken/ (makros.json)
+        self.saves = Saves()               # Kopien der Spielstände (spielstaende.json)
+        self.editor_url, self.editor_opened = None, 0.0
         self.mapfollow = MapFollow(self)   # Karten-Kachel springt zur Position im Spiel
         self.ai_busy = False   # KI-Vorlage läuft (Editor)
         self.learn_snaps = {}  # Lernmodus: Spiel -> Dateizustand vor der Tastenänderung im Spiel
@@ -344,7 +349,14 @@ class Bridge:
                 msg = json.loads(raw)
                 t = msg.get("t")
                 try:
-                    if t == "games":
+                    if t == "macros_get":
+                        await ws.send(json.dumps(self.macros_msg()))
+                    elif t == "macros_save":
+                        n = len(self.macro_store.save(msg.get("macros")))
+                        log.info("Editor: %d Makros gespeichert", n)
+                        await ws.send('{"t":"macros_saved"}')
+                        await self.keep.tell(self.keep.msg())
+                    elif t == "games":
                         await ws.send(json.dumps({"t": "games", "games": self.games_info(),
                                                   "current": self.game}))
                     elif t == "get":
@@ -1500,6 +1512,31 @@ class Bridge:
         if not task.cancelled() and task.exception():
             log.error("Makro %s: %r", bid, task.exception())
 
+    def start_macro(self, mk, steps, owner, name):
+        """Makro einmal ablaufen lassen, nie doppelt parallel. Schritte sind vorher geprüft (layout.validate_macro)."""
+        if mk not in self.macros:
+            log.info("MAKRO %-21s (%d Schritte)", name, len(steps))
+            task = asyncio.get_running_loop().create_task(self.pc.run_macro(steps))
+            self.macros[mk] = (task, owner)
+            task.add_done_callback(lambda t, i=mk: self._macro_done(i, t))
+
+    def open_macro_editor(self, gid):
+        """„+ Neu“ am Tablet: Editor am PC im Reiter „Makros“ öffnen. Das Tablet erfährt Adresse und Token nicht."""
+        if not self.editor_url:
+            return False
+        if time.monotonic() - self.editor_opened >= 5:
+            self.editor_opened = time.monotonic()
+            asyncio.get_running_loop().run_in_executor(None, open_on_pc, f"{self.editor_url}&tab=macros&game={gid}")
+        return True
+
+    def macros_msg(self):
+        """Editor, Reiter „Makros“: alle Makros mit Schritten, dazu die wählbaren Spiele."""
+        items = self.macro_store.load()
+        ids = list(self.profiles.game_ids()) + [self.game, self.keep.last()] + [m["game"] for m in items]
+        return {"t": "macros", "macros": items, "current": self.game or self.keep.last(),
+                "games": [{"id": g, "name": self.profiles.summary(g)["name"]} for g in dict.fromkeys(ids) if g],
+                "keys": sorted(set(SCANCODES) | set(ALIASES)), "media": sorted(MEDIA_VK)}
+
     def cancel_macros(self, owner=None):
         """Laufende Makros abbrechen (alle oder nur die eines Clients). Ein key-Schritt drückt und lässt
         ohne await dazwischen los - beim Abbruch kann also keine Taste hängen bleiben."""
@@ -1524,11 +1561,8 @@ class Bridge:
         if "macro" in btn:
             # Makro läuft beim Drücken einmal ab (Loslassen ohne Wirkung); nicht doppelt parallel
             mk = f"{btn.get('_panel', '')}/{btn['id']}"
-            if down and mk not in self.macros:
-                log.info("MAKRO %-21s (%d Schritte)", btn["id"], len(btn["macro"]))
-                task = asyncio.get_running_loop().create_task(self.pc.run_macro(btn["macro"]))
-                self.macros[mk] = (task, owner)
-                task.add_done_callback(lambda t, i=mk: self._macro_done(i, t))
+            if down:
+                self.start_macro(mk, btn["macro"], owner, btn["id"])
             return
         act = self.api_action(btn, btn.get("_panel", ""))
         if act:   # nur beim Drücken, also nur auf Tipp

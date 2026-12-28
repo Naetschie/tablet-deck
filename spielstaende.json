@@ -1,0 +1,9 @@
+{
+  "gothic-1-remake": {
+    "pfad": "%LOCALAPPDATA%\\G1R\\Saved\\SaveGames"
+  },
+  "tainted-grail-the-fall-of-avalon": {
+    "pfad": "%USERPROFILE%\\AppData\\LocalLow\\Questline\\Fall of Avalon",
+    "ohne": ["Logs", "Unity"]
+  }
+}

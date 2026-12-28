@@ -1,13 +1,20 @@
 "use strict";
-// Gemerkt: Bilder und Notizen zum laufenden Spiel (bridge/keep.py). Der Rahmen und der Text entstehen am PC.
+// Gemerkt: Bilder, Notizen und Makros zum laufenden Spiel (bridge/keep.py). Rahmen und Text entstehen am PC.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var state = { items: [], notes: [] }, tab = "pics", old = false;
-  var pick = null, page = 0, newest = null;   // gezeigter Eintrag, Seite, jüngstes bekanntes Bild
-  var ends = null, sure = null, infoTimer = 0;
+  var state = { items: [], notes: [], macros: { game: [], all: [] } }, tab = "kept", old = false;
+  var pick = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
+  var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     frame: T("Zieh am PC einen Rahmen um das, was du merken willst"), note: T("Schreib am PC, Enter speichert"),
-    error: T("Das hat nicht geklappt"), timer: T("Timer abgelaufen")
+    error: T("Das hat nicht geklappt"), timer: T("Timer abgelaufen"),
+    edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
+    edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
+    save_run: T("Sichert …"), saved: T("Gesichert"),
+    save_empty: T("Nicht gesichert: Keine Spielstände gefunden"),
+    save_big: T("Nicht gesichert: Die Spielstände sind größer als 5 GB"),
+    save_changing: T("Nicht gesichert: Die Dateien ändern sich gerade. Versuch es gleich noch einmal."),
+    save_error: T("Nicht gesichert: Fehler beim Kopieren (Einzelheiten im Log am PC)")
   };
 
   function el(tag, cls, text) {
@@ -22,8 +29,14 @@
     return b;
   }
   function src(f) { return "/gemerkt/" + state.game + "/" + f; }
-  function shown(list) { return list.filter(function (x) { return !!x.done === old; }); }
-  function current() { return shown(state.items).filter(function (i) { return i.id === pick; })[0]; }
+  // Bilder und Notizen gemeinsam, neueste zuerst
+  function entries(done) {
+    return state.items.map(function (x) { return { key: "p" + x.id, kind: "item", ms: x.ms, x: x }; })
+      .concat(state.notes.map(function (x) { return { key: "n" + x.id, kind: "note", ms: x.id, x: x }; }))
+      .filter(function (e) { return !!e.x.done === done; })
+      .sort(function (a, b) { return b.ms - a.ms; });
+  }
+  function current() { return entries(old).filter(function (e) { return e.key === pick; })[0]; }
 
   // ---------------- Bild: zwei Finger zoomen, ein Finger schiebt, Doppeltipp, Wischen blättert
   var img = null, z = { s: 1, x: 0, y: 0 }, fingers = {}, from = null, tapAt = 0;
@@ -88,26 +101,46 @@
   window.addEventListener("resize", place);
 
   function turn(by) {
-    var i = current();
-    if (!i || page + by < 0 || page + by >= i.files.length) return;
+    var e = current();
+    if (!e || e.kind !== "item" || page + by < 0 || page + by >= e.x.files.length) return;
     page += by;
     drawBig();
   }
 
   // ---------------- Anzeige
+  function empty(text) {
+    img = null;
+    fingers = {};
+    $("big").textContent = "";
+    $("big").appendChild(el("div", "empty", text));
+  }
   function drawBig() {
-    var i = current(), big = $("big"), acts = $("acts");
+    var e = current(), big = $("big"), acts = $("acts"), pager = $("pager");
     acts.textContent = "";
-    if (!i) {
-      big.textContent = "";
-      img = null;
-      fingers = {};
-      big.appendChild(el("div", "empty", old ? T("Das Archiv ist leer")
-        : T("Öffne im Spiel ein Buch oder ein Rätsel und tippe auf Merken")));
+    pager.textContent = "";
+    if (!e) {
+      var n = entries(true).length;
+      empty(n ? T("Alles erledigt. Die Einträge liegen unter „Älter ({0})“ unten links.", n)
+        : T("Öffne im Spiel ein Buch oder ein Rätsel und tippe auf Merken – oder schreib dir eine Notiz."));
       return;
     }
-    page = Math.min(page, i.files.length - 1);
-    var url = src(i.files[page]);
+    var x = e.x;
+    if (e.kind === "note") {
+      var t = big.querySelector(".text");
+      if (!t || t.dataset.key !== e.key || t.textContent !== x.text) {      // sonst bleibt die Leseposition
+        img = null;
+        fingers = {};
+        big.textContent = "";
+        t = el("div", "text", x.text);
+        t.dataset.key = e.key;
+        big.appendChild(t);
+      }
+      if (!old) acts.appendChild(button(T("Ändern"), function () { Hub.send({ t: "keep_note", id: x.id }); }));
+      doneButtons(acts, "note", x);
+      return;
+    }
+    page = Math.min(page, x.files.length - 1);
+    var url = src(x.files[page]);
     if (!img || img.getAttribute("src") !== url) {     // dasselbe Bild behält seinen Zoom
       big.textContent = "";
       fingers = {};
@@ -119,16 +152,14 @@
       img.src = url;
       big.appendChild(img);
     }
-    var nav = el("div", "page");
-    if (i.files.length > 1) {
-      nav.appendChild(button("‹", function () { turn(-1); }));
-      nav.appendChild(el("span", "", (page + 1) + " / " + i.files.length));
-      nav.appendChild(button("›", function () { turn(1); }));
+    if (x.files.length > 1) {
+      pager.appendChild(button("‹", function () { turn(-1); }));
+      pager.appendChild(el("span", "", T("Seite {0}/{1}", page + 1, x.files.length)));
+      pager.appendChild(button("›", function () { turn(1); }));
     }
-    acts.appendChild(nav);
-    if (!old) acts.appendChild(button(T("+ Seite"), function () { Hub.send({ t: "keep_shot", id: i.id }); }));
-    if (i.at) acts.appendChild(button(T("Karte"), function () { Hub.send({ t: "keep_map", id: i.id }); }));
-    doneButtons(acts, "item", i);
+    if (!old) acts.appendChild(button(T("+ Seite"), function () { Hub.send({ t: "keep_shot", id: x.id }); }));
+    if (x.at) acts.appendChild(button(T("Karte"), function () { Hub.send({ t: "keep_map", id: x.id }); }));
+    doneButtons(acts, "item", x);
   }
   // Erledigt bzw. Zurückholen und Löschen (zweiter Tipp bestätigt)
   function doneButtons(to, kind, x) {
@@ -151,56 +182,85 @@
     to.appendChild(del);
   }
   function drawList() {
-    var list = $("list");
+    var list = $("list"), older = entries(true).length;
     list.textContent = "";
-    shown(state.items).forEach(function (i) {
-      var b = el("button", "thumb" + (i.id === pick ? " on" : "")), t = el("img");
-      t.loading = "lazy";
-      t.alt = "";
-      t.src = src(i.files[0]);
-      b.appendChild(t);
-      if (i.files.length > 1) b.appendChild(el("span", "", String(i.files.length)));
-      b.addEventListener("click", function () { if (pick !== i.id) { pick = i.id; page = 0; draw(); } });
+    entries(old).forEach(function (e) {
+      var x = e.x, b = el("button", "thumb" + (e.kind === "note" ? " memo" : "") + (e.key === pick ? " on" : ""));
+      if (e.kind === "note") b.appendChild(el("p", "", "✎ " + x.text.slice(0, 120)));
+      else {
+        var t = el("img");
+        t.loading = "lazy";
+        t.alt = "";
+        t.src = src(x.files[0]);
+        b.appendChild(t);
+        if (x.files.length > 1) b.appendChild(el("span", "pages", T("{0} S.", x.files.length)));
+      }
+      b.addEventListener("click", function () { if (pick !== e.key) { pick = e.key; page = 0; draw(); } });
       list.appendChild(b);
     });
-    list.hidden = !list.children.length;
+    $("oldHead").hidden = !old;
+    $("old").hidden = !old && !older;
+    $("old").classList.toggle("on", old);
+    $("old").textContent = old ? T("‹ Zurück") : T("Älter ({0})", older);
+    $("side").hidden = !list.children.length && $("old").hidden;
   }
-  function drawNotes() {
-    var box = $("notes"), notes = shown(state.notes);
+  function drawMacros() {
+    var box = $("macros"), m = state.macros, any = m.game.length + m.all.length;
     box.textContent = "";
-    notes.forEach(function (n) {
-      var c = el("div", "card note");
-      c.appendChild(el("p", "", n.text));
-      if (!old) c.addEventListener("click", function () { Hub.send({ t: "keep_note", id: n.id }); });
-      doneButtons(c, "note", n);
-      box.appendChild(c);
+    if (!any) box.appendChild(el("div", "empty",
+      T("Makros sind Tastenfolgen auf einen Tipp – angelegt werden sie am PC im Editor, Reiter „Makros“.")));
+    [[T("Für dieses Spiel"), m.game], [T("Für alle Spiele"), m.all]].forEach(function (group) {
+      if (!group[1].length) return;
+      box.appendChild(el("h2", "label", group[0]));
+      var grid = el("div", "grid");
+      group[1].forEach(function (x) {
+        var b = el("button", "key", x.label);
+        b.addEventListener("click", function () { Hub.send({ t: "keep_macro", id: x.id }); });
+        grid.appendChild(b);
+      });
+      box.appendChild(grid);
     });
-    if (!notes.length) box.appendChild(el("div", "empty", old ? T("Das Archiv ist leer")
-      : T("Tippe auf Notiz und schreib am PC. Zum Ändern tippst du die Notiz an.")));
+    box.appendChild(button(T("+ Neu"), function () { Hub.send({ t: "keep_macro_edit" }); }, "new"));
+  }
+  function show(name) {
+    if (tab === "macros" && name !== "macros") Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
+    tab = name;
   }
   function draw() {
-    if (!current()) { var first = shown(state.items)[0]; pick = first ? first.id : null; page = 0; }
+    if (old && !entries(true).length) old = false;
+    if (!current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
     $("game").textContent = state.name || "";
     $("keys").hidden = !state.keys;
-    $("old").classList.toggle("on", old);
-    $("pics").hidden = tab !== "pics";
-    $("notes").hidden = tab !== "notes";
+    $("kept").hidden = tab !== "kept";
+    $("macros").hidden = tab !== "macros";
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
+    $("backup").hidden = !state.save;
     drawList();
     drawBig();
-    drawNotes();
+    drawMacros();
   }
   function info(why) {
-    var ring = why === "timer";
+    var ring = why === "timer", fail = why === "error" || /^save_(?!run)/.test(why);
     clearTimeout(infoTimer);
     $("info").textContent = INFO[why] || "";
     $("info").classList.toggle("ring", ring);
-    if (why && (ring || why === "error")) infoTimer = setTimeout(function () { info(""); }, ring ? 60000 : 5000);
+    $("info").classList.toggle("fail", fail);
+    var ms = ring ? 60000 : fail ? 8000 : /^(saved|edit)/.test(why) ? 5000 : 0;
+    if (ms) infoTimer = setTimeout(function () { info(""); }, ms);
     place();
   }
 
   // ---------------- Timer
+  function age() {
+    if (saved == null) return T("noch nie");
+    var min = Math.floor((Date.now() - saved) / 60000), h = Math.floor(min / 60), d = Math.floor(h / 24);
+    if (min < 1) return T("gerade eben");
+    if (h < 1) return T("vor {0} min", min);
+    if (d < 1) return T("vor {0} h", h);
+    return d === 1 ? T("vor 1 Tag") : T("vor {0} Tagen", d);
+  }
   function clock() {
+    $("backupAge").textContent = age();
     var left = ends == null ? null : Math.max(0, Math.round((ends - Date.now()) / 1000));
     $("timer").classList.toggle("on", left != null);
     $("timer").textContent = left == null ? T("Timer")
@@ -224,16 +284,17 @@
 
   // ---------------- Bedienung und Hub
   document.querySelectorAll("[data-tab]").forEach(function (b) {
-    b.addEventListener("click", function () { tab = b.dataset.tab; draw(); });
+    b.addEventListener("click", function () { show(b.dataset.tab); draw(); });
   });
-  $("old").addEventListener("click", function () { old = !old; draw(); });
-  $("keys").addEventListener("click", function () { 
+  $("old").addEventListener("click", function () { old = !old; pick = null; draw(); });
+  $("backup").addEventListener("click", function () { Hub.send({ t: "keep_backup" }); });
+  $("keys").addEventListener("click", function () {
     try { localStorage.setItem("game", state.game); } catch (e) {}   // auch ohne laufendes Spiel dessen Tasten
     location.replace("/?tasten=1");
   });
   document.querySelectorAll("[data-do]").forEach(function (b) {
     b.addEventListener("click", function () {
-      tab = b.dataset.do === "keep_note" ? "notes" : "pics";
+      show("kept");
       old = false;
       draw();
       Hub.send({ t: b.dataset.do });
@@ -241,25 +302,38 @@
   });
   $("info").addEventListener("click", function () { info(""); });
 
+  // Neues Bild oder neue bzw. geänderte Notiz seit dem letzten Stand: diesen Eintrag zeigen
+  function take(m) {
+    var same = m.game === state.game, marks = {}, fresh = null;
+    m.items.forEach(function (i) {
+      i.files.forEach(function (f, n) {
+        marks[f] = true;
+        if (same && known && !known[f]) fresh = { key: "p" + i.id, page: n };
+      });
+    });
+    m.notes.forEach(function (n) {
+      var mark = n.id + " " + n.text;
+      marks[mark] = true;
+      if (same && known && !known[mark]) fresh = { key: "n" + n.id, page: 0 };
+    });
+    if (!same) { pick = null; page = 0; old = false; }
+    if (fresh) { pick = fresh.key; page = fresh.page; old = false; }
+    known = marks;
+    state = m;
+    ends = m.left == null ? null : Date.now() + m.left * 1000;
+    saved = !m.save || m.save.last == null ? null : Date.now() - m.save.last * 1000;
+    clock();
+    draw();
+    var on = fresh && $("list").querySelector(".on");
+    if (on) on.scrollIntoView({ block: "nearest" });
+  }
   Hub.onStatus(function (ok) { if (ok) Hub.send({ t: "keep_sub" }); });
   Hub.on(function (m) {
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN nur Tasten-Panels
     else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
     else if (m.t === "game") Hub.send({ t: "keep_sub" });
     else if (m.t === "keep_info") info(m.why);
-    else if (m.t === "keep") {
-      var all = [];
-      m.items.forEach(function (i) { i.files.forEach(function (f, n) { all.push({ f: f, id: i.id, n: n }); }); });
-      all.sort(function (a, b) { return a.f < b.f ? 1 : -1; });
-      var top = all[0];
-      if (m.game === state.game && top && (!newest || top.f > newest)) { pick = top.id; page = top.n; }   // neues Bild zeigen
-      if (m.game !== state.game) { pick = null; page = 0; }
-      newest = top ? top.f : null;
-      state = m;
-      ends = m.left == null ? null : Date.now() + m.left * 1000;
-      clock();
-      draw();
-    }
+    else if (m.t === "keep") take(m);
   });
   draw();
 })();

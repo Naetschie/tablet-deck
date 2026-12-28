@@ -58,23 +58,58 @@ The start page shows bookmarks, pages sent from the PC and the history. A tap on
 
 ## 2. Game panels
 ### Pictures, notes and timer
-While a game is running, the **Panel** tile shows what you kept for it; without a running game, the last one played counts. Star Citizen keeps its cockpit (see below). If the
-game has its own panel, **Buttons** at the top leads there and **Pictures** leads back.
+While a game is running, the **Panel** tile shows what you kept for it; without a running game, the last one played counts. Star Citizen keeps its cockpit (see below).
+At the top you switch between **Kept** and [**Macros**](#macros). If the game has its own panel, **Buttons** next to them
+leads there and **Kept** leads back.
+
+Pictures and notes are listed together on the left, newest first. A tap shows the entry large; after a new picture or a new
+or changed note, that one is already selected.
 
 - **Keep:** open a book, puzzle or map in the game and tap **Keep** on the tablet. The first time you draw a frame on the
-  PC with the mouse; after that every tap captures the same area right away. **New frame** changes it, Esc cancels. The
+  PC with the mouse; after that every tap captures the same area right away. **Frame** changes it, Esc cancels. The
   frame is stored per game.
-- **+ Page** adds the next page of a book to the entry shown. Swipe to turn pages, use two fingers or a double tap to zoom.
+- **+ Page** adds the next page of a book to the entry shown; the list shows the number of pages. Swipe or use the arrows
+  at the bottom of the picture to turn pages, use two fingers or a double tap to zoom.
 - **Map** appears if you had the map open in the game no more than 15 minutes before keeping, and shows the place on Map
   Genie (see [The map follows the game](#the-map-follows-the-game)).
-- **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. Tap a note on the tablet to
-  change it.
-- **Done** moves an entry to the **Archive** (top right). There you can restore or delete it.
+- **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. A note is shown large, long
+  texts can be scrolled. **Edit** opens it on the PC again.
+- **Done** takes an entry off the list. You find it under **Older (n)** at the bottom left, where you can restore or
+  delete it; **‹ Back** returns to the list.
 - **Timer** keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
   Restarting the hub drops a running timer.
 - Over Wi-Fi the tile shows the button panels instead.
 - No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on tablets
   connected by USB. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
+
+#### Macros
+A macro is a sequence of keys, text, pauses and media keys that one tap runs once. The buttons are split into **For this
+game** and **For all games**.
+
+- You create, change and delete them on the PC in the [editor](#5-editing-panels-editor), **Macros** tab, with the same
+  macro builder as for panel buttons. **+ New** on the tablet opens that tab on the PC.
+- The tablet only sends which macro to run. If the connection drops or you switch the view, a running macro is aborted;
+  nothing stays pressed.
+- They are stored in `makros.json` on the PC. Some games forbid macros, especially online.
+
+#### Backing up saves
+**Back up** copies the save of the game shown to `sicherungen/<game>/<date-time>/` in the project folder. Below it you see
+how long ago the last copy was made. The save is only read. The last 20 copies per game are kept, older ones are removed.
+If the game is writing at that moment, the hub tries twice more and reports the error otherwise.
+
+The button only exists for games whose location is listed in `spielstaende.json` and present on this PC:
+
+| Game | Folder |
+|---|---|
+| Gothic 1 Remake | `%LOCALAPPDATA%\G1R\Saved\SaveGames` |
+| Tainted Grail: The Fall of Avalon | `%USERPROFILE%\AppData\LocalLow\Questline\Fall of Avalon` (without `Logs` and `Unity`) |
+
+Add more games there: game id (like the folder under `gemerkt`), `pfad` with environment variables and, if needed, `ohne`
+for subfolders to leave out.
+
+**Restoring is manual:** quit the game (for Steam or cloud saves also turn cloud sync off, otherwise it overwrites the files
+again), rename or copy away the current save folder to be safe, then copy the content of the copy you want into the folder
+from the table.
 
 ### Button panels
 ![Star Citizen panel Cockpit Live, Combat page (sample data)](bilder/en/panel-kampf.png)
@@ -173,6 +208,8 @@ The editor runs in the browser on the PC: tray icon of the hub → **Open panel 
 - Buttons marked yellow share a key combination. This is only a hint, saving still works.
 
 Panels are saved in `profiles/<game>/<panel>.json`; the tablet applies changes immediately.
+
+The **Macros** tab manages the [macros](#macros) of the **Panel** tile: name, game (or all) and steps.
 
 ## 6. Generating a panel automatically
 **Automatic …** in the editor builds a panel from a template and your real key bindings.

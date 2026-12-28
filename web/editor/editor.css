@@ -277,6 +277,9 @@ button.recording { border-color: var(--danger); color: var(--danger); }
 /* Reiter „Karten“ */
 .workspace.mapsview { grid-template-columns: 300px minmax(0, 1fr); }
 @media (max-width: 1100px) { .workspace.mapsview { grid-template-columns: 240px minmax(0, 1fr); } }
+#macEdit, #viewMacros .row.end { max-width: 700px; }
+#viewMacros .gap { margin-top: 12px; }
+#viewMacros .row.end { justify-content: flex-end; } #viewMacros .row.end > * { flex: none; }
 #mapsGames li { cursor: pointer; }
 #mapsGames li .badge.own { border-color: var(--accent); color: var(--accent); }
 #mapsEdit { max-width: 1100px; }

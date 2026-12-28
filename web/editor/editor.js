@@ -31,11 +31,13 @@
       ws.send(JSON.stringify({ t: "auth", k: token })); ws.send(JSON.stringify({ t: "games" }));
       DashEditor.onOpen();
       MapsEditor.onOpen();
+      MacrosEditor.onOpen();
     };
     ws.onmessage = function (ev) {
       var m = JSON.parse(ev.data);
       if (DashEditor.onMessage(m)) return;      // dash_* und deren Fehler: Reiter „Dashboards“ (dash.js)
       if (MapsEditor.onMessage(m)) return;      // maps_* und deren Fehler: Reiter „Karten“ (maps.js)
+      if (MacrosEditor.onMessage(m)) return;    // macros* und deren Fehler: Reiter „Makros“ (macros.js)
       if (PanelEditor.onMessage(m)) return;     // actions und dessen Fehler: Palette (panel.js)
       if (m.t === "language") { location.reload(); return; }
       if (m.t === "games") {
@@ -178,7 +180,7 @@
     $("holdMs").disabled = $("panelTitle").readOnly = isBundled();
     if (document.activeElement !== $("panelTitle")) $("panelTitle").value = layout ? layout.title || "" : "";
   }
-  window.addEventListener("beforeunload", function (e) { if (langSwitch) return; if (isDirty() || DashEditor.isDirty() || MapsEditor.isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", function (e) { if (langSwitch) return; if (isDirty() || DashEditor.isDirty() || MapsEditor.isDirty() || MacrosEditor.isDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
   $("save").onclick = function () {
     if (!layout) return;
@@ -415,7 +417,7 @@
   $("langSel").value = T.lang;
   $("langSel").onchange = function () {
     if (!ws || ws.readyState !== 1) { status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); $("langSel").value = T.lang; return; }
-    if ((isDirty() || DashEditor.isDirty() || MapsEditor.isDirty()) && !confirm(T("Ungespeicherte Änderungen verwerfen?"))) { $("langSel").value = T.lang; return; }
+    if ((isDirty() || DashEditor.isDirty() || MapsEditor.isDirty() || MacrosEditor.isDirty()) && !confirm(T("Ungespeicherte Änderungen verwerfen?"))) { $("langSel").value = T.lang; return; }
     langSwitch = true;
     send({ t: "language", lang: $("langSel").value });
   };
@@ -628,25 +630,27 @@
   }
   function uniqueId(base, taken) { var i = 1, id = base; while (taken(id)) id = base + "_" + (++i); return id; }
 
-  // ---------------------------------------------------------------- Reiter Panels / Dashboards / Karten
+  // ---------------------------------------------------------------- Reiter Panels / Dashboards / Karten / Makros
   // Der Panel-Editor bleibt beim Wechsel unverändert (nur ausgeblendet)
   var tab = "panels";
   function showTab(name) {
     if (name === tab) return;
     if (tab === "dash" && !DashEditor.canLeave()) return;     // ungespeicherte Änderungen: nachfragen
     if (tab === "maps" && !MapsEditor.canLeave()) return;
-    var dash = name === "dash", maps = name === "maps", panels = !dash && !maps;
+    if (tab === "macros" && !MacrosEditor.canLeave()) return;
+    var dash = name === "dash", maps = name === "maps", macros = name === "macros", panels = !dash && !maps && !macros;
     tab = panels ? "panels" : name;
     $("viewPanels").hidden = !panels; $("toolbar").hidden = !panels; $("panelTools").hidden = !panels;
     $("viewDash").hidden = !dash; $("dashToolbar").hidden = !dash;
-    $("viewMaps").hidden = !maps;
+    $("viewMaps").hidden = !maps; $("viewMacros").hidden = !macros;
     $("tabBtnPanels").className = panels ? "on" : ""; $("tabBtnDash").className = dash ? "on" : "";
-    $("tabBtnMaps").className = maps ? "on" : "";
+    $("tabBtnMaps").className = maps ? "on" : ""; $("tabBtnMacros").className = macros ? "on" : "";
     document.body.setAttribute("data-tab", tab);   // CSS: Hinweise des Panel-Reiters nur dort zeigen
     try { sessionStorage.setItem("editorTab", tab); } catch (e) { /* ohne Speicher: Panels */ }
-    PanelEditor.deactivate(); DashEditor.deactivate(); MapsEditor.deactivate();
+    PanelEditor.deactivate(); DashEditor.deactivate(); MapsEditor.deactivate(); MacrosEditor.deactivate();
     if (dash) DashEditor.activate();
     else if (maps) { status("", ""); MapsEditor.activate(); }
+    else if (macros) { status("", ""); MacrosEditor.activate(); }
     else { PanelEditor.activate(); if (layout) changed(); else status("", ""); }
   }
   Array.prototype.forEach.call($("mainTabs").querySelectorAll("button"), function (bt) {
@@ -657,13 +661,19 @@
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === "s") {
       e.preventDefault();
-      if (tab === "dash") DashEditor.save(); else if (tab === "maps") MapsEditor.save(); else $("save").click();
+      if (tab === "dash") DashEditor.save(); else if (tab === "maps") MapsEditor.save();
+      else if (tab === "macros") MacrosEditor.save(); else $("save").click();
     }
   });
   PanelEditor.init({ send: send, status: status, changed: changed });
   DashEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
   MapsEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
+  MacrosEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
   PanelEditor.activate();
   connect();
-  try { var t0 = sessionStorage.getItem("editorTab"); if (t0 === "dash" || t0 === "maps") showTab(t0); } catch (e) { /* egal */ }
+  try { var t0 = sessionStorage.getItem("editorTab"); if (t0 === "dash" || t0 === "maps" || t0 === "macros") showTab(t0); } catch (e) { /* egal */ }
+  if (/[#&]tab=macros\b/.test(location.hash)) {      // „+ Neu“ am Tablet
+    MacrosEditor.preset((location.hash.match(/&game=([a-z0-9-]*)/) || [])[1] || "");
+    showTab("macros");
+  }
 })();
