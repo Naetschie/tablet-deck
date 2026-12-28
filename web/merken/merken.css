@@ -6,7 +6,7 @@ button { border: 0; background: none; }
 button:active { background: var(--s3); }
 button:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
 
-main { flex: 1; min-width: 0; display: flex; }
+main { flex: 1; min-width: 0; min-height: 0; display: flex; }
 #mapbox, #view, #macros { flex: 1; min-width: 0; }
 #mapbox { display: flex; background: var(--s1); }
 #view { position: relative; display: flex; background: var(--s1); }

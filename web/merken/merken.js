@@ -13,6 +13,7 @@
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
     frame: T("Zieh am PC einen Rahmen um das, was du merken willst"), note: T("Schreib am PC, Enter speichert"),
     error: T("Das hat nicht geklappt. Versuch es noch einmal."), timer: T("Timer abgelaufen"),
+    marks_full: T("Mehr als 500 Marken je Spiel gehen nicht"),
     edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
     save_run: T("Kopiert den Spielstand …"), saved: T("Backup vom Spielstand gemacht"),
@@ -162,9 +163,9 @@
         big.appendChild(img);
       }
       if (x.files.length > 1) {
-        pager.appendChild(button("‹", function () { turn(-1); }, ""));
+        pager.appendChild(button("‹", function () { turn(-1); }, "")).setAttribute("aria-label", T("Vorige Seite"));
         pager.appendChild(el("span", "", T("Seite {0}/{1}", page + 1, x.files.length)));
-        pager.appendChild(button("›", function () { turn(1); }, ""));
+        pager.appendChild(button("›", function () { turn(1); }, "")).setAttribute("aria-label", T("Nächste Seite"));
       }
       if (shown && !old) acts.appendChild(button(T("+ Seite"), function () { info("shot"); Hub.send({ t: "keep_shot", id: x.id }); }));
     }
@@ -184,6 +185,7 @@
     if (!old) {
       to.appendChild(button(T("Erledigt"), function (e) {
         e.stopPropagation();
+        if (!Hub.connected) return info("error");
         open = false;
         Hub.send({ t: "keep_done", kind: kind, id: x.id, on: true });
         say(T("Erledigt"), "ok", 6000, function () { Hub.send({ t: "keep_done", kind: kind, id: x.id, on: false }); });
@@ -351,7 +353,7 @@
     else if ("mark" in what) {
       openSheet(T("Tipp auf die Karte"), what.mark == null ? T("Danach schreibst du am PC den Namen.")
         : what.n ? T("„{0}“: {1} gesetzt. Tipp weiter oder auf Fertig.", what.mark, what.n)
-          : T("Jeder Tipp setzt eine Marke „{0}“.", what.mark), [], what.n ? T("Fertig") : T("Abbrechen"));
+          : T("Jeder Tipp setzt eine Marke „{0}“.", what.mark), [], what.n ? T("Fertig##marke") : T("Abbrechen"));
     } else openSheet(T("Tipp auf die Karte"), T("Genau dort bekommt der Eintrag seine Nummer."), [], T("Abbrechen"));
     box();
   }
@@ -370,6 +372,7 @@
     $("mark").classList.toggle("on", !!placing && "mark" in placing);
   }
   function closeSheet() {
+    sure = null;
     $("sheet").hidden = true;
     $("list").hidden = $("acts").hidden = false;
     $("mark").classList.remove("on");
@@ -411,6 +414,7 @@
   function show(name) {
     if (tab === "macros" && name !== "macros") Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
     if (name !== "map") open = false;
+    if (name !== "kept") old = false;
     tab = name;
     if (placing) place1(null); else closeSheet();
   }
@@ -442,7 +446,7 @@
     if (ms) infoTimer = setTimeout(function () { say(""); }, ms);
   }
   function info(why) {
-    var ring = why === "timer", fail = why === "error" || /^save_(?!run)/.test(why), good = why === "kept" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "marks_full" || /^save_(?!run)/.test(why), good = why === "kept" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
   }

@@ -161,12 +161,49 @@ class Titles(Base):
         await self.shot()
         self.assertEqual((self.keep.read, len(self.keep.msg()["items"])), (None, 2))
 
+    async def test_unreadable_picture_is_tried_again_later(self):
+        asked = []
+
+        def read(paths):
+            asked.append(len(paths))
+            if len(asked) == 1:
+                raise k.ocr.Failed("belegt")
+            return [None for p in paths] if len(asked) == 2 else [[{"t": "Buch", "y": 0, "h": 0.03}] for p in paths]
+        self.keep.read = read
+        with self.assertLogs("merken", "WARNING"):
+            await self.shot()
+            await self.keep.naming
+        for want in (None, "Buch"):
+            self.keep.name_later("spiel")
+            await self.keep.naming
+            self.assertEqual(self.keep.msg()["items"][0].get("title"), want)
+        self.assertEqual(asked, [1, 1, 1])
+
+    async def test_second_game_is_not_forgotten(self):
+        self.keep.read = lambda paths: [[{"t": "Buch", "y": 0, "h": 0.03}] for p in paths]
+        for gid in ("a", "b"):
+            (self.dir / gid).mkdir()
+            (self.dir / gid / "20261228-120000-000.jpg").write_bytes(b"jpg")
+            self.keep.name_later(gid)
+        await self.keep.naming
+        self.assertEqual([self.keep.load(g)["items"][0]["title"] for g in ("a", "b")], ["Buch", "Buch"])
+
+    def test_answers_of_the_reader(self):
+        for code, out, want in ((0, '{"lines":null}\n{"lines":[]}\n', [None, []]), (0, '{"lines":[]}\n', k.ocr.Failed),
+                                (1, "", k.ocr.Failed), (3, "", k.ocr.Unavailable), (0, "x\ny\n", k.ocr.Failed)):
+            with mock.patch.object(k.ocr.subprocess, "run", return_value=SimpleNamespace(returncode=code, stdout=out.encode())):
+                if isinstance(want, list):
+                    self.assertEqual(k.ocr.read(["a", "b"]), want)
+                else:
+                    self.assertRaises(want, k.ocr.read, ["a", "b"])
+
     def test_title_line(self):
         def lines(*rows):
             return [{"t": t, "y": 0, "h": h} for t, h in rows]
         for rows, want in (((("Elementare  Arcanei", 0.026), ("Einordnung der Magie", 0.028)), "Elementare Arcanei"),
                            ((("Neues Lager", 0.026), ("DAS BANDITENLAGER", 0.04), ("Ich soll", 0.026), ("finden", 0.026)), "DAS BANDITENLAGER"),
-                           ((("1/4", 0.03), ("< >", 0.03), ("Buch der Kreise", 0.03)), "Buch der Kreise"), ((("12", 0.1),), ""), ((), "")):
+                           ((("1/4", 0.03), ("< >", 0.03), ("Buch der Kreise", 0.03)), "Buch der Kreise"), ((("12", 0.1),), ""), ((), ""),
+                           ((("Neues Lager", 0.026), ("DAS BANDITENLAGER", 0.04)), "DAS BANDITENLAGER")):
             self.assertEqual(k.ocr.title(lines(*rows)), want)
         long = k.ocr.title(lines(("Wort " * 30, 0.03)))
         self.assertTrue(long.endswith("…") and len(long) <= k.ocr.MAX_TITLE)
@@ -196,8 +233,10 @@ class Map(Base):
         await self.send("keep_done", kind="note", id=b, on=True)
         self.assertEqual([p["n"] for p in self.keep.pins()["pins"]], [2])       # c behält seine Nummer
         await self.send("keep_place", kind="note", id=a, at=self.AT)
-        await self.send("keep_done", kind="note", id=b, on=False)               # zurückgeholt: hinten angestellt
-        self.assertEqual({x["text"]: x["n"] for x in self.keep.load("spiel")["notes"]}, {"a": 3, "b": 4, "c": 2})
+        await self.send("keep_done", kind="note", id=b, on=False)               # zurückgeholt: dieselbe Nummer
+        self.assertEqual({x["text"]: x["n"] for x in self.keep.load("spiel")["notes"]}, {"a": 3, "b": 1, "c": 2})
+        await self.send("keep_done", kind="note", id=c, on=True)
+        self.assertNotIn("n", next(x for x in self.keep.msg()["notes"] if x["id"] == c))
 
     async def test_mark_colors_stay(self):
         for label in ("Eisen", "Harz", "Eisen", "Salz"):

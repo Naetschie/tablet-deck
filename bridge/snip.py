@@ -255,7 +255,8 @@ class Snip:
             self.ring()
             return
         if self.win:                                     # noch offen: nur wieder nach vorn holen
-            self.front(self.win)
+            ok = self.front(self.win)
+            self.tell("open", what="note" if self.field else "frame", ms=0, focus=ok)
             return
         self.ref, self.store = job.get("ref"), job.get("store")
         if job["cmd"] == "note" and not self.place:      # braucht kein Bild, nur einen Platz

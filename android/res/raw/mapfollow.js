@@ -171,9 +171,9 @@
   // ---- Nummern des Gemerkten und eigene Marken (bridge/keep.py). Texte nur als textContent.
   var layer = null, marks = [], hit = null, setting = false, down = null;
   // Weit herausgezoomt verdecken viele Namensschilder die Karte: dann nur Farbpunkte
-  var FULL = "border-radius:9px;padding:5px 9px;", DOT = "border-radius:8px;width:16px;height:16px;";
+  var zoom0 = null, FULL = "border-radius:9px;padding:5px 9px;", DOT = "border-radius:8px;width:16px;height:16px;";
   function placeMarks() {
-    var small = marks.length > 8 && map.getZoom() < start().zoom + 1;
+    var small = marks.length > 8 && map.getZoom() < zoom0 + 1;
     marks.forEach(function (m) {
       if (!m.label || m.small === small) return;
       m.small = small;
@@ -192,6 +192,7 @@
     var box = map.getContainer(), area = map.getCanvasContainer(), path = location.pathname.replace(/\/+$/, "");
     setting = !!set;
     if (!layer) {
+      zoom0 = start().zoom;
       layer = document.createElement("div");
       layer.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;z-index:1";
       box.appendChild(layer);

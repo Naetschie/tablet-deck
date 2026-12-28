@@ -68,6 +68,7 @@ class Keep:
         self.timer = None        # (Ende monotonic, Task)
         self.boxes = {}          # ws der Seite -> Gerät, solange dort die Karte im Panel liegt
         self.maps_at = {}        # Gerät -> letzte Meldung dazu, für einen später verbundenen Launcher
+        self.unnamed = set()     # Spiele, deren Bilder noch einen Titel brauchen
         self.naming = None       # laufende Texterkennung (Task)
         self.read = ocr.read     # None = auf diesem PC nicht verfügbar
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
@@ -145,6 +146,8 @@ class Keep:
         here = self.bridge.mapfollow.here(gid)
 
         def more(x):
+            if x.get("done"):
+                return {k: v for k, v in x.items() if k != "n"}
             if x.get("at"):
                 x = dict(x, near=self.bridge.mapfollow.near(x["at"]) if here else None)
             return x
@@ -164,11 +167,14 @@ class Keep:
 
     @staticmethod
     def number(d):
-        """Offene Einträge mit Ort bekommen eine Nummer und behalten sie, auch wenn andere erledigt sind."""
+        """Offene Einträge mit Ort bekommen eine Nummer und behalten sie, auch wenn andere erledigt sind. Erledigte merken sich
+        ihre: Zurückgeholt bekommen sie sie wieder, falls sie noch frei ist."""
         used, new = set(), []
         for ms, x in sorted([(made(i["files"][0]), i) for i in d["items"]] + [(n["id"], n) for n in d["notes"]], key=lambda e: e[0]):
+            if x.get("at") and x.get("done"):
+                continue
             n = x.pop("n", None)
-            if not x.get("at") or x.get("done"):
+            if not x.get("at"):
                 continue
             if isinstance(n, int) and n > 0 and n not in used:
                 x["n"] = n
@@ -206,7 +212,7 @@ class Keep:
                 add("m%s" % m["id"], m["at"], label=m["label"], color=m["color"])
         for kind in ("items", "notes"):
             for x in d[kind]:
-                if x.get("n"):
+                if x.get("n") and not x.get("done"):
                     add(("p%s" if kind == "items" else "n%s") % x["id"], x["at"], n=x["n"])
         return {"t": "map_pins", "game": gid, "pins": out}
 
@@ -300,6 +306,9 @@ class Keep:
         elif t == "keep_map":
             await self.show(ws, gid, nid)
         elif t == "keep_mark" and (at := self.spot(gid, msg.get("at"))) and isinstance(msg.get("label"), str):
+            if len(self.load(gid)["marks"]) >= MAX_MARKS:
+                await ws.send(json.dumps({"t": "keep_info", "why": "marks_full"}))
+                return
             self.add_mark(gid, at, msg["label"])
             await self.store_changed()
         elif t == "keep_place" and msg.get("kind") in ("item", "note") and (at := self.spot(gid, msg.get("at"))):
@@ -481,20 +490,31 @@ class Keep:
 
     def name_later(self, gid):
         """Titel für neue Bilder lesen, ohne darauf zu warten."""
-        if self.read and not (self.naming and not self.naming.done()):
-            self.naming = asyncio.ensure_future(self.name_items(gid))
+        if not self.read:
+            return
+        self.unnamed.add(gid)
+        if not (self.naming and not self.naming.done()):
+            self.naming = asyncio.ensure_future(self.name_all())
+
+    async def name_all(self):
+        try:
+            while self.unnamed:
+                await self.name_items(self.unnamed.pop())
+        except ocr.Unavailable as e:
+            log.warning("Texterkennung nicht verfügbar (%s): Bilder bleiben ohne Titel", e)
+            self.read = None
+        except (ocr.Failed, OSError) as e:       # beim nächsten Bild oder Öffnen der Seite noch einmal
+            log.warning("Titel nicht gelesen: %s: %s", e.__class__.__name__, e)
 
     async def name_items(self, gid):
-        while todo := {i["id"]: i["files"][0] for i in self.load(gid)["items"] if "title" not in i}:
+        failed = set()                           # nicht lesbar: ohne Titel lassen, in diesem Lauf nicht noch einmal
+        while todo := {i["id"]: i["files"][0] for i in self.load(gid)["items"] if "title" not in i and i["id"] not in failed}:
             some = dict(list(todo.items())[:20])
-            try:
-                pages = await asyncio.get_running_loop().run_in_executor(
-                    None, self.read, [self.store / gid / f for f in some.values()])
-            except ocr.Unavailable as e:
-                log.warning("Texterkennung nicht verfügbar (%s): Bilder bleiben ohne Titel", e)
-                self.read = None
-                return
-            titles, d = dict(zip(some, map(ocr.title, pages))), self.load(gid)
+            pages = await asyncio.get_running_loop().run_in_executor(
+                None, self.read, [self.store / gid / f for f in some.values()])
+            titles = {x: ocr.title(p) for x, p in zip(some, pages) if p is not None}
+            failed |= some.keys() - titles.keys()
+            d = self.load(gid)
             for i in d["items"]:
                 if i["id"] in titles:
                     i.setdefault("title", titles[i["id"]])
