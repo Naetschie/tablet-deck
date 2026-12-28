@@ -384,9 +384,14 @@ public class MapPane extends FrameLayout {
         invalidate();
     }
 
+    /** Beim Einlesen der Karte (MapFollow) füllt sie kurz alles, dann gibt es kein Popup. */
+    boolean holed() {
+        return hole != null && box != null && !follow.scanning;
+    }
+
     @Override
     public void draw(android.graphics.Canvas c) {
-        if (hole == null || box == null) {
+        if (!holed()) {
             super.draw(c);
             return;
         }
@@ -438,7 +443,7 @@ public class MapPane extends FrameLayout {
     public boolean dispatchTouchEvent(MotionEvent ev) {
         int act = ev.getActionMasked();
         if (box != null) {
-            if (act == MotionEvent.ACTION_DOWN && hole != null
+            if (act == MotionEvent.ACTION_DOWN && holed()
                     && hole.contains((int) ev.getX() + getLeft(), (int) ev.getY() + getTop())) return false;   // gehört der Seite
             boolean r = super.dispatchTouchEvent(ev);
             if (act == MotionEvent.ACTION_UP) postDelayed(follow::askPicked, 80);

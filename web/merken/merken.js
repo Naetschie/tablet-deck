@@ -153,7 +153,7 @@
     pager.textContent = "";
     if (tab === "quests" && !old) scanButtons(acts, e);
     if (tab === "macros") acts.appendChild(button(T("Am PC anlegen"), function () { Hub.send({ t: "keep_macro_edit" }); }, "act wide"));
-    if (craft() && !open && state.recipes.length) recipeButtons(acts);
+    if (craft() && !(open && state.map) && state.recipes.length) recipeButtons(acts);
     if (!e && tab === "quests") {
       empty(state.quests.length ? T("Alle Quests erledigt.") : T("Hier steht nach dem Einlesen, was im Tagebuch zur Quest steht."));
       return;
@@ -236,7 +236,7 @@
   function scanButtons(to, e) {
     [[T("Einlesen"), false], [T("Neuer Rahmen"), true]].forEach(function (s) {
       if (!s[1] || state.framed && !(open && state.map)) to.appendChild(button(s[0], function () {
-        Hub.send({ t: "keep_quests", frame: s[1], id: e && e.key === tapped ? e.x.id : null });
+        Hub.send({ t: "keep_quests", frame: s[1], id: e && visible() && e.key === tapped ? e.x.id : null });
       }, state.framed ? "act" : "act wide go"));
     });
   }
@@ -282,7 +282,7 @@
     if (p.from) words.appendChild(el("small", "", p.from));
     b.appendChild(words);
     b.appendChild(el("span", "count", p.have + "/" + p.need));
-    b.addEventListener("click", function () { seek(on ? null : p); draw(); });
+    b.addEventListener("click", function () { seek(on ? null : p); shut(); });
     box.appendChild(b);
     if (!on) return box;
     if (state.map && p.english && p.english !== p.name) box.appendChild(el("p", "hint", T("Englisch: {0}", p.english)));
@@ -455,7 +455,7 @@
         b.setAttribute("aria-pressed", String(!off));
         b.classList.toggle("off", off);
         b.appendChild(el("small", "", n.count));
-        b.addEventListener("click", function () { Hub.send({ t: "keep_hide", label: n.label, on: !off }); });
+        b.addEventListener("click", function () { shut(); Hub.send({ t: "keep_hide", label: n.label, on: !off }); });
         box1.appendChild(b);
       });
       list.appendChild(box1);
@@ -679,7 +679,7 @@
     m.quests.forEach(function (q) {                   // gerade eingelesene Quest mit Text gleich zeigen
       var mark = "q" + q.id + q.text;
       marks[mark] = true;
-      if (same && known && !known[mark] && q.text && tab === "quests") { pick = "q" + q.id; old = false; open = true; }
+      if (same && known && !known[mark] && q.text && tab === "quests") { pick = "q" + q.id; old = false; open = !placing; }
     });
     var newest = m.recipes[0], had = state.recipes[0];         // gerade gelesenes Rezept gleich zeigen
     if (same && known && newest && (!had || newest.ts > had.ts)) {
