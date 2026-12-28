@@ -67,21 +67,20 @@ as a popup on top of the map; the **X** or a second tap closes it. If the game h
 
 The list is on the right. The tabs above it only change the list:
 
-- **Map** (only for games with a Map Genie map): entries near you, recipes and marks.
-- [**Quests**](#quests): what the journal of the game says, with hints if you like.
-- **All:** the whole list, newest first, with **Done (n)** at the very bottom.
+- **Overview:** the [quests](#quests) from the journal of the game, below them your **marks** on the map. Once you have read a
+  [recipe](#recipes), it is at the very top. Every area is as high as its content; when space gets tight, each one scrolls on its own.
+- **Kept:** your pictures and notes, those near you first, **Done (n)** at the very bottom.
 - [**Macros**](#macros)
 
 If the game has its own button panel, the three dots open it (**Open buttons**), **Kept** leads back.
 
-The tools are below the list. As long as nothing is kept, the list explains them:
+The tools are below the list:
 
 | Symbol | Function |
 |---|---|
 | Floppy disk | **Keep** a book or puzzle from the screen |
 | Square | Draw a new frame for it |
 | Pencil | Write a **note** on the PC |
-| Map pin | Set a **mark** on the map |
 | Three dots | Timer and [saved game backup](#saved-game-backup) |
 
 #### Places on the map
@@ -91,7 +90,7 @@ The tools are below the list. As long as nothing is kept, the list explains them
   there.
 - **Nearby:** if the hub knows your position (at most one hour old), entries around you come first (up to a tenth of the map width). Entries
   without a place follow, the rest is behind **Further away (n)**.
-- **Marks** stay on the map in every tab. They are points of your own, for example for resources: tap the map pin, choose a name, then tap the map as often as
+- **Marks** stay on the map in every tab. They are points of your own, for example for resources: tap **+** in the **Overview**, choose a name, then tap the map as often as
   you like and end with **Finish**. With **Custom name …** you tap the map once and type the name on the PC. The names you
   use most come first next time. Every name has its color, on the map and in the list. There, a tap on a name hides or
   shows all marks of that kind; a tap on a mark offers to delete it. On the map every mark is a small colored dot
@@ -108,7 +107,7 @@ The tools are below the list. As long as nothing is kept, the list explains them
   at the bottom of the picture to turn pages, use two fingers or a double tap to zoom.
 - **Note** opens a small text field on the PC: Enter saves, Shift+Enter starts a new line. A note opens in the popup, long
   texts can be scrolled. **Edit** opens it on the PC again.
-- **Done** takes the opened entry off the list, **Undo** brings it right back. Later you find it in **All** under
+- **Done** takes the opened entry off the list, **Undo** brings it right back. Later you find it in **Kept** under
   **Done (n)**, where you can restore or delete it; **‹ Back** returns to the list.
 - The **timer** (three dots) keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
   Restarting the hub drops a running timer.
@@ -117,11 +116,11 @@ The tools are below the list. As long as nothing is kept, the list explains them
   connected by USB. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
 
 #### Quests
-The **Quests** tab gets your tasks from the journal of the game. It works in every game, because the hub only reads the screen.
+The **Quests** area gets your tasks from the journal of the game. It works in every game, because the hub only reads the screen.
 
 1. Open the journal in the game and tap **Read** on the tablet. The first time you draw a frame around the journal on the PC, after that
-   the tap is enough. **New frame** changes it.
-2. The overview fills the list. If a quest is open in the game, reading adds its text. Long lists: scroll on and read again. Known quests are
+   the tap is enough. **New frame** (three dots) changes it.
+2. The overview in the game fills the list. If a quest is open in the game, reading adds its text. Long lists: scroll on and read again. Known quests are
    completed, not doubled. The same goes for long texts: if both pages overlap by a few words, the hub joins them.
 3. Take finished quests off the list with **Done**. The hub never ticks anything off by itself. You get rid of misread entries the same way and
    delete them under **Done (n)**.
@@ -137,7 +136,7 @@ after that all three steps are stored. If the journal says more later, the quest
 For games in which you gather materials: what am I missing, and where do I get it? The game has to show **owned/required** as numbers next to each
 material, for example 3/10. Checked with pictures of the workbench in Enshrouded.
 
-1. Open the recipe in the game, on the tablet tap the **three dots** → **Read recipe**. After that the button sits right next to the map. You only
+1. Open the recipe in the game, on the tablet tap the **three dots** → **Read recipe**. After that the button is also in the **Overview**. You only
    need a frame if the hub reads something wrong (**New frame**).
 2. Next to the map you see what is missing. Tapping a material hides everything else on Map Genie and jumps to the nearest place if none is in view.
    Another tap shows everything again. Nothing changes in your Map Genie account.

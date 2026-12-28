@@ -67,21 +67,20 @@ Popup über der Karte, das **X** oder ein zweiter Tipp schließt es. Hat das Spi
 
 Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 
-- **Karte** (nur bei Spielen mit Map-Genie-Karte): Gemerktes in deiner Nähe, Rezepte und Marken.
-- [**Quests**](#quests): was im Tagebuch des Spiels steht, auf Wunsch mit Hinweisen.
-- **Alles:** die ganze Liste, das Neueste oben, dazu ganz unten **Erledigt (n)**.
+- **Übersicht:** oben die [Quests](#quests) aus dem Tagebuch des Spiels, darunter deine **Markierungen** auf der Karte. Hast du ein
+  [Rezept](#rezepte) gelesen, steht es ganz oben. Jeder Bereich ist so hoch wie sein Inhalt; wird es eng, scrollt jeder für sich.
+- **Gemerkt:** deine Bilder und Notizen, in der Nähe Liegendes zuerst, ganz unten **Erledigt (n)**.
 - [**Makros**](#makros)
 
 Hat das Spiel ein eigenes Tasten-Panel, öffnen es die drei Punkte (**Tasten öffnen**), **Gemerkt** führt wieder zurück.
 
-Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die Liste sie:
+Unter der Liste stehen die Werkzeuge:
 
 | Symbol | Funktion |
 |---|---|
 | Diskette | **Merken:** Buch oder Rätsel vom Bildschirm |
 | Viereck | Rahmen dafür neu ziehen |
 | Stift | **Notiz** am PC schreiben |
-| Kartennadel | **Marke** auf die Karte setzen |
 | Drei Punkte | Timer und [Backup vom Spielstand](#backup-vom-spielstand) |
 
 #### Orte auf der Karte
@@ -91,12 +90,12 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
   setzt die Karte an die Stelle.
 - **In der Nähe:** Kennt der Hub deine Position (höchstens eine Stunde alt), steht das Gemerkte aus deiner Umgebung oben (bis zu einem Zehntel der
   Kartenbreite). Einträge ohne Ort folgen darunter, der Rest steckt hinter **Weiter weg (n)**.
-- **Marken** bleiben in jedem Reiter auf der Karte. Es sind eigene Punkte, zum Beispiel für Ressourcen: Kartennadel antippen, Namen wählen, dann beliebig oft auf die
+- **Markierungen** bleiben in jedem Reiter auf der Karte. Es sind eigene Punkte, zum Beispiel für Ressourcen: in der **Übersicht** auf **+** tippen, Namen wählen, dann beliebig oft auf die
   Karte tippen und mit **Fertig** beenden. Bei **Eigener Name …** tippst du einmal auf die Karte und schreibst den Namen am PC.
   Deine häufigsten Namen stehen beim nächsten Mal vorn. Jeder Name hat seine Farbe, auf der Karte wie in der Liste. Dort
-  blendet ein Tipp auf den Namen alle Marken dieser Art aus und wieder ein, ein Tipp auf eine Marke bietet das Löschen an.
-  Auf der Karte ist jede Marke ein kleiner Farbpunkt mit ihrem Namen. Bei vielen Marken fehlt der Name, solange du weit herausgezoomt bist.
-- Nummern und Marken stehen auch in der Kachel **Karten**. Die Kartenseite sieht davon Nummer, Name und Stelle, nie den Text
+  blendet ein Tipp auf den Namen alle Markierungen dieser Art aus und wieder ein, ein Tipp auf den Punkt auf der Karte bietet das Löschen an.
+  Auf der Karte ist jede Markierung ein kleiner Farbpunkt mit ihrem Namen. Bei vielen Markierungen fehlt der Name, solange du weit herausgezoomt bist.
+- Nummern und Markierungen stehen auch in der Kachel **Karten**. Die Kartenseite sieht davon Nummer, Name und Stelle, nie den Text
   deiner Notizen oder Bilder.
 
 #### Merken und Notizen
@@ -109,7 +108,7 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
 - **Notiz** öffnet am PC ein kleines Eingabefeld: Enter speichert, Umschalt+Enter macht eine neue Zeile. Eine Notiz steht
   dann im Popup, lange Texte lassen sich schieben. **Ändern** öffnet sie wieder am PC.
 - **Erledigt** nimmt den geöffneten Eintrag aus der Liste, **Rückgängig** holt ihn gleich wieder. Später findest du ihn in
-  **Alles** unter **Erledigt (n)**, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
+  **Gemerkt** unter **Erledigt (n)**, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
 - Der **Timer** (drei Punkte) läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
   Startet der Hub neu, ist ein laufender Timer weg.
 - Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
@@ -117,11 +116,11 @@ Unter der Liste stehen die Werkzeuge. Solange nichts gemerkt ist, erklärt die L
   Tablets zu sehen. Im exklusiven Vollbild kann das Spiel beim Rahmenziehen minimieren, dann hilft randloses Fenster.
 
 #### Quests
-Der Reiter **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht in jedem Spiel, weil der Hub nur den Bildschirm liest.
+Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht in jedem Spiel, weil der Hub nur den Bildschirm liest.
 
 1. Im Spiel das Tagebuch öffnen, am Tablet auf **Einlesen** tippen. Beim ersten Mal ziehst du am PC einen Rahmen um das Tagebuch,
-   danach reicht der Tipp. **Neuer Rahmen** ändert ihn.
-2. Die Übersicht füllt die Liste. Ist im Spiel eine Quest geöffnet, kommt beim Einlesen ihr Text dazu. Lange Listen: weiterblättern
+   danach reicht der Tipp. **Neuer Rahmen** (drei Punkte) ändert ihn.
+2. Die Übersicht im Spiel füllt die Liste. Ist im Spiel eine Quest geöffnet, kommt beim Einlesen ihr Text dazu. Lange Listen: weiterblättern
    und noch einmal einlesen. Bekanntes wird ergänzt, nicht verdoppelt. Bei langen Texten genauso: Überschneiden sich beide
    Seiten um ein paar Wörter, setzt der Hub sie zusammen.
 3. Was im Spiel fertig ist, nimmst du mit **Erledigt** aus der Liste. Der Hub hakt nichts von selbst ab. Falsch Gelesenes wirst du genauso
@@ -139,11 +138,11 @@ Quest an, neu zu suchen.
 Für Spiele, in denen du Material sammelst: Was fehlt mir, und wo gibt es das? Voraussetzung ist, dass das Spiel neben jedem Material
 **vorhanden/nötig** als Zahlen zeigt, zum Beispiel 3/10. Geprüft an Bildern der Werkbank in Enshrouded.
 
-1. Rezept im Spiel öffnen, am Tablet **drei Punkte** → **Rezept lesen**. Danach steht der Knopf direkt neben der Karte. Einen Rahmen brauchst du
+1. Rezept im Spiel öffnen, am Tablet **drei Punkte** → **Rezept lesen**. Danach steht der Knopf auch in der **Übersicht**. Einen Rahmen brauchst du
    nur, wenn der Hub etwas Falsches liest (**Neuer Rahmen**).
 2. Neben der Karte steht, was fehlt. Ein Tipp auf ein Material blendet auf Map Genie alles andere aus und springt zur nächsten Stelle, falls keine
    zu sehen ist. Noch ein Tipp zeigt wieder alles. An deinem Konto bei Map Genie ändert das nichts.
-3. **Fertig** nimmt das Rezept aus der Liste.
+3. **Fertig** nimmt das Rezept aus der Liste. Ohne offenes Rezept verschwindet der ganze Bereich.
 
 Der **Bestand** entsteht nebenbei: Jedes gelesene Rezept bringt die aktuellen Mengen mit, auch für ältere Rezepte mit demselben Material. Kisten
 liest der Hub nicht.

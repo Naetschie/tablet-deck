@@ -342,7 +342,7 @@ class Keep:
                     at = self.spot(gid, msg["mark"])
                     if not at:
                         return
-                    job["ref"]["mark"], job["title"], job["max"] = at, "Name der Marke", MAX_LABEL
+                    job["ref"]["mark"], job["title"], job["max"] = at, "Name der Markierung", MAX_LABEL
                 else:
                     job["ref"]["at"] = self.place(gid)
             else:
