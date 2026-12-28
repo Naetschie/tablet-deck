@@ -18,7 +18,8 @@ import java.io.InputStream;
  */
 class MapFollow {
     static final long READY_MS = 500, TAKE_MS = 250;
-    static final int READY_TRIES = 120;
+    static final int READY_TRIES = 120, MAX_TAKES = 2000;   // Einlesen: spätestens nach gut 8 min aufgeben
+    static final long KEEP_MS = 6 * 3600_000L;              // so lange gilt die letzte Position nach einem Neuladen
 
     final HomeActivity a;
     final MapPane pane;
@@ -27,6 +28,9 @@ class MapFollow {
     JSONObject pos;       // letzte Position (auch, wenn die Karte noch lädt)
     int gen;              // Seitenaufbau: ältere Abfragen enden
     boolean scanning;
+    boolean again;        // nach dem Abbruch des Einlesens neu melden
+    int takes;
+    long posAt;
     boolean applied;      // pos auf dieser Seite schon gezeigt (nach einem Neuverbinden nicht noch einmal springen)
 
     MapFollow(HomeActivity a, MapPane pane) {
@@ -44,6 +48,7 @@ class MapFollow {
         gen++;
         readyUrl = null;
         scanning = false;
+        again = false;
         applied = false;
     }
 
@@ -71,15 +76,36 @@ class MapFollow {
 
     /** Dem Hub die gezeigte Karte melden - auch nach jedem Neuverbinden (Hub-Neustart, Wechsel USB/WLAN). */
     void hello() {
-        if (readyUrl != null) send("map_ready", new JSONObject());
+        if (readyUrl == null) return;
+        if (scanning) {          // der Hub kennt den Anfang nicht mehr: abbrechen und von vorn
+            again = true;
+            abort();
+        } else if (pane.visible) send("map_ready", new JSONObject());
+    }
+
+    void abort() {
+        if (pane.browser.web != null) pane.browser.web.evaluateJavascript("window.__tdMap&&__tdMap.abort()", null);
+    }
+
+    /** Kachel sichtbar: Verdeckt zeichnet die WebView nicht - Warten auf die Karte und Einlesen beginnen erst jetzt. */
+    void shown() {
+        WebView w = pane.browser.web;
+        if (w == null) return;
+        if (readyUrl != null) hello();
+        else if (isMapGenie(w.getUrl())) pageFinished(w, w.getUrl());
+    }
+
+    void hidden() {
+        if (scanning) abort();
     }
 
     /** Hub: Vergleichsbild dieser Karte aufnehmen. */
     void scan(String url) {
         WebView w = pane.browser.web;
-        if (w == null || scanning || readyUrl == null || !samePage(url, readyUrl)) return;
+        if (w == null || scanning || !pane.visible || readyUrl == null || !samePage(url, readyUrl)) return;
         int g = gen;
         scanning = true;
+        takes = 0;
         w.evaluateJavascript("__tdMap.scan(" + JSONObject.quote(Txt.t("Karte wird einmalig eingelesen …")) + ")", r -> {
             if ("true".equals(r)) take(w, g);
             else scanning = false;
@@ -91,8 +117,12 @@ class MapFollow {
         w.evaluateJavascript("__tdMap.take()", r -> {
             if (g != gen) return;
             String s = unquote(r);
-            if (s == null || s.equals("done")) {
+            if (s == null || s.equals("done") || ++takes > MAX_TAKES) {
                 scanning = false;
+                if (again) {
+                    again = false;
+                    hello();
+                }
                 return;
             }
             boolean wait = s.equals("wait");
@@ -103,7 +133,7 @@ class MapFollow {
             } catch (JSONException e) {
                 Log.w(HomeActivity.TAG, "Karte: Antwort ungültig");
             }
-            a.ui.postDelayed(() -> take(w, g), wait ? TAKE_MS : 0);
+            a.ui.postDelayed(() -> take(w, g), wait ? TAKE_MS : 20);
         });
     }
 
@@ -111,6 +141,7 @@ class MapFollow {
     void show(JSONObject o) {
         if (applied && pos != null && pos.optLong("id") == o.optLong("id")) return;
         pos = o;
+        posAt = android.os.SystemClock.elapsedRealtime();
         String url = o.optString("url");
         if (readyUrl != null && samePage(url, readyUrl)) apply();
         else pane.follow(o.optString("game"), url);   // apply() folgt, sobald die Karte steht
@@ -118,7 +149,7 @@ class MapFollow {
 
     void apply() {
         WebView w = pane.browser.web;
-        if (pos == null || w == null || readyUrl == null || !samePage(pos.optString("url"), readyUrl)) return;
+        if (pos == null || w == null || android.os.SystemClock.elapsedRealtime() - posAt > KEEP_MS || readyUrl == null || !samePage(pos.optString("url"), readyUrl)) return;
         try {
             JSONObject o = new JSONObject().put("lng", pos.getDouble("lng")).put("lat", pos.getDouble("lat")).put("jump", true);
             if (pos.optBoolean("view")) o.put("view", true);

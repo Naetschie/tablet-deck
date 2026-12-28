@@ -211,13 +211,14 @@ When you open the map in the game, the maps tile jumps to the same place on Map 
 viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
 
 - **Which games:** all with a flat map that is drawn the same way on Map Genie. Tested with Tainted Grail: The Fall of
-  Avalon and Gothic 1 Remake. Rotating 3D maps and maps drawn differently are not recognized.
+  Avalon (recognition) and Gothic 1 Remake (in the game). Rotating 3D maps and maps drawn differently are not recognized.
 - **The first time**, the tablet reads the maps of the running game once (about 10 to 30 seconds per map; with more than
-  eight maps only the ones you open). Keep the maps tile open while it does.
+  eight maps only the ones you open). Keep the maps tile open while it does. To read a map again, for example after a
+  major map update: delete the file of the game in the `mapfollow` folder on the PC and restart the hub.
 - **Map key and your character** are set in `mapfollow.json`: the default is **M**. For games without their own entry, the
   map jumps to the visible section, without a dot.
 - **A quick look is enough:** right after the key press the PC takes a short series of pictures and still evaluates them
   when the map is already closed again.
-- **What is captured:** only the game window, only after you press the map key and only while the game is in front. The
+- **What is captured:** only the area of the game window (including overlays on top of it), only after you press the map key and only while the game is in front. The
   pictures stay in the memory of the PC and are discarded right away. In exclusive full screen they can be black;
   borderless window helps.

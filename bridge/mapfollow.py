@@ -16,6 +16,7 @@ Braucht OpenCV (requirements-karte.txt, von install.ps1 nach tools/mapfollow); o
 import asyncio
 import base64
 import binascii
+import io
 import json
 import logging
 import math
@@ -46,6 +47,9 @@ BURST_S = 1.6                   # so lange nach dem Tastendruck Bilder aufnehmen
 OPEN_S = 0.6                    # war die Karte schon im ersten Bild da, muss sie jetzt noch offen sein
 FRAME_S = 0.07, 0.2             # Abstand der Bilder: bis OPEN_S dicht (kurzer Blick), danach sparsam
 FRAME_H = 1080                  # Höhe, in der die Bilder bis zur Auswertung im Speicher liegen
+MAX_FAILS = 2                   # so oft eine Karte je Hub-Start vergeblich einlesen
+QUEUE = 100                     # wartende Nachrichten je Tablet
+LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
 KEEP_S = 6 * 3600               # so lange bekommt eine neu geladene Karte die letzte Position
 VK = {**{chr(c): c for c in range(0x30, 0x3A)}, **{chr(c): c for c in range(0x41, 0x5B)},
@@ -122,6 +126,14 @@ def shot_features(cv, np, msg):
         raise ValueError("Bild ungültig") from e
     if raw[:2] != b"\xff\xd8":
         raise ValueError("kein JPEG")
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(raw)) as im:   # liest nur den Kopf: Maße vor dem Entpacken prüfen
+            size = im.size
+    except Exception as e:  # noqa: BLE001 - kaputte Datei
+        raise ValueError("Bild ungültig") from e
+    if not all(100 <= v <= 2000 for v in size):
+        raise ValueError("Bildmaße ungültig")
     g = cv.imdecode(np.frombuffer(raw, np.uint8), cv.IMREAD_GRAYSCALE)
     if g is None or not (100 <= g.shape[1] <= 2000 and 100 <= g.shape[0] <= 2000):
         raise ValueError("Bild ungültig")
@@ -265,32 +277,48 @@ def same(a, b, tol=0.004):
     return "x" in a and "x" in b and a["map"] == b["map"] and abs(a["x"] - b["x"]) < tol and abs(a["y"] - b["y"]) < tol
 
 
-def evaluate(frames, done, closed, find, wait=0.02):
-    """Wachsende Bilderserie [(Zeit, Bild)] auswerten. Zuerst das erste Bild, dann immer das neueste.
+def pick(n, hits):
+    """Nächstes Bild von n: erstes, neuestes, dann neben dem letzten Treffer (ein zweites Bild bestätigt ihn), sonst dort,
+    wo am wenigsten gerechnet ist. None = alle gerechnet."""
+    todo = [i for i in range(n) if i not in hits]
+    if not todo:
+        return None
+    if 0 in todo:
+        return 0
+    if n - 1 in todo:
+        return n - 1
+    good = [i for i, h in hits.items() if h]
+    if good:
+        return min(todo, key=lambda i: (abs(i - max(good)), -i))
+    return max(todo, key=lambda i: min(abs(i - k) for k in hits))
+
+
+def evaluate(frames, done, closed, find, quit_=None, wait=0.02):
+    """Wachsende Bilderserie [(Zeit, Bild)] auswerten (Reihenfolge: pick).
 
     Die Kartentaste schließt die Karte auch. Das zählt nicht als Öffnen: Verschiebt man die Karte und schließt sie,
     läge die Bildmitte sonst irgendwo. Erkennbar daran, dass die Karte im ersten Bild da ist und am Ende nicht mehr -
     außer sie wurde inzwischen mit einem zweiten Druck geschlossen (closed), dann war es ein kurzer Blick."""
-    hits = {}
-    while True:
+    hits, late = {}, 0
+    while not (quit_ and quit_.is_set()):
         finished = done.is_set()                 # vor dem Blick auf die Liste: danach kommt nichts mehr hinzu
         n = len(frames)
-        todo = [i for i in range(n) if i not in hits]
-        if not todo:
+        i = pick(n, hits)
+        if i is None or finished and late >= LATE and not any(hits.values()):
             if finished:
                 break
             time.sleep(wait)
             continue
-        i = todo[0] if 0 in todo else todo[-1]
+        late += finished
         hits[i] = hit = find(frames[i][1])
-        if finished and i == n - 1 and i and not hit and hits[0] and not closed.is_set():
+        if finished and hits.get(0) and hits.get(n - 1, True) is None and not closed.is_set():
             return None                          # war offen, ist zu: geschlossen, nicht geöffnet
         if hit:
             near = [k for k, h in hits.items() if k != i and h and same(h, hit)]
             if near and (not hits[0] or closed.is_set() or max(frames[k][0] for k in near + [i]) >= OPEN_S):
                 return hits[max(near + [i])]
     good = [h for h in hits.values() if h]
-    if not good or hits.get(0) and not hits[n - 1] and not closed.is_set():
+    if not good or quit_ and quit_.is_set():
         return None
     return max(good, key=lambda h: ("x" in h, h["n"]))
 
@@ -399,14 +427,26 @@ class Grabber:
 
 # ---------------------------------------------------------------- Hub
 
+class Look:
+    """Eine Bilderserie nach einem Druck auf die Kartentaste."""
+
+    def __init__(self):
+        self.frames = []
+        self.stop, self.done = threading.Event(), threading.Event()        # Aufnahme beenden / ist beendet
+        self.closed, self.quit = threading.Event(), threading.Event()      # Karte schon wieder zu / Ergebnis verwerfen
+
+
 class MapFollow:
     def __init__(self, bridge, rules=RULES, store=STORE):
         self.bridge, self.store = bridge, Path(store)
-        self.pool = ThreadPoolExecutor(1, "karte")
+        self.pool = ThreadPoolExecutor(1, "karte")       # Einlesen
+        self.eye = ThreadPoolExecutor(1, "kartenblick")  # Spielbilder: wartet nicht auf das Einlesen
         self.libs = None        # (cv2, numpy), beim ersten Bedarf geladen
         self.refs = {}          # (slug, karte) -> Reference
-        self.shots = {}         # ws -> {"url", "parts"}: laufende Aufnahme
+        self.shots = {}         # ws -> {"key", "parts"}: laufende Aufnahme
+        self.fails = {}         # (slug, karte) -> vergebliche Versuche seit dem Start
         self.tours = {}         # ws -> {"game", "home", "next", "todo"}: übrige Karten des Spiels einlesen
+        self.queues = {}        # ws -> (Warteschlange, Task): der Steuerkanal selbst wartet nie auf Bilder
         self.last = None        # (Zeitpunkt, map_pos-Nachricht)
         try:
             self.rules = validate_rules(json.loads(Path(rules).read_text(encoding="utf-8")))
@@ -414,8 +454,8 @@ class MapFollow:
             log.error("Karte folgt nicht: %s", e)
             self.rules = {}
 
-    async def work(self, fn, *args):
-        return await asyncio.get_running_loop().run_in_executor(self.pool, fn, *args)
+    async def work(self, fn, *args, pool=None):
+        return await asyncio.get_running_loop().run_in_executor(pool or self.pool, fn, *args)
 
     def installed(self):
         return bool(self.rules) and (LIB / "cv2").is_dir()
@@ -439,6 +479,27 @@ class MapFollow:
         return self.refs.get(key)
 
     # -------- Nachrichten der Karten-Kachel
+    def submit(self, ws, msg):
+        """Vom Steuerkanal: einreihen, der Reihe nach abarbeiten."""
+        if ws not in self.queues:
+            q = asyncio.Queue(QUEUE)
+            self.queues[ws] = q, asyncio.ensure_future(self._serve(ws, q))
+        try:
+            self.queues[ws][0].put_nowait(msg)
+        except asyncio.QueueFull:
+            log.warning("Karte: zu viele Nachrichten, verworfen")      # fällt am Ende auf: Anzahl der Bilder stimmt nicht
+
+    async def _serve(self, ws, q):
+        while True:
+            msg = await q.get()
+            try:
+                await self.on_message(ws, msg)
+            except Exception as e:  # noqa: BLE001 - z. B. Platte voll: Karte überspringen, Verbindung behalten
+                key = parse_url(msg.get("url"))
+                log.error("Karte %s: %s: %s", "/".join(key or ("?",)), e.__class__.__name__, e)
+                self.shots.pop(ws, None)
+                self.fails[key] = MAX_FAILS
+
     async def on_message(self, ws, msg):
         key = parse_url(msg.get("url"))
         if not key or not self.installed():
@@ -449,8 +510,10 @@ class MapFollow:
             tour = self.tours.get(ws)
             if tour and tour["next"] != key:
                 del self.tours[ws]               # von Hand gewechselt: nicht dazwischenfunken
+            if not await self.work(self._libs):
+                return
             if await self.work(self._ref, key) is None:
-                if self.libs:
+                if self.fails.get(key, 0) < MAX_FAILS:
                     self.shots[ws] = {"key": key, "parts": []}
                     await ws.send(json.dumps({"t": "map_scan", "url": msg["url"]}))
             elif self.last and time.monotonic() - self.last[0] < KEEP_S and parse_url(self.last[1]["url"]) == key:
@@ -466,10 +529,17 @@ class MapFollow:
                 log.warning("Karte %s: Aufnahme verworfen (%s)", "/".join(key), e)
         elif t == "map_scanned":
             self.shots.pop(ws, None)
+            ok = False
             if msg.get("err"):
                 log.warning("Karte %s: Einlesen abgebrochen", "/".join(key))
+            elif msg.get("n") != len(job["parts"]):      # Lücke (z. B. Verbindung kurz weg): keine Teilkarte behalten
+                log.warning("Karte %s: unvollständig eingelesen", "/".join(key))
             else:
-                await self.work(self._finish, key, job["parts"])
+                ok = await self.work(self._finish, key, job["parts"])
+                if ok and msg.get("cut"):
+                    log.warning("Karte %s: sehr groß, der Rand fehlt", "/".join(key))
+            if not ok:
+                self.fails[key] = self.fails.get(key, 0) + 1
             await self.tour(ws, key, msg["url"])
 
     async def tour(self, ws, key, url):
@@ -480,7 +550,7 @@ class MapFollow:
             if not act or key not in act[2] or len(act[2]) > TOUR_MAX:
                 return
             t = {"game": act[0], "home": (key, act[2][key]),
-                 "todo": [(k, u) for k, u in act[2].items() if k != key and not self.path(k).exists()]}
+                 "todo": [(k, u) for k, u in act[2].items() if k != key and not self.path(k).exists() and not self.fails.get(k)]}
             if not t["todo"]:
                 return
             self.tours[ws] = t
@@ -495,13 +565,16 @@ class MapFollow:
         parts = [p for p in parts if len(p[0])]
         if sum(len(p[0]) for p in parts) < 200:
             log.warning("Karte %s: zu wenig zu erkennen", "/".join(key))
-            return
+            return False
         ref = Reference(cv, np, np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]), parts[0][2])
         ref.save(self.path(key))
         self.refs[key] = ref
         log.info("Karte %s eingelesen: %d Bilder, %d Merkmale", "/".join(key), len(parts), len(ref.pts))
+        return True
 
     def gone(self, ws):
+        if ws in self.queues:
+            self.queues.pop(ws)[1].cancel()
         self.shots.pop(ws, None)
         self.tours.pop(ws, None)
 
@@ -524,13 +597,13 @@ class MapFollow:
         p = self.bridge.profiles
         return bool(gid) and (p.detect({os.path.basename(exe).lower()}) == gid or p.match_library([exe]) == gid)
 
-    def _capture(self, gid, frames, stop, done):
+    def _capture(self, gid, look):
         """Bilder aufnehmen, bis die Zeit um ist, stop gesetzt wird oder das Spiel nicht mehr vorn ist (eigener Thread)."""
-        cv, np = self.libs
         t0, cam = time.monotonic(), None
         try:
+            cv, np = self._libs()
             cam = Grabber(np)
-            while not stop.is_set() and time.monotonic() - t0 < BURST_S:
+            while not look.stop.is_set() and time.monotonic() - t0 < BURST_S:
                 win = foreground()
                 if not win or not self._is_game(gid, win[0]):
                     return
@@ -538,35 +611,33 @@ class MapFollow:
                 img = cam.grab(win[1])
                 f = min(1.0, FRAME_H / img.shape[0])
                 small = cv.resize(img, None, fx=f, fy=f, interpolation=cv.INTER_AREA) if f < 1 else img
-                frames.append((t, cv.cvtColor(small, cv.COLOR_BGRA2BGR)))      # eigener Speicher
-                stop.wait(max(0.0, FRAME_S[t > OPEN_S] - (time.monotonic() - t0 - t)))
-        except OSError as e:                     # z. B. Bildschirm gesperrt
+                look.frames.append((t, cv.cvtColor(small, cv.COLOR_BGRA2BGR)))      # eigener Speicher
+                look.stop.wait(max(0.0, FRAME_S[t > OPEN_S] - (time.monotonic() - t0 - t)))
+        except Exception as e:  # noqa: BLE001 - z. B. Bildschirm gesperrt
             log.info("Spielbild nicht lesbar: %s", e)
         finally:
             if cam:
                 cam.close()
-            done.set()
+            look.done.set()
 
-    def look(self, gid, rule, urls, stop, closed):
-        """Bilderserie aufnehmen und auswerten (blockierend) -> Treffer wie position() oder None."""
-        if not self._libs():
-            return None
-        refs = {k: r for k in urls if (r := self._ref(k))}
-        if not refs:
-            return None
-        frames, done = [], threading.Event()
-        cam = threading.Thread(target=self._capture, args=(gid, frames, stop, done), daemon=True)
-        cam.start()
+    def look(self, rule, urls, look):
+        """Bilderserie auswerten (blockierend, während sie noch wächst) -> Treffer wie position() oder None."""
         try:
-            return evaluate(frames, done, closed, lambda img: position(*self.libs, img, refs, rule["player"]))
+            refs = {k: r for k in urls if (r := self._ref(k))}
+            if not refs:
+                return None
+            return evaluate(look.frames, look.done, look.closed,
+                            lambda img: position(*self.libs, img, refs, rule["player"]), look.quit)
         finally:
-            stop.set()
-            cam.join(2)
+            look.stop.set()
+            look.done.wait(2)
+            look.frames.clear()
 
-    async def follow(self, gid, rule, urls, stop=None, closed=None):
-        """Kartentaste gedrückt: Position suchen und senden. closed = die Taste wurde schon wieder gedrückt."""
-        t0 = time.monotonic()
-        hit = await self.work(self.look, gid, rule, urls, stop or threading.Event(), closed or threading.Event())
+    async def follow(self, gid, rule, urls, look=None):
+        """Kartentaste gedrückt: sofort aufnehmen, Position suchen und senden."""
+        t0, look = time.monotonic(), look or Look()
+        threading.Thread(target=self._capture, args=(gid, look), daemon=True).start()
+        hit = await self.work(self.look, rule, urls, look, pool=self.eye)
         if not hit:
             return False
         if "x" not in hit:
@@ -586,24 +657,28 @@ class MapFollow:
     async def run(self, interval=0.03):
         """Kartentaste des laufenden Spiels beobachten - nur diese eine und nur, wenn ein Spiel mit Map-Genie-Karte läuft."""
         was, job, act, checked = True, None, None, 0.0
-        stop = closed = None
+        look = None
         while True:
             try:
                 now = time.monotonic()
                 if now - checked > 2:
                     checked, act = now, self.active() if self.installed() and self.bridge.ctl_clients else None
+                    if act and not self.libs and not await self.work(self._libs):   # vor dem ersten Druck bereit
+                        act, checked = None, now + 600
                 if not act:
                     was = True
                     await asyncio.sleep(1)
                     continue
                 down = key_down(VK[act[1]["key"]])
                 if down and not was:
-                    if job and not job.done():
-                        closed.set()             # schon wieder zu: nichts mehr aufnehmen, aber fertig auswerten
-                        stop.set()
+                    if job and not job.done() and not look.done.is_set():
+                        look.closed.set()        # schon wieder zu: nichts mehr aufnehmen, aber fertig auswerten
+                        look.stop.set()
                     else:
-                        stop, closed = threading.Event(), threading.Event()
-                        job = asyncio.ensure_future(self.follow(*act, stop, closed))
+                        if job and not job.done() and not look.closed.is_set():
+                            look.quit.set()      # rechnet noch an einer alten Serie ohne Ergebnis: die neue zählt
+                        look = Look()
+                        job = asyncio.ensure_future(self.follow(*act, look))
                         job.add_done_callback(lambda t: t.cancelled() or (e := t.exception()) is None
                                               or log.error("Karte: %s", e))
                 was = down

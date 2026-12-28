@@ -913,7 +913,7 @@ class Bridge:
                 elif msg.get("t") == "camera":
                     self.head.submit(ws, msg, self.camera_allowed(ws, dev))
                 elif msg.get("t") in ("map_ready", "map_shot", "map_scanned"):
-                    await self.mapfollow.on_message(ws, msg)
+                    self.mapfollow.submit(ws, msg)
                 elif msg.get("t") == "visited":
                     # Web-Kachel hat eine Seite geladen -> Verlauf (am PC, auf der Startseite löschbar)
                     if self.web.add_history(msg.get("url"), msg.get("title")):

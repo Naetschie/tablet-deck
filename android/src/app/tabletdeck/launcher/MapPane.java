@@ -48,6 +48,7 @@ public class MapPane extends FrameLayout {
     String gameId, mapUrl;   // angezeigt
     String pickGame;         // im Menü gewähltes Spiel
     boolean full;
+    boolean visible;          // Kachel vorn
     boolean shown = true;     // Knöpfe sichtbar
     boolean wakeOnUp;         // Geste begann bei ausgeblendeten Knöpfen: gehört ganz der Karte
     final Runnable hide = () -> setControls(false);
@@ -250,7 +251,9 @@ public class MapPane extends FrameLayout {
     /** Der Hub hat im Spiel eine andere Karte erkannt: zeigen, ohne sie als bewusste Wahl zu merken. */
     void follow(String gid, String url) {
         Game g = find(gid);
-        if (g == null || byUrl(g, url) == null || url.equals(mapUrl) && !browser.empty()) return;
+        if (g == null || byUrl(g, url) == null) return;
+        String now = browser.web == null || browser.empty() ? null : browser.web.getUrl();
+        if (url.equals(mapUrl) && now != null && MapFollow.samePage(url, now)) return;   // steht schon oder lädt noch
         gameId = gid;
         mapUrl = url;
         browser.load(url);
@@ -408,11 +411,15 @@ public class MapPane extends FrameLayout {
     /** Kachel sichtbar/verdeckt: Karte im Hintergrund anhalten (JS, Timer, WebGL). */
     void onShown() {
         if (browser.web != null) browser.web.onResume();
+        visible = true;
+        follow.shown();
         poke();
         if (!a.paused) watch(true);   // pausiert (andere App vorn): erst onResume misst
     }
 
     void onHidden() {
+        follow.hidden();
+        visible = false;
         if (browser.web != null) browser.web.onPause();
         removeCallbacks(hide);
         watch(false);

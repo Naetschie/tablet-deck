@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   if (!/(^|[.])mapgenie[.]io$/.test(location.hostname) || window.__tdMap) return;
-  var map = null, out = [], busy = false, dot = null, at = null;
+  var map = null, out = [], busy = false, stopped = false, dot = null, at = null;
   var MAX_SHOTS = 40, W = 1152, H = 768;
 
   // Das Kartenobjekt liegt unter wechselndem Namen an window: am Verhalten erkennen
@@ -60,10 +60,10 @@
       map.once("render", grab);
       map.triggerRepaint();
     }
-    map.once("idle", idle);
+    map.once("idle", idle);          // alle Kartenbilder sind geladen und gezeichnet
     map.triggerRepaint();
-    setTimeout(idle, 5000);          // eine Kachel lädt nicht: nehmen, was da ist
-    setTimeout(function () { if (!over) { over = true; done({ err: "keine Zeichnung" }); } }, 8000);
+    // Lädt etwas nicht, lieber gar kein Vergleichsbild als eines mit Löchern
+    setTimeout(function () { if (!over) { over = true; map.off("idle", idle); done({ err: "keine Zeichnung" }); } }, 15000);
   }
 
   // Ganze Karte ohne Markierungen aufnehmen: von der Startansicht aus Feld für Feld, solange etwas zu sehen ist.
@@ -71,29 +71,32 @@
   function scan(label) {
     if (busy || !find()) return false;
     busy = true;
+    stopped = false;
     out = [];
     var was = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
     var hidden = [], s = start(), note = document.createElement("div");
+    var cover = document.createElement("div");   // hält Finger fern: Drehen oder Schieben verfälscht die Koordinaten
+    cover.style.cssText = "position:absolute;inset:0;z-index:98";
+    map.getContainer().appendChild(cover);
     note.style.cssText = "position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;padding:10px 18px;" +
       "border-radius:14px;background:rgba(14,17,20,.92);color:#e8edf2;font:15px sans-serif;pointer-events:none";
     note.textContent = label;
     map.getContainer().appendChild(note);
     if (dot) dot.style.display = "none";
-    map.getStyle().layers.forEach(function (l) {
-      if (l.type === "raster" || l.type === "background") return;
-      hidden.push([l.id, map.getLayoutProperty(l.id, "visibility")]);
-      map.setLayoutProperty(l.id, "visibility", "none");
-    });
     var todo = [[0, 0]], seen = { "0,0": 1 }, n = 0, size = null;
     function end(err) {
       hidden.forEach(function (x) { try { map.setLayoutProperty(x[0], "visibility", x[1] || "visible"); } catch (e) { /* Ebene weg */ } });
       map.jumpTo(was);
       note.remove();
+      cover.remove();
       if (dot) dot.style.display = "";
-      out.push({ t: "map_scanned", n: n, err: err || "" });
+      if (stopped) out = [];
+      else out.push({ t: "map_scanned", n: n, err: err || "", cut: !err && todo.length > 0 });
       busy = false;
     }
-    function next() {
+    function next() { try { step(); } catch (e) { end(String(e)); } }
+    function step() {
+      if (stopped) return end("abgebrochen");
       if (!todo.length || n >= MAX_SHOTS) return end();
       var f = todo.shift();
       map.jumpTo({ center: [s.lng, s.lat], zoom: s.zoom, bearing: 0, pitch: 0 });
@@ -117,6 +120,13 @@
         next();
       });
     }
+    try {
+      map.getStyle().layers.forEach(function (l) {
+        if (l.type === "raster" || l.type === "background") return;
+        hidden.push([l.id, map.getLayoutProperty(l.id, "visibility")]);
+        map.setLayoutProperty(l.id, "visibility", "none");
+      });
+    } catch (e) { end(String(e)); return true; }
     next();
     return true;
   }
@@ -160,6 +170,7 @@
     ready: function () { return !!(find() && map.loaded()); },
     scan: scan,
     show: show,
+    abort: function () { stopped = true; },
     take: function () { return out.length ? JSON.stringify(out.shift()) : busy ? "wait" : "done"; }
   };
 })();

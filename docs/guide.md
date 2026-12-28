@@ -217,13 +217,14 @@ geht es zu Neu laden und Vollbild (eine Berührung der Karte blendet beides ein)
 das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
 
 - **Welche Spiele:** alle mit einer flachen Karte, die bei Map Genie gleich gezeichnet ist. Geprüft sind Tainted Grail:
-  The Fall of Avalon und Gothic 1 Remake. Drehbare 3D-Karten und anders gezeichnete Karten erkennt der PC nicht.
+  The Fall of Avalon (Erkennung) und Gothic 1 Remake (im Spiel). Drehbare 3D-Karten und anders gezeichnete Karten erkennt der PC nicht.
 - **Beim ersten Mal** liest das Tablet die Karten des laufenden Spiels einmal ein (je Karte etwa 10 bis 30 Sekunden, bei
-  mehr als acht Karten nur die geöffneten). Lass die Karten-Kachel dabei offen.
+  mehr als acht Karten nur die geöffneten). Lass die Karten-Kachel dabei offen. Neu einlesen, etwa nach einem großen
+  Karten-Update: die Datei des Spiels im Ordner `mapfollow` am PC löschen und den Hub neu starten.
 - **Kartentaste und eigene Figur** stehen in `mapfollow.json`: Standard ist **M**. Bei Spielen ohne eigenen Eintrag springt
   die Karte zum sichtbaren Ausschnitt, ohne Punkt.
 - **Ein kurzer Blick genügt:** Der PC nimmt sofort nach dem Tastendruck eine kurze Bilderserie auf und wertet sie auch
   dann noch aus, wenn die Karte schon wieder zu ist.
-- **Was aufgenommen wird:** nur das Spielfenster, nur nach einem Druck auf die Kartentaste und nur, wenn das Spiel vorn
+- **Was aufgenommen wird:** nur der Bereich des Spielfensters (samt Einblendungen darüber), nur nach einem Druck auf die Kartentaste und nur, wenn das Spiel vorn
   ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Im exklusiven Vollbild kann die Aufnahme
   schwarz sein, dann hilft randloses Fenster.

@@ -384,6 +384,7 @@ public class BrowserPane extends LinearLayout {
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 Log.e(TAG, "Web: Renderer beendet, wird ersetzt");
                 String last = view.getUrl();
+                if (follow != null) follow.pageStarted();   // Abfragen an die alte Ansicht beenden
                 removeView(view);
                 view.destroy();
                 web = null;

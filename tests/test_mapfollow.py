@@ -78,10 +78,12 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         f.installed = lambda: True
         f.libs = (None, None)
         self.addCleanup(f.pool.shutdown)
+        self.addCleanup(f.eye.shutdown)
 
         def finish(key, parts):
             f.path(key).write_bytes(b"x")
             f.refs[key] = object()
+            return True
         f._finish = finish
         return f
 
@@ -89,7 +91,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         n = len(ws.sent)
         await f.on_message(ws, {"t": "map_ready", "url": U + name})
         self.assertEqual(ws.sent[n:], [{"t": "map_scan", "url": U + name}])
-        await f.on_message(ws, {"t": "map_scanned", "url": U + name, "n": 1, "err": ""})
+        await f.on_message(ws, {"t": "map_scanned", "url": U + name, "n": 0, "err": ""})
 
     async def test_tour_reads_all_maps_and_returns(self):
         f, ws = self.make(("a", "b", "c")), FakeWs()
@@ -123,6 +125,56 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         await f.on_message(ws, {"t": "map_scanned", "url": U + "a", "n": 0, "err": "x"})
         self.assertEqual((f.refs, f.shots), ({}, {}))
 
+    async def test_library_is_loaded_for_the_first_map(self):
+        f, ws = self.make(), FakeWs()
+        f.libs, calls = None, []
+
+        def load():
+            calls.append(1)
+            f.libs = (None, None)
+            return f.libs
+        f._libs = load
+        await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+        self.assertEqual((ws.sent[0]["t"], len(calls)), ("map_scan", 1))
+
+    async def test_unreadable_maps_do_not_loop(self):
+        f, ws = self.make(("a", "b", "c")), FakeWs()
+        f._finish = lambda key, parts: False
+        name, loads = "a", 0
+        while name and loads < 30:                       # Tablet: jede verlangte Karte laden und einlesen
+            loads, n = loads + 1, len(ws.sent)
+            await f.on_message(ws, {"t": "map_ready", "url": U + name})
+            if [x["t"] for x in ws.sent[n:]] != ["map_scan"]:
+                break
+            n = len(ws.sent)
+            await f.on_message(ws, {"t": "map_scanned", "url": U + name, "n": 0, "err": ""})
+            name = next((x["url"][-1] for x in ws.sent[n:] if x["t"] == "map_open"), None)
+        self.assertLess(loads, 6)
+
+    async def test_incomplete_scan_is_not_stored(self):
+        f, ws = self.make(), FakeWs()
+        await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+        await f.on_message(ws, {"t": "map_scanned", "url": U + "a", "n": 3, "err": ""})
+        self.assertEqual((f.refs, f.fails), ({}, {("spiel", "a"): 1}))
+
+    async def test_error_keeps_the_queue_alive(self):
+        f, ws = self.make(("a", "b")), FakeWs()
+
+        def full(key, parts):
+            raise OSError("Platte voll")
+        f._finish = full
+        with self.assertLogs("karte", "ERROR"):
+            for t in ("map_ready", "map_scanned", "map_ready"):
+                f.submit(ws, {"t": t, "url": U + "a", "n": 0, "err": ""})
+            f.submit(ws, {"t": "map_ready", "url": U + "b"})
+            for _ in range(100):
+                await asyncio.sleep(0.01)
+                if len(ws.sent) == 2:
+                    break
+        self.assertEqual([x["url"][-1] for x in ws.sent], ["a", "b"])  # a nicht noch einmal
+        f.gone(ws)
+        self.assertEqual((f.queues, f.shots), ({}, {}))
+
     async def test_unrequested_shots_are_ignored(self):
         f, ws = self.make(), FakeWs()
         await f.on_message(ws, {"t": "map_shot", "url": U + "a", "img": "x"})
@@ -132,6 +184,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
     async def follow(self, hits):   # hits = Ergebnis der Auswertung
         f = self.make()
         f.look = lambda *a: hits
+        f._capture = lambda *a: None
         return f, await f.follow("spiel", {"key": "M", "player": None}, {("spiel", "a"): U + "a"})
 
     async def test_position_is_sent_and_repeated(self):
@@ -202,6 +255,12 @@ class Burst(unittest.TestCase):
         self.assertIsNone(self.run_("----------")[0])
         self.assertIsNone(self.run_("")[0])
         self.assertEqual(self.run_("-???", closed=True)[0], "?")
+        self.assertLessEqual(self.run_("-" * 14)[1], m.LATE)
+
+    def test_quit(self):
+        done, q = threading.Event(), threading.Event()
+        q.set()
+        self.assertIsNone(m.evaluate([(0, "a")], done, threading.Event(), lambda c: self.fail(), q))
 
 
 @unittest.skipUnless(LIBS, "OpenCV nicht installiert")
