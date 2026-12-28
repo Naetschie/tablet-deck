@@ -54,6 +54,7 @@ QUEUE = 100                     # wartende Nachrichten je Tablet
 EDGE = 0.05                     # Rand um den erkannten Kartenbereich, in dem das eigene Zeichen noch zählt
 LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
+NEAR_S = 3600                   # danach gilt die eigene Position nicht mehr für „In der Nähe“
 KEEP_S = 6 * 3600               # so lange bekommt eine neu geladene Karte die letzte Position
 VK = {**{chr(c): c for c in range(0x30, 0x3A)}, **{chr(c): c for c in range(0x41, 0x5B)},
       **{f"F{i}": 0x6F + i for i in range(1, 13)}, "TAB": 0x09}
@@ -542,7 +543,7 @@ class MapFollow:
                     self.shots[ws] = {"key": key, "parts": []}
                     await ws.send(json.dumps({"t": "map_scan", "url": msg["url"]}))
             elif self.last and time.monotonic() - self.last[0] < KEEP_S and parse_url(self.last[1]["url"]) == key:
-                await ws.send(json.dumps(self.last[1]))
+                await ws.send(json.dumps(dict(self.last[1], old=True)))
             return
         job = self.shots.get(ws)
         if not job or job["key"] != key:
@@ -657,6 +658,10 @@ class MapFollow:
             look.stop.set()
             look.done.wait(2)
             look.frames.clear()
+
+    def here(self, gid):
+        """Ist die eigene Position in diesem Spiel frisch genug für „In der Nähe“?"""
+        return bool(self.last and self.last[1]["game"] == gid and time.monotonic() - self.last[0] < NEAR_S)
 
     def near(self, at, share=0.1):
         """Entfernung einer Stelle {url, lng, lat} von der letzten eigenen Position, wenn sie höchstens share der

@@ -42,7 +42,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
             self.ctl.append((dev, msg))
         self.bridge = SimpleNamespace(
             game="spiel", ctl_device={}, device_of=lambda ws: "tab", ctl_usb=ctl_usb,
-            mapfollow=SimpleNamespace(last=None, near=lambda at: 0.5 if at["lng"] < 2 else None),
+            mapfollow=SimpleNamespace(last=None, here=lambda gid: True, near=lambda at: 0.5 if at["lng"] < 2 else None),
             profiles=SimpleNamespace(game=lambda g: g != "weg" and {"id": g, "maps": [{"name": "A", "url": MAP}]}, summary=lambda g: {"name": g.title(), "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=Saves(self.dir / "orte.json", self.dir / "sicherungen", 0))
         self.keep = k.Keep(self.bridge, self.dir)
@@ -154,6 +154,13 @@ class Map(Base):
         self.assertNotIn("text", json.dumps(pins))           # die Kartenseite ist fremd
         await self.send("keep_done", kind="note", id=b, on=True)
         self.assertEqual([p["n"] for p in self.keep.pins()["pins"]], [1])
+
+    async def test_old_position_does_not_sort(self):
+        nid = await self.note("a")
+        await self.send("keep_place", kind="note", id=nid, at=self.AT)
+        self.bridge.mapfollow.here = lambda gid: False
+        m = self.keep.msg()
+        self.assertEqual((m["here"], m["notes"][0]["near"], m["notes"][0]["n"]), (False, None, 1))
 
     async def test_marks(self):
         for label in ("Eisen", " Eisen ", "Harz", "", "x" * 60):

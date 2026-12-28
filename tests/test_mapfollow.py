@@ -203,7 +203,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(near[1:], [None, None])
         ws = FakeWs()
         await f.on_message(ws, {"t": "map_ready", "url": U + "a"})     # Karte neu geladen
-        self.assertEqual(ws.sent, [msg])
+        self.assertEqual(ws.sent, [dict(msg, old=True)])
 
     async def test_no_position_sends_nothing(self):
         k = ("spiel", "a")

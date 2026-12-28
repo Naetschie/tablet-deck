@@ -480,6 +480,7 @@
       page = 0;
       old = open = far = false;
       $("mark").classList.remove("on");
+      info("");
     }
     if (fresh) { lit = pick = fresh.key; page = fresh.page; old = false; }    // auf der Karte bleibt sie sichtbar, die Liste hebt es hervor
     if (!same || first || tab === "map" && !m.map) { state = m; show(m.map ? "map" : "kept"); }

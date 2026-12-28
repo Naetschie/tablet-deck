@@ -241,6 +241,7 @@ public class MapPane extends FrameLayout {
      * im Light-Modus ohne gemerkte Wahl nur leichte Karten (zuletzt gezeigt zählt dann nur, wenn sie leicht ist).
      */
     void select(String gid, String url) {
+        follow.goal = null;   // ein älterer Sprungwunsch holte sonst seine Karte zurück
         Game g = find(gid);
         if (g == null || g.maps.isEmpty()) return;
         String[] pick = url != null ? byUrl(g, url) : byUrl(g, prefs.getString("pick:" + gid, null));
@@ -390,7 +391,7 @@ public class MapPane extends FrameLayout {
         p.topMargin = r == null ? 0 : r.top;
         setLayoutParams(p);
         setClipToOutline(r != null);
-        grow.setVisibility(r != null ? VISIBLE : GONE);
+        grow.setVisibility(r != null && a.mapsTile() != null ? VISIBLE : GONE);
     }
 
     /** Karte dieses Spiels zeigen, wenn gerade ein anderes gezeigt wird. */

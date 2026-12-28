@@ -65,6 +65,7 @@ class Keep:
         self.lock = asyncio.Lock()
         self.timer = None        # (Ende monotonic, Task)
         self.boxes = {}          # ws der Seite -> Gerät, solange dort die Karte im Panel liegt
+        self.maps_at = {}        # Gerät -> letzte Meldung dazu, für einen später verbundenen Launcher
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
 
     def played(self, gid):
@@ -134,14 +135,14 @@ class Keep:
         d = self.load(gid)
         s = self.bridge.profiles.summary(gid) if gid != FREE else {"name": "", "panels": []}
         left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
-        n, last = self.numbers(d), self.bridge.mapfollow.last
+        n, here = self.numbers(d), self.bridge.mapfollow.here(gid)
 
         def more(x):
             if x.get("at"):
-                x = dict(x, n=n.get(x["id"]), near=self.bridge.mapfollow.near(x["at"]))
+                x = dict(x, n=n.get(x["id"]), near=self.bridge.mapfollow.near(x["at"]) if here else None)
             return x
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
-                "map": bool(self.maps(gid)), "here": bool(last and last[1]["game"] == gid),
+                "map": bool(self.maps(gid)), "here": here,
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{"id": m["id"], "label": m["label"]} for m in d["marks"]], "hide": d["hide"],
@@ -199,7 +200,10 @@ class Keep:
         else:
             return
         for ws in [w for w, d in self.boxes.items() if d == dev]:
-            await ws.send(json.dumps(out))
+            try:
+                await ws.send(json.dumps(out))
+            except Exception:  # noqa: BLE001 - Seite gerade getrennt, der Launcher bleibt verbunden
+                self.boxes.pop(ws, None)
 
     async def moved(self):
         """Neue eigene Position: „In der Nähe“ stimmt nicht mehr."""
@@ -215,7 +219,8 @@ class Keep:
         else:
             b = None
             self.boxes.pop(ws, None)
-        await self.bridge.ctl_usb({"t": "panel_map", "game": self.gid(), "box": b, "set": msg.get("set") is True}, dev)
+        self.maps_at[dev] = {"t": "panel_map", "game": self.gid(), "box": b, "set": msg.get("set") is True}
+        await self.bridge.ctl_usb(self.maps_at[dev], dev)
 
     async def store_changed(self):
         await self.tell(self.msg())
@@ -329,6 +334,7 @@ class Keep:
         self.subs.discard(ws)
         dev = self.boxes.pop(ws, False)
         if dev is not False and dev not in self.boxes.values():     # neu geladen: die neue Seite war schneller
+            self.maps_at.pop(dev, None)
             await self.bridge.ctl_usb({"t": "panel_map", "game": self.gid(), "box": None}, dev)
 
     async def tell(self, msg):

@@ -184,7 +184,8 @@
   function near(e) { return down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12; }
   function pins(list, tap, set) {
     if (!find()) return false;
-    var box = map.getContainer(), path = location.pathname.replace(/\/+$/, "");
+    // Nur die Karte selbst nimmt Tipps an, nicht ihre Zoom-Knöpfe und Hinweise (die liegen im selben Rahmen)
+    var box = map.getContainer(), area = map.getCanvasContainer(), path = location.pathname.replace(/\/+$/, "");
     setting = !!set;
     if (!layer) {
       layer = document.createElement("div");
@@ -194,7 +195,7 @@
       map.on("resize", placeMarks);
       // Stelle setzen: ein Tipp ohne Schieben. Die Seite selbst bekommt ihn dabei nicht (sonst öffnet sie ihre Punkte).
       window.addEventListener("pointerdown", function (e) {
-        down = e.isPrimary && box.contains(e.target) ? { x: e.clientX, y: e.clientY } : null;
+        down = e.isPrimary && (area.contains(e.target) || layer.contains(e.target)) ? { x: e.clientX, y: e.clientY } : null;
       }, true);
       window.addEventListener("pointerup", function (e) {
         if (!setting || !near(e)) return;
@@ -202,7 +203,7 @@
         hit = { lng: at.lng, lat: at.lat };
       }, true);
       window.addEventListener("click", function (e) {
-        if (setting && box.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
+        if (setting && area.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
       }, true);
     }
     layer.textContent = "";

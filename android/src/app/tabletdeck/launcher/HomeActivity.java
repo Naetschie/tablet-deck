@@ -396,7 +396,7 @@ public class HomeActivity extends Activity {
         if (cur != null && cur.type.equals("browser")) showBrowser(cur);
         else if (cur != null && cur.type.equals("maps")) showMaps(cur);
         else showWeb(cur != null && cur.type.equals("web") ? cur : firstWeb);
-        if (find("maps") == null) dropMaps();
+        if (find("maps") == null && (maps == null || maps.getVisibility() != View.VISIBLE)) dropMaps();   // im Panel darf sie bleiben
         if (browserTile() == null && browser != null) {
             content.removeView(browser);
             browser.destroy();
@@ -478,6 +478,14 @@ public class HomeActivity extends Activity {
         }
     }
 
+    /** Liegt die Panel-Seite /merken/ vorn? */
+    boolean panelFront() {
+        Tile t = find(mode);
+        WebView w = t == null || !t.type.equals("web") ? null : webViews.get(t.id);
+        String url = w == null || w.getVisibility() != View.VISIBLE ? null : w.getUrl();
+        return url != null && "/merken/".equals(Uri.parse(url).getPath());
+    }
+
     /** Web-Ansicht vorn: Karte in ihren Platz legen oder verstecken. */
     void placePanelMap() {
         Tile t = find(mode);
@@ -514,10 +522,13 @@ public class HomeActivity extends Activity {
 
     /** Knopf auf der Karte im Panel: dieselbe Karte in der Karten-Kachel. */
     void showBigMap() {
-        for (Tile x : tiles) if (x.type.equals("maps")) {
-            setMode(x.id);
-            return;
-        }
+        Tile t = mapsTile();
+        if (t != null) setMode(t.id);
+    }
+
+    Tile mapsTile() {
+        for (Tile x : tiles) if (x.type.equals("maps")) return x;
+        return null;
     }
 
     void mapPins(String json) {
@@ -535,8 +546,7 @@ public class HomeActivity extends Activity {
 
     /** Editor am PC: „Auf dem Tablet zeigen“ - Karten-Kachel mit dieser Karte nach vorn. */
     void showMap(String game, String url) {
-        Tile t = null;
-        for (Tile x : tiles) if (x.type.equals("maps")) { t = x; break; }
+        Tile t = mapsTile();
         if (t == null) return;
         showMaps(t);
         maps.select(game, url);
@@ -625,7 +635,8 @@ public class HomeActivity extends Activity {
         if (maps == null) return;
         maps.leave();
         maps.setVisibility(View.GONE);
-        if (light || mapsStale) dropMaps();   // Light-Modus: Karte beim Verlassen freigeben (Auswahl bleibt gemerkt)
+        // Light-Modus: Karte beim Verlassen freigeben (Auswahl bleibt gemerkt), nicht aber für jeden im Panel gelesenen Eintrag
+        if (light && !panelFront() || mapsStale) dropMaps();
     }
 
     /** Farben aus dem JSON des Hubs übernehmen; ungültige Werte werden übergangen. false = nichts Brauchbares. */
@@ -1388,6 +1399,15 @@ public class HomeActivity extends Activity {
                 Log.w(TAG, "Anfrage blockiert: " + req.getUrl());
                 return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden",
                         null, new ByteArrayInputStream(new byte[0]));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                // Neue Seite in der vorderen Ansicht: Die Karte darf nicht über ihr liegen bleiben, bis /merken/ wieder Platz meldet
+                Tile t = find(mode);
+                if (panelMap == null || t == null || webViews.get(t.id) != view) return;
+                panelMap = null;
+                hideMaps();
             }
 
             @Override

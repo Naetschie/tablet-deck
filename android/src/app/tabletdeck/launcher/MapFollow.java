@@ -34,6 +34,7 @@ class MapFollow {
     String pins;          // Nummern und Marken vom Hub (JSON-Liste)
     boolean placing;      // Tipp auf die Karte setzt eine Stelle
     JSONObject goal;      // Stelle, zu der die Karte springt, sobald sie steht
+    long wentAt;          // zuletzt auf Wunsch an eine Stelle gesprungen
     boolean applied;      // pos auf dieser Seite schon gezeigt (nach einem Neuverbinden nicht noch einmal springen)
 
     MapFollow(HomeActivity a, MapPane pane) {
@@ -57,7 +58,7 @@ class MapFollow {
 
     /** Seite geladen: Hilfen einfügen und warten, bis die Karte gezeichnet ist. */
     void pageFinished(WebView w, String url) {
-        if (!isMapGenie(url)) return;
+        if (!isMapGenie(url) || scanning) return;   // beim Einlesen zählt nur eine wirklich neue Seite (pageStarted)
         if (js == null) js = read();
         w.evaluateJavascript(js, null);
         waitReady(w, url, ++gen, 0);
@@ -173,7 +174,10 @@ class MapFollow {
         WebView w = pane.browser.web;
         if (pos == null || w == null || android.os.SystemClock.elapsedRealtime() - posAt > KEEP_MS || readyUrl == null || !samePage(pos.optString("url"), readyUrl)) return;
         try {
-            JSONObject o = new JSONObject().put("lng", pos.getDouble("lng")).put("lat", pos.getDouble("lat")).put("jump", true);
+            JSONObject o = new JSONObject().put("lng", pos.getDouble("lng")).put("lat", pos.getDouble("lat"))
+                    // Wiederholt der Hub nur die alte Position, bleibt die Karte an der gerade gewünschten Stelle
+                    .put("jump", !(pos.optBoolean("old") && goal == null && wentAt > 0
+                            && android.os.SystemClock.elapsedRealtime() - wentAt < 60_000));
             if (pos.optBoolean("view")) o.put("view", true);
             if (pos.has("dir")) o.put("dir", pos.getDouble("dir"));
             applied = true;
@@ -220,6 +224,7 @@ class MapFollow {
             return;
         }
         goal = null;
+        wentAt = android.os.SystemClock.elapsedRealtime();
         try {
             w.evaluateJavascript("window.__tdMap&&__tdMap.go(" + o.getDouble("lng") + "," + o.getDouble("lat") + ")", null);
         } catch (JSONException e) {
