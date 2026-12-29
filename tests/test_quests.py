@@ -268,6 +268,7 @@ class Parse(unittest.TestCase):
                 ("Find the tower before the night falls\nFind the tower", "Find the tower before the night falls\n☑ Find the tower", "", "Find the tower before the night falls\n☑ Find the tower"),
                 ("Sammle 3 Felle\nSammle 5 Felle", "☑ Sammle 5 Felle", "☐ Sammle 3 Felle\n☑ Sammle 5 Felle", "☐ Sammle 3 Felle\n☑ Sammle 5 Felle"),
                 ("Sammle 3 Felle", "☑ Sammle 5 Felle", "", "Sammle 3 Felle"), ("Prüfung II", "☑ Prüfung I", "", "Prüfung II"),
+                ("Den Turm finden", "• Den Turm finden", "☑ Den Turm finden", "☑ Den Turm finden"), ("Den Turm finden", "• Den Turm finden", "", "• Den Turm finden"),
                 ("Den Wächter fragen", "☑ Den Wachter fragen", "☐ Den Wächter fragen", "☑ Den Wächter fragen")):
             self.assertEqual(quests.signs(text, new, old), want)
         self.assertEqual(quests.unmark(half), half)                                # beim Laden aus der Liste

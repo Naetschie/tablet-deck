@@ -92,20 +92,34 @@ def shape(rows):
     middle = [v for r in rows[int(h * 0.36):max(int(h * 0.64), int(h * 0.36) + 1)] for v in r[int(w * 0.36):max(int(w * 0.64), int(w * 0.36) + 1)]]
     if area >= 0.18 * w * h and sum(middle) <= 0.04 * len(middle) and sum(len(p[4]) for p in holes) < 1.15 * area:
         return OPEN
-    left, right, top, bottom = side(cols), side(cols[::-1]), side(rows), side(rows[::-1])
-    if holes and min(left, right, top, bottom) >= 0:       # vier gerade Seiten: Was steht darin?
-        inner = trim([r[left + 1:w - 1 - right] for r in rows[top + 1:h - 1 - bottom]])
+    sides = [side(z) for z in (cols, cols[::-1], rows, rows[::-1])]
+    if holes and all(sides):                     # vier gerade Seiten: Was steht darin?
+        (_, left), (far, right), (above, top), (_, bottom) = sides
+        inner = trim(clean([r[left + 1:w - 1 - right] for r in rows[top + 1:h - 1 - bottom]]))
         if not inner:
             return OPEN                          # doppelter Rand
-        big = len(inner) >= 0.45 * (h - top - bottom) and len(inner[0]) >= 0.45 * (w - left - right)
-        return DONE if big and (tick(inner) or cross(inner)) else POINT      # Taste, Symbol, Füllung: sagt nichts
-    return DONE if not holes and w >= 0.7 * h and tick(rows, True) else ""
+        big = len(inner) >= 0.3 * (h - top - bottom) and len(inner[0]) >= 0.4 * (w - left - right)
+        out = above >= max(2, 0.08 * h) and far >= max(2, 0.08 * w)          # ragt oben und rechts über den Rahmen: keine Taste
+        return DONE if big and (out or tick(inner) or cross(inner)) else POINT      # Taste, Symbol, Füllung: sagt nichts
+    return DONE if not holes and w >= 0.7 * h and tick(rows) else ""
 
 
 def side(lines):
-    """Wie weit innen die gerade Seite eines Kästchens liegt, -1 = keine da"""
+    """Wie weit innen die gerade Seite eines Kästchens beginnt und endet, None = keine da"""
     size = len(lines[0])
-    return max((i for i, z in enumerate(lines[:max(1, int(len(lines) * 0.3))]) if run(z) >= 0.55 * size), default=-1)
+    at = [i for i, z in enumerate(lines[:max(1, int(len(lines) * 0.42))]) if run(z) >= 0.55 * size]
+    return (at[0], at[-1]) if at else None
+
+
+def clean(rows):
+    """Reste des geglätteten Rahmens weg: Flecken, die nur am Rand liegen"""
+    h, w = len(rows), len(rows[0]) if rows else 0
+    out = [[False] * w for _ in rows]
+    for a, b, c, d, cells in blobs([v for r in rows for v in r], w, h):
+        if c > 1 and d > 1 and a < w - 1 and b < h - 1:
+            for x, y in cells:
+                out[y][x] = True
+    return out
 
 
 def trim(rows):
@@ -117,16 +131,17 @@ def trim(rows):
     return [r[used[0]:used[-1] + 1] for r in rows]
 
 
-def tick(rows, bare=False):
-    """Häkchen: unten eine Spitze, oben in der Mitte offen. bare: ohne Kästchen, dann muss der rechte Arm höher reichen als der linke („⌄“, „V“)"""
+def tick(rows):
+    """Häkchen: unten eine Spitze, oben in der Mitte offen, der rechte Arm höher als der linke (nicht „⌄“, „V“, „M“, „Y“)"""
     h, w = len(rows), len(rows[0])
     if h < 4 or w < 4:
         return False
     low, edge = [i for i, v in enumerate(rows[-1]) if v], max(1, w // 5)
     tops = [next((j for j, r in enumerate(rows) if any(r[a:b])), h) for a, b in ((0, edge), (w - edge, w))]
-    return 0.15 <= sum(low) / len(low) / w <= 0.65 and len(low) < 0.5 * w and tops[0] < 0.75 * h and tops[1] < 0.35 * h \
+    hole = max((b - a - 1 for a, b in zip(low, low[1:])), default=0)      # ein dicker Rahmen schneidet die Spitze ab, zwei Beine stehen weiter auseinander
+    return 0.15 <= sum(low) / len(low) / w <= 0.65 and hole <= 0.3 * w and len(low) < 0.6 * w and tops[0] < 0.85 * h and tops[1] < 0.35 * h \
         and sum(map(sum, rows)) < 0.6 * w * h and not any(any(r[int(w * 0.35):int(w * 0.6)]) for r in rows[:max(1, h // 4)]) \
-        and (not bare or tops[0] - tops[1] >= 0.2 * h)
+        and tops[0] - tops[1] >= 0.2 * h
 
 
 def cross(rows):

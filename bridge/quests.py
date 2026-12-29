@@ -68,7 +68,7 @@ def states(text):
 
 
 def signs(text, *readings):
-    """Die Zeichen vor den Aufgaben wieder einsetzen, die der neuesten Lesung zuerst. Ähnlich genügt nur, wenn die Zeile dort keine andere ist:
+    """Die Zeichen vor den Aufgaben wieder einsetzen, die der neuesten Lesung zuerst, ein Punkt nur, wenn keine mehr weiß. Ähnlich genügt nur, wenn die Zeile dort keine andere ist:
     „Sammle 3 Felle“ bekommt nie das Häkchen von „Sammle 5 Felle“."""
     lines, out = text.split("\n"), []
     here = {key(z) for z in lines}
@@ -77,7 +77,8 @@ def signs(text, *readings):
         k, sign = key(line), ""
         for old in known if len(k) >= 3 else ():
             found = {s for t, s in old if key(t) == k} or {s for t, s in old if key(t) not in here and close(t, line)}
-            sign = sign or (found.pop() if len(found) == 1 else "")
+            if len(found) == 1 and sign in ("", POINT):
+                sign = found.pop() or sign
         out.append(f"{sign} {line}" if sign else line)
     return "\n".join(out)
 

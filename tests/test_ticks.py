@@ -25,6 +25,11 @@ SHAPES = {
     "Kästchen mit Häkchen": (ticks.DONE, lambda *a: (square(*a), tick(*a))),
     "Häkchen": (ticks.DONE, tick),
     "Kästchen mit Kreuz": (ticks.DONE, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.line((x, y, x + s, y + s), fill=c, width=k), d.line((x, y + s, x + s, y), fill=c, width=k))),
+    "Häkchen ragt über den Rahmen": (ticks.DONE, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.line((x + 0.15 * s, y + 0.45 * s, x + 0.45 * s, y + 0.8 * s, x + 1.3 * s, y - 0.3 * s), fill=c, width=k + 1))),
+    "V über den Rahmen": (ticks.DONE, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.line((x - 0.2 * s, y - 0.2 * s, x + s / 2, y + 0.9 * s, x + 1.25 * s, y - 0.2 * s), fill=c, width=k + 1))),
+    **{f"Taste {n}": (ticks.POINT, lambda d, x, y, s, c, k, p=p: (square(d, x, y, s, c, k), *(d.line([(x + i * s, y + j * s) for i, j in q], fill=c, width=k + 1) for q in p)))
+       for n, p in {"V": [((0.25, 0.22), (0.5, 0.78), (0.75, 0.22))], "M": [((0.25, 0.78), (0.25, 0.22), (0.5, 0.6), (0.75, 0.22), (0.75, 0.78))],
+                    "Y": [((0.25, 0.22), (0.5, 0.5), (0.5, 0.78)), ((0.75, 0.22), (0.5, 0.5))]}.items()},
     "Punkt im Kästchen": (ticks.POINT, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.ellipse((x + 0.35 * s, y + 0.35 * s, x + 0.65 * s, y + 0.65 * s), fill=c))),
     "Plus im Kästchen": (ticks.POINT, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.line((x + s / 2, y + s / 5, x + s / 2, y + 0.8 * s), fill=c, width=k), d.line((x + s / 5, y + s / 2, x + 0.8 * s, y + s / 2), fill=c, width=k))),
     "Taste E": (ticks.POINT, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.line((x + 0.3 * s, y + 0.25 * s, x + 0.3 * s, y + 0.75 * s), fill=c, width=k),
