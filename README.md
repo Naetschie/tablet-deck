@@ -24,8 +24,8 @@ Guides: [user guide with pictures](docs/guide.en.md), [Star Citizen](docs/star-c
 | ![PC stats](docs/bilder/en/tablet-pc-werte.png) **PC stats** | ![Panel for DayZ](docs/bilder/en/panel-dayz.png) **Panels for other games** (here: DayZ) |
 
 While a game is running, the panel shows the map and what you kept for it: places, quests from the journal, pictures, notes,
-a timer and macros, for survival games also recipes and the contents of your chests. The hub only reads the screen for this.
-In supported games the map jumps to your position. Details in the [guide](docs/guide.en.md#pictures-notes-and-timer).
+a timer, macros and recipes, for survival games also the contents of your chests. Map, quests, recipes and chests
+are only ever read from the screen. In supported games the map jumps to your position. Details in the [guide](docs/guide.en.md#pictures-notes-and-timer).
 
 ![Game view: the map with your own position on the left, marks and quests on the right (made-up game)](docs/bilder/en/spiel-uebersicht.png)
 
@@ -92,7 +92,8 @@ selects the tile at start, `"small": true` shows it only as an icon at the botto
 (in portrait only if space gets tight). Changes are applied live. The titles of the default tiles follow the language.
 
 `games.json`: games with program names (`exe`, for detection), Steam AppID, order of the panels and map providers.
-When a game is running, the panel tile shows its first panel (switching by tab lasts until the next change of game);
+When a game is running, the panel tile shows the game view over USB (the three dots, **Open buttons**, lead to the key panels),
+for Star Citizen and over Wi-Fi the first panel (switching by tab lasts until the next change of game);
 `"game_panel": false` in config.json turns off the tile switch. Installed games without an entry (Steam, Epic, GOG
 etc.) are looked up on Map Genie in the background and their maps are offered directly in the maps tile (result
 cached for 30 days in `mapgenie_cache.json`). For this, the names of the installed games go to mapgenie.io (one

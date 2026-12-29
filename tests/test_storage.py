@@ -132,8 +132,19 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Kiste", [(1, 5), (2, 5), (3, 5)]))
         for _ in range(2):
             self.see(bag, panel("Schmiede", [(1, 5), (2, 5), (3, 5)]))
-        self.see(bag, panel("Schmiede", []))
+        self.s.take("spiel", [bag, panel("Schmiede", [(1, 5), (2, 5), (3, 5)])], None, self.now, 1)
+        self.s.take("spiel", [bag, panel("Schmiede", [])], None, self.now, 2)       # gleich wieder geöffnet
         self.assertEqual(self.boxes()[1:], [("Schmiede", 0)])
+
+    def test_empty_box_never_clears_another_with_its_name(self):
+        bag, full = panel("Rucksack", [(9, 1)], own=True), [(1, 5), (2, 5), (3, 5)]
+        self.see(bag, panel("Kiste", full))
+        for _ in range(2):
+            self.see(bag, panel("Holz", full))
+        for _ in range(2):
+            self.see(bag, panel("Truhe", [(4, 1), (5, 1), (6, 1)]))                # inzwischen war eine andere offen
+        self.see(bag, panel("Holz", []))
+        self.assertIn(("Holz", 15), self.boxes())
 
     def test_word_added_to_the_name(self):
         bag, same = panel("Rucksack", [(9, 1)], own=True), [(1, 5), (2, 5), (3, 5)]

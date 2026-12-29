@@ -69,7 +69,8 @@ def which(boxes, title, cells, hidden=(), last=None):
     best = max(named, key=fits, default=None)
     if best and fits(best) >= SAME_BOX:
         return best
-    if len(named) == 1 and best.get("fixed") and (not cells or fits(best) > 0):       # eigener Name: Der Inhalt darf deutlich anders sein
+    if len(named) == 1 and best.get("fixed") and (fits(best) > 0 or not cells and best["id"] == last):
+        # eigener Name: Der Inhalt darf deutlich anders sein. Eine leere Kiste passt nur, wenn sie eben noch offen war.
         return best
     # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
     # Wenige verschiedene Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.

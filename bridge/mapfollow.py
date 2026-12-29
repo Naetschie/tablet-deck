@@ -17,6 +17,7 @@ Braucht OpenCV (requirements-karte.txt, von install.ps1 nach tools/mapfollow); o
 import asyncio
 import base64
 import binascii
+import contextlib
 import io
 import json
 import logging
@@ -55,7 +56,6 @@ MIN_VOTES = 7                   # Bilder ohne Karte kommen auf höchstens 4
 PAIRS = 2000
 AXES = 32                       # so viele Zahlen je Merkmal statt 128: ein Drittel des Speichers, Treffer kaum weniger
 LOOK_FEATURES = 4000            # eine Karte hat höchstens gut 3000, die Spielwelt über 20000
-HINT = 3                        # ab so vielen lohnt der zweite Versuch in anderer Größe
 AGAIN_S = 1.5                   # Pause, bis das Tablet die nächste Aufnahme annimmt
 BURST_S = 1.6                   # so lange nach dem Tastendruck Bilder aufnehmen (die Karte blendet ein)
 OPEN_S = 0.6                    # war die Karte schon im ersten Bild da, muss sie jetzt noch offen sein
@@ -230,7 +230,6 @@ class Reference:
             axes = np.linalg.eigh(some.T @ some)[1][:, ::-1][:, :AXES].astype(np.float32)
             self.small = lambda x: (x.astype(np.float32) - mean) @ axes
             data = np.concatenate([self.small(d[i:i + 20000]) for i in range(0, len(d), 20000)])
-            self.desc = None                             # wird nicht mehr gebraucht, _ref() lädt es nach free() neu
         elif self.matcher is None:
             data = self.desc.astype(np.float32)
         if self.matcher is None:
@@ -238,6 +237,8 @@ class Reference:
             matcher.add([data])
             matcher.train()
             self.matcher = matcher
+            if small:
+                self.desc = None                         # erst jetzt: ohne beides hält _ref() die Karte für freigegeben
         return self.matcher.knnMatch(self.small(desc) if small else desc.astype(np.float32), k=k)
 
     def vote(self, kp, size, desc, px):
@@ -382,7 +383,7 @@ def position(cv, np, img, refs, player):
         hit = None
         for h in (None,) if ref.size is None else FINE_H:
             hit = look(ref, h)
-            if h is None or hit is None or not HINT <= hit[1] < MIN_VOTES:       # sicher erkannt oder keine Spur einer Karte
+            if hit and hit[1] >= MIN_VOTES:      # sonst die andere Höhe: Sie erkennt auch Karten, von denen die erste keine Spur sieht
                 break
         if hit and ref.size is not None and hit[1] < MIN_VOTES:
             hit = None
@@ -628,14 +629,15 @@ class MapFollow:
     def _ref(self, key):
         r = self.refs.get(key)
         if isinstance(r, Reference) and r.desc is None and r.matcher is None:
-            del self.refs[key]                           # nach free()
+            self.refs.pop(key, None)                     # nach free()
         if key not in self.refs and self.path(key).exists() and self._libs():
             try:
                 self.refs[key] = Reference.load(*self.libs, self.path(key))
             except Exception as e:  # noqa: BLE001 - kaputt oder alt: neu einlesen
                 log.info("Vergleichsdaten %s unbrauchbar (%s)", "/".join(key), e)
                 if isinstance(e, TooOld):                # sonst gilt die Karte im Menü als eingelesen
-                    self.path(key).unlink(missing_ok=True)
+                    with contextlib.suppress(OSError):
+                        self.path(key).unlink()
         return self.refs.get(key)
 
     # -------- Nachrichten der Karten-Kachel

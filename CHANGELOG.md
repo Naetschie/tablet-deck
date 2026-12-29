@@ -4,15 +4,16 @@
 
 ## 6.0 – 29.12.2026
 
-Läuft ein Spiel, wird die Panel-Kachel zum Begleiter: Karte, Quests, Rezepte, Kisten, Bilder und Notizen an einer Stelle. Der Hub
-liest dafür nur den Bildschirm, er greift nicht ins Spiel ein.
+Läuft ein Spiel, wird die Panel-Kachel zum Begleiter: Karte, Quests, Rezepte, Kisten, Bilder und Notizen an einer Stelle. Karte,
+Quests, Rezepte und Kisten liest der Hub nur vom Bildschirm ab. Deine Tasten-Panels öffnen jetzt die drei Punkte unten rechts
+(**Tasten öffnen**), **Gemerkt** führt zurück. Star Citizen behält sein Cockpit.
 
 Geprüft in Tainted Grail: The Fall of Avalon, Gothic 1 Remake und Enshrouded. Andere Spiele zeichnen Tagebuch, Karte und
 Kisten anders, Rückmeldungen gern als Issue. Die Spiel-Ansicht gibt es nur per USB, im WLAN bleiben die Tasten-Panels.
 
 ### Karte springt mit
 - **Position:** Öffnest du im Spiel die Karte, springt Map Genie am Tablet zur selben Stelle, mit deiner Position und
-  Blickrichtung, wo das Spiel es hergibt. Einmal einrichten mit `.\install.ps1 -MapFollow` (lädt rund 180 MB nach `tools`).
+  Blickrichtung, wo das Spiel es hergibt. Einmal einrichten mit `.\install.ps1 -MapFollow` (lädt rund 60 MB, belegt 180 MB).
 - **Karten einlesen:** Beim ersten Mal liest das Tablet die Karten des Spiels ein. Fehlende zeigt das Kartenmenü und holt sie auf Knopfdruck nach.
 - **Karten-Kachel:** Die Seitenleisten von Map Genie starten eingeklappt. **Neu laden** hilft auch, wenn eine Karte an der Zertifikatsprüfung scheitert.
 

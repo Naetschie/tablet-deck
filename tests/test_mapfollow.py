@@ -527,6 +527,8 @@ class Vision(unittest.TestCase):
         r = m.position(cv, np, view, refs, "center")
         self.assertAlmostEqual(r["x"], 0.82, delta=0.003)
         self.assertAlmostEqual(r["y"], -0.48, delta=0.003)
+        near = cv.resize(self.world[400:625, 600:1000], (1920, 1080), interpolation=cv.INTER_CUBIC)      # erst die zweite Höhe erkennt sie
+        self.assertAlmostEqual(m.position(cv, np, near, refs, "center")["x"], 0.8, delta=0.003)
         noise = cv.GaussianBlur(np.random.default_rng(1).integers(0, 255, view.shape, dtype=np.uint8), (0, 0), 3)
         self.assertIsNone(m.position(cv, np, noise, refs, "center"))
         self.assertIsNone(m.position(cv, np, np.full_like(view, 90), refs, "center"))
