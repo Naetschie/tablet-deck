@@ -38,10 +38,11 @@ def prose(raw):
     außer bei Zierstrichen um eine Zwischenüberschrift."""
     raw = raw.strip()
     line = unmark(raw)
-    text, lead = clean(line), re.match(r"(?:[—–…]|\.{3}) ?(?=[\w\"„“'‚(])", line)
+    mark = raw[:len(raw) - len(line)]            # „|“, „-“ oder „.“ davor ist eher ein Fleck oder Rand als ein Kästchen
+    text, lead = unmark(clean(line)), re.match(r"(?:[—–…]|\.{3}) ?(?=[\w\"„“'‚(])", line)
     if lead and not text.isupper() and not re.search(r"[—–]$", line):
         text = lead[0] + text
-    return text, line != raw
+    return text, bool(re.search(r"[^\W\d_]|[\[\](){}□☐☑■▪•◦○●◇◆]", mark))
 
 
 def columns(lines):

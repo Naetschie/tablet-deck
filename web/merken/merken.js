@@ -777,7 +777,7 @@
     if (!same) {
       found = null;
       pick = lit = null;
-      page = craftAt = 0;
+      page = 0;
       old = open = far = false;
       if (placing) place1(null);
       say("");
@@ -786,6 +786,7 @@
     if (fresh && !m.map && tab !== "macros") { state = m; show("kept"); }        // ohne Karte ist links Platz dafür
     if (fresh && tab === "kept") { pick = fresh.key; page = fresh.page; old = false; }
     if (!same || first) { state = m; show("main"); }
+    if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
     ends = m.left == null ? null : Date.now() + m.left * 1000;
