@@ -91,13 +91,16 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
 
 
 def twin(other, box):
-    """Ist "other" dieselbe Kiste wie die eben ganz gelesene "box", nur versehentlich noch einmal angelegt? Zwei verschiedene
-    haben nie viele Dinge in gleicher Menge auf denselben Plätzen."""
+    """Ist "other" dieselbe Kiste wie die eben ganz gelesene "box", nur versehentlich noch einmal angelegt? Gleiche Stapel am Anfang
+    beweisen nichts: Entweder war "other" nie ganz zu sehen ("half"), oder alles stimmt bis auf eine verlesene Menge."""
     if other.get("own") or not other.get("loot") and (shape(other["title"]) != shape(box["title"]) or bool(other.get("mark")) != bool(box.get("mark"))):
         return False
     kinds, there = len({c[2] for c in other["cells"]}), {(c[0], c[1]): c for c in box["cells"]}
-    part = all((c := there.get((o[0], o[1]))) and c[2] == o[2] and (c[3] == o[3] or None in (c[3], o[3])) for o in other["cells"])      # halb verdeckt gelesen
-    return kinds >= 3 and part or kinds >= 5 and alike(box["cells"], other["cells"]) >= SAME_BOX
+    pairs = [(o, there.get((o[0], o[1]))) for o in other["cells"]]
+    if any(not c or c[2] != o[2] for o, c in pairs):
+        return False
+    wrong = sum(c[3] != o[3] for o, c in pairs if None not in (c[3], o[3]))
+    return kinds >= 3 and not wrong and bool(other.get("half")) or kinds >= 5 and wrong <= 1 and len(pairs) == len(there)
 
 
 def relative(loot, boxes):
@@ -123,6 +126,7 @@ class Storage:
         self.spare = None                        # überholtes Bild wie in frames, falls das neuere unlesbar ist
         self.base = None                         # (Spiel, visit, kleines Bild, Hinweisfenster darin): zuletzt ganz gelesen und eingetragen
         self.unsaved = False
+        self.other = None                        # zuletzt übergangenes Menü, das nur so ähnlich heißt wie der Rucksack
         self.loop = None
         self.cam = None                          # nur im Thread „kistenblick“
         self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)], [(x, y)]): alles, was sich ändern kann, und nur die Plätze, sobald einmal gelesen ist
@@ -330,7 +334,10 @@ class Storage:
         was = json.dumps(d)
         mine, bag = (next((x["title"] for x in xs if x.get("own")), "") for xs in (d["boxes"], panels))
         if chests.OWN.fullmatch(mine.strip()) and not chests.OWN.fullmatch(bag.strip()) and similar(shape(mine), shape(bag)) < 0.8:
-            return False                         # „Backpack Extension“: das Ausrüstungsmenü, nicht der Rucksack
+            if self.other != bag:                # „Backpack Extension“: das Ausrüstungsmenü, nicht der Rucksack
+                self.other = bag
+                log.info("Kisten %s: „%s“ ist nicht der Rucksack „%s“, Fenster übergangen", gid, bag, mine)
+            return False
         if not self.open or self.open["visit"] != (gid, visit):
             just = self.open and self.open["visit"][0] == gid and now - self.open["at"] < 1000 * JUST_S
             self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set(), "fresh": {}}
@@ -369,7 +376,8 @@ class Storage:
             if not box:
                 if len(d["boxes"]) >= MAX_BOXES:
                     continue
-                box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": [], **({} if p["own"] or mark else {"loot": True})}
+                box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": [], **({} if p["own"] or mark else {"loot": True}),
+                       **({"half": True} if p["hidden"] else {})}        # noch nie ganz gesehen
                 d["boxes"].append(box)
                 if box.get("loot"):
                     self.open["fresh"][box["id"]] = now
@@ -380,6 +388,8 @@ class Storage:
                 box.pop("loot", None)
             if box.get("loot") and self.open["ids"].get(n) != box["id"]:
                 box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
+            if not p["hidden"]:
+                box.pop("half", None)
             self.open["ids"][n] = box["id"]
             before, new = shape(box["title"]), shape(p["title"])
             if before == new:

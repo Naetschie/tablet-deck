@@ -168,16 +168,19 @@ class Chests(unittest.TestCase):
             self.s.load("spiel")["boxes"][:] = [{"id": 5 + i, "title": t, "own": False, "ts": i, "cells": [[c % 8, c // 8, *v] for c, v in enumerate(cells) if v], **more}
                                                 for i, (t, cells, more) in enumerate(others)]
         mark, half = {"mark": True}, [None, None, *full[2:5]]
-        start(("Lager", full, mark), ("Lager", [*full[:-1], (12, 7)], mark), ("Lager", half, mark), ("Truhe", full, {"loot": True}))
+        part = {"mark": True, "half": True}
+        start(("Lager", full, mark), ("Lager", [*full[:-1], (12, 7)], mark), ("Lager", half, part), ("Truhe", full, {"loot": True}))
         self.see(bag, panel("Lager", full))
         self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Lager", 780)], []))
-        for other in (("Lager", [(1, 10), (2, 21), (3, 30)], mark),                # Menge anders
-                      ("Lager", [(1, 10), (2, 20)], mark),                         # zu wenig, um es zu wissen
+        for other in (("Lager", [(1, 10), (2, 21), (3, 30)], part),                # Menge anders
+                      ("Lager", [(1, 10), (2, 20)], part),                         # zu wenig, um es zu wissen
+                      ("Lager", full[:3], mark),                                   # ganz gelesen, nur dieselben Stapel am Anfang
+                      ("Lager", [*full[:9], (10, 5), (11, 6), (12, 7)], mark),     # mehrere Mengen anders
                       ("Erz", full, mark), ("Lager", [], mark)):                   # anderer Name, leer
             start(("Lager", full, mark), other)
             self.see(bag, panel("Lager", full))
             self.assertEqual(len(self.boxes()), 3, other)
-        start(("Lager", full, mark), ("Lager", half, mark))
+        start(("Lager", full, mark), ("Lager", half, part))
         self.see(bag, panel("Lager", full, hidden=[(7, 3)]))                       # noch nicht alles zu sehen
         self.assertEqual(len(self.boxes()), 3)
 
@@ -328,6 +331,21 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Kiste", all8[:4], hidden={(n, 0) for n in range(4, 8)}), close=False)
         self.see(bag, panel("Kiste", all8))
         self.assertEqual(self.boxes()[1:], [("Kiste", 40)])
+
+    def test_second_chest_with_the_same_stacks_stays(self):
+        bag, stacks = panel("Rucksack", [(9, 1)], own=True), [(1, 100), (2, 100), (3, 100)]
+        self.see(bag, panel("Lager", stacks))
+        self.see(bag, panel("Lager", [*stacks, *((i, i) for i in range(4, 12))]))
+        self.see(bag, panel("Lager", [*stacks, *((i, i) for i in range(4, 12))]))
+        self.assertEqual(sorted(n for t, n in self.boxes() if t == "Lager"), [300, 360])
+
+    def test_half_seen_chest_is_remembered_as_such(self):
+        bag, full = panel("Rucksack", [(9, 1)], own=True), [(i, 10 * i) for i in range(1, 13)]
+        self.see(bag, panel("Lager", full[:4], hidden=[(c, 0) for c in range(4, 8)]))
+        box = self.s.data["spiel"]["boxes"][1]
+        self.assertTrue(box["half"])
+        self.see(bag, panel("Lager", full[:4]))
+        self.assertNotIn("half", box)
 
     def test_equipment_menu_is_not_the_backpack(self):
         """Enshrouded: Im Ausrüstungsmenü steht „Backpack Extension“ an einem Feld, das überschrieb den Rucksack."""
@@ -665,6 +683,10 @@ class Picture(unittest.TestCase):
         self.assertEqual(c.named(rest, whole), "Entangle I")
         self.assertEqual(c.named(whole, rest), "Entangle I")
         self.assertEqual(c.named(page(("Ice Bolt 1", 0.05)), page(("Ice Bolt I", 0.05))), "Ice Bolt I")
+        self.assertEqual(c.named(page(("Ice Bolt I", 0.05)), page(("Ice Bolt 1", 0.05))), "Ice Bolt I")
+        self.assertEqual(c.named(page(("Lieferung 1", 0.05)), page(("Lieferung 1", 0.05))), "Lieferung 1")        # nicht jedes Spiel zählt römisch
+        # Zeichensalat aus dem Bild des Dings steht auch weiter oben, ist aber keine verlorene Titelzeile
+        self.assertEqual(c.named(page(("Stone Block", 0.12), ("Common", 0.3)), page(("Wer", 0.02), ("Stone Black", 0.12))), "Stone Block")
         self.assertEqual(c.named(page(("Stone Block——", 0.05)), []), "Stone Block")
 
     def test_item_beside_an_empty_chosen_slot(self):

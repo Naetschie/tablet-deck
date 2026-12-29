@@ -520,8 +520,13 @@ def bold(np, pic):
 def named(plain, clear):
     """Name aus beiden Fassungen des Fensters. Farbige Schrift fehlt in der hellen, dann gilt die andere."""
     (a, high), (b, top) = called(plain), called(clear)
-    if a and b and abs(high - top) > 0.05:                   # eine Fassung hat die Titelzeile verloren
-        return a if high < top else b
+    if a and b and abs(high - top) > 0.05:
+        # Eine Fassung hat die Titelzeile verloren: Die andere kennt auch die Zeile, die jene für den Titel hält. Sonst ist es Zeichensalat vom Bild
+        upper, lower, lines = (a, b, plain) if high < top else (b, a, clear)
+        if any(SequenceMatcher(None, " ".join(z["t"].split()), lower, autojunk=False).ratio() > 0.8 for z in lines) and letters(upper) > 3:
+            return upper
+    if a[:-1] == b[:-1] and {a[-1:], b[-1:]} == {"1", "I"}:     # eine einzelne römische Eins, von einer Fassung richtig gelesen
+        return a[:-1] + "I"
     number = [re.findall(r" ([IVX]+)$", t) for t in (a, b)]
     if number[1] and not number[0] and b.startswith(a):      # nur in einer Fassung ist die Zahl zu lesen
         return b
@@ -530,11 +535,11 @@ def named(plain, clear):
 
 
 def called(lines):
-    """Name eines Dings aus den Zeilen des Hinweisfensters -> (Name, wie weit oben). Römische Zahlen am Ende liest Windows gern als 1, 11 oder 111."""
+    """Name eines Dings aus den Zeilen des Hinweisfensters -> (Name, wie weit oben). Römische Zahlen am Ende liest Windows gern als 11 oder 111."""
     lines = [z for z in lines or [] if letters(z["t"]) >= 3]
     name = title(lines)
     high = next((z["y"] for z in lines if " ".join(z["t"].split())[:20] == name[:20]), 0)
-    return re.sub(r"(?<= )[1Il]{1,3}$", lambda m: "I" * len(m[0]), re.sub(r"[\s—–_-]+$", "", name)), high
+    return re.sub(r"(?<= )[1Il]{2,3}$", lambda m: "I" * len(m[0]), re.sub(r"[\s—–_-]+$", "", name)), high
 
 
 def spots(cv, np, gray, grids, over, places):
