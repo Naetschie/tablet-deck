@@ -356,6 +356,24 @@ class Parse(unittest.TestCase):
         quests.merge(kept, f, 1)
         self.assertEqual([(q["title"], q["group"]) for q in kept], [("Find the baker", "MISSED QUESTS"), ("Wolf Hunt", "MAIN QUESTS"), ("Old Mill by the river", "MAIN QUESTS")])
 
+    def test_group_with_its_own_name_after_an_empty_one(self):
+        names = ["The Lost Ring", "A Debt Repaid", "Night Work"]
+        page = [z(t, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(t)) for i, t in enumerate(["Main Quests — 0", "Thieves Guild Quests — 3", *names])]
+        self.assertLessEqual(set(names), {q["title"] for q in quests.parse(page)["list"]})
+
+    def test_titles_that_sound_like_a_hint(self):
+        for t in ("Keine halben Aufgaben", "Keine leichten Missionen"):
+            page = [z(n, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(n)) for i, n in enumerate(["Die alte Mühle", t, "Der Turm"])]
+            self.assertIn(t, [q["title"] for q in quests.parse(page)["list"]])
+        for t in ("Keine Quests", "Keine aktiven Aufgaben", "Du hast derzeit keine offenen Nebenquests.", "Keine Aufgaben vorhanden", "No active quests", "You don't have any quests"):
+            self.assertTrue(quests.NONE.fullmatch(t), t)
+
+    def test_list_below_tasks_is_no_page(self):
+        page = [z(t, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(t)) for i, t in enumerate(["Tasks", "The Disappearance of the Miller", "Lost Ring", "Night Work"])]
+        f = quests.parse(page)
+        self.assertIsNone(f["open"])
+        self.assertLessEqual({"The Disappearance of the Miller", "Lost Ring", "Night Work"}, {q["title"] for q in f["list"]})
+
     def test_counted(self):
         for t, name, n in (("V ! MAIN QUESTS 4 (Inactive)", "MAIN QUESTS", 4), ("V C!) MISSED QUESTS I (Active)", "MISSED QUESTS", 1), ("SIDE QUESTS o (Inactive)", "SIDE QUESTS", 0),
                            ("COMPLETED — 10", "COMPLETED", 10), ("Nebenquests (3)", "Nebenquests", 3), ("Aktive Quests: 12", "Aktive Quests", 12)):
