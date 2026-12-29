@@ -133,9 +133,9 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         f, ws = self.make(("a", "b", "c")), FakeWs()
         await self.scan(f, ws, "a")
         with mock.patch.object(m, "QUIET_S", 0.02):
-            await f.on_message(ws, {"t": "map_ready", "url": U + "c"})             # statt "b", im Spiel war keine Karte offen
-            await f.on_message(ws, {"t": "map_scanned", "url": U + "c", "n": 0, "err": "x"})
-            n = len(ws.sent)
+            n = len(ws.sent) + 1
+            await self.scan(f, ws, "c")                                            # statt "b", im Spiel war keine Karte offen
+            self.assertEqual(ws.sent[-1]["t"], "map_scan")
             await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
             await asyncio.sleep(0.08)
         self.assertEqual((ws.sent[n:], f.later), ([], {}))

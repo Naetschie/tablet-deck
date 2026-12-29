@@ -543,6 +543,7 @@ class MapFollow:
         t = msg["t"]
         if t == "map_ready":
             self.shots.pop(ws, None)
+            self.hand &= {self.bridge.game}              # gilt, solange dieses Spiel läuft
             if ws in self.later:
                 self.later.pop(ws).cancel()
             tour = self.tours.get(ws)
@@ -604,7 +605,7 @@ class MapFollow:
         t = self.tours.get(ws)
         if t is None:
             act = self.active()
-            if not act or key not in act[2] or len(act[2]) > TOUR_MAX:
+            if not act or act[0] in self.hand or key not in act[2] or len(act[2]) > TOUR_MAX:
                 return
             t = {"game": act[0], "home": (key, act[2][key]),
                  "todo": [(k, u) for k, u in act[2].items() if k != key and not self.path(k).exists() and not self.fails.get(k)

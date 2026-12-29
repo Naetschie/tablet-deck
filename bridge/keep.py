@@ -667,7 +667,14 @@ class Keep:
         """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört oder das Tagebuch zu ist."""
         job, strange, held = self.trip, 0, []
         lists = [(-1, 0, True)]                              # (Nummer, Zeitpunkt, passt): Lesungen der Liste, das erste Bild passte
-        while strange < 3:
+        while True:
+            if strange >= 3:                                 # Tagebuch zu: nur noch die Texte, die davor aufgenommen wurden
+                end = lists[-strange][0]
+                for f, *_ in [x for x in job["files"] if not x[1] or x[3] > end]:
+                    f.unlink(missing_ok=True)
+                job["files"] = [x for x in job["files"] if x[1] and x[3] < end]
+                if not job["files"]:
+                    return
             await self.store_changed()
             await self.tell({"t": "keep_info", "why": "quests_run" if job["over"] and job["files"] else "quests_more", "n": len(trip["seen"])})
             while not job["files"]:
@@ -703,8 +710,10 @@ class Keep:
                     continue
                 found = quests.parse(lines or [])
                 if quests.belongs(d["quests"], found, trip):
+                    known = list(d["quests"])
                     quests.merge(d["quests"], found, int(time.time() * 1000), trip=trip)
-                    if found["open"] and not trip.get("texts") and not trip.get("inside"):
+                    if found["open"] and not trip.get("texts") and not trip.get("inside") and any(
+                            quests.same(q["title"], found["open"]["title"]) for q in known):       # nicht irgendein Hinweistext im Rahmen
                         trip["inside"] = True
                         if not job["over"]:
                             await self.order({"cmd": "inside", "ref": job["ref"]})

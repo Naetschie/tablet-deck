@@ -606,6 +606,50 @@ class Hub(Base):
         self.assertIn("Ich soll das Banditenlager", self.keep.msg()["quests"][0]["text"])
         self.assertGreater(len(read), 0)
 
+    async def test_text_from_before_closing_is_not_lost(self):
+        """Listen werden zuerst gelesen: Ist das Tagebuch schon zu, wartet der Text von davor noch."""
+        names = [z("DAS BANDITENLAGER", 0.05, 0.03), z("DER KRAUTUÄNDLER", 0.14, 0.03), z("DER TURM", 0.23, 0.03)]
+        text = {"page": [dict(PAGE[0], x=0.1)] + PAGE[1:]}
+        shut = [z("Spielwelt", 0.5, 0.03)]
+        await self.scan(names, names, text, shut, shut, shut, {"page": [z("DER TURM", 0.1, 0.05), z("Text aus einem anderen Fenster danach", 0.3, 0.03, 0.02, 0.6)]})
+        q = {x["title"]: x["text"] for x in self.keep.msg()["quests"]}
+        self.assertIn("Ich soll das Banditenlager", q["DAS BANDITENLAGER"])
+        self.assertEqual(q["DER TURM"], "")
+
+    async def test_the_game_beside_is_dropped_only_for_a_known_quest(self):
+        for title, want in (("DAS BANDITENLAGER", 1), ("TIPP", 0)):
+            opened = {"list": [], "open": {"title": title, "by": "", "text": "Ein langer Text."}, "seq": []}
+            real, first = quests.parse, []
+            def parse(lines):
+                if first:
+                    return dict(real(OVERVIEW), open=opened["open"])
+                first.append(1)
+                return real(lines)
+            self.jobs.clear()
+            with mock.patch.object(quests, "parse", parse):
+                await self.keep_open(OVERVIEW, OVERVIEW)
+            self.assertEqual([j["cmd"] for j in self.jobs].count("inside"), want, title)
+
+    async def keep_open(self, lines, page):
+        """Wie scan(), aber der Spieler ist noch nicht fertig, wenn das zweite Bild gelesen wird."""
+        self.keep.read_all = lambda paths: [json.loads(p.read_bytes()) for p in paths]
+        self.keep.read_best = lambda path: lines
+        await self.send("keep_quests")
+        job = self.jobs[-1]
+        Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(job["out"]).write_bytes(b"png")
+        await self.keep.event({"ev": "shot", "ref": job["ref"], "file": Path(job["out"]).name, "size": [9, 9], "share": [0, 0, 1, 1]})
+        p = Path(job["out"]).with_name("lesen-0.png")
+        p.write_bytes(json.dumps(page).encode())
+        await self.keep.event({"ev": "look", "ref": job["ref"], "file": p.name, "part": "list"})
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+            if not p.exists():
+                break
+        await asyncio.sleep(0.05)
+        await self.keep.event({"ev": "looked", "ref": job["ref"]})
+        await self.keep.scanning
+
     async def test_text_beside_the_list_is_read_to_the_end(self):
         await self.scan(OVERVIEW, *[{"page": [z("Spielwelt", 0.5, 0.03)]}] * 9, {"page": [dict(PAGE[0], x=0.1)] + PAGE[1:]})
         self.assertIn("Ich soll das Banditenlager", self.keep.msg()["quests"][0]["text"])

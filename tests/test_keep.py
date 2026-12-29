@@ -621,9 +621,10 @@ class Frame(unittest.TestCase):
                 im.paste(255, box)
             return snip.fields(im)
         edge, paper = (0, 0, 40, 200), (60, 20, 300, 180)
-        mask = snip.quiet([look(edge)] * 9 + [look(edge, paper)] * 2 + [look(edge)] * 9)
-        self.assertEqual((mask.getpixel((10, 100)), mask.getpixel((180, 100))), (0, 255))
-        self.assertIsNone(snip.quiet([look(edge, paper)] * 9))             # fast alles, immer wieder: gescrollt
+        line = (100, 80, 200, 90)                                          # bei jeder Quest anders, bewegt sich aber nur beim Umblättern
+        mask = snip.quiet([look(edge), look(edge), look(edge, line)] * 5, [look(edge)] * 15)
+        self.assertEqual((mask.getpixel((10, 100)), mask.getpixel((150, 85))), (0, 255))
+        self.assertIsNone(snip.quiet([look(edge, paper)] * 9, [look(edge)] * 9))             # fast alles, immer wieder: gescrollt
         rest = [500, 700, 600, 45000, 46000, 5000, 800, 650, 400, 700]     # Gothic 1 Remake: Gras am Rand, dazwischen umgeblättert
         self.assertEqual([snip.steady(rest, n) for n in (0, 450, 1000, 2800, 45000)], [True, True, True, False, False])
         self.assertFalse(snip.steady(rest[:5], 500))                       # noch nichts zu vergleichen
@@ -667,12 +668,47 @@ class Frame(unittest.TestCase):
                     seen.add(n)
         self.assertLessEqual({1, 2, 3, 4, 5, 6, 7}, seen)
 
+    def test_background_that_starts_late(self):
+        """Erst steht alles still, dann weht Wind: Kurz geöffnete Seiten kommen trotzdem an."""
+        import random
+        from PIL import Image, ImageDraw
+        rnd, said, box, clock, seen = random.Random(3), [], (0, 0, 800, 600), mock.Mock(), set()
+        def page(n, wind):
+            im = Image.new("RGB", (640, 400), (12, 12, 14))
+            for i in range(8):
+                ImageDraw.Draw(im).rectangle((120, 40 + i * 40, 200 + 37 * ((i * 5 + 3 * n) % 11), 54 + i * 40), fill=(200, 200, 200))
+            for _ in range(300 * wind):
+                x, y = rnd.choice((rnd.randint(0, 60), rnd.randint(590, 636))), rnd.randint(0, 396)
+                ImageDraw.Draw(im).rectangle((x, y, x + 5, y + 5), fill=(rnd.randint(0, 255),) * 3)
+            return im
+        s = snip.Snip.__new__(snip.Snip)
+        s.say, s.toasts, s.game, s.box, s.root, s.grabs = said.append, [], 7, box, mock.Mock(), {}
+        s.u = mock.Mock(**{"GetForegroundWindow.return_value": 7})
+        s.seen = lambda job, part, cut: said.append(part)
+        s.looking = job = {"ref": {}, "dir": None, "parts": {"list": [(0, 0, 640, 400), snip.small(page(0, 0))], "page": [None, None]},
+                           "still": {}, "rest": {}, "since": 0, "until": 99, "n": 0}
+        with mock.patch.object(snip, "foreground", lambda: (1, box)), mock.patch.object(snip, "Grabber") as grabber, mock.patch.object(snip.time, "monotonic", clock):
+            for i in range(200):                                           # 8 s still, dann 1 s Wind, dann je 0,6 s eine Seite
+                n = max(0, (i - 120) // 8 + 1)
+                grabber.return_value.image.return_value, clock.return_value, before = page(n, i >= 107), i * 0.075, len(said)
+                s.look(job)
+                if len(said) > before:
+                    seen.add(n)
+        self.assertLessEqual(set(range(1, 11)), seen)
+
     def test_stop_ends_reading_even_without_a_last_picture(self):
         said, s = [], snip.Snip.__new__(snip.Snip)
         s.say, s.looking, s.grabs = said.append, {"ref": {}, "parts": {}}, {}
         with mock.patch.object(snip, "foreground", side_effect=OSError), self.assertRaises(OSError):
             s.run({"cmd": "stop"})
         self.assertEqual((said, s.looking), ([{"ev": "looked", "ref": {}}], None))
+
+    def test_failed_save_is_told(self):
+        said, s, cut = [], snip.Snip.__new__(snip.Snip), mock.Mock(**{"save.side_effect": ValueError})
+        s.say = said.append
+        with tempfile.TemporaryDirectory() as t:
+            s.seen({"ref": 1, "dir": Path(t)}, "list", cut)
+        self.assertEqual(said, [{"ev": "error", "ref": 1, "why": "ValueError"}])
 
     def test_the_game_beside_the_frame_is_left_alone(self):
         s, beside = snip.Snip.__new__(snip.Snip), mock.Mock()

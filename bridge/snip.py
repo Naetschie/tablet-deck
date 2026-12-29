@@ -71,21 +71,26 @@ def fields(diff):
     return diff.resize((32, 20), Image.BOX).point(lambda v: 1 if v else 0)
 
 
-def quiet(moves):
-    """Maske ohne den Hintergrund: die Felder, in denen sich bei stehender Seite immer wieder etwas bewegt. Eine umgeblätterte Seite ändert sich
-    nur einmal. None, wenn es mehr als die Hälfte ist (dann scrollt der Spieler) oder noch zu wenig zu sehen war. moves: fields() je Blick"""
-    if len(moves) < 3:
-        return None
+def often(moves):
+    """Weiß, wo sich in mindestens drei Blicken etwas bewegt hat, samt den Feldern daneben."""
     count = moves[0]
     for more in moves[1:]:
         count = ImageChops.add(count, more)
-    mask = count.point(lambda v: 255 if v >= 3 else 0).filter(ImageFilter.MaxFilter(3)).point(lambda v: 255 - v)
-    return mask.resize((320, 200), Image.NEAREST) if mask.histogram()[0] <= 0.5 * mask.width * mask.height else None
+    return count.point(lambda v: 255 if v >= 3 else 0).filter(ImageFilter.MaxFilter(3))
+
+
+def quiet(moves, twice):
+    """Maske ohne den Hintergrund: die Felder, in denen sich bei stehender Seite immer wieder etwas bewegt. None, wenn es mehr als die Hälfte ist
+    (dann scrollt der Spieler) oder noch zu wenig zu sehen war. moves: fields() je Blick, twice: davon, was sich auch im Blick davor bewegt hat.
+    Hintergrund läuft durch, eine neue Zeile Text ändert sich nur einmal."""
+    if len(moves) < 3 or often(moves).histogram()[255] > 0.5 * 32 * 20:
+        return None
+    return often(twice).point(lambda v: 255 - v).resize((320, 200), Image.NEAREST)
 
 
 def steady(seen, n):
     """Bewegt sich nur noch so viel wie sonst, wenn die Seite steht? Hinter dem Tagebuch laufen Gras und Wasser immer weiter, beim Umblättern
-    ändert sich ein Vielfaches davon. seen: Bewegung je Blick, zuletzt"""
+    ändert sich ein Vielfaches davon. seen: Bewegung je Blick, zuletzt. Ohne die ganz stillen: Der Hintergrund kann jederzeit loslaufen"""
     return len(seen) >= 8 and n <= 2.5 * sorted(seen)[len(seen) // 5] + 40
 
 
@@ -320,7 +325,7 @@ class Snip:
         def keep():
             try:
                 cut.save(path, compress_level=1)
-            except OSError as e:                         # z. B. Platte voll
+            except Exception as e:  # noqa: BLE001 - z. B. Platte voll; im Faden erführe es sonst niemand
                 path.unlink(missing_ok=True)
                 return self.say({"ev": "error", "ref": job["ref"], "why": e.__class__.__name__})
             self.say({"ev": "look", "ref": job["ref"], "file": path.name, "part": part})
@@ -349,15 +354,17 @@ class Snip:
                     look, last = small(cut), job["parts"][part][1]
                     before, job["still"][part] = job["still"].get(part), look
                     still = before and not moved(look, before)
-                    flow = job.setdefault("flow", {}).setdefault(part, {"seen": [], "moves": []})
+                    flow = job.setdefault("flow", {}).setdefault(part, {"seen": [], "moves": [], "twice": [], "tiles": None})
                     diff = change(look, before) if before else None
                     n = sum(diff.histogram()[1:]) if before else 0
                     rests = steady(flow["seen"], n)
-                    if before:
-                        flow["seen"] = flow["seen"][-99:] + [n]
-                    if rests and not still:
-                        flow["moves"] = flow["moves"][-29:] + [fields(diff)]
-                    where = quiet(flow["moves"]) if rests else None
+                    if before and not still:
+                        flow["seen"] = flow["seen"][-79:] + [n]
+                    tiles, flow["tiles"] = flow["tiles"], fields(diff) if before else None
+                    if rests and not still and tiles:
+                        flow["moves"] = flow["moves"][-29:] + [flow["tiles"]]
+                        flow["twice"] = flow["twice"][-29:] + [ImageChops.darker(tiles, flow["tiles"])]
+                    where = quiet(flow["moves"], flow["twice"]) if rests else None
                     # Erst, wenn es stillsteht: Beim Scrollen und Einblenden ist die Schrift nicht zu lesen
                     if still:
                         job["rest"].pop(part, None)
