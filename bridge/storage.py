@@ -328,6 +328,9 @@ class Storage:
         """Gelesene Fenster eintragen. "hidden": verdeckte Plätze, True = Inhalt nicht zu bestimmen. panels: [{"title", "own", "hidden", "cells": {(Spalte, Zeile): (Ding, Menge)}}] -> hat sich etwas geändert?"""
         d = self.load(gid)
         was = json.dumps(d)
+        mine, bag = (next((x["title"] for x in xs if x.get("own")), "") for xs in (d["boxes"], panels))
+        if chests.OWN.fullmatch(mine.strip()) and not chests.OWN.fullmatch(bag.strip()) and similar(shape(mine), shape(bag)) < 0.8:
+            return False                         # „Backpack Extension“: das Ausrüstungsmenü, nicht der Rucksack
         if not self.open or self.open["visit"] != (gid, visit):
             just = self.open and self.open["visit"][0] == gid and now - self.open["at"] < 1000 * JUST_S
             self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set(), "fresh": {}}

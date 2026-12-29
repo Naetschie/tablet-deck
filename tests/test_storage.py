@@ -329,6 +329,19 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Kiste", all8))
         self.assertEqual(self.boxes()[1:], [("Kiste", 40)])
 
+    def test_equipment_menu_is_not_the_backpack(self):
+        """Enshrouded: Im Ausrüstungsmenü steht „Backpack Extension“ an einem Feld, das überschrieb den Rucksack."""
+        bag = [(1, 5), (2, 3)]
+        self.see(panel("BACKPACK", bag, own=True), panel("Holz", [(3, 1)]))
+        for _ in range(3):
+            self.assertFalse(self.see(panel("Backpack Extension", [(7, 1)], own=True), panel("Physical Armor", [], mark="")))
+        self.assertEqual(self.boxes(), [("BACKPACK", 8), ("Holz", 1)])
+        self.see(panel("BACKPACK.", [(1, 6)], own=True), panel("Holz", [(3, 1)]))        # verlesen ist es trotzdem der Rucksack
+        self.assertEqual(self.boxes()[0][1], 6)
+        for _ in range(2):
+            self.see(panel("Rucksack", [(1, 7)], own=True), panel("Holz", [(3, 1)]))        # das Spiel wurde auf Deutsch gestellt
+        self.assertEqual(self.boxes()[0], ("Rucksack", 7))
+
     def test_own_name_emptied(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
         self.see(bag, panel("Kiste", [(1, 5), (2, 5), (3, 5)]))
