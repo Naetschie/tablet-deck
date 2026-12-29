@@ -5,6 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bridge import restart, supervise  # noqa: E402
@@ -25,20 +26,38 @@ class Pause(unittest.TestCase):
         self.assertEqual(supervise.pause(1, supervise.STABLE_S, wait), (5, 10))
 
 
+class EndLate(unittest.TestCase):
+    def test_hanging_shutdown_ends_with_released_keys(self):
+        done, left = [], threading.Event()
+
+        def release():
+            done.append("Tasten")
+            raise OSError                                # auch dann muss der Hub enden
+        with self.assertLogs("bridge", "ERROR"), mock.patch.object(threading, "excepthook"):
+            restart.end_late(release, 0.05, lambda code: done.append(code) or left.set())
+            self.assertTrue(left.wait(5))
+        self.assertEqual(done, ["Tasten", restart.EXIT_RESTART])
+
+
 @unittest.skipUnless(os.name == "nt", "nur Windows")
 class Event(unittest.TestCase):
     def test_hub_hears_the_request(self):
         name, heard = f"Local\\TabletDeckTest{os.getpid()}", threading.Event()
         self.assertFalse(restart.ask(name))              # niemand horcht
-        restart.listen(heard.set, name)
+        answers = [False, True]
+        restart.listen(lambda: heard.set() or answers.pop(0), name)
         self.assertFalse(heard.wait(0.1))
         self.assertTrue(restart.ask(name))
         self.assertTrue(heard.wait(5))
+        self.assertIn("nicht neu", restart.swapped(name, refused=0.2))       # abgelehnt: horcht weiter
+        heard.clear()
+        self.assertTrue(restart.ask(name))
+        self.assertTrue(heard.wait(5))
+        self.assertIn("nicht wieder", restart.swapped(name, 0.3))
 
     def test_waits_for_the_new_hub(self):
-        name, nothing = f"Local\\TabletDeckTestB{os.getpid()}", lambda: None
-        restart.listen(lambda: threading.Timer(0.3, restart.listen, [nothing, name]).start(), name)
-        self.assertIn("alte Hub", restart.swapped(name, 0.1))                # noch nichts verlangt
+        name, yes = f"Local\\TabletDeckTestB{os.getpid()}", lambda: True
+        restart.listen(lambda: threading.Timer(0.3, restart.listen, [yes, name]).start() or True, name)
         restart.ask(name)
         start = time.monotonic()
         self.assertIsNone(restart.swapped(name, 5))

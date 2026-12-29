@@ -2236,9 +2236,14 @@ async def main():
         loop = asyncio.get_running_loop()
 
         def restart_asked():
+            if bridge.ai_busy or bridge.keep.asking:
+                log.info("Neustart abgelehnt: Eine KI-Anfrage läuft noch")
+                return False
             log.info("Neustart verlangt")
             again.append(True)
+            restart.end_late(bridge.out.release_all)
             loop.call_soon_threadsafe(stop.set)
+            return True
         try:
             restart.listen(restart_asked)
         except OSError as e:

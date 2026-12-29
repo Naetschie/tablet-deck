@@ -307,6 +307,7 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 - Tray icon: choose the mode on the tablet, open the panel editor, quit.
 - Restart the hub (after changes to `config.json` or to the code in `bridge/`): `python -m bridge.restart` in the project folder. The tablet
   is connected again after a few seconds. This only works with autostart, otherwise quit and start it again.
+  After an update, also end and start the scheduled task "Tablet Deck Bridge" once, so that the supervisor reloads.
 - Logs: `bridge.log`, `supervise.log` in the project folder.
 - Remove autostart: `scripts\install-autostart.ps1 -Remove`.
 - **Generate automatically:** "Automatic …" in the editor builds a panel from a template and your key bindings. You
