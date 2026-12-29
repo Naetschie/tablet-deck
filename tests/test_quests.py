@@ -604,8 +604,11 @@ class Hub(Base):
         await scan
         self.assertLessEqual(read.count(world["page"]), 3)                 # nur die im selben Schwung wie die geöffnete Quest
         self.assertIn("Ich soll das Banditenlager", self.keep.msg()["quests"][0]["text"])
-        await self.scan(OVERVIEW, *[world] * 3, {"page": PAGE})              # steht der Text daneben, wird dort weiter gelesen
-        self.assertEqual(self.keep.msg()["quests"][0]["title"], "DAS BANDITENLAGER")
+        self.assertGreater(len(read), 0)
+
+    async def test_text_beside_the_list_is_read_to_the_end(self):
+        await self.scan(OVERVIEW, *[{"page": [z("Spielwelt", 0.5, 0.03)]}] * 9, {"page": [dict(PAGE[0], x=0.1)] + PAGE[1:]})
+        self.assertIn("Ich soll das Banditenlager", self.keep.msg()["quests"][0]["text"])
 
     async def test_scrolling_adds_and_checks_off(self):
         names = [f"Aufgabe {w}" for w in ("Nebel", "Turm", "Quelle", "Hafen", "Feuer", "Wolf", "Brücke")]

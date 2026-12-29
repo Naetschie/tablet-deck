@@ -25,6 +25,7 @@ POLL_MS = 15
 LOOK_MS = 60                    # Mitlesen beim Scrollen: Pause zwischen zwei Blicken,
 LOOK_IDLE, LOOK_MAX = 20, 180   # nach so vielen Sekunden ohne Änderung bzw. insgesamt aufhören,
 LOOK_PICS = 160                 # höchstens so viele Bilder,
+BUSY_S, PAUSE_S = 1.5, 0.4      # was sich so lange ohne eine solche Pause bewegt, ist Hintergrund
 LOOK_REST = {"list": 0.6, "page": 1.2}      # kommt ein Ausschnitt so viele Sekunden nicht zur Ruhe, trotzdem eines nehmen
 C = themes.colors(themes.DEFAULT)
 BG, FIELD, TEXT, MUTED, ACCENT = C["bg"], C["s2"], C["tx"], C["dim"], C["ac"]
@@ -60,17 +61,21 @@ def moved(a, b, where=None):
     return sum(ImageChops.difference(a, b).histogram(where)[16:]) >= 40
 
 
-def unrest(a, b, before=None):
-    """Wo bewegt sich dauernd etwas? Läuft das Spiel hinter dem Tagebuch weiter, sind das Wasser, Gras und Figuren am Rand des Rahmens.
-    -> Bild, je heller, desto häufiger hat sich die Stelle zuletzt geändert"""
-    new = ImageChops.difference(a, b).point(lambda v: 255 if v >= 16 else 0)
-    return Image.blend(before or Image.new("L", new.size), new, 0.05)
+def pauses(a, b, dt, before=None):
+    """Wie lange steht jedes Feld (10 x 10 Punkte) schon still? -> Bild in Hundertstelsekunden, höchstens 2,55 s"""
+    new = ImageChops.difference(a, b).point(lambda v: 255 if v >= 16 else 0).resize((32, 20), Image.BOX).point(lambda v: 0 if v else 255)
+    age = (before or Image.new("L", new.size, 255)).point(lambda v: min(255, v + round(dt * 100)))
+    return ImageChops.darker(age, new)
 
 
-def quiet(busy):
-    """Maske der übrigen Stellen, None, wenn sich mehr als die Hälfte bewegt: Dann scrollt der Spieler"""
-    mask = busy.filter(ImageFilter.MaxFilter(5)).point(lambda v: 0 if v >= 50 else 255)
-    return mask if mask.histogram()[0] <= 0.5 * mask.width * mask.height else None
+def quiet(past):
+    """Maske ohne den Hintergrund: Läuft das Spiel hinter dem Tagebuch weiter, bewegen sich Wasser, Gras und Figuren am Rand des Rahmens ohne Pause.
+    Eine Seite, die beim Anklicken hereingleitet, steht dazwischen still. None, wenn sich mehr als die Hälfte bewegt: Dann scrollt der Spieler."""
+    longest = past[0]
+    for more in past[1:]:
+        longest = ImageChops.lighter(longest, more)
+    mask = longest.filter(ImageFilter.MinFilter(3)).point(lambda v: 0 if v < PAUSE_S * 100 else 255)
+    return mask.resize((320, 200), Image.NEAREST) if mask.histogram()[0] <= 0.5 * mask.width * mask.height else None
 
 
 def small(im):
@@ -319,19 +324,24 @@ class Snip:
                 for part, cut in cuts.items():
                     look, last = small(cut), job["parts"][part][1]
                     before, job["still"][part] = job["still"].get(part), look
-                    busy = job.setdefault("busy", {})
+                    past = job.setdefault("past", {}).setdefault(part, [])     # [(Zeitpunkt, Pausen)]
                     if before:
-                        busy[part] = unrest(look, before, busy.get(part))
-                    where = quiet(busy[part]) if before else None
+                        past.append((now, pauses(look, before, now - past[-1][0] if past else 0, past[-1][1] if past else None)))
+                        while now - past[0][0] > BUSY_S:
+                            past.pop(0)
+                    still = before and not moved(look, before)
+                    where = quiet([p for _, p in past]) if before and not still and now - past[0][0] > 0.8 * BUSY_S else None
+                    calm = job.setdefault("calm", {})    # so viele Blicke ruht alles außer dem Hintergrund
+                    calm[part] = calm.get(part, 0) + 1 if where and not moved(look, before, where) else 0
                     # Erst, wenn es stillsteht: Beim Scrollen und Einblenden ist die Schrift nicht zu lesen
-                    if before and not moved(look, before):
+                    if still:
                         job["rest"].pop(part, None)
-                    elif not before or moved(look, before, where) or last and not moved(look, last, where):
+                    elif calm[part] < 2 or last and not moved(look, last, where):
                         since, wait = job["rest"].setdefault(part, (now, LOOK_REST[part]))
                         if now - since < wait:
                             continue
                         # Bewegt sich dort immer etwas: seltener. Ist es nur der Hintergrund, noch seltener, jedes Bild kostet Lesezeit
-                        job["rest"][part] = now, min(wait * 2, 2.4 if not before or moved(look, before, where) else 9.6)
+                        job["rest"][part] = now, min(wait * 2, 9.6 if calm[part] else 2.4)
                     else:                                # nur der Hintergrund bewegt sich, der Rest steht still und ist neu
                         job["rest"][part] = now, job["rest"].get(part, (0, LOOK_REST[part]))[1]
                     if last and not moved(look, last):
@@ -343,6 +353,18 @@ class Snip:
             self.looked()
             raise
         self.root.after(LOOK_MS, self.look, job)
+
+    def final(self):
+        """„Fertig“ am Tablet: Was gerade offen ist, soll nicht fehlen, auch wenn es eben erst aufging."""
+        job, fg = self.looking, foreground()
+        if not job or not fg or self.u.GetForegroundWindow() != self.game or fg[1] != self.box:
+            return
+        self.untoast()
+        for part, (box, last) in job["parts"].items():
+            if box:
+                cut = self.grab(part, tuple(v + self.box[i % 2] for i, v in enumerate(box)))
+                if self.u.GetForegroundWindow() == self.game and (not last or moved(cut, last)):
+                    self.seen(job, part, cut)
 
     def grab(self, part, box):
         """Ausschnitt des Bildschirms. Pillow nimmt dafür jedes Mal alle Bildschirme auf, das dauert zehnmal so lange."""
@@ -414,6 +436,8 @@ class Snip:
         """{"cmd": "shot" | "frame" | "note" | "timer" | "stop", "watch": danach mitlesen, "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
         "title": "", "max": Zeichen, "exe": Programm des Spiels}"""
         i18n.set_lang(job.get("lang", i18n.SOURCE))
+        if job["cmd"] == "stop":
+            self.final()
         if job["cmd"] != "timer":
             self.looked()
         if job["cmd"] == "stop":

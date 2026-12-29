@@ -612,6 +612,35 @@ class Frame(unittest.TestCase):
         self.assertEqual(sorted(set(seen)), [0, 1, 2, 3, 4, 5])
         self.assertLessEqual(seen.count(5), 4)                             # nicht dauernd dasselbe Bild
 
+    def test_pages_sliding_in_are_no_background(self):
+        """Wer Quests schnell nacheinander anklickt: Das hereingleitende Papier ist kein Hintergrund, nur was sich ohne Pause bewegt."""
+        from PIL import Image
+        def past(moving):                                                  # 1,5 s, je 0,1 s ein Blick
+            out = []
+            for i in range(16):
+                a, b = Image.new("L", (320, 200)), Image.new("L", (320, 200))
+                for box in [(0, 0, 40, 200)] + ([(60, 20, 300, 180)] if moving(i) else []):
+                    b.paste(255, box)
+                out.append(snip.pauses(a, b, 0.1, out[-1] if out else None))
+            return snip.quiet(out)
+        mask = past(lambda i: i % 13 < 8)                                  # 0,8 s Bewegung, 0,5 s Ruhe
+        self.assertEqual((mask.getpixel((10, 100)), mask.getpixel((180, 100))), (0, 255))
+        self.assertIsNone(past(lambda i: True))                            # fast alles, ohne Pause: gescrollt
+
+    def test_stop_takes_what_is_open_right_now(self):
+        from PIL import Image
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for front, shown, want in ((7, "white", ["look", "looked"]), (7, "black", ["looked"]), (8, "white", ["looked"])):
+            said, s = [], snip.Snip.__new__(snip.Snip)
+            s.say, s.toasts, s.game, s.box, s.root, s.grabs = said.append, [], 7, (0, 0, 800, 600), mock.Mock(), {}
+            s.u = mock.Mock(**{"GetForegroundWindow.return_value": front})
+            s.looking = {"ref": {}, "dir": Path(tmp.name), "parts": {"list": [(0, 0, 400, 300), snip.small(Image.new("RGB", (400, 300)))], "page": [None, None]}}
+            with mock.patch.object(snip, "foreground", lambda: (1, s.box)), mock.patch.object(snip, "Grabber") as grabber:
+                grabber.return_value.image.return_value = Image.new("RGB", (400, 300), shown)
+                s.run({"cmd": "stop"})
+            self.assertEqual([e["ev"] for e in said], want)
+
     def test_open_quest_is_read_from_the_first_picture(self):
         from PIL import Image
         tmp = tempfile.TemporaryDirectory()

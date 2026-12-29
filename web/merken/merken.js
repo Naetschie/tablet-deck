@@ -6,7 +6,7 @@
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var reading = false, wasReading = false, ending = false;               // der Hub liest gerade beim Scrollen mit
+  var reading = false, wasReading = false, ending = false, endTimer = 0;               // der Hub liest gerade beim Scrollen mit
   var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main", old = false;
   var open = false, far = false, lit = null;  // Popup über der Karte offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
@@ -519,7 +519,8 @@
     var box = section(list, "quests", T("Quests"), 3, act, function () {
       if (!reading) return readQuests(false);
       ending = true;                                   // was schon aufgenommen ist, liest der Hub noch
-      setTimeout(function () { if (ending) { ending = false; draw(); } }, 15000);      // Hub weg: nicht gesperrt bleiben
+      clearTimeout(endTimer);
+      endTimer = setTimeout(function () { if (ending) { ending = false; draw(); } }, 15000);      // Hub weg: nicht gesperrt bleiben
       Hub.send({ t: "keep_quests", stop: true });
       draw();
       say(T("Liest noch den Rest …"));
