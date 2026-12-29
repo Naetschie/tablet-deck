@@ -69,7 +69,7 @@ class Parse(unittest.TestCase):
         for t in ("V Rising", "X Rebirth", "T REX", "Vault-101", "Area-51"):
             self.assertEqual(quests.heading(t), t)
         self.assertEqual([quests.heading(t) for t in ("V ! SIDE QUESTS -6", "! MAIN QUESTS", "QUESTS —12")], ["SIDE QUESTS", "MAIN QUESTS", "QUESTS"])
-        for t, button in (("Dieb verfolgen", False), ("Spur verfolgen", False), ("LEER Verfolgen", True), ("O Show on Map", True)):
+        for t, button in (("Dieb verfolgen", False), ("Spur verfolgen", False), ("LEER Verfolgen", True), ("O Show on Map", True), ("Tab Track Quest", True), ("Esc Show on Map", True)):
             self.assertEqual(bool(quests.BUTTONS.fullmatch(t)), button, t)
 
     def test_own_line_for_a_value(self):
@@ -86,6 +86,129 @@ class Parse(unittest.TestCase):
             quests.merge(liste, view("Vukah Ceremony", middle, "Obelisk Research"), 5, trip=trip)
         quests.finish(liste, trip)
         self.assertEqual([q["title"] for q in liste], ["Vukah Ceremony", "Salt Mine Location", "Obelisk Research"])
+
+    def test_other_tab_of_the_journal(self):
+        """Gothic: Im zweiten Reiter stehen lauter andere Quests, nur eine hat einen Auftraggeber. Das Tagebuch ist trotzdem noch offen."""
+        def tab(head, *quests_):
+            out = [z(head, 0.14, 0.033, 0.4, 0.2)]
+            for i, (t, by) in enumerate(quests_):
+                out += [z(t, 0.274 + 0.1 * i, 0.022, 0.25, 0.3)] + ([z(by, 0.305 + 0.1 * i, 0.021 if "g" in by else 0.016, 0.25, 0.1)] if by else [])
+            return out
+        one = quests.parse(tab("NEUES LAGER", ("DAS BANDITENLAGER", "Lee"), ("STIMMT ETWAS NICHT?", "Lares"), ("DER SUMPF", "Isidro"), ("EIN STÜCK VOM KUCHEN", "Lares")))
+        two = quests.parse(tab("DIE KOLONIE", ("KRIEGEREHRE", "Ur-Nazkrog"), ("DER GEWÄHLTE PFAD", ""), ("ULBERTS LAGERSCHUPPEN", ""), ("BESTIEN VON KHORINIS IV", "")))
+        self.assertEqual([(q["title"], q["by"]) for q in two["list"]], [("KRIEGEREHRE", "Ur-Nazkrog"), ("DER GEWÄHLTE PFAD", ""),
+                                                                        ("ULBERTS LAGERSCHUPPEN", ""), ("BESTIEN VON KHORINIS IV", "")])
+        liste, trip = [], quests.start()
+        quests.merge(liste, one, 5, trip=trip)
+        self.assertTrue(quests.belongs(liste, two, trip))
+
+    def test_text_scrolls_below_a_fixed_summary(self):
+        """Gothic: Titel und Kurztext bleiben stehen, darunter scrollt der Text, seine oberste Zeile ist angeschnitten."""
+        lead, parts = "Ich muss einen Weg in den Tempel finden.", [
+            "Ich muss einen Weg in den Tempel des Schläfers finden.", "Ur-Shak hat angeboten, mich in ihrer Sprache zu unterrichten.",
+            "Die Orks fordern, dass ich einen Zweikampf bestehe.", "Ich darf mich in ihrem Lager aufhalten und mit allen dort sprechen.",
+            "Einer der Orks folgt mir anscheinend und lässt mich nicht aus den Augen.", "Sie sagt, ich muss zunächst Leben aus Tod formen."]
+        top, middle, end = "\n\n".join([lead] + parts[:4]), f"{lead}\n\nas umu u sc etn ntc auszuretc en. " + "\n\n".join(parts[2:5]), "\n\n".join([lead] + parts[3:])
+        whole, text = "\n\n".join([lead] + parts), ""
+        for page in (top, middle, end, middle, top):          # bis ganz unten und wieder zurück
+            text = quests.grown(text, {"title": "DER GEWÄHLTE PFAD", "by": "", "text": page})
+        self.assertEqual(text, whole)
+        page = {"title": "DER GEWÄHLTE PFAD", "by": "", "text": end.replace("Tod formen", "Tod ormen")}      # noch einmal, schlechter gelesen
+        self.assertEqual(quests.grown(whole, page), whole)
+        self.assertEqual(quests.grown(f"{lead}\n\n{parts[0]}", {"title": "X", "by": "", "text": "Ganz neuer Kurztext steht hier.\n\nUnd alles ist anders."}),
+                         "Ganz neuer Kurztext steht hier.\n\nUnd alles ist anders.")
+
+    def test_finished_tab(self):
+        """Gothic: Der Reiter „Abgeschlossen“. Eine Quest ohne Auftraggeber ist dort keine Überschrift, und alle gelten als erledigt."""
+        def tab(head, *quests_):
+            out = [z(head, 0.14, 0.033, 0.4, 0.2)]
+            for i, (t, by) in enumerate(quests_):
+                out += [z(t, 0.27 + 0.1 * i, 0.022, 0.25, 0.3)] + ([z(by, 0.301 + 0.1 * i, 0.016, 0.25, 0.1)] if by else [])
+            return out
+        found = quests.parse(tab("ABGESCHLOSSEN", ("DAS ORKLAGER", "Ulf"), ("DIE FREIE MINE", "Torben"), ("NEUE LISTEN", ""), ("DAS BANNER DER BANNER", "Ulf")))
+        self.assertEqual([(q["title"], q["group"]) for q in found["list"]],
+                         [(t, "ABGESCHLOSSEN") for t in ("DAS ORKLAGER", "DIE FREIE MINE", "NEUE LISTEN", "DAS BANNER DER BANNER")])
+        liste, trip = [], quests.start()
+        quests.merge(liste, quests.parse(tab("NEUES LAGER", ("DAS ORKLAGER", "Ulf"), ("DER SUMPF", "Lee"), ("DIE LISTE", "Lares"))), 5, trip=trip)
+        self.assertEqual((quests.finish(liste, trip)[0], [q["done"] for q in liste]), (3, [False] * 3))
+        trip = quests.start()                                    # später noch einmal eingelesen
+        quests.merge(liste, found, 6, trip=trip)
+        self.assertEqual({q["title"]: q["done"] for q in liste}, {"DAS ORKLAGER": True, "DER SUMPF": False, "DIE LISTE": False, "DIE FREIE MINE": True,
+                                                                  "NEUE LISTEN": True, "DAS BANNER DER BANNER": True})
+        for title in ("NEUE LISTEN", "DER ALTE TURM"):           # die zweite war in keiner Liste zu sehen
+            quests.merge(liste, {"list": [], "open": {"title": title, "by": "Abgeschlossen", "text": "Ich habe die Liste abgegeben."}}, 7, trip=trip)
+        self.assertEqual([q["by"] for q in liste if q["title"] == "NEUE LISTEN"], [""])
+        self.assertEqual(quests.finish(liste, trip)[0], 0)       # schon abgeschlossen: kommt gar nicht erst in die Liste
+        self.assertEqual({q["title"]: q["done"] for q in liste}, {"DAS ORKLAGER": True, "DER SUMPF": False, "DIE LISTE": False})
+
+    def test_tabs_read_with_different_height(self):
+        """Gothic, Werte aus der Aufnahme: Zwei der vier Reiter sind höher gelesen, stehen aber auf derselben Grundlinie."""
+        rows = [("wi TE", 0.759, 0.059, 0.082, 0.03), ("GLO", 0.568, 0.069, 0.038, 0.02), ("INVi TAR", 0.193, 0.059, 0.121, 0.03), ("STS", 0.438, 0.069, 0.037, 0.02),
+                ("ABGESCHLOSSEN", 0.373, 0.141, 0.307, 0.033), ("DAS ORKLAGER", 0.254, 0.273, 0.194, 0.023), ("Ur-Shak", 0.254, 0.304, 0.105, 0.018),
+                ("DIE BEFREIUNG DER MINE", 0.254, 0.371, 0.427, 0.023), ("Gorn", 0.255, 0.403, 0.063, 0.017),
+                ("NEUE LOYALITÄTEN", 0.254, 0.466, 0.253, 0.028), ("DAS BANNER DER BANNER", 0.254, 0.562, 0.345, 0.023), ("Ur-Shak", 0.254, 0.593, 0.105, 0.018)]
+        found = quests.parse([z(t, y, h, x, w) for t, x, y, w, h in rows])["list"]
+        self.assertEqual([(q["title"], q["group"]) for q in found], [
+            (t, "ABGESCHLOSSEN") for t in ("DAS ORKLAGER", "DIE BEFREIUNG DER MINE", "NEUE LOYALITÄTEN", "DAS BANNER DER BANNER")])
+
+    def test_heading_once_read_as_quest(self):
+        """Die Mehrheit der Bilder entscheidet: Eine Überschrift, die in einem Bild als Quest gelesen wurde, bleibt eine Überschrift."""
+        names = ["DER SUMPF", "DIE LISTE", "DER ALTE TURM"]
+        def pic(group, *titles):
+            return {"list": [{"title": t, "by": "", "group": group} for t in titles], "open": None, "low": 0.9, "step": 0.1, "left": 0.25,
+                    "seq": [(group, False)] + [(i, True) for i in range(len(titles))]}
+        good, bad = pic("NEUES LAGER", *names), pic("MENÜ", "NEUES LAGER", *names)
+        for order in ((good, bad, good, good), (bad, good, good, good)):
+            liste, trip = [], quests.start()
+            for i, found in enumerate(order):
+                quests.merge(liste, found, 5 + i, trip=trip)
+            quests.finish(liste, trip)
+            self.assertEqual([(q["title"], q["group"]) for q in liste], [(t, "NEUES LAGER") for t in names])
+
+    def test_giver_while_a_row_lights_up(self):
+        """Gothic, Werte aus der Aufnahme: Unter der leuchtenden Zeile fehlt der Name, die anderen bleiben Auftraggeber."""
+        rows = [("ABGESCHLOSSEN", 0.373, 0.141, 0.033), ("DAS ORKLAGER", 0.254, 0.273, 0.023), ("Ur-Shak", 0.254, 0.304, 0.018), ("DIE BEFREIUNG DER MINE", 0.254, 0.371, 0.023),
+                ("DIE MINECRAWLER-RÜSTUNG", 0.254, 0.465, 0.028), ("Wolf", 0.254, 0.5, 0.018), ("DER KREIS DES WASSERS", 0.254, 0.567, 0.023), ("Saturas", 0.255, 0.599, 0.017),
+                ("BEI DEN SÖLDNERN", 0.254, 0.661, 0.027), ("Lee", 0.255, 0.697, 0.017), ("NEUE LOYALITÄTEN", 0.254, 0.766, 0.028),
+                ("DAS BANNER DER BANNER", 0.254, 0.862, 0.023), ("Ur-Shak", 0.254, 0.893, 0.018)]
+        found = quests.parse([z(t, y, h, x, 0.3) for t, x, y, h in rows])["list"]
+        self.assertEqual([(q["title"], q["by"]) for q in found], [
+            ("DAS ORKLAGER", "Ur-Shak"), ("DIE BEFREIUNG DER MINE", ""), ("DIE MINECRAWLER-RÜSTUNG", "Wolf"), ("DER KREIS DES WASSERS", "Saturas"),
+            ("BEI DEN SÖLDNERN", "Lee"), ("NEUE LOYALITÄTEN", ""), ("DAS BANNER DER BANNER", "Ur-Shak")])
+
+    def test_row_read_in_pieces(self):
+        page = [z(t, 0.2 + 0.1 * i, 0.022, 0.25, 0.3) for i, t in enumerate(("DER GEWÄHLTE PFAD", "ULBERTS LAGERSCHUPPEN", "DAS BANDITENLAGER"))]
+        page += [z("BES", 0.501, 0.022, 0.25, 0.04), z("IEN VON KHORINIS", 0.5, 0.022, 0.31, 0.2)]
+        self.assertEqual([q["title"] for q in quests.parse(page)["list"]][-2:], ["DAS BANDITENLAGER", "BES IEN VON KHORINIS"])
+
+    def test_new_quest_while_reading_stays(self):
+        def view(*names):
+            return {"list": [{"title": t, "by": "", "group": ""} for t in names], "open": None, "seq": [(i, i > 0) for i in range(len(names))], "low": 0, "step": 0}
+        old, new = ["Vukah Ceremony", "Salt Mine Location", "Obelisk Research"], ["Vukah Ceremony", "Der alte Turm", "Salt Mine Location", "Obelisk Research"]
+        liste, trip = [], quests.start()
+        for names in (old, old, new):
+            quests.merge(liste, view(*names), 5, trip=trip)
+        quests.finish(liste, trip)
+        self.assertEqual([q["title"] for q in liste], new)
+        liste, trip = [], quests.start()             # beide Fassungen nur einmal gelesen: Keine widerlegt die andere
+        for middle in ("Salt Mine Location", "Der alte Turm"):
+            quests.merge(liste, view("Vukah Ceremony", middle, "Obelisk Research"), 5, trip=trip)
+        quests.finish(liste, trip)
+        self.assertEqual(len(liste), 4)
+
+    def test_title_is_not_spoiled_by_the_list(self):
+        for times, text in ((1, "It is deep in the mine."), (2, "The mines are near, deep in the mine.")):       # nur einmal so gelesen, oder der Text kennt beides
+            liste, trip = [], quests.start()
+            f = {"list": [{"title": "The Lost Mine", "by": "", "group": ""}], "open": {"title": "The Lost Mines", "by": "", "text": text}, "seq": [(0, False)], "low": 0, "step": 0}
+            for _ in range(times):
+                quests.merge(liste, f, 5, trip=trip)
+            quests.finish(liste, trip)
+            self.assertEqual([q["title"] for q in liste], ["The Lost Mines"])
+
+    def test_colon_inside_a_sentence(self):
+        page = [z("The Old Tower", 0.1, 0.05, 0.6, 0.2), z("The caretaker of the old tower had only one single", 0.3, 0.025, 0.5, 0.42),
+                z("Wish: nobody should ever enter the lower halls again.", 0.335, 0.025, 0.5, 0.42)]
+        self.assertNotIn("\n", quests.parse(page)["open"]["text"])
 
     def test_title_as_the_text_spells_it(self):
         for text, title in (("Gormander's Treasure is hidden here.", "Gormander's Gardens"), ("Find the hidden treasure.", "Gormanderrs Gardens")):

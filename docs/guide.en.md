@@ -128,6 +128,7 @@ The **Quests** area gets your tasks from the journal of the game. It works in ev
 2. The overview in the game fills the list. If it is longer than the screen, tap once and then scroll in the game with short pauses: the hub reads
    along until you tap **Done** on the tablet, change nothing for 20 seconds, close the journal or switch windows, 3 minutes at most. Headings such as “Main” and “Side”
    structure the list on the tablet too. Known quests are completed, not doubled.
+   If the journal has several tabs, just switch between them meanwhile. Quests already finished do not enter the list; a known one gets checked off.
 3. **Quest texts:** while the hub reads along, select the quests in the game one after another, a brief stop at each is enough. If the game shows the details beside the
    list, the hub picks them up by itself, the frame around the list is enough. If the quest opens in place of the list, tap **Read** again
    there. Long texts: scroll on and read again. If both pages overlap by a few words, the

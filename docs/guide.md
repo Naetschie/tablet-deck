@@ -128,6 +128,7 @@ Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht i
 2. Ist die Liste länger als der Bildschirm, scrollst du nach dem Tipp im Spiel weiter, mit kurzen Pausen: Der Hub liest mit, bis du am Tablet auf
    **Fertig** tippst, 20 Sekunden nichts änderst, das Tagebuch schließt oder das Fenster wechselst, höchstens 3 Minuten. Zwischenüberschriften wie „Main“ und „Side“
    gliedern die Liste auch am Tablet. Bekanntes wird ergänzt, nicht verdoppelt.
+   Hat das Tagebuch mehrere Reiter, wechselst du dabei einfach. Schon Abgeschlossenes kommt nicht in die Liste, eine bekannte Quest wird dadurch abgehakt.
 3. **Texte der Quests:** Während der Hub mitliest, wählst du die Quests im Spiel nacheinander an, ein kurzer Halt je Quest genügt. Zeigt das Spiel die Einzelheiten neben
    der Liste, liest er sie von selbst mit, der Rahmen um die Liste genügt. Öffnet sich die Quest stattdessen an Stelle der Liste,
    tippst du dort noch einmal auf **Einlesen**. Lange Texte: weiterblättern und noch einmal einlesen.

@@ -36,13 +36,14 @@ HEADING = re.compile(r"\W*(?:[^\W\d_]+ ){0,2}(?:objectives|tasks|goals|aufgaben|
 
 
 # Schaltflächen unter dem Text einer Quest, davor vielleicht das Symbol ihrer Taste
-BUTTONS = re.compile(r"(?:\W*(?:(?:\w|(?-i:[A-ZÄÖÜ\d]{2,6})) )?(?:(?:start|stop) tracking|(?:un)?track quest|show on map|view referenced lore|(?:nicht mehr )?verfolgen|(?:auf|in) (?:der )?karte (?:an)?zeigen))+\W*", re.I)
+BUTTONS = re.compile(r"(?:\W*(?:(?:\w|(?-i:[A-ZÄÖÜ\d]{2,6})|tab|esc|enter|space|shift|strg|ctrl|alt|leer(?:taste)?) )?(?:(?:start|stop) tracking|(?:un)?track quest|show on map|view referenced lore|(?:nicht mehr )?verfolgen|(?:auf|in) (?:der )?karte (?:an)?zeigen))+\W*", re.I)
 # Haken hinter einer Aufgabe, auch als „s/“ gelesen
 TICKED = re.compile(r"(?<=\w) (?:[✓✔√]|[sv]/)$")
 
 
 def heading(text):
     """Überschrift einer Gruppe ohne Pfeil und Symbol davor und ohne die Zahl ihrer Quests: „V ! SIDE QUESTS -6“."""
+    text = re.sub(r"^v (?=[A-ZÄÖÜ])", "", text)                  # Pfeil
     text = re.sub(r"^(?=(?:\w )*[^\w\s\"„“(])(?:(?:(?![AIO] )[^\W\d_]|[^\w\s\"„“(]+) )+(?=[^\W\d_]{2})", "", text)      # „V Rising“ bleibt
     return re.sub(r"(?<=[^\W\d_]{4}) [—–-]\d{1,3}$", "", text)
 
@@ -146,8 +147,8 @@ def level(a, b):
 
 
 def untabbed(lines):
-    """Ohne die Reiter des Menüs („INVENTAR  QUESTS  GLOSSAR“): Ganz oben stehen drei oder mehr gleich hohe Wörter mit Abstand nebeneinander, darunter
-    nirgends. Reiter stehen frei, Kacheln und Spalten fluchten mit dem, was darunter steht."""
+    """Ohne die Reiter des Menüs („INVENTAR  QUESTS  GLOSSAR“): Ganz oben stehen drei oder mehr etwa gleich große Wörter auf einer Linie mit Abstand
+    nebeneinander, darunter nirgends. Reiter stehen frei, Kacheln und Spalten fluchten mit dem, was darunter steht."""
     def pieces(z):
         row = sorted((o for o in words if level(o, z)), key=lambda o: o["x"])
         return 1 + sum(b["x"] - a["x"] - a["w"] > 0.04 for a, b in zip(row, row[1:]))
@@ -157,7 +158,9 @@ def untabbed(lines):
         return lines
     tabs, below = [z for z in words if level(z, first)], [z for z in words if not level(z, first)]
     usual = sorted(map(size, tabs))[(len(tabs) - 1) // 2]
-    if sum(abs(size(z) - usual) <= 0.25 * usual for z in tabs) < 3 or sum(any(abs(z["x"] - o["x"]) < 0.01 for o in below) for z in tabs) > 1:
+    foot = sorted(z["y"] + z["h"] for z in tabs)[len(tabs) // 2]
+    equal = [abs(size(z) - usual) <= 0.25 * usual or size(z) < 1.6 * usual and abs(z["y"] + z["h"] - foot) <= 0.1 * usual for z in tabs]
+    if sum(equal) < 3 or sum(any(abs(z["x"] - o["x"]) < 0.01 for o in below) for z in tabs) > 1:
         return lines
     return [z for z in lines if not level(z, first) and z["y"] > first["y"]]
 
@@ -204,13 +207,58 @@ def aligned(lines):
     return [z["rest"] if n >= 3 and z["x"] < x - 0.015 and abs(z.get("rest", z)["x"] - x) < 0.008 else z for z in lines]
 
 
+def whole(lines):
+    """Stücke derselben Zeile zusammensetzen: Leuchtet sie gerade auf, liest Windows sie in Teilen („BES“, „I EN VON KHORINIS“)."""
+    out = []
+    for z in lines:
+        o = out[-1] if out else None
+        if o and min(o["y"] + o["h"], z["y"] + z["h"]) - max(o["y"], z["y"]) > 0.6 * min(o["h"], z["h"]):
+            a, b = sorted((o, z), key=lambda k: k["x"])
+            if 0 <= b["x"] - a["x"] - a["w"] < 3 * max(a["h"], b["h"]):
+                y = min(a["y"], b["y"])
+                out[-1] = {**a, "t": f"{a['t']} {b['t']}", "y": y, "w": b["x"] + b["w"] - a["x"], "h": max(a["y"] + a["h"], b["y"] + b["h"]) - y}
+                continue
+        out.append(z)
+    return out
+
+
+# Gruppe oder Reiter mit dem, was fertig ist
+FINISHED = re.compile(r"(?:completed|finished|closed|abgeschlossene?|erledigte?|beendete?)(?: (?:quests?|aufgaben|missionen))?", re.I)
+
+
+def lone(lines, kinds):
+    """Hat nur eine Quest keinen Auftraggeber, sieht sie aus wie eine Überschrift. Echte sind größer oder stehen woanders."""
+    titles = [z for z, k in zip(lines, kinds) if k == "quest"]
+    heads = [z for z, k in zip(lines, kinds) if k == "head"]
+    if len(titles) < 3 or len(heads) < 2:
+        return kinds
+    left, tall = column(titles)[0], sorted(map(size, titles))[len(titles) // 2]
+    plain = [abs(z["x"] - left) < 0.008 and 0.8 < size(z) / tall < 1.2 for z in lines]
+    if all(p for p, k in zip(plain, kinds) if k == "head"):         # hier sehen alle Überschriften so aus
+        return kinds
+    return ["quest" if k == "head" and p else k for k, p in zip(kinds, plain)]
+
+
+def givers(lines, kinds):
+    """Hat nur eine Quest ihren Auftraggeber darunter, sieht er aus wie eine Quest: Er steht aber viel dichter und ist kleiner."""
+    rows = [z for z, k in zip(lines, kinds) if k == "quest"]
+    tall = sorted(map(size, rows))[-1 - len(rows) // 4] if rows else 0
+    titles = [z["y"] for z in rows if size(z) >= 0.9 * tall]
+    gaps = sorted(b - a for a, b in zip(titles, titles[1:]))
+    if len(gaps) < 2:
+        return kinds
+    pitch = gaps[len(gaps) // 2]                 # von Titel zu Titel
+    return kinds[:1] + ["by" if k == n == "quest" and b["y"] - a["y"] < 0.5 * pitch and size(b) < 0.9 * size(a) else n
+                        for a, b, k, n in zip(lines, lines[1:], kinds, kinds[1:])]
+
+
 def overview(lines):
-    lines = aligned(lines)
+    lines = whole(aligned(lines))
     usual = sorted(size(z) for z in lines)[len(lines) // 2] if lines else 0
     if len(lines) > 3 and lines[0]["y"] < 0.01 and size(lines[0]) < 0.75 * usual:      # oben angeschnitten
         lines = lines[1:]
     lines = uncut(uncut(lines, 1), -1)
-    kinds = roles(lines)
+    kinds = givers(lines, lone(lines, roles(lines)))
     out, seq, marks, group = [], [], [], ""
     for i, (z, kind) in enumerate(zip(lines, kinds)):
         if kind == "head":
@@ -289,7 +337,7 @@ LABEL = re.compile(r"(?:current |quest )?(?:objectives?|tasks?|goals?|rewards?|l
 
 def label(text):
     """Beschriftung über einem Abschnitt. Nur bekannte Wörter: „DIEGO“ oder „OLD CAMP“ unter dem Titel ist der Auftraggeber."""
-    return bool(LABEL.fullmatch(text.strip(" :")))
+    return text[:1].isupper() and bool(LABEL.fullmatch(text.strip(" :")))
 
 
 def opened(lines):
@@ -322,7 +370,7 @@ def opened(lines):
             after = True
         alone = bool(stated(text)) or label(text) or letters(text) < LONG and text.isupper() and not (body and body[-1].isupper())
         # Das nächste Wort hätte noch gut in die Zeile gepasst: Der Umbruch ist gewollt
-        ended = re.match(r"[A-ZÄÖÜ][^\W\d_]{3,}: \w", text) or last and last["w"] + z["w"] * len(z["t"].split()[0]) / len(z["t"]) < 0.7 * wide
+        ended = re.match(r"[A-ZÄÖÜ][^\W\d_]{3,}: \w+(?: \w+)?$", text) or last and last["w"] + z["w"] * len(z["t"].split()[0]) / len(z["t"]) < 0.7 * wide
         apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box or alone or after or ended else " "      # eigene Zeile
         body.append(apart + text if body else text)
         after = alone
@@ -429,13 +477,22 @@ def rescued(old, new):
     return "\n".join(lines)
 
 
+def cleaner(old, new):
+    """Zweimal derselbe Text: die sauberere Lesung"""
+    gain = clean_score(new) - clean_score(old)
+    return new if gain > 0 or gain == 0 and tidier(old, new) else old
+
+
 def longer(old, page):
     new, top = page["text"], bool(page["title"])
-    if misread(old, new):                        # derselbe Text: die sauberere Lesung
-        gain = clean_score(new) - clean_score(old)
-        return new if gain > 0 or gain == 0 and tidier(old, new) else old
+    if misread(old, new):
+        return cleaner(old, new)
     if page.get("beside"):                       # die Überschrift bleibt dort stehen, auch wenn der Text darunter gescrollt ist
         top = alike(old[:40], new[:40]) > 0.8
+    (lead, _, below), (first, _, rest) = old.partition("\n\n"), new.partition("\n\n")
+    if top and below and rest and alike(key(lead), key(first)) > SAME_TEXT and (joined := extend(below, rest, False, 14)):
+        text = f"{lead}\n\n{joined}"[:MAX_BODY]  # Titel und Kurztext bleiben stehen, nur der Text darunter scrollt
+        return cleaner(old, text) if misread(old, text) else text
     text = extend(old, new, top)
     if text is None:                             # neuer Text, außer es ist nur ein Bruchstück
         text = old if page.get("beside") and len(new) < 0.5 * len(old) else new
@@ -447,9 +504,10 @@ def news(old, new):
     return alike(bare(old).split(), bare(new).split()) < SAME_TEXT
 
 
-def extend(old, new, top):
+def extend(old, new, top, cut=3):
     """Zweite Lesung eines langen Textes, der im Spiel weitergeblättert wurde, an die erste anschließen -> Text oder None,
-    wenn keiner den anderen fortsetzt oder enthält. top: Die neue Lesung zeigt den Anfang (ihre Überschrift war zu sehen)."""
+    wenn keiner den anderen fortsetzt oder enthält. top: Die neue Lesung zeigt den Anfang (ihre Überschrift war zu sehen).
+    cut: So viele Wörter vorn dürfen unlesbar sein, bei einer oben angeschnittenen Zeile sind es mehr."""
     a, b = (list(re.finditer(r"\S+", t)) for t in (old, new))
     hits = [m for m in difflib.SequenceMatcher(None, [w[0] for w in a], [w[0] for w in b], autojunk=False).get_matching_blocks() if m.size >= 3]
     if not hits:
@@ -457,9 +515,9 @@ def extend(old, new, top):
     m, n = hits[0], hits[-1]
     # Eine gemeinsame Floskel mitten im Text reicht nicht: Die Überschneidung liegt an den Enden und ist fast lückenlos
     total, span = sum(h.size for h in hits), max(n.a + n.size - m.a, n.b + n.size - m.b)
-    if total < 6 or total < 0.6 * span or min(m.a, m.b) > 3 or min(len(a) - n.a - n.size, len(b) - n.b - n.size) > 3:
+    if total < 6 or total < 0.6 * span or min(m.a, m.b) > (cut if m.a > m.b else 3) or min(len(a) - n.a - n.size, len(b) - n.b - n.size) > 3:
         return None
-    head = old[:a[m.a].start()] if not top and m.b <= 3 and m.a > m.b else new[:b[m.b].start()]
+    head = old[:a[m.a].start()] if not top and m.b <= cut and m.a > m.b else new[:b[m.b].start()]
     i, j = n.a + n.size, n.b + n.size
     more = len(b) - j <= 3 and len(a) - i > len(b) - j
     tail = old[a[i - 1].end():] if more else new[b[j - 1].end():]
@@ -476,23 +534,28 @@ def home(quests, page, picked=None):
 
 def start():
     """Ein Einlesen aus mehreren Bildern: was dabei schon zu sehen war."""
-    return {"pics": 0, "seen": {}, "names": {}, "new": set(), "views": [], "missing": set(), "changed": 0, "low": 0, "form": None}
+    return {"pics": 0, "seen": {}, "names": {}, "new": set(), "views": [], "missing": set(), "changed": 0, "low": 0, "form": None, "heads": {}}
 
 
 def belongs(quests, found, trip):
     """Zeigt ein weiteres Bild noch dasselbe Tagebuch? Ist es zu, liegt im Rahmen das Spiel mit seinen Anzeigen."""
     if any(same(q["title"], f["title"]) for q in quests if q["id"] in trip["seen"] for f in found["list"]):
         return True
-    form = trip["form"]                          # weit gescrollt, aber Zeilenabstand und Einrückung sind gleich
+    form = trip["form"]                          # weit gescrollt oder anderer Reiter, aber Zeilenabstand und Einrückung sind gleich
     if form and found["step"] and len(found["list"]) >= 4 and abs(found["left"] - form[0]) < 0.01 and abs(found["step"] / form[1] - 1) < 0.05:
         return True
     page = found["open"]
     return bool(page and page["title"] and not found["list"] and any(same(q["title"], page["title"]) for q in quests))
 
 
-def settle(quests, found):
+def settle(quests, found, trip):
     """Überschriften mit dem abgleichen, was schon bekannt ist. Eine bekannte Quest bleibt eine, auch wenn die Zeile darunter
-    diesmal fehlt und sie wie eine Überschrift aussieht."""
+    diesmal fehlt und sie wie eine Überschrift aussieht. Ist sie erst bei diesem Einlesen dazugekommen, entscheidet die Mehrheit der Bilder."""
+    votes = trip["heads"]                        # je Zeile: so viel öfter Überschrift als Quest
+    for s, vote in [(key(s), 1) for s, _ in found.get("seq", []) if isinstance(s, str)] + [(key(f["title"]), -1) for f in found["list"]]:
+        votes[s] = votes.get(s, 0) + vote
+    quests[:] = [q for q in quests if q["id"] not in trip["new"] or q["text"] or q["by"] or q["done"]
+                 or votes.get(key(q["title"]), 0) <= 0]
     groups = {q["group"] for q in quests} - {""}
     names = {s: next((g for g in groups if same(g, s)), s) for s, _ in found.get("seq", []) if isinstance(s, str)}
     if names:
@@ -518,7 +581,7 @@ def merge(quests, found, now, picked=None, trip=None):
     new, changed, used = 0, 0, []
     trip = start() if trip is None else trip
     trip["pics"] += 1
-    found, groups = settle(quests, found), {q["group"] for q in quests}
+    found, groups = settle(quests, found, trip), {q["group"] for q in quests}
 
     def find(title):                             # zwei Zeilen derselben Übersicht sind nie dieselbe Quest
         hits = [q for q in quests if (same(q["title"], title) or cut_front(q["title"], title)) and (key(q["title"]) == key(title) or q["id"] not in used)]
@@ -548,6 +611,8 @@ def merge(quests, found, now, picked=None, trip=None):
         q["listed"] = True
         if q.pop("gone", None):                  # doch noch da
             q["done"] = False
+        if FINISHED.fullmatch(q["group"]):       # steht unter „Abgeschlossen“
+            q["done"] = q["gone"] = True
         rows.append(q)
         used.append(q["id"])
         trip["seen"][q["id"]] = trip["seen"].get(q["id"], 0) + 1
@@ -571,7 +636,7 @@ def merge(quests, found, now, picked=None, trip=None):
             changed += q["text"] != text
             if label(q["by"].split(" · ")[0]):   # früher als Auftraggeber gelesen: „REWARDS · OBJECTIVE“
                 q["by"] = ""
-            q["text"], q["by"] = text, q["by"] or page["by"]
+            q["text"], q["by"] = text, q["by"] or (page["by"] if key(page["by"]) != key(q["group"]) else "")
             if not q.get("named") or not same(q["title"], page["title"]):      # mit den Tipps kam die richtige Schreibweise
                 q["title"] = page["title"] or q["title"]       # groß und frei stehend: besser zu lesen als in der Liste
         elif page["title"]:
@@ -613,23 +678,28 @@ def missing(quests, rows, found, low, groups):
 def finish(quests, trip):
     """Alle Bilder gelesen -> (neue, ids der Quests, die nicht mehr im Tagebuch stehen). Die gelten als erledigt."""
     seen, junk = trip["seen"], set()
-    # Angeschnitten am Rand der Liste oder mitten im Aufleuchten falsch gelesen: Dann zeigt ein anderes Bild an derselben Stelle etwas anderes
-    pairs = {(x[0], y[0]) for v in trip["views"] for x, y in zip(v, v[1:]) if y[1] and x[0] and y[0]}       # stehen direkt untereinander
-    sure = {i for i, n in seen.items() if n > 1 or i not in trip["new"]}      # mitten in der Liste widerlegen zwei einmalige Lesungen einander nicht
-    tops, ends = {v[0][0] for v in trip["views"] if v}, {v[-1][0] for v in trip["views"] if v}
-    for a, b in pairs:
-        for i, clash in ((a, any(d == b and c != a and (c in sure or a in tops) for c, d in pairs)),
-                         (b, any(c == a and d != b and (d in sure or b in ends) for c, d in pairs))):
-            if clash and i in trip["new"] and seen.get(i) == 1:
+    # Am Rand der Liste sind Zeilen angeschnitten und falsch gelesen: Dann zeigt ein anderes Bild an derselben Stelle etwas anderes
+    for view in trip["views"]:
+        for i, near, step in ((view[0][0], view[1:2], 1), (view[-1][0], view[-2:-1], -1)) if len(view) > 1 else ():
+            linked = view[1][1] if step == 1 else view[-1][1]
+            if i in trip["new"] and seen.get(i) == 1 and linked and near[0][0] and any(
+                    a not in (None, i) and joined and b == near[0][0] for v in trip["views"]
+                    for (a, b, joined) in ((x[0], y[0], y[1]) if step == 1 else (y[0], x[0], y[1]) for x, y in zip(v, v[1:]))):
                 junk.add(i)
+    # Dazwischen leuchtet eine Zeile gerade auf. Nur wenn sonst zwischen denselben Nachbarn eine bestätigte Quest steht: Eine neue schiebt sich dazwischen
+    rows = {(x[0], y[0], z[0]) for v in trip["views"] for x, y, z in zip(v, v[1:], v[2:]) if y[1] and z[1] and (x[0] or z[0])}
+    junk |= {i for up, i, down in rows if i in trip["new"] and seen.get(i) == 1 and any(
+        (up, down) == (u, d) and o not in (None, i) and (seen.get(o, 0) > 1 or o not in trip["new"]) for u, o, d in rows)}
     quests[:] = [q for q in quests if q["id"] not in junk or q["text"]]
+    # Was schon abgeschlossen war, bevor es je offen in der Liste stand, interessiert niemanden mehr
+    quests[:] = [q for q in quests if q["id"] not in trip["new"] or not (FINISHED.fullmatch(q["group"]) or FINISHED.fullmatch(q["by"]))]
     for q in quests:                             # mehrmals gelesen: Die häufigste Fassung stimmt am ehesten
         names = trip["names"].get(q["id"], [])
         best = max(names, key=names.count, default="")
         whole = max((n for n in names if cut_front(n, q["title"]) and not re.match(r"\W|\d", n)), key=len, default="")
         if q["text"] or q.get("named"):          # über dem Text stand der Titel frei, das ist die beste Lesung
             words = [{key(w) for w in t.split()} for t in (q["title"], best, q["text"])]
-            if not q.get("named") and same(best, q["title"]) and (words[1] - words[0]) & words[2] and not (words[0] - words[1]) & words[2]:
+            if names.count(best) > 1 and not q.get("named") and same(best, q["title"]) and (words[1] - words[0]) & words[2] and not (words[0] - words[1]) & words[2]:
                 q["title"] = best                # außer der Text schreibt den Namen so wie die Liste: „Gormander's“ statt „Gormanderrs“
             continue
         if names.count(best) > max(1, names.count(q["title"])):
