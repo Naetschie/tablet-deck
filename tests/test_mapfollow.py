@@ -559,7 +559,9 @@ class Vision(unittest.TestCase):
         fog = np.random.default_rng(4).integers(48, 60, (68, 120), dtype=np.uint8)                        # weit herausgezoomt, ringsum Nebel
         fog = cv.cvtColor(cv.resize(fog, (1920, 1080), interpolation=cv.INTER_CUBIC), cv.COLOR_GRAY2BGR)
         fog[200:300, 300:433] = cv.resize(self.world[200:700, 500:1167], (133, 100), interpolation=cv.INTER_AREA)
-        with mock.patch.object(m, "FINE_H", (480, 360)):
+        with mock.patch.object(m, "FINE_H", m.FINE_H[:2]):
+            self.assertIsNone(m.position(cv, np, fog, refs, "center"))
+        with mock.patch.object(m, "TRACE", 99):            # ohne Spur in den groben Höhen wird die große gar nicht gerechnet
             self.assertIsNone(m.position(cv, np, fog, refs, "center"))
         r = m.position(cv, np, fog, refs, "center")
         self.assertAlmostEqual(r["x"], 0.5 + (960 - 300) * 0.667 / 133, delta=0.02)
@@ -615,6 +617,28 @@ class Vision(unittest.TestCase):
         (x, y), turn = m.find_mark(cv, np, img, rule)
         self.assertLess(max(abs(x - 1000), abs(y - 522)), 10)
         self.assertLess(min(turn, 360 - turn), 10)
+
+    def test_arrow_below_another_player(self):
+        """Enshrouded: Das blaue Zeichen eines Mitspielers liegt über dem Pfeil, vom Rot bleibt die Hälfte (gemessen 0,14 bis 0,26)."""
+        cv, np = LIBS
+        rule = m.validate_rules(json.loads(m.RULES.read_text(encoding="utf-8")))["enshrouded"]["player"]
+        def draw(*at):
+            img = np.full((1080, 3840, 3), 130, np.uint8)
+            for x, y in at:
+                cv.fillPoly(img, [np.array([(x, y - 22), (x + 15, y + 16), (x, y + 8), (x - 15, y + 16)])], (64, 88, 245))
+                cv.circle(img, (x + 5, y), 7, (235, 165, 90), -1)
+                cv.fillPoly(img, [np.array([(x - 3, y + 8), (x + 13, y + 8), (x + 5, y + 22)])], (235, 165, 90))
+            return img
+        (x, y), turn = m.find_mark(cv, np, draw((1000, 522)), rule)
+        self.assertLess(max(abs(x - 1000), abs(y - 522)), 15)
+        self.assertIsNone(turn)                            # die Spitze kann verdeckt sein
+        self.assertIsNone(m.find_mark(cv, np, draw((1000, 522)), {k: v for k, v in rule.items() if k != "part"}))
+        self.assertIsNone(m.find_mark(cv, np, draw((1000, 522), (1500, 600)), rule))       # welches?
+        for edge in ((70, 200), (1885, 86), (3790, 500), (1500, 1020)):                    # dort liegen Reiter und Symbole des Spiels
+            self.assertIsNone(m.find_mark(cv, np, draw(edge), rule), edge)
+            self.assertIsNotNone(m.find_mark(cv, np, draw(edge, (1000, 522)), rule), edge)
+        with self.assertRaises(ValueError):
+            m.validate_rules({"default": {"key": "M", "player": {**rule, "part": 0.9}}})
 
     def test_mark_pinned_to_the_edge(self):
         """Steht die Figur außerhalb des Ausschnitts, heftet das Spiel ihr Zeichen in einer Plakette an den Rand: Das ist nicht ihre Position."""

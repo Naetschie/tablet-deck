@@ -51,10 +51,11 @@ FAINT = 600                     # weniger Merkmale je Aufnahme: zart gezeichnet,
 FAINT_OLD = 5000                # dasselbe für Dateien von früher, in denen die Zahl der Aufnahmen fehlt
 FINE_SHOTS = 90                 # so viele Aufnahmen etwa beim genaueren Einlesen
 FINE_FEATURES = 5000
-FINE_H = 480, 800, 360          # Höhen, in denen das Spielbild mit einer zarten Karte verglichen wird. Weit herausgezoomt hilft nur die große
+FINE_H = 480, 360, 800          # Höhen, in denen das Spielbild mit einer zarten Karte verglichen wird. Weit herausgezoomt hilft nur die große
 MIN_VOTES = 7                   # Bilder ohne Karte kommen auf höchstens 4
 PAIRS = 2000
 AXES = 32                       # so viele Zahlen je Merkmal statt 128: ein Drittel des Speichers, Treffer kaum weniger
+TRACE = 3                       # so viele Punkte in der ersten Höhe braucht es für den Vergleich in der großen: weit herausgezoomte Karten haben ab 4, die Spielwelt meist keine
 CROWD = 0.012                   # Merkmale je Bildpunkt: zarte Karten haben höchstens 0,005, die Spielwelt ab 0,013. Dort lohnt kein Vergleich
 LOOK_FEATURES = 4000            # eine Karte hat höchstens gut 3000, die Spielwelt über 20000
 AGAIN_S = 1.5                   # Pause, bis das Tablet die nächste Aufnahme annimmt
@@ -65,6 +66,7 @@ FRAME_H = 1080                  # Höhe, in der die Bilder bis zur Auswertung im
 MAX_FAILS = 2                   # so oft eine Karte je Hub-Start vergeblich einlesen
 QUEUE = 150                     # wartende Nachrichten je Tablet
 EDGE = 0.05                     # Rand um den erkannten Kartenbereich, in dem das eigene Zeichen noch zählt
+MARGIN = 0.1                    # Rand in Bildhöhen, in dem ein halb verdecktes eigenes Zeichen nicht gilt
 LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
 LOAD_S = 90                     # lädt eine Karte so lange nicht, ist das Einlesen der übrigen zu Ende
@@ -104,7 +106,8 @@ def validate_rules(data):
             nums = lambda v, n, top: (isinstance(v, list) and len(v) == n and all(  # noqa: E731
                 isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= top for x in v))
             if not (isinstance(p, dict) and nums(p.get("hue"), 2, 179) and nums([p.get("sat"), p.get("val")], 2, 255)
-                    and nums(p.get("area"), 2, 1000) and p["area"][0] < p["area"][1]):
+                    and nums(p.get("area"), 2, 1000) and p["area"][0] < p["area"][1]
+                    and ("part" not in p or nums([p["part"]], 1, p["area"][0]))):
                 raise ValueError(f"mapfollow.json: player bei {slug} ungültig")
         out[slug] = {"key": r["key"], "player": p}
     return out
@@ -360,12 +363,18 @@ def find_mark(cv, np, img, rule, area=None):
         dx, dy = (area[2] - area[0]) * EDGE, (area[3] - area[1]) * EDGE
         hits = [c for c in hits if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx
                 and area[1] - dy <= r[1] + r[3] / 2 <= area[3] + dy]
+    part = not hits and "part" in rule           # vielleicht liegt das Zeichen eines Mitspielers darüber
+    if part:                                     # am Bildrand hat das Spiel eigene rote Symbole
+        hits = [c for c in cs if rule["part"] <= cv.contourArea(c) * 1000 / h / h < rule["area"][0] and (r := cv.boundingRect(c))
+                and MARGIN * h < r[0] + r[2] / 2 < img.shape[1] - MARGIN * h and MARGIN * h < r[1] + r[3] / 2 < (1 - MARGIN) * h]
     if len(hits) != 1:
         return None
     c = hits[0]
     x, y, w, hh = cv.boundingRect(c)
     if pinned(cv, np, img, (x, y, w, hh)):
         return None
+    if part:
+        return (x + w / 2, y + hh / 2), None     # die Spitze kann verdeckt sein
     fill = np.zeros((hh + 2, w + 2), np.uint8)
     cv.drawContours(fill, [c], -1, 255, -1, offset=(1 - x, 1 - y))
     _, r, _, at = cv.minMaxLoc(cv.distanceTransform(fill, cv.DIST_L2, 5))
@@ -401,11 +410,13 @@ def position(cv, np, img, refs, player):
         return ref.vote(p * px, size * px, d, px)
 
     for name, ref in refs.items():
-        hit = None
+        hit, trace = None, 0
         for h in (None,) if ref.size is None else FINE_H:
-            if h and h > FINE_H[0] and not len(seen[FINE_H[0]][2]):
+            if h and h > FINE_H[0] and trace < TRACE:
                 continue                         # Spielwelt, keine Karte: nicht auch noch groß rechnen
             hit = look(ref, h)
+            if h == FINE_H[0]:
+                trace = hit[1] if hit else 0     # die kleinste Höhe rauscht, sie zählt hier nicht
             if hit and hit[1] >= MIN_VOTES:      # sonst die andere Höhe: Sie erkennt auch Karten, von denen die erste keine Spur sieht
                 break
         if hit and ref.size is not None and hit[1] < MIN_VOTES:
