@@ -5,6 +5,7 @@ als helle Zahl unten rechts im Feld und darüber eine Überschrift, so wie Enshr
 Den Namen liest der Hub aus dem Fenster, das beim Draufzeigen erscheint. Bis dahin steht das Bild ohne Namen in der Liste.
 Braucht OpenCV (wie bridge/mapfollow.py)."""
 import re
+from difflib import SequenceMatcher
 
 from .ocr import letters, title
 
@@ -92,7 +93,7 @@ def fill(cv, np, gray, grid):
     around = (1, 0), (-1, 0), (0, 1), (0, -1)
     wide, high = max(c for c, _ in grid["cells"]), max(r for _, r in grid["cells"])
     todo = [(c, r) for c in range(wide + 1) for r in range(high + 1)]
-    todo += [(c + dc, r + dr) for c, r in out for dc, dr in around]
+    todo += [(c + dc, r + dr) for c, r in grid["cells"] for dc, dr in around]        # auch neben leeren: Oft ist nur das gewählte zu erkennen
     done = set(grid["cells"])
     while todo:
         q = todo.pop()
@@ -114,15 +115,25 @@ def window(cv, np, gray, grids):
         return []
     step = top[0]["step"]
     x0, y0 = max(0, int(min(g["x"] for g in top) - 3 * step)), max(0, int(min(g["y"] for g in top) - 1.5 * step))
-    cut = gray[y0:int(y0 + 11 * step), x0:int(max(g["x"] + max(c for c, _ in g["cells"]) * step for g in top) + 7 * step)]
+    cut = gray[y0:int(y0 + 11 * step), x0:int(max(g["x"] + max(c for c, _ in g["cells"]) * step for g in top) + 11 * step)]        # vom Raster daneben ist vielleicht nichts zu sehen
     around, best = float(np.median(cut)), None
     spots = [(g["x"] + c * step - x0, g["y"] + r * step - y0) for g in top for c, r in g["cells"]]
     for c in cv.findContours(cv.dilate(cv.Canny(cut, 30, 90), np.ones((3, 3), np.uint8)), cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE)[0]:
         x, y, w, h = cv.boundingRect(c)
-        if sum(x < a < x + w and y < b < y + h for a, b in spots) > 1:       # Felder sind darin zu sehen: Es ist die Kiste selbst
+        if min(w, h) < 2.5 * step or cv.contourArea(c) < 0.6 * w * h:
             continue
-        if min(w, h) > 2.5 * step and cv.contourArea(c) > 0.8 * w * h and (not best or w * h > best[2] * best[3]) \
-                and abs(float(np.median(cut[y + 8:y + h - 8, x + 8:x + w - 8])) - around) > 22:       # gemessen: Fenster ab 31, die Felder selbst bis 18
+        # Oft hängt am Umriss noch ein Stück vom Feld dahinter oder vom Bild im Fenster: auf das Rechteck stutzen
+        mask = np.zeros((h, w), np.uint8)
+        cv.drawContours(mask, [c], -1, 1, -1, offset=(-x, -y))
+        rows, cols = np.flatnonzero(mask.mean(1) > 0.6), np.flatnonzero(mask.mean(0) > 0.6)
+        if min(len(rows), len(cols)) < 2.5 * step:
+            continue
+        full = mask[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+        x, y, h, w = x + int(cols[0]), y + int(rows[0]), *full.shape
+        if full.mean() < 0.85 or sum(x < a < x + w and y < b < y + h for a, b in spots) > 1:        # Felder sind darin zu sehen: Es ist die Kiste selbst
+            continue
+        if (not best or w * h > best[2] * best[3]) \
+                and abs(float(np.median(cut[y + 8:y + h - 8, x + 8:x + w - 8])) - around) > 20:       # gemessen: Fenster ab 22, die Felder selbst bis 18
             best = x, y, w, h
     return [(x0 + best[0], y0 + best[1], x0 + best[0] + best[2], y0 + best[1] + best[3])] if best else []
 
@@ -381,9 +392,12 @@ def pointed(cv, np, gray, over, panels):
         return None
     top = max(f[0] for f in found.values())
     usual = sorted(looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])[0] for _, g, _ in panels if g for q in g["filled"])
-    if top < 1.5 * usual[len(usual) // 2]:       # nichts leuchtet: lieber kein Name als der falsche
-        return None
     lit = sorted((even, k) for k, (rim, even, _) in found.items() if rim > 0.7 * top)       # neben dem Feld unter der Maus leuchtet manchmal noch ein gewähltes
+    if top < 1.5 * usual[len(usual) // 2]:
+        # Es leuchtet nur etwas. Das reicht, wenn es genau mit dem Fenster abschließt und daneben nichts ähnlich hell ist, sonst lieber kein Name
+        # als der falsche. Gemessen: Feld unter der Maus ab 1,39, seltene Dinge haben von sich aus bis 1,31
+        clear = [k for k, (rim, even, _) in found.items() if rim == top and even < 0.1 and sum(f[0] > 0.8 * top for f in found.values()) == 1]
+        return (*clear[0], found[clear[0]][2]) if clear and top > 1.35 * usual[len(usual) // 2] else None
     return (*lit[0][1], found[lit[0][1]][2]) if len(lit) == 1 or lit[0][0] < 0.15 and lit[1][0] > 0.3 else None
 
 
@@ -403,6 +417,17 @@ def spread(cv, window, img):
     """Hinweisfenster, etwas vergrößert: So las Windows alle Namen richtig, unvergrößert wurde aus „Twigs“ ein „Twios“."""
     a, b, c, d = window
     return cv.resize(img[b:d, a:c], None, fx=1.5, fy=1.5, interpolation=cv.INTER_CUBIC)
+
+
+def bold(np, pic):
+    """Nur die helle Schrift, schwarz auf weiß: Reicht das Bild des Dings bis in seinen Namen, wird aus „Scroll“ sonst „Sc PII“."""
+    return 255 - np.clip((pic.astype(np.int32).min(2) - 140) * 3, 0, 255).astype(np.uint8)
+
+
+def named(plain, clear):
+    """Name aus beiden Fassungen des Fensters. Farbige Schrift fehlt in der hellen, dann gilt die andere."""
+    a, b = called(plain), called(clear)
+    return b if b and (not a or len(b) >= len(a) - 2 and SequenceMatcher(None, a, b, autojunk=False).ratio() > 0.6) else a
 
 
 def called(lines):
@@ -425,8 +450,10 @@ def hints(cv, np, imgs, ocr, folder, area=None):
             if pic is not None:
                 icons.append(pic)
                 pics.append(spread(cv, at[2], cut))
+                pics.append(bold(np, pics[-1]))
         over = [(o[0] + a, o[1] + b, o[2] + a, o[3] + b) for o in over]
-    names = [called(p) for p in recognize(cv, pics, ocr, folder)] if pics else []
+    texts = recognize(cv, pics, ocr, folder) if pics else []
+    names = [named(*p) for p in zip(texts[::2], texts[1::2])]
     return [(i, n) for i, n in zip(icons, names) if n], over, pic is not None and bool(names[-1])
 
 
@@ -463,6 +490,7 @@ def read(cv, np, img, ocr, folder):
     pics = [img[y0:y1], *sheets]
     if over:
         pics.append(spread(cv, max(over, key=lambda o: (o[2] - o[0]) * (o[3] - o[1])), img))
+        pics.append(bold(np, pics[-1]))
     pages = recognize(cv, pics, ocr, folder)
     lines = [dict(z, x=z["x"] * wide, w=z["w"] * wide, y=y0 + z["y"] * (y1 - y0), h=z["h"] * (y1 - y0)) for z in pages[0] or []]
     panels = headed(grids, lines, 0.7 * high)
@@ -499,12 +527,14 @@ def read(cv, np, img, ocr, folder):
             d = grids[0]["step"]
             slots += [(z["x"] + z["w"] / 2 + k * 0.72 * d, z["y"] + z["h"] / 2, d) for k in (-2, -1, 0, 1, 2)]
     tip, at = None, over and pointed(cv, np, gray, over, panels)
-    name = called(pages[-1]) if at else ""
+    name = named(*pages[-2:]) if at else ""
     if name:
         g = panels[at[0]][1]
         at = at[0], (at[1][0] + g["off"][0], at[1][1] + g["off"][1])
-        counts = [int(m) for z in pages[-1] for m in re.findall(r"[x×]\s*(\d+)\b", z["t"])]
+        counts = [int(m) for z in pages[-2] or [] for m in re.findall(r"[x×]\s*(\d+)\b", z["t"])]
         n = out[at[0]]["cells"].get(at[1], (None, None))[1]
         if len(counts) != 1 or n is None or n == counts[0]:        # die Menge im Fenster muss zum Feld passen
             tip = (*at, name)
+            if n is None and len(counts) == 1 and at[1] in out[at[0]]["cells"]:        # am Feld mit dem Symbol verschmolzen
+                out[at[0]]["cells"][at[1]] = out[at[0]]["cells"][at[1]][0], counts[0]
     return {"panels": out, "tip": tip, "slots": slots, "over": over}

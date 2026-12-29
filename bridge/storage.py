@@ -457,7 +457,7 @@ class Storage:
         area, changed, hit = None, False, False
         if slots:
             xs, ys, d = [s[0] for s in slots], [s[1] for s in slots], slots[0][2]        # das Fenster steht ein Stück über
-            area = max(0, int(min(xs) - 3 * d)), max(0, int(min(ys) - 1.5 * d)), int(max(xs) + 6 * d), int(max(ys) + d)
+            area = max(0, int(min(xs) - 3 * d)), max(0, int(min(ys) - 1.5 * d)), int(max(xs) + 10 * d), int(max(ys) + 8 * d)
         pics = [f[2] for f in (todo if slots else todo[:-1])]        # noch nie gelesen: Das letzte Bild wird gleich ganz gelesen
         found, over, last = chests.hints(cv, np, pics, self.read, folder, area) if pics else ([], [], False)
         if slots and found:

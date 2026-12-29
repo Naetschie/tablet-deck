@@ -351,7 +351,7 @@ class Picture(unittest.TestCase):
         cv.rectangle(img, (300 + 2 * 94, 160), (300 + 2 * 94 + 90, 250), (255, 255, 255), 3)
         with tempfile.TemporaryDirectory() as tmp:
             for area in (None, (200, 60, 1500, 1100)):
-                [(pic, name)], [over, *_], last = c.hints(cv, np, [img], lambda files: [[{"t": "Stein 11", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]], Path(tmp), area)
+                [(pic, name)], [over, *_], last = c.hints(cv, np, [img], lambda files: [[{"t": "Stein 11", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}] for _ in files], Path(tmp), area)
                 self.assertEqual((name, last, list(Path(tmp).iterdir())), ("Stein II", True, []))
                 self.assertLess(abs(over[0] - 580) + abs(over[1] - 230), 8)
         g = c.scan(cv, np, self.draw([(300, [(k, 1) for k in range(8)])]))[0][0]
@@ -368,8 +368,8 @@ class Picture(unittest.TestCase):
 
             def ocr(files):
                 reads.append(len(files))
-                if len(files) == 1:
-                    return [[{"t": "Stein", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]]
+                if len(files) == 2:                        # das Hinweisfenster in zwei Fassungen
+                    return [[{"t": "Stein", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]] * 2
                 return [[{"t": "Rucksack", "x": 560 / 2560, "y": 0.4, "w": 0.08, "h": 0.15}]] + [[]] * (len(files) - 1)
             s.read = ocr
             things = [(300, [(k, 2) for k in range(8)])]
@@ -380,7 +380,7 @@ class Picture(unittest.TestCase):
             before = len(reads)
             s.push(("spiel", 0, img))
             self.assertEqual(s.digest(), "spiel")
-            self.assertEqual(reads[before:], [1])
+            self.assertEqual(reads[before:], [2])
             names, [bag] = {t["id"]: t["name"] for t in s.load("spiel")["things"]}, s.load("spiel")["boxes"]
             self.assertEqual({(c, r): names[t] for c, r, t, _ in bag["cells"] if names[t]}, {(2, 0): "Stein"})
 
@@ -390,6 +390,43 @@ class Picture(unittest.TestCase):
         g = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
         over = c.windows(cv, np, g, c.lattices(np, c.squares(cv, np, g)))[0]
         self.assertLess(max(abs(a - b) for a, b in zip(over, (960, 130, 1900, 800))), 6)
+
+    def test_window_with_something_sticking_out(self):
+        """Am Umriss hängt ein Stück vom Feld dahinter, und vom zweiten Raster ist nichts zu sehen."""
+        cv, np = LIBS
+        tip = 300 + 5 * 94 - 2, 158, 300 + 5 * 94 + 856, 860
+        img = self.draw([(300, [(k, 1) for k in range(16)])], tip=tip)
+        cv.rectangle(img, (tip[0], 122), (tip[0] + 400, 170), (15, 15, 15), -1)
+        g = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+        over = c.windows(cv, np, g, c.lattices(np, c.squares(cv, np, g)))
+        self.assertLess(max(abs(a - b) for a, b in zip(over[0], tip)), 6, over)
+
+    def test_item_beside_an_empty_chosen_slot(self):
+        cv, np = LIBS
+        img = self.draw([(300, [(k, 1) for k in range(8)]), (1300, [(3, 1)])])
+        img[254:345, 1300:1391] = img[160:251, 1300:1391]                          # das Ding eine Zeile tiefer
+        cv.rectangle(img, (1300, 160), (1390, 250), (70, 68, 66), -1)
+        cv.rectangle(img, (1300, 160), (1390, 250), (170, 180, 170), 2)
+        gray, grid = cv.cvtColor(img, cv.COLOR_BGR2GRAY), {"x": 1345, "y": 205, "step": 94, "side": 91, "cells": {(0, 0)}}
+        self.assertEqual(c.fill(cv, np, gray, grid), {(0, 1)})
+
+    def test_faint_glow_counts_when_the_window_is_flush(self):
+        grid = {"x": 50, "y": 50, "step": 100, "side": 90, "filled": {(k, r) for k in range(4) for r in range(3)}}
+
+        def at(glow, window):
+            with mock.patch.object(c, "looks", lambda cv, np, gray, x, y, side: (glow if (x, y) == (150, 150) else 50, 5)):
+                hit = c.pointed(None, None, None, [window], [("", grid, False)])
+            return hit and hit[1]
+        self.assertEqual([at(g, (197, 105, 900, 700)) for g in (80, 70, 64)], [(1, 1), (1, 1), None])
+        self.assertIsNone(at(70, (197, 135, 900, 700)))                            # schließt mit keinem Feld ab
+
+    def test_name_with_the_picture_behind_it(self):
+        def z(t):
+            return [{"t": t, "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.1}]
+        self.assertEqual(c.named(z("Prayer of the Flame Sc PII"), z("Prayer of the Flame Scroll")), "Prayer of the Flame Scroll")
+        self.assertEqual(c.named(z("Drachenschwert"), []), "Drachenschwert")       # farbige Schrift
+        self.assertEqual(c.named(z("Drachenschwert"), z("Stufe")), "Drachenschwert")
+        self.assertEqual(c.named([], z("Stein")), "Stein")
 
     def test_game_world_has_no_grid(self):
         cv, np = LIBS
