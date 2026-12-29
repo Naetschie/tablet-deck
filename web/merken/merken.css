@@ -34,6 +34,13 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #big .page h1 { font-size: var(--fs-lg); }
 .page h1 { margin: 0; font: 700 var(--fs-2xl)/1.25 var(--fb); text-wrap: balance; }
 .page p { margin: var(--sp-3) 0 0; max-width: 62ch; }
+.page .todo { display: flex; gap: var(--sp-3); margin: var(--sp-3) 0 0; max-width: 62ch; }
+.page .todo > span:last-child { flex: 1; min-width: 0; }
+.page .tick { flex: none; box-sizing: border-box; width: 1.25em; height: 1.25em; margin-top: .12em; border: 2px solid var(--ac); border-radius: 4px; }
+.page .done { color: var(--dim); }
+.page .done .tick { border-color: var(--dim); }
+.page .tick .ic { display: block; width: 100%; height: 100%; stroke-width: 3.5; }
+.page .point .tick { width: .4em; height: .4em; margin: .55em .42em 0; border: 0; border-radius: 50%; background: var(--dim); }
 .page .by { margin-top: var(--sp-1); color: var(--dim); font: 600 var(--fs-md)/1.4 var(--fb); }
 .page .hint { color: var(--dim); font: 500 var(--fs-md)/1.45 var(--fb); }
 .page .step { margin-top: var(--sp-6); padding: var(--sp-4); border-radius: var(--r); background: var(--s2); }

@@ -1,0 +1,58 @@
+"""Kästchen und Häkchen vor einer Zeile, gemalt wie in verschiedenen Spielen."""
+import unittest
+
+from PIL import Image, ImageDraw
+
+from bridge import ticks
+
+
+def square(d, x, y, s, c, k):
+    d.rectangle((x, y, x + s, y + s), outline=c, width=k)
+
+
+def tick(d, x, y, s, c, k):
+    d.line((x + 0.1 * s, y + 0.5 * s, x + 0.4 * s, y + 0.85 * s, x + 0.95 * s, y + 0.1 * s), fill=c, width=k + 1)
+
+
+def diamond(x, y, s):
+    return (x + s / 2, y), (x + s, y + s / 2), (x + s / 2, y + s), (x, y + s / 2)
+
+
+SHAPES = {
+    "Kästchen": (ticks.OPEN, square),
+    "Kreis": (ticks.OPEN, lambda d, x, y, s, c, k: d.ellipse((x, y, x + s, y + s), outline=c, width=k)),
+    "Raute": (ticks.OPEN, lambda d, x, y, s, c, k: d.polygon(diamond(x, y, s), outline=c, width=k)),
+    "Kästchen mit Häkchen": (ticks.DONE, lambda *a: (square(*a), tick(*a))),
+    "Häkchen": (ticks.DONE, tick),
+    "Punkt": (ticks.POINT, lambda d, x, y, s, c, k: d.ellipse((x + s / 4, y + s / 4, x + 0.75 * s, y + 0.75 * s), fill=c)),
+    "volle Raute": (ticks.POINT, lambda d, x, y, s, c, k: d.polygon(diamond(x, y, s), fill=c)),
+    "nichts": ("", lambda *a: None),
+    "Strich": ("", lambda d, x, y, s, c, k: d.line((x, y + s / 2, x + s, y + s / 2), fill=c, width=k)),
+    "Pfeil": ("", lambda d, x, y, s, c, k: d.line((x + 0.2 * s, y, x + 0.8 * s, y + s / 2, x + 0.2 * s, y + s), fill=c, width=k + 1)),
+}
+
+
+class Ticks(unittest.TestCase):
+    def test_shapes(self):
+        for size in (18, 32, 80):
+            for paper, text, sign in ((20, 150, 110), (235, 40, 60)):
+                for name, (want, draw) in SHAPES.items():
+                    im = Image.new("L", (size * 16, size * 4), paper)
+                    d = ImageDraw.Draw(im)
+                    draw(d, 2 * size, 1.6 * size, 0.8 * size, sign, max(1, size // 14))
+                    for i in range(12):                                            # Buchstaben als Striche
+                        d.rectangle((size * (3.4 + i), 1.6 * size, size * (3.6 + i), 2.4 * size), fill=text)
+                    for x in (3.4, 2):                                             # Texterkennung lässt das Zeichen weg oder nimmt es mit
+                        line = {"t": "Finde den Turm" if x > 2 else "U Finde den Turm", "x": x / 16, "y": 0.375, "w": (15.6 - x) / 16, "h": 0.25}
+                        if x > 2 or want:
+                            got = ticks.look(im, [dict(line)], lambda t: t[:2] == "U ")[0].get("mark", "")
+                            self.assertEqual(got, want, (name, size, paper, x))
+
+    def test_nothing_readable(self):
+        im = Image.new("L", (40, 20), 9)
+        self.assertIsNone(ticks.look(im, None, bool))
+        self.assertNotIn("mark", ticks.look(im, [{"t": "Text", "x": 0, "y": 0, "w": 1, "h": 1}], bool)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

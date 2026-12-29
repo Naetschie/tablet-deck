@@ -128,6 +128,8 @@ The **Quests** area gets your tasks from the journal of the game. It works in ev
    list, the hub picks them up by itself, the frame around the list is enough. If the quest opens in place of the list, tap **Read** again
    there. Long texts: scroll on and read again. If both pages overlap by a few words, the
    hub joins them.
+   Each task has a **checkbox** in front of it, finished ones have a **tick**. The hub takes this from the sign in the game (empty or ticked) or from a
+   heading such as “Active objectives”. If the game does not tell the state, you only get a dot or the plain text.
 4. A quest that is no longer in the journal moves to **Done (n)** when you read the list. That only happens if its neighbours stand directly
    below each other in the picture. If the game sorted the list differently or a part was not visible, everything stays as it is. **Undo** brings it back, and if it
    shows up again, it returns by itself. Take everything else, misread entries included, off the list with **Done**.

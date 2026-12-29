@@ -10,6 +10,7 @@ import difflib
 import re
 
 from .ocr import LONG, MAX_TITLE, letters, score
+from .ticks import DONE, OPEN, POINT
 
 MAX_QUESTS = 300                # je Spiel
 MAX_BODY = 4000
@@ -26,23 +27,65 @@ def clean(text):
 
 # Kästchen zum Abhaken und Aufzählungszeichen, als Buchstabe oder Klammer gelesen („Ü Ich soll“, „C] Ich soll“). A, I, O, E, Y sind auch Wörter,
 # ein Gedankenstrich beginnt wörtliche Rede
-MARK = re.compile(r"^(?:(?![AIOEYÀÈÉ] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»–—…]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
+MARK = re.compile(r"^(?:(?![AIOEYÀÈÉ] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»–—…☐☑•]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
 
 
 def unmark(text):
     return MARK.sub("", text)
 
 
-def prose(raw):
-    """Eine Zeile Fließtext -> (Text, stand ein Kästchen davor?). Anders als bei Titeln bleiben Gedankenstrich und Auslassungspunkte am Anfang stehen,
+# Zeichen, die die Texterkennung selbst liefert. ☐, ☑ und • stehen nur vor einer Zeile, wenn der Hub sie gesetzt hat.
+SIGNS = {**dict.fromkeys("□◇○", OPEN), **dict.fromkeys("✓✔", DONE), **dict.fromkeys("■▪◦●◆", POINT)}
+RAW = str.maketrans("☐☑•", "□✓▪")
+# Zwischenüberschrift, die über den Stand der Aufgaben darunter etwas sagt
+TASKS = re.compile(r"\b(?:objectives?|tasks?|goals?|aufgaben?|ziele?)\b", re.I)
+STATES = (DONE, re.compile(r"\b(?:completed?|finished|done|abgeschlossene?|erledigte?|erfüllte?)\b", re.I)), \
+    (OPEN, re.compile(r"\b(?:active|current|open|remaining|aktive?|aktuelle?|offene?)\b", re.I))
+
+
+def bare(text):
+    """Text ohne die Zeichen vor den Aufgaben: So wird verglichen, ob er derselbe ist."""
+    return re.sub(rf"^[{OPEN}{DONE}{POINT}] ", "", text, flags=re.M)
+
+
+def states(text):
+    """Sagt das Zeichen vor einer Aufgabe nichts über ihren Stand, oder fehlt es, gilt die Zwischenüberschrift."""
+    out, state = [], ""
+    for line in text.split("\n"):
+        head = letters(line) < LONG and line == bare(line) and not re.search(r"[.!?]$", line)
+        if head and (TASKS.search(line) or line.isupper()):
+            state = next((s for s, words in STATES if TASKS.search(line) and words.search(line)), "")
+        elif state and letters(line) >= 3 and line[:1] not in (OPEN, DONE):
+            line = f"{state} {bare(line)}"
+        out.append(line)
+    return "\n".join(out)
+
+
+def signs(text, *readings):
+    """Die Zeichen vor den Aufgaben wieder einsetzen, die der neuesten Lesung zuerst."""
+    known = [[(key(bare(z)), z[0] if z != bare(z) else "") for z in r.split("\n")] for r in readings]
+    out = []
+    for line in text.split("\n"):
+        k, sign = key(line), ""
+        for lines in known if len(k) >= 3 else ():
+            near = [(alike(k[:n], o[:n]), s) for o, s in lines if (n := min(len(k), len(o))) >= min(8, len(k))]
+            best = max(near, default=(0, ""))
+            sign = sign or (best[1] if best[0] >= 0.85 else "")
+        out.append(f"{sign} {line}" if sign else line)
+    return "\n".join(out)
+
+
+def prose(z):
+    """Eine Zeile Fließtext -> (Text mit dem Zeichen davor, stand ein Kästchen davor?). Anders als bei Titeln bleiben Gedankenstrich und Auslassungspunkte am Anfang stehen,
     außer bei Zierstrichen um eine Zwischenüberschrift."""
-    raw = raw.strip()
+    raw = z["raw"].strip().translate(RAW)
     line = unmark(raw)
     mark = raw[:len(raw) - len(line)]            # „|“, „-“ oder „.“ davor ist eher ein Fleck oder Rand als ein Kästchen
     text, lead = unmark(clean(line)), re.match(r"(?:[—–…]|\.{3}) ?(?=[\w\"„“'‚(])", line)
     if lead and not text.isupper() and not re.search(r"[—–]$", line):
         text = lead[0] + text
-    return text, bool(re.search(r"[^\W\d_]|[\[\](){}□☐☑■▪•◦○●◇◆]", mark))
+    sign = z.get("mark") or next((SIGNS[c] for c in mark if c in SIGNS), "")
+    return f"{sign} {text}" if sign else text, bool(sign or re.search(r"[^\W\d_]|[\[\](){}]", mark))
 
 
 def columns(lines):
@@ -181,12 +224,12 @@ def opened(lines):
     body, pitch = [], sorted(b["y"] - a["y"] for a, b in zip(lines[first:], lines[first + 1:]))
     step = pitch[(len(pitch) - 1) // 2] if pitch else 1
     for i, z in enumerate(lines[first:], first):
-        text, box = prose(z["raw"])
+        text, box = prose(z)
         apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box else " "      # jedes Kästchen beginnt eine Zeile
         body.append(apart + text if body else text)
     return {"title": head[top]["t"][:MAX_TITLE * 2] if head else "",
             "by": " · ".join(z["t"] for z in head[top + 1:])[:MAX_TITLE] if head else "",
-            "text": "".join(body)[:MAX_BODY]}
+            "text": states("".join(body))[:MAX_BODY]}
 
 
 def detail(lines, quests):
@@ -199,13 +242,13 @@ def detail(lines, quests):
     body = [z for z in rows[top + 1:] if -0.03 < z["x"] - head["x"] < 0.2 and z["y"] > head["y"] + 0.5 * head["h"]]
     wide, out = max((z["x"] + z["w"] for z in body), default=0) - head["x"], ""
     for before, z in zip([None] + body, body):
-        text, _ = prose(z["raw"])
+        text, box = prose(z)
         if not before:                           # Zeile mit Angaben zur Quest: „Haupt | Ort | Kapitel“
             text = re.sub(r" [I|l/\\] ", " · ", text)
         gap = z["y"] - before["y"] if before else 0
-        goes_on = before and gap <= 1.8 * max(size(before), size(z)) and before["x"] + before["w"] - head["x"] >= 0.6 * wide
+        goes_on = before and not box and gap <= 1.8 * max(size(before), size(z)) and before["x"] + before["w"] - head["x"] >= 0.6 * wide
         out += (" " if goes_on else "\n" if out else "") + text
-    return {"title": head["t"][:MAX_TITLE * 2], "by": "", "text": out[:MAX_BODY], "beside": True} if letters(out) >= 8 else None
+    return {"title": head["t"][:MAX_TITLE * 2], "by": "", "text": states(out)[:MAX_BODY], "beside": True} if letters(out) >= 8 else None
 
 
 def key(title):
@@ -262,9 +305,13 @@ def tidier(old, new):
 
 def grown(old, page):
     """Text einer Quest nach einer weiteren Lesung."""
-    old, new, top = unmark(old), page["text"], bool(page["title"])
     if not old:
-        return new
+        return page["text"]
+    return signs(longer(bare(unmark(old)), dict(page, text=bare(page["text"]))), page["text"], old)
+
+
+def longer(old, page):
+    new, top = page["text"], bool(page["title"])
     if misread(old, new):                        # derselbe Text: die sauberere Lesung
         gain = clean_score(new) - clean_score(old)
         return new if gain > 0 or gain == 0 and tidier(old, new) else old
@@ -278,7 +325,7 @@ def grown(old, page):
 
 def news(old, new):
     """Steht im neuen Text etwas anderes, nicht nur ein Lesefehler?"""
-    return alike(old.split(), new.split()) < SAME_TEXT
+    return alike(bare(old).split(), bare(new).split()) < SAME_TEXT
 
 
 def extend(old, new, top):
@@ -304,7 +351,7 @@ def extend(old, new, top):
 def home(quests, page, picked=None):
     """Quest, zu der ein gelesener Text ohne Überschrift gehört: Er schließt an ihren an, oder sie ist angetippt und noch leer."""
     first = sorted(quests, key=lambda q: q["id"] != picked)
-    return next((q for q in first if q["text"] and extend(q["text"], page["text"], False) is not None), None) \
+    return next((q for q in first if q["text"] and extend(bare(q["text"]), bare(page["text"]), False) is not None), None) \
         or next((q for q in first[:1] if q["id"] == picked and not q["text"]), None)
 
 

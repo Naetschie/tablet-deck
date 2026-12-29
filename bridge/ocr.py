@@ -107,11 +107,13 @@ def read_text(paths):
     in einem Durchgang: doppelt so groß (verzierte Überschriften klappen mal in der einen, mal in der anderen Größe), kursiven Fließtext
     aufgerichtet (Windows liest ihn sonst ohne Leerzeichen) und in seiner Sprache."""
     from PIL import Image
-    pages, jobs, grays = read(paths), [], {}
+    from . import quests, ticks                  # quests nutzt selbst dieses Modul
+    pages, jobs, grays, whole = read(paths), [], {}, {}
+    made = jobs
     try:
         for n, (p, lines) in enumerate(zip(paths, pages)):
             with Image.open(p) as im:
-                box = area(lines, im.size)
+                box, whole[n] = area(lines, im.size), im.convert("L")
                 cut = im.convert("RGB").crop(box)
             long, size = [z for z in lines or [] if letters(z["t"]) >= LONG], im.size
             grays[n] = gray = cut.convert("L")
@@ -130,7 +132,7 @@ def read_text(paths):
                 again = read([j[0] for j in jobs], [j[1] for j in jobs])
             except Failed as e:                  # die erste Lesung gilt weiter
                 log.warning("Zweite Lesung fehlt: %s", e)
-                return pages
+                jobs, again = jobs[:0], []
             tilts = {}
             for (_, lang, n, k, place, size, width), lines in zip(jobs, again):
                 lines = [out_of(back(z, k, size, width), place) for z in lines or []]
@@ -140,9 +142,9 @@ def read_text(paths):
                 if n not in tilts:
                     tilts[n] = {i: slant(grays[n], into(z, place)) for i, z in enumerate(pages[n]) if letters(z["t"]) >= 3}
                 pages[n] = better(pages[n], lines, tilts[n], k)
-        return pages
+        return [ticks.look(whole[n], lines, lambda t: quests.unmark(t) != t) for n, lines in enumerate(pages)]
     finally:
-        for j in jobs:
+        for j in made:
             j[0].unlink(missing_ok=True)
 
 

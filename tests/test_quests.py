@@ -179,14 +179,14 @@ class Parse(unittest.TestCase):
         self.assertEqual(quests.parse([z("MAIN", 0.09, 0.015, 0.06, 0.05)] + rows)["list"][0]["group"], "MAIN")      # eine Überschrift bleibt
 
     def test_checkbox_read_as_a_letter_goes(self):
-        for text in ("Ü Gardener Eogan", "C] Gardener Eogan", "[] Gardener Eogan", "• Gardener Eogan", "v Gardener Eogan"):
+        for text in ("Ü Gardener Eogan", "C] Gardener Eogan", "[] Gardener Eogan", "▪ Gardener Eogan", "v Gardener Eogan"):
             self.assertEqual(quests.unmark("ACTIVE\n" + text), "ACTIVE\nGardener Eogan", text)
         for text in ("I Need", "A Crow", "À Paris", "3 Wölfe", "0/1 Carapace", "\"Zitat\" Text", "Zu Hause", "Er Ist", "— Nein", "… Dann", "E Poi"):
             self.assertEqual(quests.unmark(text), text)
         for second, text in (("Ü Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
-                             ("□ Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
-                             ("• Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
-                             ("□ Ü Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
+                             ("□ Berichte dem Wächter vor dem großen Tor", "\n☐ Berichte dem Wächter vor dem großen Tor"),
+                             ("• Berichte dem Wächter vor dem großen Tor", "\n• Berichte dem Wächter vor dem großen Tor"),
+                             ("□ Ü Berichte dem Wächter vor dem großen Tor", "\n☐ Berichte dem Wächter vor dem großen Tor"),
                              ("| Wächter, er wartet dort schon lange", " Wächter, er wartet dort schon lange"),
                              ("- Wächter, er wartet dort schon lange", " Wächter, er wartet dort schon lange"),
                              ("— Nein, sagte der alte Wächter am Tor", " — Nein, sagte der alte Wächter am Tor"),
@@ -244,14 +244,33 @@ class Parse(unittest.TestCase):
     def test_details_beside_the_list(self):
         q = [{"id": i, "title": t.upper(), "by": "", "group": "", "text": "", "done": False} for i, t in enumerate(self.NAMES)]
         found = quests.detail(self.DETAIL, q)
-        self.assertEqual((found["title"], found["text"]), ("Der Turm", "Haupt · Hafen · Kapitel 2\nOFFENE ZIELE\nDen Wächter im obersten Stock nach dem Schlüssel fragen."
-                                                                       "\nERLEDIGTE ZIELE\nDen Turm finden."))
+        self.assertEqual((found["title"], found["text"]), ("Der Turm", "Haupt · Hafen · Kapitel 2\nOFFENE ZIELE\n☐ Den Wächter im obersten Stock nach dem Schlüssel fragen."
+                                                                       "\nERLEDIGTE ZIELE\n☑ Den Turm finden."))
         self.assertIsNone(quests.detail(self.DETAIL[1:], q))                       # keine bekannte Quest offen
         self.assertEqual(quests.merge(q, {"list": [], "open": found}, 9), (0, 1))
         again = dict(found, text=found["text"].replace("Wächter", "Wachter"))
         self.assertEqual((quests.merge(q, {"list": [], "open": again}, 9), q[0]["text"]), ((0, 0), found["text"]))      # nur ein Lesefehler
-        more = dict(found, text=found["text"].replace("Den Turm finden.", "Den Schlüssel holen.\nDen Turm finden."))
+        more = dict(found, text=found["text"].replace("☑ Den Turm finden.", "☑ Den Schlüssel holen.\n☑ Den Turm finden."))
         self.assertEqual((quests.merge(q, {"list": [], "open": more}, 9), q[0]["text"]), ((0, 1), more["text"]))
+
+    def test_signs_in_front_of_objectives(self):
+        q = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "text": "Den Turm im Norden finden.\nMit dem Wächter am Tor sprechen.", "done": False}]
+        read = lambda text: quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": text}}, 9)[1]
+        both = "☐ Den Turm im Norden finden.\n☐ Mit dem Wächter am Tor sprechen."
+        self.assertEqual((read(both), q[0]["text"]), (1, both))                    # vorher ohne Zeichen gelesen
+        self.assertEqual((read(quests.bare(both)), q[0]["text"]), (0, both))       # einmal nicht erkannt: bleibt
+        self.assertEqual((read(both.replace("Wächter", "Wachter")), q[0]["text"]), (0, both))
+        half = both.replace("☐ Den", "☑ Den")
+        self.assertEqual((read(half), q[0]["text"]), (1, half))                    # inzwischen erledigt
+        self.assertFalse(quests.news(both, half))
+        self.assertEqual(quests.unmark(half), half)                                # beim Laden aus der Liste
+
+    def test_heading_tells_the_state(self):
+        for text, want in (("COMPLETED OBJECTIVES\n• Find the tower.", "COMPLETED OBJECTIVES\n☑ Find the tower."),
+                           ("Active Objectives\nFind the tower.\nREWARDS\n• Gold", "Active Objectives\n☐ Find the tower.\nREWARDS\n• Gold"),
+                           ("COMPLETED OBJECTIVES\n☐ Find the tower.", "COMPLETED OBJECTIVES\n☐ Find the tower."),      # das Zeichen im Bild geht vor
+                           ("I completed the task.\nThen I went home.", "I completed the task.\nThen I went home.")):
+            self.assertEqual(quests.states(text), want)
 
     def test_other_picture_does_not_belong(self):
         n, q, t = self.NAMES, [], quests.start()

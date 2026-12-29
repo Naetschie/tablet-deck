@@ -227,7 +227,20 @@
     p.dataset.n = x.hints.length;
     p.appendChild(el("h1", "", calm(x.title)));
     if (x.by || x.group) p.appendChild(el("p", "by", x.by && x.group && x.by !== x.group ? x.by + " · " + calm(x.group) : x.by || calm(x.group)));
-    p.appendChild(el("p", x.text ? "" : "hint", x.text.split("\n").map(calm).join("\n") || T("Tipp auf Einlesen und wähl die Quest im Spiel an, dann steht hier ihr Text.")));
+    if (!x.text) p.appendChild(el("p", "hint", T("Tipp auf Einlesen und wähl die Quest im Spiel an, dann steht hier ihr Text.")));
+    x.text.split("\n").forEach(function (s) {          // Zeichen vor den Aufgaben setzt der Hub
+      var m = /^([☐☑•]) (.*)$/.exec(s), state = m && { "☐": "todo", "☑": "todo done", "•": "todo point" }[m[1]];
+      if (!s) return;
+      var row = el(m ? "div" : "p", state || "");
+      if (m) {
+        var tick = el("span", "tick");
+        if (m[1] !== "•") { tick.setAttribute("role", "img"); tick.setAttribute("aria-label", m[1] === "☑" ? T("Erledigt") : T("Offen")); }
+        if (m[1] === "☑") tick.appendChild(icon("check"));
+        row.appendChild(tick);
+      }
+      row.appendChild(el("span", "", calm(m ? m[2] : s)));
+      p.appendChild(row);
+    });
     x.hints.forEach(function (h, i) {
       var b = el("section", "step");
       b.appendChild(el("h2", "", STEPS[i]));

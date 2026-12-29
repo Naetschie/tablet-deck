@@ -5,6 +5,7 @@ Stufen; der Hub speichert sie und zeigt am Tablet immer nur die freigegebenen (b
 es keine Hinweise; ob sie bei der Suche wirklich vorkam, lässt sich nur bei Claude prüfen. Kostet API-Guthaben des Nutzers (eigener Schlüssel, bridge/ai_providers.py).
 """
 import logging
+import re
 import urllib.parse
 
 from . import ai_providers
@@ -97,7 +98,7 @@ def user_text(game, quest, lang):
     rows = [f"Spiel: {game}", f"Quest: {quest['title']}"]
     rows += [f"Dazu steht: {x}" for x in dict.fromkeys((quest.get("by"), quest.get("group"))) if x]
     if quest.get("text"):
-        rows.append(f"Tagebuch:\n<eintrag>\n{quest['text']}\n</eintrag>")
+        rows.append(f"Tagebuch{' (☐ offen, ☑ erledigt)' if re.search('^[☐☑] ', quest['text'], re.M) else ''}:\n<eintrag>\n{quest['text']}\n</eintrag>")
     return "\n".join(rows) + f"\n\nSchreibe die Hinweise auf {LANGS.get(lang, 'Deutsch')}."
 
 
