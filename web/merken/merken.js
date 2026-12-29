@@ -455,8 +455,8 @@
       chest = same || x.id;
     }; };
     if (x.like) {
-      acts.appendChild(el("p", "hint", T("Ist das deine Kiste „{0}“ mit neuem Inhalt?", calm(x.like.title))));
-      acts.appendChild(button(T("Ja, ersetzen"), send(x.like.id), "act go"));
+      acts.appendChild(el("p", "hint", T("Ist das deine Kiste „{0}“ mit neuem Inhalt?", boxName(state.chests.boxes.filter(function (b) { return b.id === x.like.id; })[0] || x.like))));
+      acts.appendChild(button(T("Ja, ersetzen"), send(x.like.id), "act"));
     }
     acts.appendChild(button(x.like ? T("Nein, neue Kiste") : T("Behalten"), send(null), x.like ? "act" : "act go"));
     return acts;

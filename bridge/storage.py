@@ -71,12 +71,13 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
     def fits(b):
         return alike(cells, b["cells"], hidden)
     named = [b for b in boxes if shape(b["title"]) == shape(title)]
-    best = max(named, key=fits, default=None)
-    if best and fits(best) >= SAME_BOX:
-        return best
-    if len(named) == 1 and best.get("fixed") and (mark or not best.get("mark")) and (fits(best) > 0 or not cells and best["id"] == last):
-        # eigener Name: Der Inhalt darf deutlich anders sein. Eine leere Kiste passt nur, wenn sie eben noch offen war.
-        return best
+    for some in ([b for b in named if not b.get("loot")], named) if mark else (named,):      # mit # zuerst unter den eigenen suchen
+        best = max(some, key=lambda b: (fits(b), not b.get("loot")), default=None)
+        if best and fits(best) >= SAME_BOX:
+            return best
+        if len(some) == 1 and best.get("fixed") and (mark or not best.get("mark")) and (fits(best) > 0 or not cells and best["id"] == last):
+            # eigener Name: Der Inhalt darf deutlich anders sein. Eine leere Kiste passt nur, wenn sie eben noch offen war.
+            return best
     # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
     # Wenige verschiedene Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.
     # Waren es doch zwei, bekommt die andere beim nächsten Öffnen wieder ihren eigenen Eintrag.
@@ -85,13 +86,13 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
 
 
 def relative(loot, boxes):
-    """Eigene Kiste, die das nach größerem Umräumen sein könnte, oder None. Eine mit # wäre am Namen zu erkennen."""
+    """Eigene Kiste, die das nach größerem Umräumen sein könnte, oder None. Eine mit # nur bei gleichem Namen: Dann wurde das # vielleicht nicht gelesen."""
     mine, best = {c[2] for c in loot["cells"]}, (0, None)
     for b in boxes:
         his = {c[2] for c in b["cells"]}
         both = len(mine & his)
-        if both and not b.get("own") and not b.get("mark") and not b.get("loot") and (
-                shape(b["title"]) == shape(loot["title"]) or both >= 3 and both >= 0.5 * len(mine | his)):
+        if both and not b.get("own") and not b.get("loot") and (
+                shape(b["title"]) == shape(loot["title"]) or not b.get("mark") and both >= 3 and both >= 0.5 * len(mine | his)):
             best = max(best, (both / len(mine | his), b), key=lambda e: e[0])
     return best[1]
 
@@ -221,6 +222,11 @@ class Storage:
                 return False
             if mine:
                 mine["cells"], mine["ts"] = b["cells"], b["ts"]
+                if (old := shape(mine["title"])) != shape(b["title"]):       # im Spiel umbenannt
+                    mine["was"] = [t for t in mine.get("was", []) if t not in (old, shape(b["title"]))][-9:] + [old]
+                    mine["title"] = b["title"]
+                    mine.pop("fixed", None)
+                    mine.pop("maybe", None)
                 d["boxes"].remove(b)
                 if self.open:                    # steht vielleicht noch offen
                     self.open["ids"] = {n: same if i == box else i for n, i in self.open["ids"].items()}
@@ -327,6 +333,12 @@ class Storage:
                 box = None
             if not p["hidden"]:
                 self.open["loose"].discard(n)
+            if box and mark and box.get("loot") and shape(box["title"]) == shape(p["title"]):
+                # das # wurde vorhin übersehen: vielleicht ist es eine bekannte
+                mine = [b for b in d["boxes"] if not b.get("own") and not b.get("loot") and b["id"] not in self.open["ids"].values()]
+                if known := which([b for b in mine if shape(b["title"]) == shape(p["title"])], p["title"], cells, p["hidden"], self.open["last"].get(n), True):
+                    d["boxes"].remove(box)
+                    box = known
             if not box and not cells and p["hidden"]:
                 continue                         # alles, was etwas verraten könnte, ist verdeckt
             if not box and not p["own"]:
@@ -339,10 +351,12 @@ class Storage:
                     continue
                 box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": [], **({} if p["own"] or mark else {"loot": True})}
                 d["boxes"].append(box)
-            self.open["ids"][n] = box["id"]
             if mark:
                 box["mark"] = True
                 box.pop("loot", None)
+            if box.get("loot") and self.open["ids"].get(n) != box["id"]:
+                box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
+            self.open["ids"][n] = box["id"]
             before, new = shape(box["title"]), shape(p["title"])
             if before == new:
                 box.pop("maybe", None)
@@ -585,6 +599,7 @@ class Storage:
     async def run(self):
         loop, bad, gid, checked, job = asyncio.get_running_loop(), 0, None, float("-inf"), None
         self.loop = loop
+        gone = set()                             # beendete Spiele, deren letzte Bilder noch zu lesen sind
         lost, again = 0, float("-inf")           # nacheinander gescheiterte Lesungen, wann die nächste beginnen darf
         while True:
             try:
@@ -592,8 +607,7 @@ class Storage:
                     was, gid, checked = gid, self.active(), time.monotonic()
                     if was and was != gid:
                         await loop.run_in_executor(self.eye, self.rest)
-                        if self.bridge.game != was and await loop.run_in_executor(self.pool, self.forget, was):
-                            await self.tell()
+                        gone.add(was)
                 if gid and not self.bridge.mapfollow.libs and not await self.bridge.mapfollow.work(self.bridge.mapfollow._libs):
                     gid = None
                 if gid and gid == self.bridge.game:
@@ -612,6 +626,10 @@ class Storage:
                         log.error("Kisten lesen: %s: %s", e.__class__.__name__, e)
                 if self.frames and not job and time.monotonic() >= again:
                     job = asyncio.ensure_future(self.reading())
+                gone.discard(self.bridge.game)
+                while gone and not self.frames and not job:
+                    if await loop.run_in_executor(self.pool, self.forget, gone.pop()):
+                        await self.tell()
                 bad = 0
             except Exception as e:  # noqa: BLE001 - z. B. Bildschirm gesperrt, Texterkennung hängt
                 bad += 1

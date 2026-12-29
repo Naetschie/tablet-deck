@@ -109,7 +109,52 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Schatz", inside), close=False)
         self.see(bag, panel("Schatz", inside))
         self.see(bag, panel("Schatz", [(1, 2)], mark=""))
-        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Schatz", 71)], [("Schatz", [2], None)]))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Schatz", 71)], [("Schatz", [2], "Schatz")]))
+
+    def own_name(self):
+        """Eine Kiste, die im Spiel „# Holz“ genannt wurde: Ihr Inhalt darf sich stark ändern."""
+        bag, inside = panel("Rucksack", [(9, 1)], own=True), [(1, 60), (2, 10), (3, 1)]
+        self.see(bag, panel("Kiste", inside), close=False)
+        self.see(bag, panel("Holz", inside), close=False)
+        self.see(bag, panel("Holz", inside))
+        self.assertEqual(self.boxes(), [("Rucksack", 1), ("Holz", 71)])
+        return bag
+
+    def test_mark_missed_at_first(self):
+        bag, new = self.own_name(), [(1, 20), (4, 5), (5, 5)]
+        self.see(bag, panel("Holz", new, mark=""), close=False)
+        self.see(bag, panel("Holz", new), close=False)
+        self.see(bag, panel("Holz", new))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 30)], []))
+
+    def test_mark_missed_for_a_whole_visit(self):
+        bag, new = self.own_name(), [(1, 20), (4, 5), (5, 5)]
+        self.see(bag, panel("Holz", new, mark=""))
+        self.assertEqual((self.boxes()[1:], self.loot()), ([("Holz", 71)], [("Holz", [20, 5, 5], "Holz")]))
+        self.see(bag, panel("Holz", new))
+        self.assertEqual(self.boxes(), [("Rucksack", 1), ("Holz", 30)])
+
+    def test_loot_with_the_same_name_does_not_split_a_chest(self):
+        bag = self.own_name()
+        self.see(bag, panel("Holz", [(7, 1), (8, 1)], mark=""))
+        self.see(bag, panel("Holz", [(1, 20), (4, 5), (5, 5)]))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 30)], [("Holz", [1, 1], None)]))
+
+    def test_replaced_chest_takes_the_new_name(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.s.load("spiel")["boxes"].append({"id": 1, "title": "Holz", "own": False, "ts": 0, "cells": [[i, 0, i + 1, 5] for i in range(4)]})
+        self.see(bag, panel("Bretter", [(1, 5), (2, 5), (3, 5), (6, 9)], mark=""))
+        box = self.s.view("spiel")["loot"][0]
+        self.assertEqual(box["like"], {"id": 1, "title": "Holz"})
+        self.assertTrue(self.s.adopt("spiel", box["id"], 1))
+        self.see(bag, panel("Bretter", [(1, 5), (2, 5), (3, 5), (6, 7)], mark=""))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Bretter", 22)], []))
+
+    def test_reopened_loot_is_the_newest(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        for i in [*range(storage.MAX_LOOT), 0, storage.MAX_LOOT]:
+            self.see(bag, panel(f"Truhe {chr(65 + i)}", [(20 + i, 1)], mark=""))
+        self.assertEqual([t for t, _, _ in self.loot()][:3], ["Truhe M", "Truhe A", "Truhe L"])
 
     def test_loot_is_forgotten(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
@@ -601,6 +646,25 @@ class Loop(unittest.IsolatedAsyncioTestCase):
             t.cancel()
         self.assertEqual([r.levelname for r in logs.records], ["ERROR", "ERROR", "INFO"])
         keep.tell.assert_awaited_once()
+
+    async def test_last_pictures_are_read_before_the_loot_is_forgotten(self):
+        keep = mock.Mock(store=Path("."))
+        keep.tell, keep.bridge.game = mock.AsyncMock(), "spiel"
+        s, done, real = storage.Storage(keep), [], asyncio.sleep
+        s.active, s.watch = lambda: keep.bridge.game, lambda gid: None
+        s.digest = lambda: done.append(s.frames.pop())
+        s.forget = lambda gid: done.append(gid)
+        clock = iter(range(0, 10 ** 6, 3))
+        with mock.patch.object(storage, "asyncio", types.SimpleNamespace(get_running_loop=asyncio.get_running_loop, ensure_future=asyncio.ensure_future, sleep=lambda t: real(0.001))), \
+                mock.patch.object(storage, "time", mock.Mock(monotonic=lambda: next(clock))):
+            t = asyncio.ensure_future(s.run())
+            await real(0.05)
+            self.assertEqual(done, [])
+            s.frames = ["Bild 1", "Bild 2"]
+            keep.bridge.game = None
+            await real(0.2)
+            t.cancel()
+        self.assertEqual(done, ["Bild 2", "Bild 1", "spiel"])
 
 
 if __name__ == "__main__":
