@@ -427,6 +427,9 @@ class Picture(unittest.TestCase):
             return [{"t": t, "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.1}]
         self.assertEqual(c.named(z("Prayer of the Flame Sc PII"), z("Prayer of the Flame Scroll")), "Prayer of the Flame Scroll")
         self.assertEqual(c.named(z("Drachenschwert"), []), "Drachenschwert")       # farbige Schrift
+        for a, b in (("Fireball", "Fireball III"), ("Fireball III", "Fireball")):    # die Zahl fehlt nur in einer Fassung
+            self.assertEqual(c.named(z(a), z(b)), "Fireball III")
+        self.assertEqual(c.named(z("Fireball II"), z("Fireball IV")), "Fireball II")
         for plain, clear in (("Drachenschwert", "Stufe"), ("Fireball III", "Fireball I"), ("Stones", "Ston"), ("Iron Sword", "Iron Ore")):
             self.assertEqual(c.named(z(plain), z(clear)), plain)
         self.assertEqual(c.named([], z("Stein")), "Stein")

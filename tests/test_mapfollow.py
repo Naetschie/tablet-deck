@@ -414,6 +414,12 @@ class Keys(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.press([0.1, 0.22], lambda n: n == 2), 1)
         self.assertEqual([look.closed.is_set() for look in self.bursts], [True, False])
 
+    async def test_many_presses_do_not_pile_up(self):
+        """Etwa beim Tippen im Chat: Serien, die noch warten, während zwei neuere da sind, werden nicht mehr gerechnet."""
+        await self.press([0.05 + 0.03 * i for i in range(8)], lambda n: False)
+        self.assertEqual([look.stale.is_set() for look in self.bursts[-2:]], [False, False])
+        self.assertGreaterEqual(sum(look.stale.is_set() for look in self.bursts), 4)
+
     async def test_no_map(self):
         self.assertEqual(await self.press([0.1, 0.5], lambda n: False), 0)
 
@@ -591,6 +597,12 @@ class Vision(unittest.TestCase):
             cv.fillPoly(img, [np.array([(880, 680), (880, 720), (928, 700)])], (30, 30, 210))
             seen.append(bool(m.find_mark(cv, np, img, rule)))
         self.assertEqual(seen, [True, False, False])
+        img = np.full((1440, 2000, 3), 60, np.uint8)       # helle und dunkle Flecken ringsum sind Landschaft, keine Plakette
+        cv.circle(img, (902, 700), 48, (200, 200, 200), -1)
+        for turn in range(0, 360, 45):
+            cv.ellipse(img, (902, 700), (48, 48), 0, turn, turn + 15, (90, 90, 90), -1)
+        cv.fillPoly(img, [np.array([(880, 680), (880, 720), (928, 700)])], (30, 30, 210))
+        self.assertTrue(m.find_mark(cv, np, img, rule))
 
     def test_bad_shots(self):
         good = self.shot(0, 0)

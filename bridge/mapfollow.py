@@ -603,6 +603,7 @@ class Look:
         self.frames = []
         self.stop, self.done = threading.Event(), threading.Event()        # Aufnahme beenden / ist beendet
         self.closed = threading.Event()                                    # Karte schon wieder zu
+        self.stale = threading.Event()                                     # überholt, bevor die Auswertung begann
 
 
 class MapFollow:
@@ -936,7 +937,7 @@ class MapFollow:
     def look(self, rule, urls, look):
         """Bilderserie auswerten (blockierend, während sie noch wächst) -> Treffer wie position() oder None."""
         try:
-            refs = {k: r for k in urls if (r := self._ref(k))}
+            refs = {} if look.stale.is_set() else {k: r for k in urls if (r := self._ref(k))}
             if not refs:
                 return None
             return evaluate(look.frames, look.done, look.closed,
@@ -986,7 +987,7 @@ class MapFollow:
     async def run(self, interval=0.03):
         """Kartentaste des laufenden Spiels beobachten - nur diese eine und nur, wenn ein Spiel mit Map-Genie-Karte läuft."""
         was, job, act, checked = True, None, None, 0.0
-        look = None
+        look, past = None, []                    # past: frühere Serien, die vielleicht noch auf die Auswertung warten
         while True:
             try:
                 now = time.monotonic()
@@ -1007,6 +1008,10 @@ class MapFollow:
                         look.stop.set()
                     # Läuft die Auswertung der vorigen Serie noch, rechnet sie zu Ende (höchstens LATE Bilder ohne Treffer). Die neue wird
                     # sofort aufgenommen: Ob ein Druck die Karte öffnet oder schließt, zeigen erst die Bilder.
+                    past = [k for k in past if not k.done.is_set() or k.frames]
+                    for k in past:               # öfter gedrückt, als gerechnet werden kann: Nur die letzten zwei zählen noch
+                        k.stale.set()
+                    past += [look] if look else []
                     look = Look()
                     job = asyncio.ensure_future(self.follow(*act, look))
                     job.add_done_callback(lambda t: t.cancelled() or (e := t.exception()) is None
