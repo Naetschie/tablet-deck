@@ -142,8 +142,8 @@ def untabbed(lines):
     if not first or pieces(first) < 3 or any(pieces(z) > 2 for z in words if not level(z, first)):
         return lines
     tabs, below = [z for z in words if level(z, first)], [z for z in words if not level(z, first)]
-    usual = sorted(z["h"] for z in tabs)[(len(tabs) - 1) // 2]
-    if sum(abs(z["h"] / usual - 1) <= 0.25 for z in tabs) < 3 or sum(any(abs(z["x"] - o["x"]) < 0.01 for o in below) for z in tabs) > 1:
+    usual = sorted(map(size, tabs))[(len(tabs) - 1) // 2]
+    if sum(abs(size(z) - usual) <= 0.25 * usual for z in tabs) < 3 or sum(any(abs(z["x"] - o["x"]) < 0.01 for o in below) for z in tabs) > 1:
         return lines
     return [z for z in lines if not level(z, first) and z["y"] > first["y"]]
 

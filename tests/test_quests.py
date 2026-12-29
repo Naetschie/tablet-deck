@@ -78,6 +78,8 @@ class Parse(unittest.TestCase):
                 ("EIN STÜCK VOM KUCHEN", "Lares", "NEUES LAGER")]
         for more in ([], tabs, [z("wi TE", 0.059, 0.03, 0.759, 0.082)] + tabs):
             self.assertEqual([(f["title"], f["by"], f["group"]) for f in quests.parse(more + rows)["list"]], want)
+        mixed = [z("Inventar", 0.069, 0.0156, 0.193, 0.12), z("Aufgaben", 0.069, 0.02, 0.439, 0.1), z("Karte", 0.069, 0.0156, 0.7, 0.07)]     # „g“ reicht tiefer
+        self.assertEqual([f["title"] for f in quests.parse(mixed + rows)["list"]], [t for t, *_ in want])
         page = quests.parse(tabs + [dict(r, y=r["y"] + 0.1) for r in PAGE] + [z("IALi.Har.et.a.ncl..-aahv.achen..—.E.r.....iGt...-iQ", 0.62, 0.015, 0.1, 0.7)])["open"]
         self.assertEqual((page["title"], page["text"]), ("DAS BANDITENLAGER", quests.parse(PAGE)["open"]["text"]))
         tiles = [z(t, y, 0.03, x, 0.2) for t, x, y in (("Der Turm", 0.05, 0.1), ("Die Brücke", 0.35, 0.1), ("Das Tor", 0.65, 0.1), ("Der Brunnen", 0.05, 0.3), ("Die Mühle", 0.35, 0.3))]
