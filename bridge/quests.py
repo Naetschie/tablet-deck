@@ -100,7 +100,7 @@ def prose(z):
     text, lead = unmark(clean(line)), re.match(r"(?:[—–…]|\.{3}) ?(?=[\w\"„“'‚(])", line)
     if lead and not text.isupper() and not re.search(r"[—–]$", line):
         text = lead[0] + text
-    sign = z.get("mark") or next((SIGNS[c] for c in mark if c in SIGNS), "") or (POINT if re.search(r"[^\W\d_]|[\[\](){}]", mark) else "")
+    sign = DONE if z.get("struck") else z.get("mark") or next((SIGNS[c] for c in mark if c in SIGNS), "") or (POINT if re.search(r"[^\W\d_]|[\[\](){}]", mark) else "")
     return f"{sign} {text}" if sign else text, bool(sign)
 
 
@@ -230,6 +230,12 @@ def roles(lines):
     return out
 
 
+def wrapped(before, z, left, wide):
+    """Zweite Zeile einer durchgestrichenen Aufgabe: ohne eigenes Zeichen, die darüber reicht bis fast an den Rand."""
+    return bool(before and before.get("struck") and z.get("struck") and not z.get("mark")
+                and before["x"] + before["w"] - left >= 0.6 * wide and z["y"] - before["y"] <= 1.8 * max(size(before), size(z)))
+
+
 def opened(lines):
     first = next(i for i, z in enumerate(lines) if letters(z["t"]) >= LONG)
     usual = sorted(z["h"] for z in lines[first:])[(len(lines) - first) // 2]
@@ -239,9 +245,16 @@ def opened(lines):
         top, first, head = 0, 1, lines[:1]
     body, pitch = [], sorted(b["y"] - a["y"] for a, b in zip(lines[first:], lines[first + 1:]))
     step = pitch[(len(pitch) - 1) // 2] if pitch else 1
+    left = min(z["x"] for z in lines[first:])
+    wide = max(z["x"] + z["w"] for z in lines[first:]) - left
     after = False                                # stand darüber eine Zwischenüberschrift?
     for i, z in enumerate(lines[first:], first):
         text, box = prose(z)
+        last = lines[i - 1] if i > first else None
+        if wrapped(last, z, left, wide):
+            text, box = bare(text), False
+        elif last and last.get("struck"):        # darunter geht es nicht durchgestrichen weiter
+            after = True
         alone = bool(stated(text)) or letters(text) < LONG and text.isupper() and not (body and body[-1].isupper())
         apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box or alone or after else " "      # eigene Zeile
         body.append(apart + text if body else text)
@@ -262,6 +275,10 @@ def detail(lines, quests):
     wide, out = max((z["x"] + z["w"] for z in body), default=0) - head["x"], ""
     for before, z in zip([None] + body, body):
         text, box = prose(z)
+        if wrapped(before, z, head["x"], wide):
+            text, box = bare(text), False
+        elif before and before.get("struck"):
+            box = True
         if not before:                           # Zeile mit Angaben zur Quest: „Haupt | Ort | Kapitel“
             text = re.sub(r" [I|l/\\] ", " · ", text)
         gap = z["y"] - before["y"] if before else 0
@@ -326,7 +343,21 @@ def grown(old, page):
     """Text einer Quest nach einer weiteren Lesung."""
     if not old:
         return page["text"]
-    return signs(longer(bare(unmark(old)), dict(page, text=bare(page["text"]))), page["text"], old)
+    new = rescued(old, page["text"])
+    return signs(longer(bare(unmark(old)), dict(page, text=bare(new))), new, old)
+
+
+def rescued(old, new):
+    """Durchgestrichen fehlt dem „e“ der Querbalken („dom Wächtor“): Stand die Aufgabe vorher schon da, gelten ihre alten Wörter."""
+    fold = lambda t: key(t).translate(str.maketrans("co", "ee"))
+    before, out = bare(unmark(old)).split("\n"), []
+    for line in new.split("\n"):
+        if line[:2] == DONE + " ":
+            text = bare(line)
+            line = DONE + " " + next((o for o in before if key(o) != key(text) and re.findall(r"\d+", o) == re.findall(r"\d+", text)
+                                      and len(key(o)) >= 8 and alike(fold(o), fold(text)) >= 0.93), text)
+        out.append(line)
+    return "\n".join(out)
 
 
 def longer(old, page):

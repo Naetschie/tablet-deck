@@ -273,6 +273,20 @@ class Parse(unittest.TestCase):
             self.assertEqual(quests.signs(text, new, old), want)
         self.assertEqual(quests.unmark(half), half)                                # beim Laden aus der Liste
 
+    def test_struck_through(self):
+        rows = [z("DER TURM", 0.05, 0.03, w=0.2), z("Der Händler am Hafen hat vom Turm erzählt.", 0.2, 0.03, w=0.7), z("Frago in dor Tavorno nach dom Weg zum", 0.3, 0.03, w=0.7),
+                z("Turm.", 0.35, 0.03, w=0.1), z("Betritt den Turm um Mitternacht.", 0.4, 0.03, w=0.5)]
+        for i in (2, 3):
+            rows[i]["struck"] = True
+        want = "Der Händler am Hafen hat vom Turm erzählt.\n☑ Frago in dor Tavorno nach dom Weg zum Turm.\nBetritt den Turm um Mitternacht."
+        q = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "done": False, "text": "Der Händler am Hafen hat vom Turm erzählt.\nFrage in der Taverne nach dem Weg zum Turm.\nBetritt den Turm um Mitternacht."}]
+        found = quests.detail(rows, q)
+        self.assertEqual(found["text"], want)
+        self.assertEqual(quests.parse(rows)["open"]["text"].replace("\n\n", "\n"), want)
+        quests.merge(q, {"list": [], "open": found}, 9)
+        self.assertEqual(q[0]["text"], "Der Händler am Hafen hat vom Turm erzählt.\n☑ Frage in der Taverne nach dem Weg zum Turm.\nBetritt den Turm um Mitternacht.")
+        self.assertEqual(quests.rescued("Hole 3 rote Pilze", "☑ Hole 5 rote Pilze"), "☑ Hole 5 rote Pilze")
+
     def test_heading_tells_the_state(self):
         for text, want in (("COMPLETED OBJECTIVES\n• Find the tower.", "COMPLETED OBJECTIVES\n☑ Find the tower."),
                            ("Active Objectives\n• Find the tower.\nRewards\n• Gold", "Active Objectives\n☐ Find the tower.\nRewards\n• Gold"),

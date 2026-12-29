@@ -107,13 +107,20 @@ def read_text(paths):
     in einem Durchgang: doppelt so groß (verzierte Überschriften klappen mal in der einen, mal in der anderen Größe), kursiven Fließtext
     aufgerichtet (Windows liest ihn sonst ohne Leerzeichen) und in seiner Sprache."""
     from PIL import Image
-    from . import quests, ticks                  # quests nutzt selbst dieses Modul
-    pages, jobs, grays, whole = read(paths), [], {}, {}
+    from . import quests, strikes, ticks         # quests nutzt selbst dieses Modul
+    jobs, grays, whole, struck, paths = [], {}, {}, {}, list(paths)
     made = jobs
     try:
+        for n, p in enumerate(paths):            # Durchgestrichenes liest Windows nicht
+            with Image.open(p) as im:
+                whole[n] = im.convert("L")
+                if found := strikes.find(whole[n]):
+                    struck[n], paths[n] = found, Path(p).with_suffix(".struck.png")
+                    strikes.erase(im.convert("RGB"), found).save(paths[n], compress_level=1)
+        pages = read(paths)
         for n, (p, lines) in enumerate(zip(paths, pages)):
             with Image.open(p) as im:
-                box, whole[n] = area(lines, im.size), im.convert("L")
+                box = area(lines, im.size)
                 cut = im.convert("RGB").crop(box)
             long, size = [z for z in lines or [] if letters(z["t"]) >= LONG], im.size
             grays[n] = gray = cut.convert("L")
@@ -142,10 +149,10 @@ def read_text(paths):
                 if n not in tilts:
                     tilts[n] = {i: slant(grays[n], into(z, place)) for i, z in enumerate(pages[n]) if letters(z["t"]) >= 3}
                 pages[n] = better(pages[n], lines, tilts[n], k)
-        return [ticks.look(whole[n], lines, lambda t: quests.unmark(t) != t) for n, lines in enumerate(pages)]
+        return [strikes.mark(ticks.look(whole[n], lines, lambda t: quests.unmark(t) != t), struck.get(n, []), whole[n].size) for n, lines in enumerate(pages)]
     finally:
-        for j in made:
-            j[0].unlink(missing_ok=True)
+        for f in [j[0] for j in made] + [paths[n] for n in struck]:
+            f.unlink(missing_ok=True)
 
 
 def area(lines, size):

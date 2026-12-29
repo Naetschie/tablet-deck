@@ -128,7 +128,7 @@ Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht i
    der Liste, liest er sie von selbst mit, der Rahmen um die Liste genügt. Öffnet sich die Quest stattdessen an Stelle der Liste,
    tippst du dort noch einmal auf **Einlesen**. Lange Texte: weiterblättern und noch einmal einlesen.
    Überschneiden sich beide Seiten um ein paar Wörter, setzt der Hub sie zusammen.
-   Vor den Aufgaben steht ein **Kästchen**, Erledigtes hat ein **Häkchen**. Der Hub erkennt das am Zeichen im Spiel (leer oder abgehakt), bei
+   Vor den Aufgaben steht ein **Kästchen**, Erledigtes hat ein **Häkchen**. Der Hub erkennt das am Zeichen im Spiel (leer oder abgehakt), daran, dass die Aufgabe durchgestrichen ist, oder bei
    Aufzählungspunkten an der Überschrift darüber, etwa „Offene Ziele“. Verrät das Spiel den Stand nicht, bleibt es beim Punkt oder beim reinen Text.
 4. Steht eine Quest nicht mehr im Tagebuch, wandert sie beim Einlesen nach **Erledigt (n)**. Das passiert nur, wenn ihre Nachbarn im Bild
    direkt untereinander stehen. Hat das Spiel die Liste umsortiert oder war ein Teil nicht zu sehen, bleibt alles, wie es ist. **Rückgängig** holt sie zurück,
