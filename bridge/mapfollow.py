@@ -344,6 +344,18 @@ def pinned(cv, np, img, box):
     return hi - lo < 25 and abs(np.median(far) - np.median(near)) > 30
 
 
+def covered(cv, np, hsv, c):
+    """Liegt das bunte Zeichen eines Mitspielers auf diesem Umriss? Gemessen in Enshrouded: dann ab 17 % der Fläche, sonst höchstens 8 %."""
+    k = max(3, round(hsv.shape[0] / 120)) | 1
+    x, y, w, h = cv.boundingRect(c)
+    x0, y0 = max(0, x - k), max(0, y - k)
+    hull = np.zeros(hsv[y0:y + h + k, x0:x + w + k].shape[:2], np.uint8)
+    cv.fillPoly(hull, [cv.convexHull(c)], 255, offset=(-x0, -y0))
+    wide = cv.dilate(hull, np.ones((k, k), np.uint8))
+    other = cv.inRange(hsv[y0:y + h + k, x0:x + w + k], (35, 80, 120), (165, 255, 255))      # Grün bis Violett; Gelb sind die Quest-Rauten
+    return np.count_nonzero(other & wide) > 0.12 * np.count_nonzero(hull)
+
+
 def find_mark(cv, np, img, rule, area=None):
     """Farbiges Zeichen der eigenen Figur: ((x, y), Richtung in Grad ab Norden oder None) oder None. Mehrere passende
     Flecken sind nicht eindeutig (z. B. selbst gesetzte Markierungen) - dann lieber keine Position.
@@ -358,11 +370,11 @@ def find_mark(cv, np, img, rule, area=None):
     k = max(3, round(h / 288)) | 1
     mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
     cs, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
-    hits = [c for c in cs if rule["area"][0] <= cv.contourArea(c) * 1000 / h / h <= rule["area"][1]]
     if area:                                     # mit etwas Rand: Dort sind kaum Merkmale, die Figur kann da aber stehen
         dx, dy = (area[2] - area[0]) * EDGE, (area[3] - area[1]) * EDGE
-        hits = [c for c in hits if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx
-                and area[1] - dy <= r[1] + r[3] / 2 <= area[3] + dy]
+        cs = [c for c in cs if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx
+              and area[1] - dy <= r[1] + r[3] / 2 <= area[3] + dy]
+    hits = [c for c in cs if rule["area"][0] <= cv.contourArea(c) * 1000 / h / h <= rule["area"][1]]
     part = not hits and "part" in rule           # vielleicht liegt das Zeichen eines Mitspielers darüber
     if part:                                     # am Bildrand hat das Spiel eigene rote Symbole
         hits = [c for c in cs if rule["part"] <= cv.contourArea(c) * 1000 / h / h < rule["area"][0] and (r := cv.boundingRect(c))
@@ -373,8 +385,10 @@ def find_mark(cv, np, img, rule, area=None):
     x, y, w, hh = cv.boundingRect(c)
     if pinned(cv, np, img, (x, y, w, hh)):
         return None
-    if part:
+    if "part" in rule and covered(cv, np, hsv, c):
         return (x + w / 2, y + hh / 2), None     # die Spitze kann verdeckt sein
+    if part:
+        return None                              # klein und nichts darüber: irgendein anderes rotes Zeichen
     fill = np.zeros((hh + 2, w + 2), np.uint8)
     cv.drawContours(fill, [c], -1, 255, -1, offset=(1 - x, 1 - y))
     _, r, _, at = cv.minMaxLoc(cv.distanceTransform(fill, cv.DIST_L2, 5))

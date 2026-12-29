@@ -637,6 +637,18 @@ class Vision(unittest.TestCase):
         for edge in ((70, 200), (1885, 86), (3790, 500), (1500, 1020)):                    # dort liegen Reiter und Symbole des Spiels
             self.assertIsNone(m.find_mark(cv, np, draw(edge), rule), edge)
             self.assertIsNotNone(m.find_mark(cv, np, draw(edge, (1000, 522)), rule), edge)
+        self.assertIsNone(m.find_mark(cv, np, draw((1000, 522)), rule, (1500, 100, 3000, 900)))      # liegt neben der Karte
+        img = np.full((1080, 3840, 3), 130, np.uint8)
+        cv.circle(img, (1000, 522), 7, (64, 88, 245), -1)  # kleines rotes Zeichen, auf dem niemand steht: nicht der Pfeil
+        self.assertIsNone(m.find_mark(cv, np, img, rule))
+        img = np.full((1080, 3840, 3), 130, np.uint8)      # nur ein Flügel verdeckt: groß genug, die Spitze wäre aber geraten
+        cv.fillPoly(img, [np.array([(1000, 500), (1015, 538), (1000, 530), (985, 538)])], (64, 88, 245))
+        whole = m.find_mark(cv, np, img, rule)
+        cv.circle(img, (1012, 534), 9, (235, 165, 90), -1)
+        (x, y), turn = m.find_mark(cv, np, img, rule)
+        self.assertIsNotNone(whole[1])
+        self.assertLess(max(abs(x - 1000), abs(y - 522)), 15)
+        self.assertIsNone(turn)
         with self.assertRaises(ValueError):
             m.validate_rules({"default": {"key": "M", "player": {**rule, "part": 0.9}}})
 
