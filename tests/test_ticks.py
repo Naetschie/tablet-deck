@@ -30,6 +30,11 @@ SHAPES = {
     **{f"Taste {n}": (ticks.POINT, lambda d, x, y, s, c, k, p=p: (square(d, x, y, s, c, k), *(d.line([(x + i * s, y + j * s) for i, j in q], fill=c, width=k + 1) for q in p)))
        for n, p in {"V": [((0.25, 0.22), (0.5, 0.78), (0.75, 0.22))], "M": [((0.25, 0.78), (0.25, 0.22), (0.5, 0.6), (0.75, 0.22), (0.75, 0.78))],
                     "Y": [((0.25, 0.22), (0.5, 0.5), (0.5, 0.78)), ((0.75, 0.22), (0.5, 0.5))]}.items()},
+    "Taste E mit runden Ecken": (ticks.POINT, lambda d, x, y, s, c, k: (d.rounded_rectangle((x, y, x + s, y + s), 0.3 * s, outline=c, width=k + 1), *(d.line([(x + i * s, y + j * s) for i, j in q], fill=c, width=k)
+                                                                        for q in (((0.7, 0.25), (0.35, 0.25), (0.35, 0.75), (0.7, 0.75)), ((0.35, 0.5), (0.65, 0.5)))))),
+    "Häkchen mit runden Ecken": (ticks.DONE, lambda d, x, y, s, c, k: (d.rounded_rectangle((x, y, x + s, y + s), 0.25 * s, outline=c, width=k),
+                                                                  d.line((x + 0.22 * s, y + 0.5 * s, x + 0.42 * s, y + 0.7 * s, x + 0.78 * s, y + 0.3 * s), fill=c, width=k + 1))),
+    "dicker Ring": (ticks.OPEN, lambda d, x, y, s, c, k: d.ellipse((x, y, x + s, y + s), outline=c, width=round(0.2 * s))),
     "Punkt im Kästchen": (ticks.POINT, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.ellipse((x + 0.35 * s, y + 0.35 * s, x + 0.65 * s, y + 0.65 * s), fill=c))),
     "Plus im Kästchen": (ticks.POINT, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.line((x + s / 2, y + s / 5, x + s / 2, y + 0.8 * s), fill=c, width=k), d.line((x + s / 5, y + s / 2, x + 0.8 * s, y + s / 2), fill=c, width=k))),
     "Taste E": (ticks.POINT, lambda d, x, y, s, c, k: (square(d, x, y, s, c, k), d.line((x + 0.3 * s, y + 0.25 * s, x + 0.3 * s, y + 0.75 * s), fill=c, width=k),

@@ -94,12 +94,13 @@ def shape(rows):
         return OPEN
     sides = [side(z) for z in (cols, cols[::-1], rows, rows[::-1])]
     if holes and all(sides):                     # vier gerade Seiten: Was steht darin?
-        (_, left), (far, right), (above, top), (_, bottom) = sides
+        (_, left), (far, right), (above, top), (below, bottom) = sides
         inner = trim(clean([r[left + 1:w - 1 - right] for r in rows[top + 1:h - 1 - bottom]]))
         if not inner:
             return OPEN                          # doppelter Rand
         big = len(inner) >= 0.3 * (h - top - bottom) and len(inner[0]) >= 0.4 * (w - left - right)
-        out = above >= max(2, 0.08 * h) and far >= max(2, 0.08 * w)          # ragt oben und rechts über den Rahmen: keine Taste
+        # ragt oben und rechts über den Rahmen, unten nicht: keine Taste, und kein dicker Kreis, der rundum erst weiter innen gerade ist
+        out = above >= max(2, 0.08 * h) and far >= max(2, 0.08 * w) and below <= 0.5 * above
         return DONE if big and (out or tick(inner) or cross(inner)) else POINT      # Taste, Symbol, Füllung: sagt nichts
     return DONE if not holes and w >= 0.7 * h and tick(rows) else ""
 
@@ -112,14 +113,12 @@ def side(lines):
 
 
 def clean(rows):
-    """Reste des geglätteten Rahmens weg: Flecken, die nur am Rand liegen"""
+    """Nur der größte Fleck, ohne Reste des Rahmens: geglättete Kanten am Rand und die Bögen runder Ecken"""
     h, w = len(rows), len(rows[0]) if rows else 0
-    out = [[False] * w for _ in rows]
-    for a, b, c, d, cells in blobs([v for r in rows for v in r], w, h):
-        if c > 1 and d > 1 and a < w - 1 and b < h - 1:
-            for x, y in cells:
-                out[y][x] = True
-    return out
+    parts = [p for p in blobs([v for r in rows for v in r], w, h) if p[2] > 1 and p[3] > 1 and p[0] < w - 1 and p[1] < h - 1]
+    corner = lambda p: (p[0] == 0 or p[2] == w) and (p[1] == 0 or p[3] == h) and p[2] - p[0] < 0.4 * w and p[3] - p[1] < 0.4 * h
+    cells = max((p[4] for p in parts if not corner(p)), key=len, default=())
+    return [[(x, y) in cells for x in range(w)] for y in range(h)]
 
 
 def trim(rows):
@@ -145,7 +144,7 @@ def tick(rows):
 
 
 def cross(rows):
-    """Kreuz: alle vier Ecken und die Mitte, aber nicht die Mitte der Seiten"""
+    """Kreuz: alle vier Ecken und die Mitte, aber nicht die Mitte der Seiten."""
     h, w = len(rows), len(rows[0])
     if h < 5 or w < 5:
         return False
