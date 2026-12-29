@@ -581,6 +581,37 @@ class Frame(unittest.TestCase):
             s.look(job)
         self.assertEqual(said[-1]["ev"], "looked")
 
+    def test_moving_background_does_not_hide_a_page(self):
+        """Gothic 1 Remake läuft hinter dem Tagebuch weiter: Am Rand des Rahmens bewegt sich dauernd Wasser und Gras."""
+        import random
+        from PIL import Image, ImageDraw
+        rnd = random.Random(1)
+        def page(n):
+            im = Image.new("RGB", (640, 400), (12, 12, 14))
+            for i in range(8):
+                ImageDraw.Draw(im).rectangle((120, 40 + i * 40, 200 + 37 * ((i + 3 * n) % 9), 54 + i * 40), fill=(200, 200, 200))
+            for _ in range(500):
+                x, y = rnd.choice((rnd.randint(0, 60), rnd.randint(590, 636))), rnd.randint(0, 396)
+                ImageDraw.Draw(im).rectangle((x, y, x + 5, y + 5), fill=(rnd.randint(0, 255),) * 3)
+            return im
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        said, box, now, clock = [], (0, 0, 800, 600), 1000, mock.Mock()
+        s = snip.Snip.__new__(snip.Snip)
+        s.say, s.toasts, s.game, s.box, s.root, s.grabs = said.append, [], 7, box, mock.Mock(), {}
+        s.u = mock.Mock(**{"GetForegroundWindow.return_value": 7})
+        s.looking = job = {"ref": {}, "dir": Path(tmp.name), "parts": {"list": [(0, 0, 640, 400), snip.small(page(0))], "page": [None, None]},
+                           "still": {}, "rest": {}, "since": now, "until": now + 99, "n": 0}
+        seen = []
+        with mock.patch.object(snip, "foreground", lambda: (1, box)), mock.patch.object(snip, "Grabber") as grabber, mock.patch.object(snip.time, "monotonic", clock):
+            for i in range(130):                                           # 1,5 s Liste, dann je 0,75 s eine Quest, zuletzt 5 s dieselbe
+                n = min(5, max(0, i - 10) // 10)
+                grabber.return_value.image.return_value, clock.return_value, before = page(n), now + i * 0.075, len(said)
+                s.look(job)
+                seen += [n] * (len(said) - before)
+        self.assertEqual(sorted(set(seen)), [0, 1, 2, 3, 4, 5])
+        self.assertLessEqual(seen.count(5), 4)                             # nicht dauernd dasselbe Bild
+
     def test_open_quest_is_read_from_the_first_picture(self):
         from PIL import Image
         tmp = tempfile.TemporaryDirectory()

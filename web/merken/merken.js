@@ -6,7 +6,7 @@
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var reading = false, wasReading = false;               // der Hub liest gerade beim Scrollen mit
+  var reading = false, wasReading = false, ending = false;               // der Hub liest gerade beim Scrollen mit
   var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main", old = false;
   var open = false, far = false, lit = null;  // Popup über der Karte offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
@@ -514,8 +514,15 @@
     else { drawQuests(list, all, groups, done); drawMarks(list, names); }
   }
   function drawQuests(list, all, groups, done) {
-    var box = section(list, "quests", T("Quests"), 3, reading ? T("Fertig##lesen") : T("Einlesen"), function () {
-      if (reading) Hub.send({ t: "keep_quests", stop: true }); else readQuests(false);
+    var act = button(!reading ? T("Einlesen") : ending ? T("Moment …") : T("Fertig##lesen"), null);
+    act.disabled = reading && ending;
+    var box = section(list, "quests", T("Quests"), 3, act, function () {
+      if (!reading) return readQuests(false);
+      ending = true;                                   // was schon aufgenommen ist, liest der Hub noch
+      setTimeout(function () { if (ending) { ending = false; draw(); } }, 15000);      // Hub weg: nicht gesperrt bleiben
+      Hub.send({ t: "keep_quests", stop: true });
+      draw();
+      say(T("Liest noch den Rest …"));
     });
     if (!state.quests.length) box.appendChild(el("p", "hint", T("Öffne im Spiel das Tagebuch und tipp auf Einlesen. Beim ersten Mal ziehst du am PC einen Rahmen darum.")));
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
@@ -707,7 +714,9 @@
   function info(why, m) {
     if (/^quests_(run|more)/.test(why)) reading = true;
     else if (/^(quests|read_off|error|game_back)/.test(why)) reading = false;
+    if (!reading) ending = false;
     if (reading !== wasReading) { wasReading = reading; draw(); }
+    if (ending) return say(T("Liest noch den Rest …"));
     if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel weiter oder wähl Quests an, ich lese mit.", m.n));
     if (why === "quests") {
       var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · "), gone = m.gone || [];

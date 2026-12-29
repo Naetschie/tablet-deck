@@ -594,6 +594,19 @@ class Hub(Base):
         await self.send("keep_shot")
         self.assertIsNone(self.jobs[-1]["share"])         # der Rahmen für Bücher ist ein anderer
 
+    async def test_text_inside_the_frame_means_nothing_beside_it(self):
+        """Öffnet das Spiel die Quest an der Stelle der Liste, ist daneben nur die Spielwelt: nicht mehr lesen, das dauert."""
+        read, world = [], {"page": [z("Spielwelt", 0.5, 0.03)]}
+        both = lambda paths: [read.append(json.loads(p.read_bytes())) or read[-1] for p in paths]
+        scan = asyncio.ensure_future(self.scan(OVERVIEW, PAGE, *[world] * 9))
+        await asyncio.sleep(0)
+        self.keep.read_all = both
+        await scan
+        self.assertLessEqual(read.count(world["page"]), 3)                 # nur die im selben Schwung wie die geöffnete Quest
+        self.assertIn("Ich soll das Banditenlager", self.keep.msg()["quests"][0]["text"])
+        await self.scan(OVERVIEW, *[world] * 3, {"page": PAGE})              # steht der Text daneben, wird dort weiter gelesen
+        self.assertEqual(self.keep.msg()["quests"][0]["title"], "DAS BANDITENLAGER")
+
     async def test_scrolling_adds_and_checks_off(self):
         names = [f"Aufgabe {w}" for w in ("Nebel", "Turm", "Quelle", "Hafen", "Feuer", "Wolf", "Brücke")]
         page = lambda ns: [z(n, 0.05 + 0.09 * i, 0.02) for i, n in enumerate(ns)]

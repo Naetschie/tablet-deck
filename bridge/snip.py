@@ -14,7 +14,7 @@ import tkinter as tk
 from ctypes import wintypes as w
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageEnhance, ImageGrab, ImageTk
+from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageGrab, ImageTk
 
 from . import i18n, themes
 from .keep import MAX_TEXT, save_draft
@@ -53,10 +53,24 @@ def beside(box, size):
     return (x0, t // 2, x1, b) if x1 - x0 >= 0.2 * size[0] else None
 
 
-def moved(a, b):
-    """Zeigen zwei Ausschnitte etwas anderes? Kleine Fassungen vergleichen: Eine andere kurze Überschrift zählt, ein Mauszeiger nicht."""
+def moved(a, b, where=None):
+    """Zeigen zwei Ausschnitte etwas anderes? Kleine Fassungen vergleichen: Eine andere kurze Überschrift zählt, ein Mauszeiger nicht.
+    where: nur an diesen Stellen (Maske)"""
     a, b = (small(i) for i in (a, b))
-    return sum(ImageChops.difference(a, b).histogram()[16:]) >= 40
+    return sum(ImageChops.difference(a, b).histogram(where)[16:]) >= 40
+
+
+def unrest(a, b, before=None):
+    """Wo bewegt sich dauernd etwas? Läuft das Spiel hinter dem Tagebuch weiter, sind das Wasser, Gras und Figuren am Rand des Rahmens.
+    -> Bild, je heller, desto häufiger hat sich die Stelle zuletzt geändert"""
+    new = ImageChops.difference(a, b).point(lambda v: 255 if v >= 16 else 0)
+    return Image.blend(before or Image.new("L", new.size), new, 0.05)
+
+
+def quiet(busy):
+    """Maske der übrigen Stellen, None, wenn sich mehr als die Hälfte bewegt: Dann scrollt der Spieler"""
+    mask = busy.filter(ImageFilter.MaxFilter(5)).point(lambda v: 0 if v >= 50 else 255)
+    return mask if mask.histogram()[0] <= 0.5 * mask.width * mask.height else None
 
 
 def small(im):
@@ -305,14 +319,21 @@ class Snip:
                 for part, cut in cuts.items():
                     look, last = small(cut), job["parts"][part][1]
                     before, job["still"][part] = job["still"].get(part), look
+                    busy = job.setdefault("busy", {})
+                    if before:
+                        busy[part] = unrest(look, before, busy.get(part))
+                    where = quiet(busy[part]) if before else None
                     # Erst, wenn es stillsteht: Beim Scrollen und Einblenden ist die Schrift nicht zu lesen
-                    if not before or moved(look, before):
+                    if before and not moved(look, before):
+                        job["rest"].pop(part, None)
+                    elif not before or moved(look, before, where) or last and not moved(look, last, where):
                         since, wait = job["rest"].setdefault(part, (now, LOOK_REST[part]))
                         if now - since < wait:
                             continue
-                        job["rest"][part] = now, min(wait * 2, 2.4)  # bewegt sich dort immer etwas: seltener
-                    else:
-                        job["rest"].pop(part, None)
+                        # Bewegt sich dort immer etwas: seltener. Ist es nur der Hintergrund, noch seltener, jedes Bild kostet Lesezeit
+                        job["rest"][part] = now, min(wait * 2, 2.4 if not before or moved(look, before, where) else 9.6)
+                    else:                                # nur der Hintergrund bewegt sich, der Rest steht still und ist neu
+                        job["rest"][part] = now, job["rest"].get(part, (0, LOOK_REST[part]))[1]
                     if last and not moved(look, last):
                         continue
                     job["parts"][part][1] = look

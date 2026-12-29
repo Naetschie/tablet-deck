@@ -676,7 +676,13 @@ class Keep:
                     await asyncio.wait_for(job["wake"].wait(), READ_WAIT)
                 except asyncio.TimeoutError:                 # Fenster-Prozess weg
                     return
-            files, job["files"] = job["files"][:8], job["files"][8:]
+            if trip.get("inside"):                           # der Text steht im Rahmen: Daneben ist nur das Spiel, das kostet je Bild über 1 s
+                for f, *_ in [x for x in job["files"] if x[1]]:
+                    f.unlink(missing_ok=True)
+                job["files"] = [x for x in job["files"] if not x[1]]
+                if not job["files"]:
+                    continue
+            files, job["files"] = job["files"][:4], job["files"][4:]
             try:
                 pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, [f for f, *_ in files])
             except (ocr.Failed, OSError) as e:               # das bisher Gelesene bleibt gültig
@@ -697,6 +703,7 @@ class Keep:
                 found = quests.parse(lines or [])
                 if quests.belongs(d["quests"], found, trip):
                     quests.merge(d["quests"], found, int(time.time() * 1000), trip=trip)
+                    trip["inside"] = trip.get("inside") or bool(found["open"] and not trip.get("texts"))
                     texts += [x for x, t in held if at - t <= HOLD]
                     held, strange = [], 0
                 else:
