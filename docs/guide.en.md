@@ -67,8 +67,9 @@ as a popup on top of the map; the **X** or a second tap closes it. If the game h
 
 The list is on the right. The tabs above it only change the list:
 
-- **Overview:** the [quests](#quests) from the journal of the game, below them your **marks** on the map. Once you have read a
-  [recipe](#recipes), it is at the very top. Every area is as high as its content; when space gets tight, each one scrolls on its own.
+- **Overview:** the [quests](#quests) from the journal of the game, below them your **marks** on the map, the other way
+  round for survival games. Every area is as high as its content; when space gets tight, each one scrolls on its own.
+- [**Recipes**](#recipes): always there for survival games, otherwise once you have read a recipe. Only this tab also takes the place of the map.
 - **Kept:** your pictures and notes, those near you first, **Done (n)** at the very bottom.
 - [**Macros**](#macros)
 
@@ -142,10 +143,13 @@ after that all three steps are stored. If the journal says more later, the quest
 For games in which you gather materials: what am I missing, and where do I get it? The game has to show **owned/required** as numbers next to each
 material, for example 3/10. Checked with pictures of the workbench in Enshrouded.
 
-1. Open the recipe in the game, on the tablet tap the **three dots** → **Read recipe**. After that the button is also in the **Overview**. You only
-   need a frame if the hub reads something wrong (**New frame**).
-2. Next to the map you see what is missing. Tapping a material hides everything else on Map Genie and jumps to the nearest place if none is in view.
-   Another tap shows everything again. Nothing changes in your Map Genie account.
+Survival games such as Enshrouded, ARK or Project Zomboid have the **Recipes** tab from the start. In others it appears with the first recipe, or you
+set **three dots** → **Kind of game** to **Survival**.
+
+1. Open the recipe in the game, on the tablet tap **Check recipe** in the **Recipes** tab (or under the **three dots**). You only
+   need a frame if the hub reads something wrong (**three dots** → **New frame**).
+2. On the left are all open recipes with what is missing, on the right the stock. Tapping a material switches to the map, hides everything else there and jumps to the nearest place if none is in view.
+   Another tap shows everything again, **To the recipe** takes you back. Nothing changes in your Map Genie account.
 3. **Done** takes the recipe off the list.
 
 The **stock** builds up along the way: each recipe you read brings the current amounts, also for older recipes with the same material. The hub does

@@ -171,6 +171,17 @@ class Hub(Base):
         await self.keep.gone(self.ws)                                      # Karte wieder wie vorher
         self.assertEqual(self.keep.finds[dev], clear)
 
+    async def test_kind_of_game(self):
+        for name, kind in (("Enshrouded", "survival"), ("ARK: Survival Ascended", "survival"), ("Project Zomboid", "survival"), ("Valheim", "survival"),
+                           ("Tainted Grail: The Fall of Avalon", "rpg"), ("Gothic 1 Remake", "rpg"), ("Dark Souls", "rpg"), ("Noahs Ark", "rpg")):
+            self.bridge.profiles.summary = lambda g, name=name: {"name": name, "panels": []}
+            self.assertEqual(self.keep.msg()["kind"], kind, name)
+        for kind in ("survival", "quatsch", None):                         # selbst gewählt gilt vor der Vorgabe
+            await self.send("keep_kind", kind=kind)
+            self.assertEqual((self.keep.msg()["kind"], self.keep.load("spiel")["kind"]), ("survival", "survival"))
+        await self.send("keep_kind", kind="rpg")
+        self.assertEqual(self.ws.sent[-1]["kind"] if self.ws in self.keep.subs else self.keep.msg()["kind"], "rpg")
+
     async def test_done_and_undo(self):
         await self.read(SCREEN)
         rid = self.keep.msg()["recipes"][0]["id"]

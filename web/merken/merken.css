@@ -50,6 +50,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #tabs { flex: none; display: flex; border-bottom: 1px solid var(--line); }
 #tabs button { position: relative; flex: 1; min-width: 0; min-height: 52px; color: var(--dim); font: 600 var(--fs-md) var(--fb); }
 #tabs button.on { color: var(--tx); }
+#tabs.four button { flex: auto; font-size: var(--fs-sm); }
 #tabs button.on::after { content: ""; position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: -1px; height: 3px;
   border-radius: 3px; background: var(--ac); }
 
@@ -85,7 +86,24 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 .mark.off { color: var(--dim); }
 .mark.off i { background: transparent; }
 /* Rezepte: je Material „vorhanden/nötig“, Fehlendes zuerst */
-.recipe[aria-expanded=true] { border-bottom-color: transparent; }
+#craft { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--s1);
+  overflow: hidden auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
+#craft .head { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
+#craft h1 { flex: 1; margin: 0; font: 700 var(--fs-xl)/1.25 var(--fb); }
+#craft h2 { margin: 0; font: 700 var(--fs-lg)/1.25 var(--fb); overflow-wrap: anywhere; }
+#craft .check { flex: none; min-height: 56px; padding: 0 var(--sp-6); background: var(--ac); color: var(--acTx); font-size: var(--fs-lg); }
+#craft .empty .check { display: block; margin: var(--sp-5) auto 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; gap: var(--sp-4); }
+.card { min-width: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--s2); }
+.card .words { flex: 1; min-width: 0; }
+.card small { color: var(--dim); font: 500 var(--fs-sm)/1.35 var(--fb); }
+.card .head { margin-bottom: var(--sp-2); }
+.card .head .act { flex: none; padding: 0 var(--sp-4); background: var(--s3); }
+.card .part.on { background: var(--s3); }
+.card .part.on .act { background: var(--s2); }
+.card .part b { font-size: var(--fs-lg); font-weight: 500; }
+.card .less b { font-weight: 700; }
+.card .count { font-size: var(--fs-lg); }
 .part { margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); border-radius: var(--r); }
 .part.on { padding-bottom: var(--sp-2); background: var(--s2); }
 .part > button:first-child { width: 100%; min-height: var(--hit); display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 0;
@@ -101,6 +119,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 .less .count { background: var(--warnSoft); color: var(--tx); }
 .stock { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-1) 0; font: 500 var(--fs-md)/1.35 var(--fb); }
 .stock span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.stock small { display: block; }
 /* Übersicht: Bereiche untereinander, jeder scrollt für sich. Die Höhen verteilt fit() in merken.js */
 #list.split { padding-bottom: 0; }
 .sec { flex: none; display: flex; flex-direction: column; overflow: hidden; margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2) var(--sp-2); }
@@ -133,6 +152,8 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #sheet .act.two { grid-column: span 2; }
 #sheet .act { flex: none; touch-action: pan-y; }
 #sheet .opts .act { background: var(--s2); }
+#sheet .opts .act[aria-pressed=true] { background: var(--acSoft); box-shadow: 0 0 0 1px var(--ac) inset; }
+#sheet .wide { grid-column: 1 / -1; }
 #sheet h3 { grid-column: 1 / -1; margin-top: var(--sp-2); color: var(--dim); font: 600 var(--fs-sm)/1.3 var(--fb); }
 
 /* Meldung, laufender Timer, Werkzeuge */

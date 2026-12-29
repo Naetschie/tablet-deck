@@ -1,6 +1,7 @@
 "use strict";
 // Panel zum laufenden Spiel: Karte, Bilder, Notizen und Makros (bridge/keep.py). Rahmen und Text entstehen am PC.
-// Links steht immer die Karte, die Reiter wechseln nur die Spalte. Ein angetippter Eintrag öffnet sich als Popup darüber.
+// Links steht die Karte, die Reiter wechseln nur die Spalte. Ein angetippter Eintrag öffnet sich als Popup darüber.
+// Nur der Reiter „Rezepte“ nimmt auch den Platz der Karte: links die Rezepte, in der Spalte der Bestand.
 // Die Karte zeichnet nicht diese Seite: Sie meldet nur, wo Platz ist (keep_map_box), der Launcher legt dort seine
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
@@ -10,7 +11,7 @@
   var open = false, far = false, lit = null;  // Popup über der Karte offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
   var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
-  var recipe = null, found = null, stock = false;   // aufgeklapptes Rezept, gesuchtes Material {name, n}, Bestand ausgeklappt
+  var found = null;                           // gesuchtes Material {name, n}
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -153,7 +154,8 @@
   }
 
   // ---------------- Bild, Notiz oder Quest: Popup über der Karte, ohne Karte links
-  function visible() { return open || !state.map; }
+  function visible() { return tab !== "craft" && (open || !state.map); }
+  function crafts() { return state.kind === "survival" || !!state.recipes.length; }    // Reiter „Rezepte“: immer oder sobald eins gelesen ist
   function empty(text) {
     img = null;
     fingers = {};
@@ -267,20 +269,35 @@
     var asked = found;                                // andere Karte offen oder App zu alt: nicht ewig suchen
     if (p) setTimeout(function () { if (found === asked && asked.n == null) { asked.n = 0; draw(); } }, 20000);
   }
-  function drawRecipes(list) {
+  // Reiter „Rezepte“: alle offenen nebeneinander, das zuletzt gelesene zuerst, Fehlendes oben
+  function drawCraft() {
+    var box = $("craft"), at = box.scrollTop;
+    box.textContent = "";
+    if (tab !== "craft") return;
+    var check = button(T("Rezept prüfen"), function () { readRecipe(false); }, "act check");
+    if (!state.recipes.length) {
+      var none = el("div", "empty", T("Öffne im Spiel ein Rezept und tipp auf „Rezept prüfen“. Dann steht hier, was da ist und was fehlt."));
+      none.appendChild(check);
+      box.appendChild(none);
+      return;
+    }
+    var head = el("div", "head"), cards = el("div", "cards");
+    head.appendChild(el("h1", "", T("Rezepte")));
+    head.appendChild(check);
     state.recipes.forEach(function (r) {
-      var miss = r.parts.filter(function (p) { return p.have < p.need; }), on = r.id === recipe;
-      var head = el("button", "row recipe"), words = el("span", "words");
-      words.appendChild(el("b", "", r.title));
-      words.appendChild(el("small", "", miss.length ? T("Fehlt: {0}", miss.map(function (p) { return p.name; }).join(", ")) : T("Alles da")));
-      head.appendChild(words);
-      head.setAttribute("aria-expanded", String(on));
-      head.addEventListener("click", function () { recipe = on ? null : r.id; seek(null); draw(); });
-      list.appendChild(head);
-      if (!on) return;
-      miss.concat(r.parts.filter(function (p) { return p.have >= p.need; })).forEach(function (p) { list.appendChild(part(p)); });
-      list.appendChild(doneRecipe(r));
+      var card = el("section", "card"), top = el("div", "head"), words = el("div", "words");
+      var miss = r.parts.filter(function (p) { return p.have < p.need; }), rest = r.parts.filter(function (p) { return p.have >= p.need; });
+      words.appendChild(el("h2", "", calm(r.title)));
+      words.appendChild(el("small", "", miss.length ? T("{0} von {1} da", rest.length, r.parts.length) : T("Alles da")));
+      top.appendChild(words);
+      top.appendChild(doneRecipe(r));
+      card.appendChild(top);
+      miss.concat(rest).forEach(function (p) { card.appendChild(part(p)); });
+      cards.appendChild(card);
     });
+    box.appendChild(head);
+    box.appendChild(cards);
+    box.scrollTop = at;
   }
   function part(p) {
     var on = found && found.name === p.name, less = p.have < p.need, box = el("div", "part" + (on ? " on" : ""));
@@ -289,7 +306,11 @@
     if (p.from) words.appendChild(el("small", "", p.from));
     b.appendChild(words);
     b.appendChild(el("span", "count", p.have + "/" + p.need));
-    b.addEventListener("click", function () { seek(on ? null : p); shut(); });
+    b.addEventListener("click", function () {
+      if (state.map && tab === "craft") show("main");  // die Fundorte stehen auf der Karte
+      seek(on ? null : p);
+      shut();
+    });
     box.appendChild(b);
     if (!on) return box;
     if (state.map && p.english && p.english !== p.name) box.appendChild(el("p", "hint", T("Englisch: {0}", p.english)));
@@ -306,14 +327,12 @@
     return box;
   }
   function drawStock(list) {
-    if (!state.stock.length) return;
-    fold(list, (stock ? "▾ " : "▸ ") + T("Bestand ({0})", state.stock.length), function () { stock = !stock; draw(); });
-    if (!stock) return;
-    list.appendChild(el("p", "hint", T("So viel zeigte das Spiel beim letzten Lesen.")));
+    list.appendChild(el("h2", "", T("Bestand")));
+    list.appendChild(el("p", "hint", state.stock.length ? T("So viel zeigte das Spiel beim letzten Lesen.") : T("Füllt sich mit jedem geprüften Rezept.")));
     state.stock.forEach(function (s) {
-      var r = el("div", "stock");
-      r.appendChild(el("span", "", s.name));
-      r.appendChild(el("small", "", when(s.ts)));
+      var r = el("div", "stock"), words = el("span", "", s.name);
+      words.appendChild(el("small", "", when(s.ts)));
+      r.appendChild(words);
       r.appendChild(el("span", "count", s.n));
       list.appendChild(r);
     });
@@ -427,6 +446,7 @@
     list.textContent = "";
     list.classList.toggle("split", tab === "main" && !old);
     if (tab === "macros") drawMacros(list);
+    else if (tab === "craft") drawStock(list);
     else if (old) {
       fold(list, T("‹ Zurück"), function () { old = open = false; pick = null; draw(); });
       rows(list, T("Erledigt"), done);
@@ -453,7 +473,7 @@
     }
     doneFold(list, done);
   }
-  // Übersicht: Rezepte (nur wenn eins gelesen ist), Quests, Markierungen (nur mit Karte). share: Anteil, wenn der Platz nicht reicht
+  // Übersicht: Quests und Markierungen (nur mit Karte), bei Survival umgekehrt, darüber das gesuchte Material. share: Anteil, wenn der Platz nicht reicht
   function section(list, name, title, share, act, fn) {
     var s = el("section", "sec"), head = el("div", "head"), body = el("div", "body");
     s.dataset.share = share;
@@ -468,24 +488,33 @@
   }
   function drawMain(list, done) {
     var all = entries(false), names = labels(), groups = [], box;
-    if (state.recipes.length) {
-      var shown = state.recipes.some(function (r) { return r.id === recipe; });       // aufgeklappt: Materialien gehen vor
-      box = section(list, "recipes", T("Rezepte"), shown ? 8 : 3, T("Rezept lesen"), function () { readRecipe(false); });
-      drawRecipes(box);
-      drawStock(box);
+    if (found && state.map) {                          // aus „Rezepte“ angetippt: Die Karte zeigt nur dieses Material
+      var parts = [];
+      state.recipes.forEach(function (r) { parts = parts.concat(r.parts); });
+      var p = parts.filter(function (x) { return x.name === found.name; })[0];
+      if (p) {
+        box = section(list, "found", T("Fundorte"), 3, T("Zum Rezept"), function () { show("craft"); draw(); });
+        box.appendChild(part(p));
+      }
     }
-    box = section(list, "quests", T("Quests"), 3, reading ? T("Fertig##lesen") : T("Einlesen"), function () {
+    if (state.kind === "survival") { drawMarks(list, names); drawQuests(list, all, groups, done); }
+    else { drawQuests(list, all, groups, done); drawMarks(list, names); }
+  }
+  function drawQuests(list, all, groups, done) {
+    var box = section(list, "quests", T("Quests"), 3, reading ? T("Fertig##lesen") : T("Einlesen"), function () {
       if (reading) Hub.send({ t: "keep_quests", stop: true }); else readQuests(false);
     });
     if (!state.quests.length) box.appendChild(el("p", "hint", T("Öffne im Spiel das Tagebuch und tipp auf Einlesen. Beim ersten Mal ziehst du am PC einen Rahmen darum.")));
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
     groups.forEach(function (g) { rows(box, calm(g), all.filter(function (e) { return e.x.group === g; })); });
     doneFold(box, done);
+  }
+  function drawMarks(list, names) {
     if (!state.map) return;
     var add = button("", null);
     add.setAttribute("aria-label", T("Markierung setzen"));
     add.appendChild(icon("plus"));
-    box = section(list, "marks", T("Markierungen"), 2, add, function () { shut(); askMark(); });
+    var box = section(list, "marks", T("Markierungen"), 2, add, function () { shut(); askMark(); });
     if (!names.length) return;
     var chips = el("div", "marks");
     names.forEach(function (n) {
@@ -609,8 +638,15 @@
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
     if (state.framed) opts.push(el("h3", "", T("Quests")), button(T("Neuer Rahmen"), function () { show("main"); draw(); readQuests(true); }, "act wide"));
+    var kinds = el("div", "grid wide");
+    opts.push(el("h3", "", T("Art des Spiels")), kinds);
+    [["rpg", T("Rollenspiel")], ["survival", T("Survival")]].forEach(function (k) {
+      var b = button(k[1], function () { Hub.send({ t: "keep_kind", kind: k[0] }); closeSheet(); }, "act");
+      b.setAttribute("aria-pressed", String(state.kind === k[0]));
+      kinds.appendChild(b);
+    });
     opts.push(el("h3", "", T("Rezept: Was fehlt, und wo gibt es das?")),
-      button(T("Rezept lesen"), function () { closeSheet(); readRecipe(false); }, state.rframed ? "act two" : "act wide"));
+      button(T("Rezept prüfen"), function () { closeSheet(); readRecipe(false); }, state.rframed ? "act two" : "act wide"));
     if (state.recipes.length || state.rframed) opts.push(button(T("Neuer Rahmen"), function () { closeSheet(); readRecipe(true); }, state.rframed ? "act" : "act wide"));
     if (state.keys) opts.push(el("h3", "", T("Tasten für dieses Spiel")), button(T("Tasten öffnen"), openKeys, "act wide"));
     openSheet(state.name || T("Mehr"), "", opts, T("Schließen"), " three");
@@ -627,12 +663,18 @@
     if (old && !entries(true).length) old = false;
     if (open && !current()) open = false;
     if (!current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
+    if (tab === "craft" && !crafts()) tab = "main";
+    if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current();
-    $("mapbox").hidden = !state.map;
+    $("mapbox").hidden = !state.map || tab === "craft";
+    $("craft").hidden = tab !== "craft";
+    document.querySelector("[data-tab=craft]").hidden = !crafts();
+    $("tabs").classList.toggle("four", crafts());
     $("view").hidden = !visible();
     $("view").className = !state.map ? "" : e && e.kind === "item" ? "pop pic" : "pop";
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
     drawList();
+    drawCraft();
     drawBig();
     place();
     box();
@@ -724,16 +766,15 @@
     });
     var newest = m.recipes[0], had = state.recipes[0];         // gerade gelesenes Rezept gleich zeigen
     if (same && known && newest && (!had || newest.ts > had.ts)) {
-      recipe = newest.id;
       seek(null);
       open = old = false;
       fresh = null;
-      show("main");
+      state = m;
+      show("craft");
+      $("craft").scrollTop = 0;
     }
     if (!same) {
-      recipe = m.recipes.length ? m.recipes[0].id : null;
       found = null;
-      stock = false;
       pick = lit = null;
       page = 0;
       old = open = far = false;

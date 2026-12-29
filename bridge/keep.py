@@ -41,6 +41,8 @@ FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
 PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
+SURVIVAL = re.compile(r"^ark\b|\b(?:survival|enshrouded|project zomboid|valheim|palworld|conan exiles|7 days to die|green hell|subnautica|grounded|v rising|dayz"
+                      r"|raft|the forest|sons of the forest|the long dark|icarus|nightingale|soulmask|once human|core keeper)\b", re.I)
 HOLD = 3                        # so viele Sekunden nach einer unlesbaren Liste muss wieder eine passen, sonst war das Tagebuch zu
 READ_WAIT = 30                  # so viele Sekunden ohne Lebenszeichen vom Fenster-Prozess beim Mitlesen
 KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests", "recipe": "recipes"}
@@ -151,7 +153,7 @@ class Keep:
              "marks": list(d.get("marks", [])), "hide": list(d.get("hide", [])),
              "qshare": d.get("qshare"), "qlow": d.get("qlow") or 0, "quests": list(d.get("quests", [])),
              "rshare": d.get("rshare"), "recipes": list(d.get("recipes", [])), "stock": list(d.get("stock", [])), "where": dict(d.get("where", {})),
-             "english": dict(d.get("english", {}))}
+             "english": dict(d.get("english", {})), "kind": d.get("kind") if d.get("kind") in ("rpg", "survival") else None}
         for q in d["quests"]:                    # vor dem 29.12.2026 gelesen: Kästchen stehen als „Ü“ im Text
             q["text"] = quests.unmark(q["text"])
         self.number(d)
@@ -188,7 +190,7 @@ class Keep:
                 x = dict(x, near=self.bridge.mapfollow.near(x["at"]) if here else None)
             return x
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
-                "map": bool(self.maps(gid)), "here": here,
+                "map": bool(self.maps(gid)), "here": here, "kind": d["kind"] or ("survival" if SURVIVAL.search(s["name"]) else "rpg"),
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
@@ -404,6 +406,11 @@ class Keep:
             d["hide"] = [h for h in d["hide"] if h != msg["label"]]
             if msg.get("on") is True and any(m["label"] == msg["label"] for m in d["marks"]):
                 d["hide"].append(msg["label"])
+            self.save(gid, d)
+            await self.store_changed()
+        elif t == "keep_kind" and msg.get("kind") in ("rpg", "survival"):      # Art des Spiels: was das Panel zeigt
+            d = self.load(gid)
+            d["kind"] = msg["kind"]
             self.save(gid, d)
             await self.store_changed()
         elif t == "keep_timer":

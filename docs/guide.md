@@ -67,8 +67,9 @@ Popup über der Karte, das **X** oder ein zweiter Tipp schließt es. Hat das Spi
 
 Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 
-- **Übersicht:** oben die [Quests](#quests) aus dem Tagebuch des Spiels, darunter deine **Markierungen** auf der Karte. Hast du ein
-  [Rezept](#rezepte) gelesen, steht es ganz oben. Jeder Bereich ist so hoch wie sein Inhalt; wird es eng, scrollt jeder für sich.
+- **Übersicht:** oben die [Quests](#quests) aus dem Tagebuch des Spiels, darunter deine **Markierungen** auf der Karte, bei
+  Survival-Spielen umgekehrt. Jeder Bereich ist so hoch wie sein Inhalt; wird es eng, scrollt jeder für sich.
+- [**Rezepte**](#rezepte): bei Survival-Spielen immer da, sonst sobald du ein Rezept gelesen hast. Nur dieser Reiter nimmt auch den Platz der Karte.
 - **Gemerkt:** deine Bilder und Notizen, in der Nähe Liegendes zuerst, ganz unten **Erledigt (n)**.
 - [**Makros**](#makros)
 
@@ -143,11 +144,14 @@ Quest an, neu zu suchen.
 Für Spiele, in denen du Material sammelst: Was fehlt mir, und wo gibt es das? Voraussetzung ist, dass das Spiel neben jedem Material
 **vorhanden/nötig** als Zahlen zeigt, zum Beispiel 3/10. Geprüft an Bildern der Werkbank in Enshrouded.
 
-1. Rezept im Spiel öffnen, am Tablet **drei Punkte** → **Rezept lesen**. Danach steht der Knopf auch in der **Übersicht**. Einen Rahmen brauchst du
-   nur, wenn der Hub etwas Falsches liest (**Neuer Rahmen**).
-2. Neben der Karte steht, was fehlt. Ein Tipp auf ein Material blendet auf Map Genie alles andere aus und springt zur nächsten Stelle, falls keine
-   zu sehen ist. Noch ein Tipp zeigt wieder alles. An deinem Konto bei Map Genie ändert das nichts.
-3. **Fertig** nimmt das Rezept aus der Liste. Ohne offenes Rezept verschwindet der ganze Bereich.
+Survival-Spiele wie Enshrouded, ARK oder Project Zomboid haben dafür von Anfang an den Reiter **Rezepte**. Bei anderen kommt er mit dem ersten Rezept,
+oder du stellst unter **drei Punkte** → **Art des Spiels** auf **Survival**.
+
+1. Rezept im Spiel öffnen, am Tablet im Reiter **Rezepte** (oder unter **drei Punkte**) auf **Rezept prüfen** tippen. Einen Rahmen brauchst du
+   nur, wenn der Hub etwas Falsches liest (**drei Punkte** → **Neuer Rahmen**).
+2. Links stehen alle offenen Rezepte mit dem, was fehlt, rechts der Bestand. Ein Tipp auf ein Material wechselt zur Karte, blendet dort alles andere aus und springt zur nächsten Stelle, falls keine
+   zu sehen ist. Noch ein Tipp zeigt wieder alles, **Zum Rezept** führt zurück. An deinem Konto bei Map Genie ändert das nichts.
+3. **Fertig** nimmt das Rezept aus der Liste.
 
 Der **Bestand** entsteht nebenbei: Jedes gelesene Rezept bringt die aktuellen Mengen mit, auch für ältere Rezepte mit demselben Material. Kisten
 liest der Hub nicht.
