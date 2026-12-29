@@ -414,6 +414,16 @@ class Keys(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.press([0.1, 0.22], lambda n: n == 2), 1)
         self.assertEqual([look.closed.is_set() for look in self.bursts], [True, False])
 
+    async def test_stale_burst_is_not_computed(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = m.MapFollow(FakeBridge(), store=Path(d))
+            f._ref, look = mock.Mock(side_effect=AssertionError("gerechnet")), m.Look()
+            look.frames.append((0, "bild"))
+            look.stale.set()
+            look.done.set()
+            self.assertIsNone(f.look({}, {("spiel", "a"): ""}, look))
+            self.assertEqual(look.frames, [])
+
     async def test_many_presses_do_not_pile_up(self):
         """Etwa beim Tippen im Chat: Serien, die noch warten, während zwei neuere da sind, werden nicht mehr gerechnet."""
         await self.press([0.05 + 0.03 * i for i in range(8)], lambda n: False)

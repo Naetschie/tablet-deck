@@ -36,15 +36,15 @@ HEADING = re.compile(r"\W*(?:[^\W\d_]+ ){0,2}(?:objectives|tasks|goals|aufgaben|
 
 
 # Schaltflächen unter dem Text einer Quest, davor vielleicht das Symbol ihrer Taste
-BUTTONS = re.compile(r"(?:\W*(?:\w{1,6} )?(?:(?:start|stop) tracking|(?:un)?track quest|show on map|view referenced lore|(?:nicht mehr )?verfolgen|(?:auf|in) (?:der )?karte (?:an)?zeigen))+\W*", re.I)
+BUTTONS = re.compile(r"(?:\W*(?:(?:\w|(?-i:[A-ZÄÖÜ\d]{2,6})) )?(?:(?:start|stop) tracking|(?:un)?track quest|show on map|view referenced lore|(?:nicht mehr )?verfolgen|(?:auf|in) (?:der )?karte (?:an)?zeigen))+\W*", re.I)
 # Haken hinter einer Aufgabe, auch als „s/“ gelesen
 TICKED = re.compile(r"(?<=\w) (?:[✓✔√]|[sv]/)$")
 
 
 def heading(text):
     """Überschrift einer Gruppe ohne Pfeil und Symbol davor und ohne die Zahl ihrer Quests: „V ! SIDE QUESTS -6“."""
-    text = re.sub(r"^(?:(?:(?![AIO] )[^\W\d_]|[^\w\s\"„“(]+) )+(?=[^\W\d_]{2})", "", text)
-    return re.sub(r"(?<=[^\W\d_]{4}) ?[—–-]\d{1,3}$", "", text)
+    text = re.sub(r"^(?=(?:\w )*[^\w\s\"„“(])(?:(?:(?![AIO] )[^\W\d_]|[^\w\s\"„“(]+) )+(?=[^\W\d_]{2})", "", text)      # „V Rising“ bleibt
+    return re.sub(r"(?<=[^\W\d_]{4}) [—–-]\d{1,3}$", "", text)
 
 
 def unmark(text):
@@ -283,9 +283,13 @@ def wrapped(before, z, left, wide):
                 and before["x"] + before["w"] - left >= 0.6 * wide and z["y"] - before["y"] <= 1.8 * max(size(before), size(z)))
 
 
+LABEL = re.compile(r"(?:current |quest )?(?:objectives?|tasks?|goals?|rewards?|locations?|description|details)|"
+                   r"(?:aktuelle )?(?:aufgaben?|ziele?|belohnung(?:en)?|orte?|beschreibung)", re.I)
+
+
 def label(text):
-    """Beschriftung über einem Abschnitt: ein, zwei Wörter in Großbuchstaben"""
-    return text.isupper() and letters(text) >= 4 and len(text.split()) <= 2
+    """Beschriftung über einem Abschnitt. Nur bekannte Wörter: „DIEGO“ oder „OLD CAMP“ unter dem Titel ist der Auftraggeber."""
+    return bool(LABEL.fullmatch(text.strip(" :")))
 
 
 def opened(lines):
@@ -298,7 +302,7 @@ def opened(lines):
     top = max(range(len(head)), key=lambda i: head[i]["h"], default=None)
     if top is None and lines[0]["h"] >= 1.25 * usual:      # sehr lange Überschrift
         top, first, head = 0, 1, lines[:1]
-    if top is not None and not head[top]["t"].isupper():   # eine Beschriftung wie „OBJECTIVE“ gehört schon zum Text, nicht zum Auftraggeber
+    if top is not None:                          # eine Beschriftung wie „OBJECTIVE“ gehört schon zum Text, nicht zum Auftraggeber
         first = next((i for i in range(top + 1, first) if label(lines[i]["t"])), first)
         head = lines[:first]
     # Beschriftung ohne Text darunter, etwa über Bildern: „REWARDS“, dann „OBJECTIVE“
@@ -316,9 +320,9 @@ def opened(lines):
             text, box = bare(text), False
         elif last and last.get("struck"):        # darunter geht es nicht durchgestrichen weiter
             after = True
-        alone = bool(stated(text)) or letters(text) < LONG and text.isupper() and not (body and body[-1].isupper())
+        alone = bool(stated(text)) or label(text) or letters(text) < LONG and text.isupper() and not (body and body[-1].isupper())
         # Das nächste Wort hätte noch gut in die Zeile gepasst: Der Umbruch ist gewollt
-        ended = last and last["w"] + z["w"] * len(z["t"].split()[0]) / len(z["t"]) < 0.7 * wide
+        ended = re.match(r"[A-ZÄÖÜ][^\W\d_]{3,}: \w", text) or last and last["w"] + z["w"] * len(z["t"].split()[0]) / len(z["t"]) < 0.7 * wide
         apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box or alone or after or ended else " "      # eigene Zeile
         body.append(apart + text if body else text)
         after = alone
@@ -565,7 +569,7 @@ def merge(quests, found, now, picked=None, trip=None):
         if q:
             text = grown(q["text"], page)
             changed += q["text"] != text
-            if label(q["by"].split(" · ")[0]) and not q["title"].isupper():       # früher als Auftraggeber gelesen: „REWARDS · OBJECTIVE“
+            if label(q["by"].split(" · ")[0]):   # früher als Auftraggeber gelesen: „REWARDS · OBJECTIVE“
                 q["by"] = ""
             q["text"], q["by"] = text, q["by"] or page["by"]
             if not q.get("named") or not same(q["title"], page["title"]):      # mit den Tipps kam die richtige Schreibweise
@@ -609,13 +613,14 @@ def missing(quests, rows, found, low, groups):
 def finish(quests, trip):
     """Alle Bilder gelesen -> (neue, ids der Quests, die nicht mehr im Tagebuch stehen). Die gelten als erledigt."""
     seen, junk = trip["seen"], set()
-    # Am Rand der Liste sind Zeilen angeschnitten und falsch gelesen: Dann zeigt ein anderes Bild an derselben Stelle etwas anderes
-    for view in trip["views"]:
-        for i, near, step in ((view[0][0], view[1:2], 1), (view[-1][0], view[-2:-1], -1)) if len(view) > 1 else ():
-            linked = view[1][1] if step == 1 else view[-1][1]
-            if i in trip["new"] and seen.get(i) == 1 and linked and near[0][0] and any(
-                    a not in (None, i) and joined and b == near[0][0] for v in trip["views"]
-                    for (a, b, joined) in ((x[0], y[0], y[1]) if step == 1 else (y[0], x[0], y[1]) for x, y in zip(v, v[1:]))):
+    # Angeschnitten am Rand der Liste oder mitten im Aufleuchten falsch gelesen: Dann zeigt ein anderes Bild an derselben Stelle etwas anderes
+    pairs = {(x[0], y[0]) for v in trip["views"] for x, y in zip(v, v[1:]) if y[1] and x[0] and y[0]}       # stehen direkt untereinander
+    sure = {i for i, n in seen.items() if n > 1 or i not in trip["new"]}      # mitten in der Liste widerlegen zwei einmalige Lesungen einander nicht
+    tops, ends = {v[0][0] for v in trip["views"] if v}, {v[-1][0] for v in trip["views"] if v}
+    for a, b in pairs:
+        for i, clash in ((a, any(d == b and c != a and (c in sure or a in tops) for c, d in pairs)),
+                         (b, any(c == a and d != b and (d in sure or b in ends) for c, d in pairs))):
+            if clash and i in trip["new"] and seen.get(i) == 1:
                 junk.add(i)
     quests[:] = [q for q in quests if q["id"] not in junk or q["text"]]
     for q in quests:                             # mehrmals gelesen: Die häufigste Fassung stimmt am ehesten
@@ -623,6 +628,9 @@ def finish(quests, trip):
         best = max(names, key=names.count, default="")
         whole = max((n for n in names if cut_front(n, q["title"]) and not re.match(r"\W|\d", n)), key=len, default="")
         if q["text"] or q.get("named"):          # über dem Text stand der Titel frei, das ist die beste Lesung
+            words = [{key(w) for w in t.split()} for t in (q["title"], best, q["text"])]
+            if not q.get("named") and same(best, q["title"]) and (words[1] - words[0]) & words[2] and not (words[0] - words[1]) & words[2]:
+                q["title"] = best                # außer der Text schreibt den Namen so wie die Liste: „Gormander's“ statt „Gormanderrs“
             continue
         if names.count(best) > max(1, names.count(q["title"])):
             q["title"] = best

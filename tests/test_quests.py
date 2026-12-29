@@ -56,6 +56,46 @@ class Parse(unittest.TestCase):
             quests.merge(liste := [dict(q)], {"list": [], "open": page, "seq": [], "low": 0, "step": 0}, 5)
             self.assertEqual(liste[0]["by"], by)
 
+    def test_name_in_capitals_stays_the_giver(self):
+        for name in ("BAAL ISIDRO", "DIEGO", "OLD CAMP"):
+            page = [z("Das Kraut des Sumpfes", 0.1, 0.05, 0.5, 0.3), z(name, 0.16, 0.025, 0.5, 0.1),
+                    z("Er will, dass ich ihm das Kraut aus dem Sumpf bringe.", 0.3, 0.025, 0.5, 0.42), z("Im alten Lager wartet er schon auf mich.", 0.335, 0.025, 0.5, 0.25)]
+            f = quests.parse(page)["open"]
+            self.assertEqual((f["by"], f["text"].startswith("Er will")), (name, True))
+            quests.merge(liste := [{"id": 1, "title": f["title"], "by": name, "group": "", "text": "", "done": False}], {"list": [], "open": f}, 5)
+            self.assertEqual(liste[0]["by"], name)
+
+    def test_names_that_look_like_signs(self):
+        for t in ("V Rising", "X Rebirth", "T REX", "Vault-101", "Area-51"):
+            self.assertEqual(quests.heading(t), t)
+        self.assertEqual([quests.heading(t) for t in ("V ! SIDE QUESTS -6", "! MAIN QUESTS", "QUESTS —12")], ["SIDE QUESTS", "MAIN QUESTS", "QUESTS"])
+        for t, button in (("Dieb verfolgen", False), ("Spur verfolgen", False), ("LEER Verfolgen", True), ("O Show on Map", True)):
+            self.assertEqual(bool(quests.BUTTONS.fullmatch(t)), button, t)
+
+    def test_own_line_for_a_value(self):
+        page = [z("A Time For Harvest", 0.1, 0.05, 0.6, 0.2), z("Find Treasure In The Landfill At The End", 0.3, 0.025, 0.5, 0.42),
+                z("Difficulty: Hard", 0.335, 0.025, 0.64, 0.12), z("You gave the farmer strawberries and got a hint.", 0.5, 0.025, 0.5, 0.42)]
+        self.assertTrue(quests.parse(page)["open"]["text"].startswith("Find Treasure In The Landfill At The End\nDifficulty: Hard\n"))
+
+    def test_misread_once_in_the_middle(self):
+        """Eine Zeile leuchtet gerade auf und wird einmal falsch gelesen: An ihrer Stelle steht in anderen Bildern die richtige."""
+        def view(*names):
+            return {"list": [{"title": t, "by": "", "group": ""} for t in names], "open": None, "seq": [(i, i > 0) for i in range(len(names))], "low": 0, "step": 0}
+        liste, trip = [], quests.start()
+        for middle in ("Salt Mine Location", "uzzæ", "Salt Mine Location"):
+            quests.merge(liste, view("Vukah Ceremony", middle, "Obelisk Research"), 5, trip=trip)
+        quests.finish(liste, trip)
+        self.assertEqual([q["title"] for q in liste], ["Vukah Ceremony", "Salt Mine Location", "Obelisk Research"])
+
+    def test_title_as_the_text_spells_it(self):
+        for text, title in (("Gormander's Treasure is hidden here.", "Gormander's Gardens"), ("Find the hidden treasure.", "Gormanderrs Gardens")):
+            liste, trip = [], quests.start()
+            f = {"list": [{"title": "Gormander's Gardens", "by": "", "group": ""}], "open": {"title": "Gormanderrs Gardens", "by": "", "text": text}, "seq": [(0, False)], "low": 0, "step": 0}
+            for _ in range(2):
+                quests.merge(liste, f, 5, trip=trip)
+            quests.finish(liste, trip)
+            self.assertEqual([q["title"] for q in liste], [title])
+
     def test_short_task_under_a_label(self):
         """„OBJECTIVE“ und eine kurze Aufgabe unter dem Titel sind kein Auftraggeber, „REWARDS“ über Bildern steht nicht im Text."""
         page = [z("Obelisk Research", 0.1, 0.05, 0.6, 0.2), z("REWARDS", 0.16, 0.015, 0.67, 0.06), z("OBJECTIVE", 0.33, 0.015, 0.67, 0.06),
