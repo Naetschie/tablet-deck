@@ -630,6 +630,31 @@ class Hub(Base):
                 await self.keep_open(OVERVIEW, OVERVIEW)
             self.assertEqual([j["cmd"] for j in self.jobs].count("inside"), want, title)
 
+    async def test_tick_at_the_tablet_while_reading_is_kept(self):
+        """Mitten im Lesen geht ein Befehl an das Fenster am PC und wartet dort: Was am Tablet dann abgehakt wird, darf nicht überschrieben werden."""
+        d = self.keep.load("spiel")
+        d["notes"].append({"id": 5, "text": "Notiz", "ts": 1, "done": False})
+        self.keep.save("spiel", d)
+
+        async def order(job):
+            self.jobs.append(job)
+            if job["cmd"] == "inside":
+                await self.send("keep_done", kind="note", id=5, on=True)
+        self.keep.order = order
+        opened, real, first = {"title": "DAS BANDITENLAGER", "by": "", "text": "Ein langer Text."}, quests.parse, []
+
+        def parse(lines):
+            if first:
+                return dict(real(OVERVIEW), open=opened)
+            first.append(1)
+            return real(lines)
+        with mock.patch.object(quests, "parse", parse):
+            await self.keep_open(OVERVIEW, OVERVIEW)
+        d = self.keep.load("spiel")
+        self.assertEqual([j["cmd"] for j in self.jobs].count("inside"), 1)
+        self.assertTrue(d["notes"][0]["done"])
+        self.assertEqual(d["quests"][0]["text"], "Ein langer Text.")
+
     async def keep_open(self, lines, page):
         """Wie scan(), aber der Spieler ist noch nicht fertig, wenn das zweite Bild gelesen wird."""
         self.keep.read_all = lambda paths: [json.loads(p.read_bytes()) for p in paths]

@@ -714,8 +714,8 @@ class Keep:
             finally:
                 for f, *_ in files:
                     f.unlink(missing_ok=True)
-            d = self.load(gid)
-            texts = []
+            d = self.load(gid)                               # bis save() kein await: Sonst ginge verloren, was am Tablet dazwischen abgehakt wird
+            texts, inside = [], False
             for lines, (_, page, at, nr) in zip(pages, files):
                 if page:
                     held.append((lines or [], at, nr))
@@ -726,9 +726,7 @@ class Keep:
                     quests.merge(d["quests"], found, int(time.time() * 1000), trip=trip)
                     if found["open"] and not trip.get("texts") and not trip.get("inside") and any(
                             quests.same(q["title"], found["open"]["title"]) for q in known):       # nicht irgendein Hinweistext im Rahmen
-                        trip["inside"] = True
-                        if not job["over"]:
-                            await self.order({"cmd": "inside", "ref": job["ref"]})
+                        trip["inside"] = inside = True
                     strange = 0
                     lists.append((nr, at, True))
                 else:
@@ -751,6 +749,8 @@ class Keep:
                 if opened:
                     trip["changed"] += quests.merge(d["quests"], {"list": [], "open": opened}, int(time.time() * 1000))[1]
             self.save(gid, d)
+            if inside and not job["over"]:
+                await self.order({"cmd": "inside", "ref": job["ref"]})
 
     async def stop_trip(self):
         job, self.trip = self.trip, None
