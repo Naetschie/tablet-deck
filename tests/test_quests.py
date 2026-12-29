@@ -368,6 +368,21 @@ class Parse(unittest.TestCase):
         for t in ("Keine Quests", "Keine aktiven Aufgaben", "Du hast derzeit keine offenen Nebenquests.", "Keine Aufgaben vorhanden", "No active quests", "You don't have any quests"):
             self.assertTrue(quests.NONE.fullmatch(t), t)
 
+    def test_short_page_with_the_text_above_the_label(self):
+        for rest in (["REWARDS", "100 Gold"], ["OBJECTIVE", "Search the mill"]):
+            names = ["The Miller", "Find the missing miller near the river.", *rest]
+            f = quests.parse([z(t, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(t)) for i, t in enumerate(names)])
+            self.assertEqual((f["open"] or {}).get("title"), "The Miller", rest)
+            self.assertEqual(f["list"], [])
+
+    def test_hints_below_an_empty_group(self):
+        for hint in (["There are no quests here."], ["Complete quests to see them here."], ["You currently don't have any", "active side quests."]):
+            names = ["Main Quests — 1", "Wolf Hunt", "Completed — 0", *hint, "Side Quests — 1", "Old Mill"]
+            f = quests.parse([z(t, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(t)) for i, t in enumerate(names)])
+            self.assertEqual([q["title"] for q in f["list"]], ["Wolf Hunt", "Old Mill"], hint)
+        for t in ("Keine erledigten Aufgaben", "Keine verpassten Quests", "Keine beendeten Missionen", "No missed quests", "No failed quests"):
+            self.assertTrue(quests.NONE.fullmatch(t), t)
+
     def test_list_below_tasks_is_no_page(self):
         page = [z(t, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(t)) for i, t in enumerate(["Tasks", "The Disappearance of the Miller", "Lost Ring", "Night Work"])]
         f = quests.parse(page)

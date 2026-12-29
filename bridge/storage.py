@@ -92,7 +92,7 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
 
 def twin(other, box):
     """Ist "other" dieselbe Kiste wie die eben ganz gelesene "box", nur versehentlich noch einmal angelegt? Gleiche Stapel am Anfang
-    beweisen nichts: Entweder war "other" nie ganz zu sehen ("half"), oder alles stimmt bis auf eine verlesene Menge."""
+    beweisen nichts: Entweder war dort, wo "box" mehr enthält, in "other" noch nie etwas zu sehen ("half": diese Plätze), oder alles stimmt bis auf eine verlesene Menge."""
     if other.get("own") or not other.get("loot") and (shape(other["title"]) != shape(box["title"]) or bool(other.get("mark")) != bool(box.get("mark"))):
         return False
     kinds, there = len({c[2] for c in other["cells"]}), {(c[0], c[1]): c for c in box["cells"]}
@@ -100,7 +100,8 @@ def twin(other, box):
     if any(not c or c[2] != o[2] for o, c in pairs):
         return False
     wrong = sum(c[3] != o[3] for o, c in pairs if None not in (c[3], o[3]))
-    return kinds >= 3 and not wrong and bool(other.get("half")) or kinds >= 5 and wrong <= 1 and len(pairs) == len(there)
+    unseen = {tuple(q) for q in other.get("half", ())}
+    return kinds >= 3 and not wrong and bool(unseen) and set(there) - {(o[0], o[1]) for o, _ in pairs} <= unseen or kinds >= 5 and wrong <= 1 and len(pairs) == len(there)
 
 
 def relative(loot, boxes):
@@ -151,6 +152,9 @@ class Storage:
             [(t["id"] + 0, t["name"] + "") for t in d["things"]]
             [(b["id"] + b["ts"], b["title"] + "", [(c + r + t, n is None or n + 0) for c, r, t, n in b["cells"]]) for b in d["boxes"]]
             [t + "" for b in d["boxes"] for t in b.get("was", [])]
+            for b in d["boxes"]:                 # nur ein Hinweis fürs Zusammenlegen: Ein anderes Format darf die Liste nicht kosten
+                if not isinstance(b.get("half"), list) or not all(isinstance(q, list) for q in b["half"]):
+                    b.pop("half", None)
         except FileNotFoundError:
             d = {}
         except (ValueError, TypeError, KeyError, AttributeError) as e:      # OSError nicht: Gesperrt ist nicht kaputt
@@ -241,6 +245,9 @@ class Storage:
                 return False
             if mine:
                 mine["cells"], mine["ts"] = b["cells"], b["ts"]
+                mine.pop("half", None)
+                if b.get("half"):
+                    mine["half"] = b["half"]
                 if (old := shape(mine["title"])) != shape(b["title"]):       # im Spiel umbenannt
                     mine["was"] = [t for t in mine.get("was", []) if t not in (old, shape(b["title"]))][-9:] + [old]
                     mine["title"] = b["title"]
@@ -377,7 +384,7 @@ class Storage:
                 if len(d["boxes"]) >= MAX_BOXES:
                     continue
                 box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": [], **({} if p["own"] or mark else {"loot": True}),
-                       **({"half": True} if p["hidden"] else {})}        # noch nie ganz gesehen
+                       **({"half": sorted(map(list, p["hidden"]))} if p["hidden"] else {})}        # Plätze, die noch nie zu sehen waren
                 d["boxes"].append(box)
                 if box.get("loot"):
                     self.open["fresh"][box["id"]] = now
@@ -388,8 +395,9 @@ class Storage:
                 box.pop("loot", None)
             if box.get("loot") and self.open["ids"].get(n) != box["id"]:
                 box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
-            if not p["hidden"]:
-                box.pop("half", None)
+            if half := box.pop("half", None):
+                if half := [q for q in half if tuple(q) in p["hidden"]]:
+                    box["half"] = half
             self.open["ids"][n] = box["id"]
             before, new = shape(box["title"]), shape(p["title"])
             if before == new:

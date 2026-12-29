@@ -186,8 +186,9 @@ def parse(lines):
         if len(cols) == 1 and len(rows) > n + 2 and all(letters(z["t"]) < LONG for z in rows[:n]):
             split = columns(rows[n:])
             cols = split if len(split) > 1 else cols
+    # Kurz, aber unter dem Titel steht „OBJECTIVE“ mit Text darunter oder einem ganzen Satz darüber
     text = [c for c in cols if (n := sum(letters(z["t"]) >= LONG for z in c)) >= 2 or n and any(
-        label(z["t"]) and any(letters(o["t"]) >= LONG for o in c[i + 1:]) for i, z in enumerate(c) if i)]        # kurz, aber unter dem Titel steht „OBJECTIVE“ mit Text
+        label(z["t"]) and any(letters(o["t"]) >= LONG and (j > i or o["t"].rstrip()[-1:] in ".!?") for j, o in enumerate(c) if j) for i, z in enumerate(c) if i)]
     rest = [c for c in cols if c not in text]
     page = max(text, key=lambda c: sum(letters(z["t"]) for z in c), default=None)
     names = max(rest, key=len, default=[])
@@ -247,9 +248,10 @@ SECTION = re.compile(r"(?:(?:main|side|optional|active|current|available|complet
 COUNT = re.compile(r"(.*?[^\W\d_]{2})(?:\W*\((\d{1,3})\)|:? ?[—–-]? ?(?:(\d{1,3})|([\doOIl]{1,3}) ?\([^()]{3,20}\)))")
 TRACKED = re.compile(r"(?:tracked|verfolgte) (?:quest|mission|aufgabe)", re.I)
 # Hinweis in einer leeren Gruppe
-NONE = re.compile(r"(?:you )?(?:currently )?(?:don.?t|do not) have any .*(?:quests|missions|tasks)\W*|no (?:(?:active|current|open|available|unfinished|completed|side|main) )*(?:quests|missions|tasks)"
+NONE = re.compile(r"(?:you )?(?:currently )?(?:don.?t|do not) have any .*(?:quests|missions|tasks)\W*|no (?:(?:active|current|open|available|unfinished|completed|finished|failed|missed|tracked|inactive|optional|daily|side|main) )*(?:quests|missions|tasks)"
                   r"(?: available| found| yet)?\W*|(?:(?:du hast|es gibt|aktuell|derzeit|zurzeit|momentan|gerade) )*keine (?:(?:aktiven?|offenen?|laufenden?|verfügbaren?|"
-                  r"aktuellen?|unerledigten?|abgeschlossenen?|neuen?|weiteren?) )*(?:(?:haupt|neben)?(?:quests|aufgaben|missionen|aufträge))"
+                  r"aktuellen?|unerledigten?|abgeschlossenen?|neuen?|weiteren?|erledigten?|beendeten?|verfolgten?|verpassten?|fehlgeschlagenen?|"
+                  r"gescheiterten?|inaktiven?|täglichen?|optionalen?) )*(?:(?:haupt|neben)?(?:quests|aufgaben|missionen|aufträge))"
                   r"(?: vorhanden| verfügbar)?\W*", re.I)
 
 
@@ -273,7 +275,10 @@ def rows_of(lines):
         kinds = roles(lines)
         return givers(lines, lone(lines, ["" if NONE.fullmatch(z["t"]) else k for z, k in zip(lines, kinds)]))
     heads = [s or (section(z) or TRACKED.fullmatch(heading(z["t"]))) and (heading(z["t"]), None) for s, z in zip(sure, lines)]
-    kinds = ["head" if head else "" if NONE.fullmatch(z["t"]) else None for z, head in zip(lines, heads)]
+    empty, kinds = False, []
+    for z, head in zip(lines, heads):            # unter „— 0“ steht höchstens ein Hinweis, bis zur nächsten Zeile mit einer Zahl
+        empty = head[1] == 0 if head else empty and not COUNT.fullmatch(z["t"])
+        kinds.append("head" if head else "" if empty or NONE.fullmatch(z["t"]) else None)
     rest = [z for z, k in zip(lines, kinds) if k is None]
     found = iter(givers(rest, roles(rest)))
     return [next(found) if k is None else k for k in kinds]

@@ -168,7 +168,7 @@ class Chests(unittest.TestCase):
             self.s.load("spiel")["boxes"][:] = [{"id": 5 + i, "title": t, "own": False, "ts": i, "cells": [[c % 8, c // 8, *v] for c, v in enumerate(cells) if v], **more}
                                                 for i, (t, cells, more) in enumerate(others)]
         mark, half = {"mark": True}, [None, None, *full[2:5]]
-        part = {"mark": True, "half": True}
+        part = {"mark": True, "half": [[c, r] for c in range(8) for r in range(3)]}
         start(("Lager", full, mark), ("Lager", [*full[:-1], (12, 7)], mark), ("Lager", half, part), ("Truhe", full, {"loot": True}))
         self.see(bag, panel("Lager", full))
         self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Lager", 780)], []))
@@ -343,9 +343,19 @@ class Chests(unittest.TestCase):
         bag, full = panel("Rucksack", [(9, 1)], own=True), [(i, 10 * i) for i in range(1, 13)]
         self.see(bag, panel("Lager", full[:4], hidden=[(c, 0) for c in range(4, 8)]))
         box = self.s.data["spiel"]["boxes"][1]
-        self.assertTrue(box["half"])
+        self.assertEqual(box["half"], [[4, 0], [5, 0], [6, 0], [7, 0]])
+        self.see(bag, panel("Lager", full[:4], hidden=[(7, 0)]))           # nur was noch nie zu sehen war
+        self.assertEqual(box["half"], [[7, 0]])
         self.see(bag, panel("Lager", full[:4]))
         self.assertNotIn("half", box)
+
+    def test_empty_places_prove_another_chest(self):
+        """Nur ein Platz war verdeckt, die übrigen waren leer: Eine vollere Kiste mit denselben Stapeln ist eine andere."""
+        bag, stacks = panel("Rucksack", [(9, 1)], own=True), [(1, 100), (2, 100), (3, 100)]
+        self.see(bag, panel("Lager", stacks, hidden=[(7, 3)]))
+        for _ in range(2):
+            self.see(bag, panel("Lager", [*stacks, *((i, i) for i in range(4, 13))]))
+        self.assertEqual(sum(t == "Lager" for t, _ in self.boxes()), 2)
 
     def test_equipment_menu_is_not_the_backpack(self):
         """Enshrouded: Im Ausrüstungsmenü steht „Backpack Extension“ an einem Feld, das überschrieb den Rucksack."""
@@ -474,6 +484,17 @@ class Chests(unittest.TestCase):
         self.see(bag, tip=(0, (0, 0), "Kiesel"))
         self.see(bag, tip=(0, (0, 0), "Kiesel"))
         self.assertEqual(self.s.view("spiel")["all"][0]["name"], "Kiesel")
+
+    def test_other_format_of_half(self):
+        bag, full = panel("Rucksack", [(9, 1)], own=True), [(i, 10 * i) for i in range(1, 13)]
+        self.see(bag, panel("Lager", full[:4], hidden=[(7, 0)]))
+        d = self.s.data.pop("spiel")
+        d["boxes"][1]["half"] = True
+        (self.dir / "spiel").mkdir(exist_ok=True)
+        (self.dir / "spiel/kisten.json").write_text(json.dumps(d), encoding="utf-8")
+        self.see(bag, panel("Lager", full))
+        self.see(bag, panel("Lager", full))
+        self.assertEqual(sorted(n for t, n in self.boxes() if t == "Lager"), [100, 780])
 
     def test_drop_save_and_broken_file(self):
         self.see(panel("Rucksack", [(1, 7)], own=True), panel("Kiste", [(2, 3)]))
@@ -677,8 +698,11 @@ class Picture(unittest.TestCase):
 
     def test_the_upper_line_is_the_name(self):
         """Eine der beiden Fassungen verliert manchmal die ganze Titelzeile und nähme die nächste."""
-        def page(*rows):
-            return [{"t": t, "x": 0.1, "y": y, "w": 0.3, "h": 0.05} for t, y in rows]
+        def page(*rows):                         # der Name ist größer geschrieben als der Rest
+            return [{"t": t, "x": 0.1, "y": y, "w": 0.3, "h": 0.05 if y < 0.2 else 0.035} for t, y in rows]
+        for name, below, misread in (("Axe", "Weapon", "Weapon"), ("Frost Arrow", "Ammunition", "Arnmunitlon")):
+            a, b = page((below, 0.3), ("Common", 0.4)), page((name, 0.05), (misread, 0.3))
+            self.assertEqual((c.named(a, b), c.named(b, a)), (name, name))
         whole, rest = page(("Entangle I", 0.05), ("LEVEL 5", 0.4), ("COMMON", 0.46)), page(("LEVEL 5", 0.4), ("COMMON", 0.46))
         self.assertEqual(c.named(rest, whole), "Entangle I")
         self.assertEqual(c.named(whole, rest), "Entangle I")
@@ -686,7 +710,8 @@ class Picture(unittest.TestCase):
         self.assertEqual(c.named(page(("Ice Bolt I", 0.05)), page(("Ice Bolt 1", 0.05))), "Ice Bolt I")
         self.assertEqual(c.named(page(("Lieferung 1", 0.05)), page(("Lieferung 1", 0.05))), "Lieferung 1")        # nicht jedes Spiel zählt römisch
         # Zeichensalat aus dem Bild des Dings steht auch weiter oben, ist aber keine verlorene Titelzeile
-        self.assertEqual(c.named(page(("Stone Block", 0.12), ("Common", 0.3)), page(("Wer", 0.02), ("Stone Black", 0.12))), "Stone Block")
+        good, bad = page(("Stone Block", 0.12), ("Common", 0.3)), page(("Wer", 0.02), ("Stone Black", 0.12))
+        self.assertEqual((c.named(good, bad), c.named(bad, good)), ("", ""))       # lieber kein Name als ein falscher
         self.assertEqual(c.named(page(("Stone Block——", 0.05)), []), "Stone Block")
 
     def test_item_beside_an_empty_chosen_slot(self):
