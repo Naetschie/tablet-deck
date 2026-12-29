@@ -19,8 +19,9 @@ SAME_WORD = 0.75                # und jedes einzelne Wort darin: „erster“ un
 SAME_TEXT = 0.9                 # darunter steht im Tagebuch etwas Neues
 
 
-# Buchstaben, die groß und klein gleich aussehen, mitten im Wort groß gelesen: „WOUId“ ist „would“. Mindestens drei davon, sonst ist es vielleicht eine Abkürzung
-LOOKALIKE = re.compile(r"\b(?=[a-zäöüß]*(?:[COSUVWXZI][a-zäöüß]*){3,}\b)(?=\w*[a-zäöüß])([COSUVWXZ])((?:[COSUVWXZI]|[a-zäöüß])+)")
+# Buchstaben, die groß und klein gleich aussehen, mitten im Wort groß gelesen: „WOUId“ ist „would“. Nur mit einem I für das l oder einem großen
+# hinter einem kleinen Buchstaben, sonst ist es eine Abkürzung („SUVs“, „CSUler“, „XIIIth“)
+LOOKALIKE = re.compile(r"\b(?![IVX]{2,}[a-z]|[A-Z]+s\b)(?=(?:[COSUVWXZI][a-zäöüß]*){3,}\b)(?=[A-Z]+I[a-zäöüß]|\w*[a-zäöüß][A-Z])([COSUVWXZ])((?:[COSUVWXZI]|[a-zäöüß])+)")
 
 
 def clean(text):
@@ -272,21 +273,39 @@ def givers(lines, kinds):
                         for a, b, k, n in zip(lines, lines[1:], kinds, kinds[1:])]
 
 
+def section(z):
+    return bool(SECTION.fullmatch(heading(z["t"])) or FINISHED.fullmatch(heading(z["t"])))
+
+
 def centred(lines, title):
-    """Rechtsbündige Liste neben der geöffneten Quest title, in der nur die Zeile in der Mitte größer ist: Die Größe sagt dort nichts."""
-    if len(lines) < 2 or not title or not any(same(z["t"], title) for z in lines):
+    """Rechtsbündige Liste neben der geöffneten Quest title, in der nur die Zeile in der Mitte größer ist: Die Größe sagt dort nichts.
+    Auftraggeber stehen dicht unter ihrer Quest oder sind alle kleiner als die Titel."""
+    rows = [z for z in lines if not section(z)]
+    if len(rows) < 2 or not title or not any(same(z["t"], title) for z in rows):
         return False
-    ends, small = [z["x"] + z["w"] for z in lines], min(map(size, lines))
-    return max(ends) - min(ends) < 0.008 and max(z["x"] for z in lines) - min(z["x"] for z in lines) > 0.01 and sum(size(z) >= 1.3 * small for z in lines) <= 1
+    ends, sizes = [z["x"] + z["w"] for z in rows], sorted(map(size, rows))
+    if max(ends) - min(ends) >= 0.008 or max(z["x"] for z in rows) - min(z["x"] for z in rows) <= 0.01 or sizes[-2] >= 1.15 * sizes[0]:
+        return False
+    return sizes[-1] < 1.3 * sizes[0] or all(b["y"] + b["h"] / 2 - a["y"] - a["h"] / 2 >= 1.7 * sizes[-1] for a, b in zip(rows, rows[1:]) if sizes[-1] in (size(a), size(b)))
 
 
-def dimmed(lines, title):
-    """Erledigte Quests stehen ausgegraut unten in derselben Liste -> je Zeile True, False oder None (nicht zu sagen).
-    Die angewählte (title) ist immer heller als sonst und taugt nicht zum Vergleich."""
-    inks = [z.get("ink") or 0 for z in lines]
-    usual = max((i for i, z in zip(inks, lines) if not same(z["t"], title)), default=0)
-    dim = [i < 0.75 * usual for i in inks]
-    return dim if all(inks) and any(dim) and dim == sorted(dim) else [None] * len(lines)
+def greyed(views):
+    """Erledigte Quests stehen ausgegraut am Ende derselben Liste -> {id: erledigt?}, nur soweit es sicher ist.
+    views: je Bild [(id, angewählt?, Helligkeit)]. Die angewählte Zeile ist heller als sonst, auch wenn sie erledigt ist. Sicher ist es deshalb erst bei einer,
+    die angewählt dunkler ist als andere und sonst weniger als halb so hell. So dunkel sind dann auch die übrigen Erledigten."""
+    picked, plain = set(), {}
+    for view in views:
+        for i, chosen, ink in view:
+            top = max((o for j, _, o in view if j != i), default=0)
+            if chosen and ink < 0.75 * top:
+                picked.add(i)
+            elif not chosen:
+                plain.setdefault(i, []).append((ink, ink < 0.5 * top))
+    usual = {i: sorted(ink for ink, _ in seen)[len(seen) // 2] for i, seen in plain.items()}
+    level = max((usual[i] for i in picked if i in plain and all(low for _, low in plain[i])), default=0)
+    out = {i: ink <= 1.25 * level for i, ink in usual.items() if level and not 1.25 * level < ink < 1.6 * level}
+    known = [[out[i] for i, _, _ in view if i in out] for view in views]
+    return out if all(k == sorted(k) for k in known) else {}
 
 
 def overview(lines, title=""):
@@ -296,7 +315,7 @@ def overview(lines, title=""):
         lines = lines[1:]
     lines = uncut(uncut(lines, 1), -1)
     even = centred(lines, title)
-    kinds = ["quest"] * len(lines) if even else givers(lines, lone(lines, roles(lines)))
+    kinds = ["head" if section(z) else "quest" for z in lines] if even else givers(lines, lone(lines, roles(lines)))
     out, seq, marks, group = [], [], [], ""
     for i, (z, kind) in enumerate(zip(lines, kinds)):
         if kind == "head":
@@ -308,14 +327,11 @@ def overview(lines, title=""):
             continue
         seq.append(group if kind == "head" else len(out) - 1)
         marks.append(z["y"] + z["h"] / 2)
-    for q, dim in zip(out, dimmed(lines, title) if even else ()):
-        if dim is not None:
-            q["dim"] = dim
     # Ist eine Zeile nicht lesbar, bleibt eine Lücke: Dann weiß niemand, was dort steht
     steps = sorted(b - a for a, b, s, t in zip(marks, marks[1:], seq, seq[1:]) if isinstance(s, int) and isinstance(t, int))
     step = steps[(len(steps) - 1) // 2] if len(steps) > 1 else 0
     titles = [z for z, k in zip(lines, kinds) if k == "quest"]
-    return {"list": out, "even": even, "unsure": {heading(z["t"])[:MAX_TITLE] for z, k in zip(lines, kinds) if k == "head" and titles and like_title(z, titles)},
+    return {"list": out, "inks": [(same(z["t"], title), z.get("ink") or 0) for z in titles] if even else [], "unsure": {heading(z["t"])[:MAX_TITLE] for z, k in zip(lines, kinds) if k == "head" and titles and like_title(z, titles)},
             "seq": [(s, i > 0 and m - marks[i - 1] <= 1.5 * step) for i, (s, m) in enumerate(zip(seq, marks))],
             "low": marks[-1] if marks else 0, "step": step,
             "left": sorted(z["x"] + z["w"] * even for z, k in zip(lines, kinds) if k == "quest")[len(out) // 2] if out else 0}
@@ -380,7 +396,7 @@ LABEL = re.compile(r"(?:current |quest )?(?:objectives?|tasks?|goals?|rewards?|l
 
 def label(text):
     """Beschriftung über einem Abschnitt. Nur bekannte Wörter: „DIEGO“ oder „OLD CAMP“ unter dem Titel ist der Auftraggeber."""
-    return text[:1].isupper() and bool(LABEL.fullmatch(text.strip(" :")))
+    return text[:1].isupper() and bool(LABEL.fullmatch(text.strip(" :")) or LABEL.fullmatch(text.strip(":").replace(" ", "")))        # auch gesperrt: „OBJ ECTIVES“
 
 
 def opened(lines):
@@ -406,7 +422,7 @@ def opened(lines):
     after = False                                # stand darüber eine Zwischenüberschrift?
     for i, z in enumerate(lines[first:], first):
         text, box = prose(z)
-        if label(text.replace(" ", "")):         # gesperrt gedruckt: „OBJ ECTIVES“
+        if label(text) and LABEL.fullmatch(text.replace(" ", "")):
             text = text.replace(" ", "")
         last = lines[i - 1] if i > first else None
         if wrapped(last, z, left, wide):
@@ -587,7 +603,7 @@ def home(quests, page, picked=None):
 
 def start():
     """Ein Einlesen aus mehreren Bildern: was dabei schon zu sehen war."""
-    return {"pics": 0, "seen": {}, "names": {}, "new": set(), "views": [], "missing": set(), "changed": 0, "low": 0, "form": None, "heads": {}, "open": set(), "dim": {}}
+    return {"pics": 0, "seen": {}, "names": {}, "new": set(), "views": [], "missing": set(), "changed": 0, "low": 0, "form": None, "heads": {}, "open": set(), "inks": []}
 
 
 def belongs(quests, found, trip):
@@ -653,8 +669,7 @@ def merge(quests, found, now, picked=None, trip=None):
     quests[:] = [q for q in quests if key(q["title"]) not in heads or q.get("listed") and q["title"] not in groups or q["by"] or q.get("done")
                  or q["text"] or q.get("at") or q.get("hints")]          # Überschrift, früher als Quest gelesen
     rows = []
-    for f in found["list"]:
-        f, dim = {k: v for k, v in f.items() if k != "dim"}, f.get("dim")
+    for f, below in zip(found["list"], [f["title"] for f in found["list"][1:]] + [""]):
         q, closed = find(f["title"]), bool(FINISHED.fullmatch(f["group"]))
         if q and closed and q["id"] in trip["open"]:       # wiederholbar: Sie steht auch noch offen im Tagebuch
             rows.append(q)
@@ -664,25 +679,27 @@ def merge(quests, found, now, picked=None, trip=None):
             if not q:
                 break
         else:
-            old = "" if any(same(q["by"], o["title"]) for o in found["list"]) else q["by"]        # die Quest darunter war kein Auftraggeber
-            q["by"], q["group"] = f["by"] or old, f["group"] or q["group"]
+            old = "" if found.get("inks") and below and same(q["by"], below) else q["by"]        # die Quest darunter war kein Auftraggeber
+            by = "" if any(o is not q and o.get("listed") and same(o["title"], f["by"]) for o in quests) else f["by"]        # Bild ohne die geöffnete Quest
+            q["by"], q["group"] = by or old, f["group"] or q["group"]
         q["listed"] = True
         if closed:                               # steht unter „Abgeschlossen“: einmal abhaken, danach gilt, was der Spieler daraus macht
             if not q.get("closed") and not q["done"]:
                 q["done"] = q["gone"] = True
             q["closed"] = True
-        elif not FINISHED.fullmatch(q["group"]) and not found.get("even"):        # sonst entscheidet die Helligkeit
+        elif not FINISHED.fullmatch(q["group"]):
             q.pop("closed", None)
-            if q.pop("gone", None):              # doch noch da
+            if not q.get("grey") and q.pop("gone", None):              # doch noch da
                 q["done"] = False
-        if dim is not None:
-            trip["dim"][q["id"]] = trip["dim"].get(q["id"], 0) + (1 if dim else -1)
         if f["group"] and not closed:
             trip["open"].add(q["id"])
         rows.append(q)
         used.append(q["id"])
         trip["seen"][q["id"]] = trip["seen"].get(q["id"], 0) + 1
         trip["names"].setdefault(q["id"], []).append(f["title"])
+    inks = found.get("inks") or []
+    if rows and len(rows) == len(inks) and all(ink for _, ink in inks):
+        trip["inks"].append([(q["id"], *ink) for q, ink in zip(rows, inks)])
     if rows:
         trip["views"].append([(rows[s]["id"] if isinstance(s, int) else None, joined) for s, joined in found.get("seq", [])
                               if isinstance(s, str) or s < len(rows)])
@@ -760,16 +777,17 @@ def finish(quests, trip):
     junk |= {i for up, i, down in rows if i in trip["new"] and seen.get(i) == 1 and any(
         (up, down) == (u, d) and o not in (None, i) and (seen.get(o, 0) > 1 or o not in trip["new"]) for u, o, d in rows)}
     quests[:] = [q for q in quests if q["id"] not in junk or q["text"]]
+    grey = greyed(trip["inks"])
     for q in quests:
-        if (dim := trip["dim"].get(q["id"], 0)) > 0:       # ausgegraut: einmal abhaken, danach gilt, was der Spieler daraus macht
-            if not q.get("closed") and not q["done"]:
+        if grey.get(q["id"]):                    # ausgegraut: einmal abhaken, danach gilt, was der Spieler daraus macht
+            if not q.get("grey") and not q["done"]:
                 q["done"] = q["gone"] = True
-            q["closed"] = True
-        elif dim < 0 and q.pop("closed", None) and q.pop("gone", None):
+            q["grey"] = True
+        elif q["id"] in grey and q.pop("grey", None) and q.pop("gone", None):
             q["done"] = False
     # Was schon abgeschlossen war, bevor es je offen in der Liste stand, interessiert niemanden mehr
     quests[:] = [q for q in quests if q["id"] not in trip["new"] or not (FINISHED.fullmatch(q["group"]) or FINISHED.fullmatch(q["by"])
-                                                                 or trip["dim"].get(q["id"], 0) > 0)]
+                                                                 or grey.get(q["id"]))]
     for q in quests:                             # mehrmals gelesen: Die häufigste Fassung stimmt am ehesten
         names = trip["names"].get(q["id"], [])
         best = max(names, key=names.count, default="")

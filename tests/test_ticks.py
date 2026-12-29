@@ -75,6 +75,9 @@ class Ticks(unittest.TestCase):
                     d.rectangle((size * (3.4 + i), 1.6 * size, size * (3.6 + i), 2.4 * size), fill=150)
                 z = ticks.look(im, [{"t": "O Begin your life", "x": 2 / 16, "y": 0.375, "w": 13.6 / 16, "h": 0.25}], lambda t: False)[0]
                 self.assertEqual((z["t"], z.get("mark", "")), want, (name, size))
+                rest = {"t": "Begin your life", "x": 3.4 / 16, "y": 0.375, "w": 12.2 / 16, "h": 0.25}
+                z = ticks.look(im, [{"t": "O Begin your life", "x": 2 / 16, "y": 0.375, "w": 13.6 / 16, "h": 0.25, "rest": rest}], lambda t: False)[0]
+                self.assertEqual(z["rest"].get("mark", ""), want[1], (name, size))
 
     def test_nothing_readable(self):
         im = Image.new("L", (40, 20), 9)

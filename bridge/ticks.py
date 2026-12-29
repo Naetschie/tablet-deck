@@ -11,6 +11,8 @@ def look(gray, lines, marked):
     for z in lines or []:
         if z["t"][:2] in ("O ", "0 ", "Q ") and (m := symbol(gray, z, True, True)):        # Raute, als Buchstabe gelesen
             z["t"], z["mark"] = z["t"][2:], m
+            if "rest" in z:
+                z["rest"]["mark"] = m
         elif sum(c.isalpha() for c in z["t"]) >= 3 and (m := (z.get("box") or marked(z["t"])) and symbol(gray, z, True) or symbol(gray, z, False)):
             z["mark"] = m
             if "rest" in z:

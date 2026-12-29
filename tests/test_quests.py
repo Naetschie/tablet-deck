@@ -202,52 +202,79 @@ class Parse(unittest.TestCase):
                 for page in range(n):
                     found = quests.parse(self.centred(names[page][0], *names[:n], big=big))
                     self.assertEqual([(q["title"], q["by"], q["group"]) for q in found["list"]], [(t, "", "") for t, _ in names[:n]], (n, big, page))
-                    self.assertFalse([q for q in found["list"] if q.get("dim")])
         found = quests.parse([z("DAS LAGER", 0.3, 0.037, 0.1, 0.18), z("Lee", 0.36, 0.021, 0.1, 0.18)] + self.centred("DAS LAGER")[3:])
         self.assertEqual([(q["title"], q["by"]) for q in found["list"]], [("DAS LAGER", "Lee")])         # linksbündig: der Auftraggeber
 
-    def test_greyed_out_quests_are_finished(self):
-        """Erledigte stehen dunkler unten in derselben Liste. Die angewählte ist immer heller als sonst und sagt nichts über die anderen."""
-        a, b, c = "LIVE ANOTHER LIFE", "UNBOUND", "A SECOND CHANCE"
+    def read(self, liste, *views):
+        """views: (Titel der Seite, Zeilen ...) -> [(Titel, Auftraggeber, erledigt)]"""
+        trip = quests.start()
+        for v in views:
+            quests.merge(liste, quests.parse(self.centred(v[0], *v[1:]) if v[0] else self.centred("", *v[1:])[:-3]), 5, trip=trip)
+        quests.finish(liste, trip)
+        return [(q["title"], q["by"], q["done"]) for q in liste]
 
-        def read(*views):
-            liste, trip = [], quests.start()
-            for v in views:
-                quests.merge(liste, quests.parse(self.centred(v[0], *v[1:])), 5, trip=trip)
-            quests.finish(liste, trip)
-            return [(q["title"], q["done"]) for q in liste]
+    def test_greyed_out_quests_are_finished(self):
+        """Erledigte stehen dunkler unten in derselben Liste. Sicher ist das erst, wenn eine auch angewählt dunkler ist als andere."""
+        a, b, c, d = "LIVE ANOTHER LIFE", "UNBOUND", "A SECOND CHANCE", "THE GOLDEN CLAW"
         one, two = (a, (a, 253), (c, 64)), (c, (a, 157), (c, 98))
-        self.assertEqual(read(one), [(a, False), (c, False)])            # hier ist nur die angewählte heller, das heißt nichts
+        self.assertEqual(self.read([], one), [(a, "", False), (c, "", False)])            # hier ist nur die angewählte heller
         for views in ((one, two), (two, one), (two, one, one)):
-            self.assertEqual(read(*views), [(a, False)], views)
-        self.assertEqual(read((a, (a, 253), (b, 157), (c, 64))), [(a, False), (b, False)])
-        self.assertEqual(read((b, (a, 157), (b, 253), (c, 157))), [(a, False), (b, False), (c, False)])
-        self.assertEqual(read((b, (a, 64), (b, 253), (c, 157))), [(a, False), (b, False), (c, False)])   # dunkel über hell: etwas anderes
+            self.assertEqual(self.read([], *views), [(a, "", False)], views)
+        three = (a, (a, 253), (b, 157), (c, 64), (d, 66)), (c, (a, 157), (b, 157), (c, 98), (d, 65))         # d nie angewählt, aber genauso dunkel wie c
+        self.assertEqual(self.read([], *three), [(a, "", False), (b, "", False)])
+
+    def test_open_quest_is_not_greyed_out(self):
+        a, b, c, d, e = "LIVE ANOTHER LIFE", "UNBOUND", "A SECOND CHANCE", "THE GOLDEN CLAW", "BLEAK FALLS BARROW"
+        for views in (((c, (a, 253), (b, 157), (c, 157)), (a, (a, 253), (b, 157), (c, 157))),                # Maus schon auf einer anderen, die Seite noch nicht
+                      ((a, (a, 253), (b, 157), (c, 150), (d, 110), (e, 100)), (e, (a, 100), (b, 110), (c, 150), (d, 157), (e, 253))),      # zum Rand hin blasser
+                      ((b, (a, 157), (b, 253), (c, 157)), (c, (a, 157), (b, 157), (c, 253))),
+                      ((a, (a, 98), (b, 157), (c, 157)), (b, (a, 64), (b, 253), (c, 157)))):                 # dunkel über hell: etwas anderes
+            names = [n for n, _ in views[0][1:]]
+            self.assertEqual(self.read([], *views), [(n, "", False) for n in names], views)
 
     def test_known_quest_becomes_greyed_out(self):
-        a, c = "LIVE ANOTHER LIFE", "A SECOND CHANCE"
+        a, b, c = "LIVE ANOTHER LIFE", "UNBOUND", "A SECOND CHANCE"
+        one, two = (a, (a, 253), (c, 64)), (c, (a, 157), (c, 98))
         liste = [{"id": 1, "title": a, "by": c, "group": "", "text": "", "done": False, "listed": True},
                  {"id": 2, "title": c, "by": "", "group": "", "text": "", "done": False}]
-        for bright in (98, 98, 253):
-            trip = quests.start()
-            quests.merge(liste, quests.parse(self.centred(c, (a, 157), (c, bright))), 5, trip=trip)
-            quests.finish(liste, trip)
-            self.assertEqual([(q["title"], q["by"], q["done"]) for q in liste], [(a, "", False), (c, "", True)])
-            self.assertNotIn("dim", liste[1])
-        trip = quests.start()                    # wieder offen, eine andere ist jetzt erledigt
-        quests.merge(liste, quests.parse(self.centred(a, (a, 253), (c, 157), ("UNBOUND", 64))), 5, trip=trip)
-        quests.finish(liste, trip)
-        self.assertEqual([(q["title"], q["done"]) for q in liste], [(a, False), (c, False)])
+        self.assertEqual(self.read(liste, one, two), [(a, "", False), (c, "", True)])
+        for views in ((one,), (two,), (("", (a, 157), (c, 64)),), (one, two)):
+            self.assertEqual(self.read(liste, *views), [(a, "", False), (c, "", True)], views)
+        liste[1]["done"] = False                 # der Spieler holt sie zurück
+        liste[1].pop("gone")
+        for views in ((("", (a, 157), (c, 64)),), (one, two)):
+            self.assertFalse(self.read(liste, *views)[1][2], views)
+        self.assertEqual(self.read([dict(q, done=True, gone=True, grey=True) if q["title"] == c else q for q in liste],         # wieder offen, eine andere ist erledigt
+                                   (b, (a, 157), (c, 157), (b, 98)), (a, (a, 253), (c, 157), (b, 64))), [(a, "", False), (c, "", False)])
+
+    def test_right_aligned_list_with_givers(self):
+        page = self.centred("WOLF HUNT")[3:]
+        lines = [z(t, y, h, 0.281 - 0.008 * len(t), 0.008 * len(t)) for i, (q, by) in enumerate((("WOLF HUNT", "Old Anna"), ("THE DEEP WELL", "Bram"), ("LOST HELMET", "Cora Miller")))
+                 for t, y, h in ((q, 0.3 + 0.1 * i, 0.024), (by, 0.332 + 0.1 * i, 0.02 * 0.78))]
+        self.assertEqual([(q["title"], q["by"]) for q in quests.parse(lines + page)["list"]], [(q["title"], q["by"]) for q in quests.parse(lines)["list"]])
+        found = quests.parse([z("WOLF HUNT", 0.3, 0.037, 0.181, 0.1), z("ANNA", 0.35, 0.021, 0.241, 0.04)] + page)
+        self.assertEqual([(q["title"], q["by"]) for q in found["list"]], [("WOLF HUNT", "ANNA")])         # so dicht darunter steht nur der Auftraggeber
+
+    def test_heading_in_centred_list(self):
+        lines = self.centred("UNBOUND", ("SIDE QUESTS", 160), ("UNBOUND", 160), ("THE GOLDEN CLAW", 160))
+        self.assertEqual([(q["title"], q["group"]) for q in quests.parse(lines)["list"]], [("UNBOUND", "SIDE QUESTS"), ("THE GOLDEN CLAW", "SIDE QUESTS")])
+
+    def test_giver_named_like_quest(self):
+        liste = [{"id": 1, "title": "WOLF HUNT", "by": "Riverwood", "group": "", "text": "", "done": False, "listed": True}]
+        quests.merge(liste, quests.parse([z("WOLF HUNT", 0.2, 0.03), z("OLD WELL", 0.3, 0.03), z("RIVERWOOD", 0.4, 0.03)]), 5)
+        self.assertEqual(liste[0]["by"], "Riverwood")
 
     def test_capitals_that_look_like_small_letters(self):
         for read, want in (("anything USefUI anymore", "anything useful anymore"), ("Jail WOUId do. WOUId you", "Jail would do. Would you"), ("I' ve seen, they' ll", "I've seen, they'll"),
                            ("die UFOs und VIPs", "die UFOs und VIPs"), ("XVIII", "XVIII"), ("SOS", "SOS"), ("CDs", "CDs"), ("McDONALD", "McDONALD"), ("LIVE ANOTHER LIFE", "LIVE ANOTHER LIFE"),
-                           ("COUSCOUS", "COUSCOUS"), ("iVIVOX", "iVIVOX")):
+                           ("COUSCOUS", "COUSCOUS"), ("iVIVOX", "iVIVOX"), ("XIIIth", "XIIIth"), ("SUVs", "SUVs"), ("CSIs", "CSIs"), ("Die CSUler", "Die CSUler")):
             self.assertEqual(quests.clean(read), want)
 
     def test_spaced_label(self):
         page = [*self.centred("UNBOUND")[3:], z("OBJ ECTIVES", 0.46, 0.032, 0.61, 0.1), z("Make your way to the keep", 0.58, 0.043, 0.378, 0.3)]
         self.assertIn("\nOBJECTIVES\n", quests.parse(page)["open"]["text"])
+        page = [page[0], z("OBJ ECTIVES", 0.235, 0.02, 0.58, 0.1), *page[1:3]]
+        self.assertEqual(quests.parse(page)["open"]["by"], "")
 
     def test_quest_named_like_heading(self):
         """„Neue Aufgaben“ kann eine Quest sein, „Neue Quests“ nicht."""
