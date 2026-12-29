@@ -39,7 +39,9 @@ def mend(gray, z):
     out = []
     for word, glyphs in zip(words, shapes):
         if suspect(word) and len(glyphs) == len(word):       # sonst berühren sich Buchstaben: Dann ist unklar, welcher welcher ist
-            word = "".join("H" if c == "U" and ink.open(*g) else c for c, g in zip(word, glyphs))
+            spans = [ink.span(*g) for g in glyphs]
+            tall = sorted(b - a for a, b in spans)[len(spans) // 2]
+            word = "".join("H" if c == "U" and 0.9 * tall <= s[1] - s[0] <= 1.1 * tall and ink.open(*g, *s) else c for c, g, s in zip(word, glyphs, spans))
         out.append(word)
     return " ".join(out) if " ".join(words) == z["t"] else z["t"]
 
@@ -70,17 +72,27 @@ class Ink:
         cuts = [0, *sorted(gaps), len(runs)]
         return [runs[a:b] for a, b in zip(cuts, cuts[1:])]
 
-    def open(self, a, b):
-        """Ist der Buchstabe oben und unten in der Mitte offen, dazwischen aber verbunden?"""
-        cols = self.on[a:b]
-        rows = [y for y in range(self.h) if sum(c[y] for c in cols) >= 2]
-        if not rows or rows[-1] - rows[0] < TALL * 0.6 or b - a < 5:
+    def span(self, a, b):
+        """Ober- und Unterkante des Buchstabens: der höchste zusammenhängende Block, ohne Linien und Sprenkel darunter"""
+        best, start = (0, 0), None
+        for y in range(self.h + 1):
+            full = y < self.h and sum(c[y] for c in self.on[a:b]) >= 2
+            if full and start is None:
+                start = y
+            elif not full and start is not None:
+                best, start = max(best, (start, y), key=lambda s: s[1] - s[0]), None
+        return best
+
+    def open(self, a, b, top, low):
+        """Ist der Buchstabe oben und unten in der Mitte offen, dazwischen aber verbunden, und stehen links und rechts zwei Beine?"""
+        cols, tall = self.on[a:b], low - top
+        if tall < TALL * 0.6 or b - a < 5:
             return False
-        top, tall = rows[0], rows[-1] + 1 - rows[0]
-        mid = cols[int(0.38 * len(cols)):max(int(0.38 * len(cols)) + 1, int(0.62 * len(cols)) + 1)]
-        full = [sum(c[y] for c in mid) / len(mid) for y in range(top, top + tall)]
-        edge = max(2, round(0.12 * tall))
-        return max(full[:edge]) < 0.35 and max(full[-edge:]) < 0.35 and max(full[edge:-edge]) > 0.65
+        mid = cols[int(0.38 * len(cols)):int(0.62 * len(cols)) + 1]
+        full = [sum(c[y] for c in mid) / len(mid) for y in range(top, low)]
+        edge, side = max(2, round(0.12 * tall)), max(2, int(0.35 * len(cols)))
+        legs = all(any(c[y] for c in half) for half in (cols[:side], cols[-side:]) for y in [*range(top, top + edge), *range(low - edge, low)])
+        return legs and max(full[:edge]) < 0.35 and max(full[-edge:]) < 0.35 and max(full[edge:-edge]) > 0.65
 
 
 def split(hist, total):

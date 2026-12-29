@@ -227,8 +227,7 @@ FINISHED = re.compile(r"(?:completed|finished|closed|abgeschlossene?|erledigte?|
 
 
 # Zwischenüberschrift dem Wort nach, auch wenn sie aussieht wie eine Quest
-SECTION = re.compile(r"(?:(?:main|side|optional|active|daily|weekly|story|world|faction|aktive|offene|tägliche|optionale) )?"
-                     r"(?:quests|missions|tasks|(?:haupt|neben)?(?:quests|aufträge|aufgaben|missionen))|(?:main|side) (?:quest|mission)|"
+SECTION = re.compile(r"(?:\w+ )?(?:quests|missions|tasks|(?:haupt|neben)?(?:quests|aufträge|aufgaben|missionen))|(?:main|side) (?:quest|mission)|"
                      r"(?:haupt|neben)(?:quest|mission)|main|side|active|aktiv", re.I)
 
 
@@ -244,7 +243,7 @@ def lone(lines, kinds):
     heads = [z for z, k in zip(lines, kinds) if k == "head"]
     if len(titles) < 3 or len(heads) < 2:
         return kinds
-    plain = [like_title(z, titles) and not SECTION.fullmatch(heading(z["t"])) for z in lines]
+    plain = [like_title(z, titles) and not any(p.fullmatch(heading(z["t"])) for p in (SECTION, FINISHED)) for z in lines]
     if all(p for p, k in zip(plain, kinds) if k == "head"):         # hier sehen alle Überschriften so aus
         return kinds
     return ["quest" if k == "head" and p else k for k, p in zip(kinds, plain)]
@@ -424,9 +423,15 @@ def alike(a, b):
     return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
+def h_or_u(a, b):
+    """Unterscheiden sich zwei Titel nur darin, ob ein H als U gelesen wurde?"""
+    a, b = key(a), key(b)
+    return a != b and a.replace("h", "u") == b.replace("h", "u")
+
+
 def same(a, b):
     """Zwei Lesungen desselben Titels? Lieber eine Quest doppelt als zwei verschiedene in einer."""
-    if key(a) == key(b):
+    if key(a) == key(b) or h_or_u(a, b):
         return True
     if any(re.findall(p, a) != re.findall(p, b) for p in (r"\d+", r"\b[IVX]+\b")):     # „Lieferung 1“ und „Lieferung 2“, „Prüfung I“ und „II“
         return False
@@ -726,7 +731,7 @@ def finish(quests, trip):
         whole = max((n for n in names if cut_front(n, q["title"]) and not re.match(r"\W|\d", n)), key=len, default="")
         if q["text"] or q.get("named"):          # über dem Text stand der Titel frei, das ist die beste Lesung
             words = [{key(w) for w in t.split()} for t in (q["title"], best, q["text"])]
-            if key(best) != key(q["title"]) and key(best).replace("h", "u") == key(q["title"]):     # früher gelesen, als jedes H noch ein U war
+            if names.count(best) > 1 and not q.get("named") and h_or_u(q["title"], best) and key(best).count("h") > key(q["title"]).count("h"):
                 q["title"] = best
             elif names.count(best) > 1 and not q.get("named") and same(best, q["title"]) and (words[1] - words[0]) & words[2] and not (words[0] - words[1]) & words[2]:
                 q["title"] = best                # außer der Text schreibt den Namen so wie die Liste: „Gormander's“ statt „Gormanderrs“

@@ -502,7 +502,7 @@ def record(kind, seconds):
         share = None
         with contextlib.suppress(OSError, ValueError, KeyError):
             share = json.loads((ROOT / "gemerkt" / gid / "liste.json").read_text(encoding="utf-8"))["qshare"]
-        write(folder / "meta.json", {"art": kind, "spiel": gid, "karte": slug, "share": share or [0, 0, 1, 1], "tasten": presses, "weg": gone,
+        write(folder / "meta.json", {"art": kind, "spiel": gid, "karte": slug, "share": share or [0, 0, 1, 1], "tasten": [p for p in presses if p <= 1000 * end], "weg": gone,
                                      "ende": round(1000 * end)})
     winsound.Beep(660, 120)
     winsound.Beep(440, 200)

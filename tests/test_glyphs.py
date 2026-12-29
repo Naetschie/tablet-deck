@@ -48,13 +48,38 @@ class Glyphs(unittest.TestCase):
         out = glyphs.look(im, [z])[0]
         self.assertEqual((out["t"], out["rest"]["t"]), ("EIN NEHEN", "NEHEN"))
 
+    def test_line_below_the_letters(self):
+        """Eine gestrichelte Linie dicht unter der Schrift macht aus dem Bogen des U keinen Querstrich."""
+        for gap in (1, 2, 3):
+            im, z = draw("NEUEN HUNNE", "NEUEN UUNNE")
+            for x in range(0, im.width, 9):
+                ImageDraw.Draw(im).rectangle((x, 12 + H + gap, x + 4, 12 + H + gap + 1), fill=230)
+            z["h"] += 6 / im.height
+            self.assertIn(glyphs.look(im, [z])[0]["t"], ("NEUEN HUNNE", "NEUEN UUNNE"))
+
+    @staticmethod
+    def again(liste, *pictures):
+        trip = quests.start()
+        for names in pictures:
+            quests.merge(liste, {"list": [{"title": t, "by": "", "group": ""} for t in names], "open": None, "seq": [(i, i > 0) for i in range(len(names))],
+                                 "low": 0, "step": 0}, 5, trip=trip)
+        return quests.finish(liste, trip)
+
     def test_stored_title_gets_the_right_letter(self):
         """Gespeichert ist die alte Lesung mit Haken und Text: Es bleibt dieselbe Quest, nur der Name wird richtig."""
-        liste = [{"id": 1, "title": "KRIEGEREURE", "by": "", "group": "", "text": "Ein Text.", "done": True, "listed": True}]
-        trip = quests.start()
-        quests.merge(liste, {"list": [{"title": "KRIEGEREHRE", "by": "", "group": ""}], "open": None, "seq": [(0, False)], "low": 0, "step": 0}, 5, trip=trip)
-        self.assertEqual(quests.finish(liste, trip), (0, []))
-        self.assertEqual([(q["title"], q["done"], q["text"]) for q in liste], [("KRIEGEREHRE", True, "Ein Text.")])
+        for old, new in (("KRIEGEREURE", "KRIEGEREHRE"), ("UUNDE", "HUNDE"), ("DIE UÖULE", "DIE HÖHLE")):
+            liste = [{"id": i, "title": t, "by": "", "group": "", "text": "Ein Text.", "done": False, "listed": True} for i, t in enumerate(("WOLF", old, "ALTE MINE"))]
+            page = ("WOLF", new, "ALTE MINE")
+            self.assertEqual(self.again(liste, page, page), (0, []))
+            self.assertEqual([(q["title"], q["done"], q["text"]) for q in liste], [(t, False, "Ein Text.") for t in page])
+            self.assertEqual(self.again(liste, ("WOLF", old, "ALTE MINE")), (0, []))         # einmal wieder schlechter gelesen
+            self.assertEqual([q["title"] for q in liste], list(page))
+
+    def test_one_wrong_reading_changes_no_title(self):
+        for named, pictures in ((False, 1), (True, 3)):
+            liste = [{"id": 1, "title": "DIE DUNKLEN RUINEN", "by": "", "group": "", "text": "Ein Text.", "done": False, "listed": True, "named": named}]
+            self.again(liste, *[("DIE DUNKLEN RHINEN",)] * pictures)
+            self.assertEqual([q["title"] for q in liste], ["DIE DUNKLEN RUINEN"])
 
 
 if __name__ == "__main__":
