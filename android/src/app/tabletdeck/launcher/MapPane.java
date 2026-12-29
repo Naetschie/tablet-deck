@@ -258,7 +258,7 @@ public class MapPane extends FrameLayout {
         u.setText(Txt.t(now != null ? "Die Karte blättert dabei von selbst. Lass sie so lange offen."
                 : "Nur eingelesene Karten springen mit, wenn du im Spiel das Gebiet wechselst."));
         box.addView(u);
-        if (now == null) {
+        if (now == null && !s.optBoolean("busy")) {   // liest gerade für ein anderes Spiel: eins nach dem anderen
             TextView b = text(14, HomeActivity.ACCENT, true);
             b.setText(Txt.t("Fehlende jetzt einlesen"));
             b.setGravity(Gravity.CENTER);

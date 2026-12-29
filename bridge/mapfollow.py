@@ -553,12 +553,13 @@ class MapFollow:
     # -------- Kartenmenü: „1 von 4 eingelesen“
     def state(self, ws):
         """Spiele, denen Karten fehlen, und was dieses Tablet gerade einliest."""
+        busy = ws in self.shots or ws in self.tours
         games, now = {}, (self.shots.get(ws) or {}).get("key") or (self.tours.get(ws) or {}).get("next")
         for g in self.bridge.profiles.map_games() if self.installed() else ():
             maps = {k: m["name"] for m in g["maps"] if (k := parse_url(m["url"]))}
             have = sum(self.path(k).exists() for k in maps)
             if have < len(maps) and (len(maps) > 1 or any(self.fails.get(k) for k in maps)):
-                games[g["id"]] = {"have": have, "all": len(maps), "now": maps.get(now)}
+                games[g["id"]] = {"have": have, "all": len(maps), "now": maps.get(now), "busy": busy}
         return {"t": "map_state", "games": games}
 
     async def tell(self):
@@ -581,15 +582,31 @@ class MapFollow:
             self.fails.pop(k, None)
             self.opened.pop(k, None)
         shown = parse_url(msg.get("url"))
-        home = shown if shown in maps else next(iter(maps))
+        # Danach steht wieder die Karte von vorher da, auch die eines anderen Spiels
+        back, home = next(((o["id"], (shown, x["url"])) for o in [g] + self.bridge.profiles.map_games() for x in o["maps"]
+                           if shown and parse_url(x["url"]) == shown), (gid, next(iter(maps.items()))))
         todo.sort(key=lambda k: k != shown)              # die gezeigte zuerst, sie steht schon
-        self.tours[ws] = {"game": gid, "home": (home, maps[home]), "todo": [(k, maps[k]) for k in todo], "next": None}
+        self.tours[ws] = {"game": gid, "home": home, "back": back, "todo": [(k, maps[k]) for k in todo], "next": None}
         if todo[0] == shown:
             self.tours[ws].update(next=shown, todo=self.tours[ws]["todo"][1:])
             await self.handle(ws, shown, {"t": "map_ready", "url": maps[shown]})
         else:
-            await self.tour(ws, home, maps[home])
+            await self.tour(ws, *home)
         await self.tell()
+
+    def watch(self, ws, job):
+        """Bricht das Tablet eine Aufnahme ab, ohne es zu melden, stünde sonst für immer „Liest …“ da."""
+        async def look():
+            if self.shots.get(ws) is not job:
+                return
+            if time.monotonic() - job["at"] < LOAD_S:
+                return self.watch(ws, job)
+            log.warning("Karte %s: Aufnahme abgerissen", "/".join(job["key"]))
+            del self.shots[ws]
+            self.tours.pop(ws, None)
+            self.fails[job["key"]] = self.fails.get(job["key"], 0) + 1
+            await self.tell()
+        asyncio.get_running_loop().call_later(LOAD_S, lambda: asyncio.ensure_future(look()))
 
     async def stuck(self, ws, t, key):
         """Die Karte lädt nicht (Internet weg, Kachel zu): nicht ewig „Liest …“ anzeigen."""
@@ -614,10 +631,13 @@ class MapFollow:
                 return
             if await self.work(self._ref, key) is None:
                 if self.fails.get(key, 0) < MAX_FAILS:
-                    self.shots[ws] = {"key": key, "parts": []}
+                    self.shots[ws] = {"key": key, "parts": [], "at": time.monotonic()}
+                    self.watch(ws, self.shots[ws])
                     await ws.send(json.dumps({"t": "map_scan", "url": msg["url"]}))
                 return
-            if ws not in self.tours and self.bridge.game not in self.hand:
+            if ws in self.tours:                         # inzwischen eingelesen, etwa von einem zweiten Tablet
+                return await self.tour(ws, key, msg["url"])
+            if self.bridge.game not in self.hand:
                 self.later[ws] = asyncio.ensure_future(self.resume(ws, key, msg["url"]))
             if self.last and time.monotonic() - self.last[0] < KEEP_S and parse_url(self.last[1]["url"]) == key:
                 await ws.send(json.dumps(dict(self.last[1], old=True)))
@@ -625,6 +645,7 @@ class MapFollow:
         job = self.shots.get(ws)
         if not job or job["key"] != key:
             return
+        job["at"] = time.monotonic()
         if t == "map_shot" and len(job["parts"]) < MAX_SHOTS:
             try:
                 job["parts"].append(await self.work(shot_features, *self.libs, msg))
@@ -680,7 +701,7 @@ class MapFollow:
         else:
             asyncio.get_running_loop().call_later(LOAD_S, lambda: asyncio.ensure_future(self.stuck(ws, t, k)))
             self.opened[k] = self.opened.get(k, 0) + 1       # lädt sie nie, nicht ewig versuchen
-        await ws.send(json.dumps({"t": "map_open", "game": t["game"], "url": u}))
+        await ws.send(json.dumps({"t": "map_open", "game": t.get("back", t["game"]) if last else t["game"], "url": u}))
         await self.tell()
 
     def _finish(self, key, parts):

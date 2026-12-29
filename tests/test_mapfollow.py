@@ -149,12 +149,12 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         f.bridge.ctl_clients, f.bridge.game = {ws: None}, None
         await self.scan(f, ws, "a")
         f.fails[("spiel", "b")], f.hand = m.MAX_FAILS, {"spiel"}
-        self.assertEqual(f.state(ws)["games"], {"spiel": {"have": 1, "all": 3, "now": None}})
+        self.assertEqual(f.state(ws)["games"], {"spiel": {"have": 1, "all": 3, "now": None, "busy": False}})
         n = len(ws.sent)
         await f.on_message(ws, {"t": "map_missing", "game": "spiel", "url": U + "a"})
-        self.assertEqual(ws.sent[-1]["games"]["spiel"], {"have": 1, "all": 3, "now": "b"})
+        self.assertEqual(ws.sent[-1]["games"]["spiel"], {"have": 1, "all": 3, "now": "b", "busy": True})
         await self.scan(f, ws, "b")
-        self.assertEqual(ws.sent[-1]["games"]["spiel"], {"have": 2, "all": 3, "now": "c"})
+        self.assertEqual(ws.sent[-1]["games"]["spiel"], {"have": 2, "all": 3, "now": "c", "busy": True})
         await self.scan(f, ws, "c")
         self.assertEqual((ws.sent[-1]["games"], f.tours), ({}, {}))
         self.assertEqual([x["url"][-1] for x in ws.sent[n:] if x["t"] == "map_open"], ["b", "c", "a"])
@@ -177,6 +177,44 @@ class Flow(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ws.sent[-1]["games"]["spiel"]["now"], "a")
             await asyncio.sleep(0.1)
         self.assertEqual((ws.sent[-1]["games"]["spiel"]["now"], f.tours), (None, {}))
+
+    async def test_scan_that_breaks_off_silently_ends(self):
+        f, ws = self.make(("a", "b")), FakeWs()
+        f.bridge.ctl_clients = {ws: None}
+        with mock.patch.object(m, "LOAD_S", 0.06), mock.patch.object(m, "shot_features", lambda *a: ([], [], 1)):
+            await f.on_message(ws, {"t": "map_missing", "game": "spiel", "url": U + "a"})
+            for _ in range(4):                                                     # langsam, aber es kommt noch etwas
+                await asyncio.sleep(0.03)
+                await f.on_message(ws, {"t": "map_shot", "url": U + "a"})
+            self.assertEqual(ws.sent[-1]["games"]["spiel"]["now"], "a")
+            self.assertIn(ws, f.shots)
+            await asyncio.sleep(0.2)
+        self.assertEqual((ws.sent[-1]["games"]["spiel"], f.shots, f.tours), ({"have": 0, "all": 2, "now": None, "busy": False}, {}, {}))
+
+    async def test_map_read_by_another_tablet_meanwhile(self):
+        f, ws = self.make(("a", "b", "c")), FakeWs()
+        await self.scan(f, ws, "a")
+        await self.scan(f, FakeWs(), "b")
+        n = len(ws.sent)
+        await f.on_message(ws, {"t": "map_ready", "url": U + "b"})
+        self.assertEqual([(x["t"], x["url"][-1]) for x in ws.sent[n:]], [("map_open", "c")])
+
+    async def test_returns_to_the_map_of_another_game(self):
+        f, ws = self.make(("a",)), FakeWs()
+        other = {"id": "anderes", "name": "Anderes", "maps": [{"name": "x", "url": "https://mapgenie.io/anderes/maps/x"}]}
+        f.bridge.profiles.map_games = lambda: [f.bridge.profiles.game("spiel"), other]
+        await f.on_message(ws, {"t": "map_missing", "game": "spiel", "url": other["maps"][0]["url"]})
+        await self.scan(f, ws, "a")
+        self.assertEqual([(x["game"], x["url"][-1]) for x in ws.sent if x["t"] == "map_open"], [("spiel", "a"), ("anderes", "x")])
+
+    async def test_hand_choice_counts_for_this_game_only(self):
+        f, ws = self.make(("a", "b")), FakeWs()
+        await self.scan(f, ws, "a")
+        f.tours.clear()
+        f.hand, f.bridge.game = {"spiel"}, "anderes"
+        await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+        self.assertEqual(f.hand, set())
+        f.gone(ws)
 
     async def test_map_that_never_loads_is_given_up(self):
         f, ws = self.make(("a", "b")), FakeWs()

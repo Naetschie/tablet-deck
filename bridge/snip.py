@@ -94,6 +94,14 @@ def steady(seen, n):
     return len(seen) >= 8 and n <= 2.5 * sorted(seen)[len(seen) // 5] + 40
 
 
+def turned(now, then, where):
+    """Steht dort etwas anderes? now, then: je zwei Blicke nacheinander. Was nur in einem davon war (Funken, Blätter), zählt nicht."""
+    diffs = [change(a, b) for a in now for b in then]
+    for d in diffs[1:]:
+        diffs[0] = ImageChops.darker(diffs[0], d)
+    return sum(diffs[0].histogram(where)[1:]) >= 40
+
+
 def small(im):
     return im if im.mode == "L" else im.resize((320, 200), Image.BOX, reducing_gap=1).convert("L")
 
@@ -354,7 +362,7 @@ class Snip:
                     look, last = small(cut), job["parts"][part][1]
                     before, job["still"][part] = job["still"].get(part), look
                     still = before and not moved(look, before)
-                    flow = job.setdefault("flow", {}).setdefault(part, {"seen": [], "moves": [], "twice": [], "tiles": None})
+                    flow = job.setdefault("flow", {}).setdefault(part, {"seen": [], "moves": [], "twice": [], "tiles": None, "then": None})
                     diff = change(look, before) if before else None
                     n = sum(diff.histogram()[1:]) if before else 0
                     rests = steady(flow["seen"], n)
@@ -368,7 +376,7 @@ class Snip:
                     # Erst, wenn es stillsteht: Beim Scrollen und Einblenden ist die Schrift nicht zu lesen
                     if still:
                         job["rest"].pop(part, None)
-                    elif where and (not last or moved(look, last, where)):       # umgeblättert, und die neue Seite steht
+                    elif where and (not last or turned((look, before), flow["then"] or (last,), where)):       # umgeblättert, und die neue Seite steht
                         job["rest"].pop(part, None)
                     else:
                         since, wait = job["rest"].setdefault(part, (now, LOOK_REST[part]))
@@ -379,6 +387,7 @@ class Snip:
                     if last and not moved(look, last):
                         continue
                     job["parts"][part][1] = look
+                    flow["then"] = (look, before) if still or rests else None      # mitten in einer Bewegung zeigt der Blick davor etwas anderes
                     job.update(since=now, n=job["n"] + 1)
                     self.seen(job, part, cut)
         except Exception:
@@ -401,7 +410,7 @@ class Snip:
                 time.sleep(0.06)
                 cut = self.grab(part, spot)
                 n, seen = sum(change(small(cut), before).histogram()[1:]), job.get("flow", {}).get(part, {}).get("seen", [])
-                if self.u.GetForegroundWindow() == self.game and (n < 40 or steady(seen, n)) and (not last or moved(cut, last)):   # nicht mitten im Umblättern
+                if self.u.GetForegroundWindow() == self.game and (n < 40 or n <= 3000 and steady(seen, n)) and (not last or moved(cut, last)):   # nicht mitten im Umblättern
                     self.seen(job, part, cut)
 
     def grab(self, part, box):
