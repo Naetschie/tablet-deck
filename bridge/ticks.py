@@ -2,7 +2,7 @@
 
 Jedes Spiel malt sie anders, deshalb zählt nur die Form: hohl = offen, Häkchen oder Kreuz im Kästchen und
 Häkchen allein = erledigt, alles andere höchstens ein Aufzählungspunkt, der nichts über den Stand sagt. Ein falsches „erledigt“ wäre schlimmer als keins."""
-OPEN, DONE, POINT = "☐", "☑", "•"
+OPEN, DONE, POINT, FAILED = "☐", "☑", "•", "☒"        # gescheitert sagt nur die Überschrift darüber
 SIDE = 64                       # höher muss eine Zeile dafür nicht aufgelöst sein
 
 

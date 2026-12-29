@@ -155,7 +155,7 @@ class Keep:
              "rshare": d.get("rshare"), "recipes": list(d.get("recipes", [])), "stock": list(d.get("stock", [])), "where": dict(d.get("where", {})),
              "english": dict(d.get("english", {})), "kind": d.get("kind") if d.get("kind") in ("rpg", "survival") else None}
         for q in d["quests"]:                    # vor dem 29.12.2026 gelesen: Kästchen stehen als „Ü“ im Text
-            q["text"] = quests.unmark(q["text"])
+            q["text"] = quests.states(quests.unmark(q["text"]))
         self.number(d)
         self.paint(d)
         return d

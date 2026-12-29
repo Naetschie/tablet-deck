@@ -98,7 +98,7 @@ def user_text(game, quest, lang):
     rows = [f"Spiel: {game}", f"Quest: {quest['title']}"]
     rows += [f"Dazu steht: {x}" for x in dict.fromkeys((quest.get("by"), quest.get("group"))) if x]
     if quest.get("text"):
-        rows.append(f"Tagebuch{' (☐ offen, ☑ erledigt)' if re.search('^[☐☑] ', quest['text'], re.M) else ''}:\n<eintrag>\n{quest['text']}\n</eintrag>")
+        rows.append(f"Tagebuch{' (☐ offen, ☑ erledigt, ☒ gescheitert)' if re.search('^[☐☑☒] ', quest['text'], re.M) else ''}:\n<eintrag>\n{quest['text']}\n</eintrag>")
     return "\n".join(rows) + f"\n\nSchreibe die Hinweise auf {LANGS.get(lang, 'Deutsch')}."
 
 

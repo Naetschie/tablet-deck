@@ -289,6 +289,8 @@ class Parse(unittest.TestCase):
         for old, new in (("Hole 3 rote Pilze", "Hole 5 rote Pilze"), ("Prüfung I bestehen", "Prüfung II bestehen"), ("Finde Lord Aldric im Lager", "Finde Lady Aldric im Lager"),
                          ("Durchsuche die Kisten im westlichen Lager", "Durchsuche die Kisten im östlichen Lager")):
             self.assertEqual(quests.rescued(old, "☑ " + new), "☑ " + new)
+        self.assertEqual(quests.signs("Light the northern beacon of the old fortress\nLight the southern beacon of the old fortress", "☑ Light the southern beacom of thee old fortrss"),
+                         "Light the northern beacon of the old fortress\nLight the southern beacon of the old fortress")      # passt zu beiden: keiner
         two = [f"Light the {side} beacon of the old fortress" for side in ("northern", "southern")]
         for marks in ("☑☐", "☐☑", "☑☑"):
             q, text = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "done": False, "text": "\n".join(two)}], "\n".join(f"{m} {t}" for m, t in zip(marks, two))
@@ -300,6 +302,8 @@ class Parse(unittest.TestCase):
         for text, want in (("COMPLETED OBJECTIVES\n• Find the tower.", "COMPLETED OBJECTIVES\n☑ Find the tower."),
                            ("Active Objectives\n• Find the tower.\nRewards\n• Gold", "Active Objectives\n☐ Find the tower.\nRewards\n• Gold"),
                            ("COMPLETED OBJECTIVES\n☐ Find the tower.", "COMPLETED OBJECTIVES\n☐ Find the tower."),      # das Zeichen im Bild geht vor
+                           ("FAILED OBJECTIVES\n☐ One.\n☑ Two.\nACTIVE OBJECTIVES\n☐ Three.", "FAILED OBJECTIVES\n☒ One.\n☒ Two.\nACTIVE OBJECTIVES\n☐ Three."),
+                           ("Gescheiterte Ziele\n• Eins.", "Gescheiterte Ziele\n☒ Eins."),
                            ("COMPLETED OBJECTIVES\n• One.\n• ACTIVE OBJECTIVES\n• Two.", "COMPLETED OBJECTIVES\n☑ One.\nACTIVE OBJECTIVES\n☐ Two.")):
             self.assertEqual(quests.states(text), want)
         for line in ("Tasks completed: 1/3", "Erledigte Aufgaben: 1 von 3", "Complete all tasks", "COMPLETE THE TASKS", "I completed the task."):

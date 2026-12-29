@@ -10,7 +10,7 @@ import difflib
 import re
 
 from .ocr import LONG, MAX_TITLE, letters, score
-from .ticks import DONE, OPEN, POINT
+from .ticks import DONE, FAILED, OPEN, POINT
 
 MAX_QUESTS = 300                # je Spiel
 MAX_BODY = 4000
@@ -27,7 +27,7 @@ def clean(text):
 
 # Kästchen zum Abhaken und Aufzählungszeichen, als Buchstabe oder Klammer gelesen („Ü Ich soll“, „C] Ich soll“). A, I, O, E, Y sind auch Wörter,
 # ein Gedankenstrich beginnt wörtliche Rede
-MARK = re.compile(r"^(?:(?![AIOEYÀÈÉ] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»–—…☐☑•]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
+MARK = re.compile(r"^(?:(?![AIOEYÀÈÉ] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»–—…☐☑☒•]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
 
 
 def unmark(text):
@@ -35,17 +35,18 @@ def unmark(text):
 
 
 # Zeichen, die die Texterkennung selbst liefert. ☐, ☑ und • stehen nur vor einer Zeile, wenn der Hub sie gesetzt hat.
-SIGNS = {**dict.fromkeys("□◇○", OPEN), **dict.fromkeys("✓✔", DONE), **dict.fromkeys("■▪◦●◆", POINT)}
-RAW = str.maketrans("☐☑•", "□✓▪")
+SIGNS = {**dict.fromkeys("□◇○", OPEN), **dict.fromkeys("✓✔", DONE), **dict.fromkeys("■▪◦●◆✗", POINT)}
+RAW = str.maketrans("☐☑☒•", "□✓✗▪")
 # Zwischenüberschrift, die über den Stand der Aufgaben darunter etwas sagt. Nur als ganze Zeile: „Erledigte Aufgaben: 1 von 3“ ist keine.
 TASKS = r" (?:quest ?)?(?:objectives?|tasks?|goals?|aufgaben?|ziele?)\W*"
 STATES = (DONE, re.compile(r"\W*(?:completed|finished|abgeschlossene|erledigte|erfüllte)" + TASKS, re.I)), \
-    (OPEN, re.compile(r"\W*(?:active|current|open|remaining|aktive|aktuelle|offene)" + TASKS, re.I))
+    (OPEN, re.compile(r"\W*(?:active|current|open|remaining|aktive|aktuelle|offene)" + TASKS, re.I)), \
+    (FAILED, re.compile(r"\W*(?:failed|gescheiterte|fehlgeschlagene)" + TASKS, re.I))
 
 
 def bare(text):
     """Text ohne die Zeichen vor den Aufgaben: So wird verglichen, ob er derselbe ist."""
-    return re.sub(rf"^[{OPEN}{DONE}{POINT}] ", "", text, flags=re.M)
+    return re.sub(rf"^[{OPEN}{DONE}{FAILED}{POINT}] ", "", text, flags=re.M)
 
 
 def stated(line):
@@ -54,14 +55,14 @@ def stated(line):
 
 
 def states(text):
-    """Ein Punkt vor einer Aufgabe sagt nichts über ihren Stand, dann gilt die Zwischenüberschrift. Jede Zeile ohne Zeichen beendet sie."""
+    """Ein Punkt vor einer Aufgabe sagt nichts über ihren Stand, dann gilt die Zwischenüberschrift, bei „gescheitert“ immer. Jede Zeile ohne Zeichen beendet sie."""
     out, state = [], ""
     for line in text.split("\n"):
         if head := stated(line):
             state, line = head, bare(line)
         elif line == bare(line):
             state = state if not line else ""
-        elif state and line[0] == POINT:
+        elif state and (line[0] == POINT or state == FAILED):
             line = f"{state} {bare(line)}"
         out.append(line)
     return "\n".join(out)
@@ -76,7 +77,7 @@ def signs(text, *readings):
     for line in lines:
         k, sign = key(line), ""
         for old in known if len(k) >= 3 else ():
-            found = {s for t, s in old if key(t) == k} or {s for t, s in old if key(t) not in here and close(t, line)}
+            found = {s for t, s in old if key(t) == k} or {s for t, s in old if key(t) not in here and [o for o in lines if close(t, o)] == [line]}
             if len(found) == 1 and sign in ("", POINT):
                 sign = found.pop() or sign
         out.append(f"{sign} {line}" if sign else line)
@@ -344,7 +345,7 @@ def grown(old, page):
     if not old:
         return page["text"]
     new = rescued(old, page["text"])
-    return signs(longer(bare(unmark(old)), dict(page, text=bare(new))), new, old)
+    return states(signs(longer(bare(unmark(old)), dict(page, text=bare(new))), new, old))
 
 
 def rescued(old, new):

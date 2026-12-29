@@ -269,14 +269,23 @@ class Snip:
         path = Path(self.out)
         path.parent.mkdir(parents=True, exist_ok=True)
         cut, size = self.img.crop(box), self.img.size
+        page = beside(box, size) if self.watch and not self.place else None
+        opened = self.img.crop(page) if page else None
         cut.save(path, quality=92, subsampling=0)
         self.img = None                                  # das ganze Bild nicht länger behalten
         self.tell("shot", file=path.name, size=cut.size, share=self.share)
-        self.toast(self.done)
+        self.toast(self.done, 600 if self.watch else 1200)       # so lange sieht das Mitlesen nichts
         if self.watch and not self.place:
             now = time.monotonic()
-            self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, small(cut)], "page": [beside(box, size), None]}, "still": {}, "rest": {}, "since": now, "until": now + LOOK_MAX, "n": 0}
+            self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, small(cut)], "page": [page, small(opened) if page else None]}, "still": {}, "rest": {}, "since": now, "until": now + LOOK_MAX, "n": 0}
+            if page:                                     # die Quest, die beim Tipp schon offen ist: Der Spieler klickt gleich weiter
+                self.seen(self.looking, "page", opened)
             self.root.after(LOOK_MS, self.look, self.looking)
+
+    def seen(self, job, part, cut):
+        path = job["dir"] / f"lesen-{time.time_ns()}.png"
+        cut.save(path, compress_level=1)
+        self.say({"ev": "look", "ref": job["ref"], "file": path.name, "part": part})
 
     # -------- Mitlesen: neue Bilder der Liste und der Fläche daneben, solange der Spieler scrollt oder Quests anwählt
     def look(self, job):
@@ -308,9 +317,7 @@ class Snip:
                         continue
                     job["parts"][part][1] = look
                     job.update(since=now, n=job["n"] + 1)
-                    path = job["dir"] / f"lesen-{time.time_ns()}.png"
-                    cut.save(path, compress_level=1)
-                    self.say({"ev": "look", "ref": job["ref"], "file": path.name, "part": part})
+                    self.seen(job, part, cut)
         except Exception:
             self.looked()
             raise

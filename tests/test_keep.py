@@ -581,6 +581,21 @@ class Frame(unittest.TestCase):
             s.look(job)
         self.assertEqual(said[-1]["ev"], "looked")
 
+    def test_open_quest_is_read_from_the_first_picture(self):
+        from PIL import Image
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for watch, box, want in ((True, (0, 60, 300, 600), ["shot", "look"]), (True, (0, 60, 1000, 600), ["shot"]), (False, (0, 60, 300, 600), ["shot"])):
+            said, s = [], snip.Snip.__new__(snip.Snip)
+            s.say, s.toast, s.root, s.ref, s.share, s.done = said.append, mock.Mock(), mock.Mock(), {"gid": "spiel"}, None, "x"
+            s.out, s.img, s.watch, s.place, s.looking = str(Path(tmp.name) / "a.jpg"), Image.new("RGB", (1000, 600), "white"), watch, None, None
+            s.save(box)
+            self.assertEqual([e["ev"] for e in said], want)
+            if want[1:]:
+                with Image.open(Path(tmp.name) / said[1]["file"]) as im:
+                    self.assertEqual((said[1]["part"], im.size), ("page", (700, 570)))
+                self.assertIsNotNone(s.looking["parts"]["page"][1])                  # dasselbe Bild nicht gleich noch einmal
+
     def test_other_short_title_counts_as_change(self):
         from PIL import Image, ImageDraw
         def page(*bars):

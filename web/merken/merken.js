@@ -229,13 +229,13 @@
     if (x.by || x.group) p.appendChild(el("p", "by", x.by && x.group && x.by !== x.group ? x.by + " · " + calm(x.group) : x.by || calm(x.group)));
     if (!x.text) p.appendChild(el("p", "hint", T("Tipp auf Einlesen und wähl die Quest im Spiel an, dann steht hier ihr Text.")));
     x.text.split("\n").forEach(function (s) {          // Zeichen vor den Aufgaben setzt der Hub
-      var m = /^([☐☑•]) (.*)$/.exec(s), state = m && { "☐": "todo", "☑": "todo done", "•": "todo point" }[m[1]];
+      var m = /^([☐☑☒•]) (.*)$/.exec(s), state = m && { "☐": "todo", "☑": "todo done", "☒": "todo done", "•": "todo point" }[m[1]];
       if (!s) return;
       var row = el(m ? "div" : "p", state || "");
       if (m) {
         var tick = el("span", "tick");
-        if (m[1] !== "•") { tick.setAttribute("role", "img"); tick.setAttribute("aria-label", m[1] === "☑" ? T("Erledigt") : T("Offen")); }
-        if (m[1] === "☑") tick.appendChild(icon("check"));
+        if (m[1] !== "•") { tick.setAttribute("role", "img"); tick.setAttribute("aria-label", m[1] === "☑" ? T("Erledigt") : m[1] === "☒" ? T("Gescheitert") : T("Offen")); }
+        if (m[1] === "☑" || m[1] === "☒") tick.appendChild(icon(m[1] === "☑" ? "check" : "x"));
         row.appendChild(tick);
       }
       row.appendChild(el("span", "", calm(m ? m[2] : s)));
