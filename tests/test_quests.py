@@ -49,7 +49,7 @@ class Parse(unittest.TestCase):
         self.assertEqual(([q["title"] for q in f["list"]], f["open"]["title"]), (["Der erste Auftrag", "Der zweite Auftrag"], "DAS BANDITENLAGER"))
 
     def test_spelling_from_the_hints_stays(self):
-        q = [{"id": 1, "title": "Der Krauthändler", "by": "", "group": "", "text": "", "done": False, "hints": ["Tipp"]}]
+        q = [{"id": 1, "title": "Der Krauthändler", "by": "", "group": "", "text": "", "done": False, "named": True}]
         quests.merge(q, {"list": [], "open": {"title": "DER KRAUTUÄNDLER", "by": "", "text": "Baal Isidro hat Kraut."}}, 9)
         self.assertEqual((len(q), q[0]["title"], q[0]["text"]), (1, "Der Krauthändler", "Baal Isidro hat Kraut."))
 
@@ -58,6 +58,10 @@ class Parse(unittest.TestCase):
                 z("Optional Objectives", 0.29, 0.03), dict(z("Ask the guard.", 0.33, 0.03), mark="☐")]
         self.assertEqual(quests.detail(rows, [{"title": "A Crow"}])["text"],
                          "FAILED OBJECTIVES\n☒ Find the old tower in the woods.\nOptional Objectives\n☐ Ask the guard.")
+
+    def test_last_words_of_a_sentence_are_no_heading(self):
+        rows = [z("Der Turm", 0.1, 0.04), z("Ich helfe dem Wächter gern noch bei", 0.2, 0.03, 0.1, 0.6), z("seine Aufgaben.", 0.24, 0.03)]
+        self.assertEqual(quests.detail(rows, [{"title": "Der Turm"}])["text"], "Ich helfe dem Wächter gern noch bei seine Aufgaben.")
 
     def test_heading_across_both_columns(self):
         rows = [z("TAGEBUCH DER AUFGABEN", 0.02, 0.05, 0.1, 0.8), z("Der erste Auftrag", 0.1, 0.03, 0.02, 0.2), z("Der zweite Auftrag", 0.2, 0.03, 0.02, 0.2)]
@@ -76,6 +80,12 @@ class Parse(unittest.TestCase):
             self.assertEqual([(f["title"], f["by"], f["group"]) for f in quests.parse(more + rows)["list"]], want)
         page = quests.parse(tabs + [dict(r, y=r["y"] + 0.1) for r in PAGE] + [z("IALi.Har.et.a.ncl..-aahv.achen..—.E.r.....iGt...-iQ", 0.62, 0.015, 0.1, 0.7)])["open"]
         self.assertEqual((page["title"], page["text"]), ("DAS BANDITENLAGER", quests.parse(PAGE)["open"]["text"]))
+        tiles = [z(t, y, 0.03, x, 0.2) for t, x, y in (("Der Turm", 0.05, 0.1), ("Die Brücke", 0.35, 0.1), ("Das Tor", 0.65, 0.1), ("Der Brunnen", 0.05, 0.3), ("Die Mühle", 0.35, 0.3))]
+        first = [z(t, y, 0.03, x, 0.15) for t, x, y in (("Der Turm", 0.05, 0.1), ("Nordwald", 0.4, 0.1), ("Verfolgt", 0.75, 0.1), ("Die Brücke", 0.05, 0.2), ("Südsee", 0.4, 0.2))]
+        head = [z("Der alte Turm", 0.1, 0.05), z("Stufe 12", 0.11, 0.025, 0.5, 0.1), z("Lohn 300 EP", 0.11, 0.025, 0.75, 0.15)] + PAGE[2:]
+        for real in (tiles, first, head):                                                     # echte Quests, keine Reiter
+            self.assertEqual(quests.untabbed(real), real)
+        self.assertEqual([quests.garbled(t) for t in ("Hilf S.H.I.E.L.D. gegen S.P.E.C.I.A.L.", "et.a.ncl..-aahv achen..—.E.r.....iGt...-iQ")], [False, True])
         table = [z(t + str(i), 0.1 + i / 10, 0.03, x, 0.15) for i in range(3) for t, x in (("Auftrag", 0.1), ("Ort", 0.4), ("Lohn", 0.7))]
         self.assertEqual(quests.untabbed(table), table)                                       # eine Tabelle hat keine Reiter
 

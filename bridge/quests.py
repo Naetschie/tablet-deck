@@ -132,7 +132,8 @@ def level(a, b):
 
 
 def untabbed(lines):
-    """Ohne die Reiter des Menüs („INVENTAR  QUESTS  GLOSSAR“): Ganz oben stehen drei oder mehr Wörter mit Abstand nebeneinander, darunter nirgends."""
+    """Ohne die Reiter des Menüs („INVENTAR  QUESTS  GLOSSAR“): Ganz oben stehen drei oder mehr gleich hohe Wörter mit Abstand nebeneinander, darunter
+    nirgends. Reiter stehen frei, Kacheln und Spalten fluchten mit dem, was darunter steht."""
     def pieces(z):
         row = sorted((o for o in words if level(o, z)), key=lambda o: o["x"])
         return 1 + sum(b["x"] - a["x"] - a["w"] > 0.04 for a, b in zip(row, row[1:]))
@@ -140,11 +141,16 @@ def untabbed(lines):
     first = min(words, key=lambda z: z["y"], default=None)
     if not first or pieces(first) < 3 or any(pieces(z) > 2 for z in words if not level(z, first)):
         return lines
+    tabs, below = [z for z in words if level(z, first)], [z for z in words if not level(z, first)]
+    usual = sorted(z["h"] for z in tabs)[(len(tabs) - 1) // 2]
+    if sum(abs(z["h"] / usual - 1) <= 0.25 for z in tabs) < 3 or sum(any(abs(z["x"] - o["x"]) < 0.01 for o in below) for z in tabs) > 1:
+        return lines
     return [z for z in lines if not level(z, first) and z["y"] > first["y"]]
 
 
 def garbled(text):
-    """Halb verdeckte Zeile am Rand: „et.a.ncl..-aahv achen..—.E.r“"""
+    """Halb verdeckte Zeile am Rand: „et.a.ncl..-aahv achen..—.E.r“, aber nicht „S.H.I.E.L.D.“"""
+    text = re.sub(r"\b(?:[^\W\d_]\.){3,}", "", text)
     return len(re.findall(r"[^\W\d_][.—–-]+(?=[^\W\d_])", text)) >= 5
 
 
@@ -310,7 +316,7 @@ def detail(lines, quests):
         if not before:                           # Zeile mit Angaben zur Quest: „Haupt | Ort | Kapitel“
             text = re.sub(r" [I|l/\\] ", " · ", text)
         gap = z["y"] - before["y"] if before else 0
-        goes_on = before and not box and not HEADING.fullmatch(text) and gap <= 1.8 * max(size(before), size(z)) and before["x"] + before["w"] - head["x"] >= 0.6 * wide
+        goes_on = before and not box and not (HEADING.fullmatch(text) and text[:1].isupper() and text[-1] != ".") and gap <= 1.8 * max(size(before), size(z)) and before["x"] + before["w"] - head["x"] >= 0.6 * wide
         out += (" " if goes_on else "\n" if out else "") + text
     return {"title": head["t"][:MAX_TITLE * 2], "by": "", "text": states(out)[:MAX_BODY], "beside": True} if letters(out) >= 8 else None
 
@@ -530,7 +536,7 @@ def merge(quests, found, now, picked=None, trip=None):
             text = grown(q["text"], page)
             changed += q["text"] != text
             q["text"], q["by"] = text, q["by"] or page["by"]
-            if not q.get("hints") or not same(q["title"], page["title"]):      # mit den Tipps kam die richtige Schreibweise
+            if not q.get("named") or not same(q["title"], page["title"]):      # mit den Tipps kam die richtige Schreibweise
                 q["title"] = page["title"] or q["title"]       # groß und frei stehend: besser zu lesen als in der Liste
         elif page["title"]:
             add(**page)
@@ -584,7 +590,7 @@ def finish(quests, trip):
         names = trip["names"].get(q["id"], [])
         best = max(names, key=names.count, default="")
         whole = max((n for n in names if cut_front(n, q["title"]) and not re.match(r"\W|\d", n)), key=len, default="")
-        if q["text"] or q.get("hints"):          # über dem Text stand der Titel frei, das ist die beste Lesung
+        if q["text"] or q.get("named"):          # über dem Text stand der Titel frei, das ist die beste Lesung
             continue
         if names.count(best) > max(1, names.count(q["title"])):
             q["title"] = best

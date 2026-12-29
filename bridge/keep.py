@@ -5,7 +5,7 @@ Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletz
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
 {"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n", "title"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
  "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken],
- "qshare": Rahmen um das Tagebuch, "qlow": unterste Zeile darin, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked"}],
+ "qshare": Rahmen um das Tagebuch, "qlow": unterste Zeile darin, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked", "named"}],
  "rshare": Rahmen um das Rezept (None = ganzer Bildschirm), "recipes": [{"id", "title", "ts", "parts": [{"name", "from", "need"}], "done"}],
  "stock": [{"name", "n", "ts"}], "english": {Material: [englischer Name, Herkunft]}, "where": {Material: {"text", "cats", "src"}}}
 "at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
@@ -202,7 +202,7 @@ class Keep:
     def shown(self, gid, q):
         """Quest fürs Tablet: Noch nicht freigegebene Hinweise bleiben am PC."""
         n = q["shown"] if isinstance(q.get("shown"), int) else 0
-        return {**{k: v for k, v in q.items() if k not in ("hints", "src", "shown", "asked", "none")}, "hints": q.get("hints", [])[:n],
+        return {**{k: v for k, v in q.items() if k not in ("hints", "src", "shown", "asked", "none", "named")}, "hints": q.get("hints", [])[:n],
                 "src": sorted({ai_hints.host(u) for u in q.get("src", [])}) if n else [], "asking": (gid, q["id"]) in self.asking,
                 "stale": bool(n) and self.news(q, "asked")}
 
@@ -868,7 +868,7 @@ class Keep:
             d = self.load(gid)
             q = next((q for q in d["quests"] if q["id"] == nid), None)
             if q:
-                q.update(hints=r["hints"], src=r["src"], shown=1, asked=quest["text"], title=r["title"] or q["title"])
+                q.update(hints=r["hints"], src=r["src"], shown=1, asked=quest["text"], title=r["title"] or q["title"], named=bool(r["title"]) or q.get("named", False))
                 self.save(gid, d)
             why = "hint"
         except ai_hints.NoKey:
