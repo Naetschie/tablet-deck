@@ -257,25 +257,20 @@ def play_chests(film, tmp):
 
 
 def bursts(film):
-    """Bilderserien des Hubs nach der Kartentaste -> [([Zeitpunkte in s], während der Serie wieder geschlossen, Beginn in ms)]"""
+    """Bilderserien des Hubs nach der Kartentaste -> [([Zeitpunkte in s], während der Serie noch einmal gedrückt, Beginn in ms)]"""
     from bridge import mapfollow as m
-    out, busy = [], float("-inf")
-    for n, press in enumerate(film.meta["tasten"]):
-        if press < busy:                                 # noch während der Serie: schließt nur
-            continue
-        busy = press + 1000 * m.BURST_S
-        then = next((t for t in film.meta["tasten"][n + 1:] if t < busy), None)
-        times, t = [], 0.0
-        while t < m.BURST_S and (then is None or press + 1000 * t < then) and not film.away(press + 1000 * t):
+    out, presses = [], film.meta["tasten"]
+    for press, then in zip(presses, presses[1:] + [float("inf")]):
+        shut, times, t = then < press + 1000 * m.BURST_S, [], 0.0
+        while t < m.BURST_S and press + 1000 * t < then and not film.away(press + 1000 * t):
             times.append(t)
             t += m.FRAME_S[t > m.OPEN_S]
-        busy = then + 1 if then else busy                # danach beginnt der nächste Druck wieder eine Serie
-        out.append((times, then is not None, press))
+        out.append((times, shut, press))
     return out
 
 
 def play_map(film, _tmp):
-    """Je Öffnen der Karte die Position oder None."""
+    """Je Druck auf die Kartentaste die Position oder None."""
     from bridge import mapfollow as m
     libs = cv, np = m.libs()
     slug = film.meta.get("karte") or film.meta["spiel"]
@@ -334,7 +329,7 @@ def score_chests(want, got):
 
 
 def score_map(want, got):
-    """Ein Punkt je Öffnen: richtige Stelle und Blickrichtung oder richtig nichts erkannt."""
+    """Ein Punkt je Druck: richtige Stelle und Blickrichtung oder richtig nichts erkannt."""
     points, notes = 0, []
     for n in range(max(len(want), len(got))):
         a, b = (x[n] if n < len(x) else None for x in (want, got))
@@ -347,7 +342,7 @@ def score_map(want, got):
             ok, why = a is b, "nicht erkannt" if a else "erkannt, obwohl keine Karte zu sehen war"
         points += ok
         if not ok:
-            notes.append(f"Öffnen {n + 1}: {why}")
+            notes.append(f"Druck {n + 1}: {why}")
     return points, max(len(want), len(got)), notes
 
 

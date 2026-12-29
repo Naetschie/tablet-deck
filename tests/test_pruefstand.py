@@ -64,8 +64,8 @@ class Bench(unittest.TestCase):
         film = p.Film(self.dir)
         film.meta.update(tasten=[1000, 1500, 5000, 9000, 20000], weg=[[9500, 12000]])
         out = p.bursts(film)
-        self.assertEqual([(shut, press) for _, shut, press in out], [(True, 1000), (False, 5000), (False, 9000), (False, 20000)])      # 1500 schließt nur
-        self.assertTrue(out[0][0][-1] < 0.5 and out[1][0][-1] > 1.3 and out[2][0][-1] < 0.5, out)
+        self.assertEqual([(shut, press) for _, shut, press in out], [(True, 1000), (False, 1500), (False, 5000), (False, 9000), (False, 20000)])
+        self.assertTrue(out[0][0][-1] < 0.5 and out[2][0][-1] > 1.3 and out[3][0][-1] < 0.5, out)
 
     def test_recording_goes_on_while_reading(self):
         looks = []

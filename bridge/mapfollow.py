@@ -55,6 +55,7 @@ FINE_H = 480, 360               # Höhen, in denen das Spielbild mit einer zarte
 MIN_VOTES = 7                   # Bilder ohne Karte kommen auf höchstens 4
 PAIRS = 2000
 AXES = 32                       # so viele Zahlen je Merkmal statt 128: ein Drittel des Speichers, Treffer kaum weniger
+CROWD = 0.012                   # Merkmale je Bildpunkt: zarte Karten haben höchstens 0,005, die Spielwelt ab 0,013. Dort lohnt kein Vergleich
 LOOK_FEATURES = 4000            # eine Karte hat höchstens gut 3000, die Spielwelt über 20000
 AGAIN_S = 1.5                   # Pause, bis das Tablet die nächste Aufnahme annimmt
 BURST_S = 1.6                   # so lange nach dem Tastendruck Bilder aufnehmen (die Karte blendet ein)
@@ -133,13 +134,15 @@ def y_of(lat):
 
 # ---------------------------------------------------------------- Bildteil (blockierend, im Hilfs-Thread)
 
-def upright(cv, np, g, limit=0):
+def upright(cv, np, g, limit=0, crowd=float("inf")):
     """Graubild einer zarten Karte -> (Punkte, Größen, Merkmale). Örtlich mehr Kontrast; die Richtung der Merkmale steht fest,
-    denn Karten sind nie gedreht: An langen, dünnen Linien wäre sie sonst Zufall."""
+    denn Karten sind nie gedreht: An langen, dünnen Linien wäre sie sonst Zufall. Mehr als crowd Merkmale je Bildpunkt: keine Karte, leer."""
     h, w = g.shape
     g = cv.createCLAHE(4, (max(1, w // 100), max(1, h // 100))).apply(g)
     sift = cv.SIFT_create(0, contrastThreshold=0.015, edgeThreshold=20)
     seen = {(round(p.pt[0], 1), round(p.pt[1], 1), round(p.size, 1)): p for p in sift.detect(g, None)}
+    if len(seen) > crowd * g.size:
+        seen = {}
     k = sorted(seen.values(), key=lambda p: -p.response)[:limit or None]
     k, d = sift.compute(g, [cv.KeyPoint(p.pt[0], p.pt[1], p.size, 0, p.response, p.octave) for p in k])
     if d is None or not len(k):
@@ -322,6 +325,22 @@ class Reference:
         return float(o[0] + xy[0] * self.unit), float(o[1] - xy[1] * self.unit)
 
 
+def pinned(cv, np, img, box):
+    """Steckt das Zeichen in einer Plakette? So heften Spiele es an den Rand, wenn die Figur außerhalb des Ausschnitts steht.
+    Rundherum ist es dann gleichmäßig und ganz anders hell als weiter außen (gemessen: ab 59, frei auf der Karte bis 7)."""
+    x, y, w, h = box
+    turn = np.linspace(0, 2 * np.pi, 48, False)
+
+    def ring(k):
+        r = k * math.hypot(w, h) / 2
+        xs, ys = (np.clip((c + r * v).astype(int), 0, n - 1) for c, v, n in (
+            (x + w / 2, np.cos(turn), img.shape[1]), (y + h / 2, np.sin(turn), img.shape[0])))
+        return cv.cvtColor(img[ys, xs][None], cv.COLOR_BGR2GRAY)[0].astype(float)
+    near, far = ring(1.3), ring(2.3)
+    lo, hi = np.percentile(near, (15, 85))
+    return hi - lo < 25 and abs(np.median(far) - np.median(near)) > 30
+
+
 def find_mark(cv, np, img, rule, area=None):
     """Farbiges Zeichen der eigenen Figur: ((x, y), Richtung in Grad ab Norden oder None) oder None. Mehrere passende
     Flecken sind nicht eindeutig (z. B. selbst gesetzte Markierungen) - dann lieber keine Position.
@@ -345,6 +364,8 @@ def find_mark(cv, np, img, rule, area=None):
         return None
     c = hits[0]
     x, y, w, hh = cv.boundingRect(c)
+    if pinned(cv, np, img, (x, y, w, hh)):
+        return None
     fill = np.zeros((hh + 2, w + 2), np.uint8)
     cv.drawContours(fill, [c], -1, 255, -1, offset=(1 - x, 1 - y))
     _, r, _, at = cv.minMaxLoc(cv.distanceTransform(fill, cv.DIST_L2, 5))
@@ -373,7 +394,7 @@ def position(cv, np, img, refs, player):
         if h not in seen:
             f = (h or 1) / img.shape[0]
             seen[h] = features(cv, np, img) if h is None else upright(cv, np, cv.cvtColor(
-                cv.resize(img, None, fx=f, fy=f, interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY), LOOK_FEATURES) + (1 / f,)
+                cv.resize(img, None, fx=f, fy=f, interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY), LOOK_FEATURES, CROWD) + (1 / f,)
         if h is None:
             return ref.locate(*seen[h])
         p, size, d, px = seen[h]
@@ -450,8 +471,9 @@ def evaluate(frames, done, closed, find, wait=0.02):
             continue
         late += finished
         hits[i] = hit = find(frames[i][1])
-        if finished and hits.get(0) and hits.get(n - 1, True) is None and not closed.is_set():
-            return None                          # war offen, ist zu: geschlossen, nicht geöffnet
+        if finished and hits.get(0) and hits.get(n - 1, True) is None and (
+                not closed.is_set() or sum(h is None for h in hits.values()) > 1):
+            return None                          # war offen, ist zu: geschlossen, nicht geöffnet (der nächste Druck öffnet dann wieder)
         if hit:
             near = [k for k, h in hits.items() if k != i and h and same(h, hit)]
             if near and (not hits[0] or closed.is_set() or max(frames[k][0] for k in near + [i]) >= OPEN_S):
@@ -983,13 +1005,12 @@ class MapFollow:
                     if job and not job.done() and not look.done.is_set():
                         look.closed.set()        # schon wieder zu: nichts mehr aufnehmen, aber fertig auswerten
                         look.stop.set()
-                    else:
-                        # Läuft die Auswertung der vorigen Serie noch, rechnet sie zu Ende (höchstens LATE Bilder ohne
-                        # Treffer): Der Druck kann das Schließen sein. Die neue Serie wird sofort aufgenommen.
-                        look = Look()
-                        job = asyncio.ensure_future(self.follow(*act, look))
-                        job.add_done_callback(lambda t: t.cancelled() or (e := t.exception()) is None
-                                              or log.error("Karte: %s", e))
+                    # Läuft die Auswertung der vorigen Serie noch, rechnet sie zu Ende (höchstens LATE Bilder ohne Treffer). Die neue wird
+                    # sofort aufgenommen: Ob ein Druck die Karte öffnet oder schließt, zeigen erst die Bilder.
+                    look = Look()
+                    job = asyncio.ensure_future(self.follow(*act, look))
+                    job.add_done_callback(lambda t: t.cancelled() or (e := t.exception()) is None
+                                          or log.error("Karte: %s", e))
                 was = down
             except Exception as e:  # noqa: BLE001
                 log.error("Karte: %s", e)

@@ -370,7 +370,10 @@ class Keys(unittest.IsolatedAsyncioTestCase):
         f.bridge.ctl_clients = {1: None}
         t0 = time.monotonic()
 
+        self.bursts = []
+
         def capture(gid, look):
+            self.bursts.append(look)
             start = time.monotonic()
             while time.monotonic() - start < 0.2 and not look.stop.is_set():
                 look.frames.append((time.monotonic() - start, bool(look.frames) and opened(len(times) - len(left))))
@@ -405,6 +408,11 @@ class Keys(unittest.IsolatedAsyncioTestCase):
 
     async def test_stay_open(self):
         self.assertEqual(await self.press([0.1], lambda n: n == 1), 1)
+
+    async def test_closed_and_opened_again_at_once(self):
+        """Der zweite Druck kommt noch während der ersten Serie: Auch er bekommt eine eigene."""
+        self.assertEqual(await self.press([0.1, 0.22], lambda n: n == 2), 1)
+        self.assertEqual([look.closed.is_set() for look in self.bursts], [True, False])
 
     async def test_no_map(self):
         self.assertEqual(await self.press([0.1, 0.5], lambda n: False), 0)
@@ -441,6 +449,9 @@ class Burst(unittest.TestCase):
     def test_closing_is_ignored(self):
         self.assertEqual(self.run_("aa--------"), (None, 2))        # nur erstes und letztes Bild gerechnet
         self.assertIsNone(self.run_("abc-------")[0])
+
+    def test_closed_and_opened_again(self):
+        self.assertEqual(self.run_("a-----------", closed=True), (None, 3))       # sonst rechnete er 14 s an allen Bildern
 
     def test_opens_at_once(self):
         self.assertEqual(self.run_("aaaaaaaaaa")[0], "a")
@@ -532,6 +543,11 @@ class Vision(unittest.TestCase):
         noise = cv.GaussianBlur(np.random.default_rng(1).integers(0, 255, view.shape, dtype=np.uint8), (0, 0), 3)
         self.assertIsNone(m.position(cv, np, noise, refs, "center"))
         self.assertIsNone(m.position(cv, np, np.full_like(view, 90), refs, "center"))
+        world = np.random.default_rng(2).integers(0, 255, (270, 480), dtype=np.uint8)
+        world = cv.cvtColor(cv.resize(world, (1920, 1080), interpolation=cv.INTER_CUBIC), cv.COLOR_GRAY2BGR)       # überall Einzelheiten
+        with mock.patch.object(m.Reference, "vote", return_value=None) as vote:
+            m.position(cv, np, world, refs, "center")
+        self.assertEqual([len(c.args[0]) for c in vote.call_args_list], [0, 0])    # so ein Bild wird gar nicht erst verglichen
         self.assertIsNone(refs[key].desc)                  # nur noch verdichtet im Speicher
         f.refs = dict(refs)
         f.free()                                           # Spiel zu Ende
@@ -561,6 +577,20 @@ class Vision(unittest.TestCase):
         (x, y), _ = m.find_mark(cv, np, img, rule, (600, 100, 1900, 1300))  # das zweite liegt neben der Karte
         self.assertTrue(abs(x - 900) <= 3 and abs(y - 700) <= 3, (x, y))
         self.assertIsNone(m.find_mark(cv, np, img, rule, (320, 100, 1900, 1300)))  # knapp am Rand: nicht eindeutig
+
+    def test_mark_pinned_to_the_edge(self):
+        """Steht die Figur außerhalb des Ausschnitts, heftet das Spiel ihr Zeichen in einer Plakette an den Rand: Das ist nicht ihre Position."""
+        cv, np = LIBS
+        rule, seen = {"hue": [172, 8], "sat": 150, "val": 70, "area": [0.2, 2.0]}, []
+        for badge in (None, (60, 45, 45), (245, 245, 245)):
+            img = np.full((1440, 2000, 3), 140, np.uint8)
+            cv.rectangle(img, (0, 0), (905, 1440), (110, 115, 120), -1)            # Grenze zweier Flächen genau unter dem Zeichen
+            if badge:
+                cv.circle(img, (902, 700), 48, badge, -1)
+                cv.circle(img, (902, 700), 48, (90, 190, 220), 4)
+            cv.fillPoly(img, [np.array([(880, 680), (880, 720), (928, 700)])], (30, 30, 210))
+            seen.append(bool(m.find_mark(cv, np, img, rule)))
+        self.assertEqual(seen, [True, False, False])
 
     def test_bad_shots(self):
         good = self.shot(0, 0)
