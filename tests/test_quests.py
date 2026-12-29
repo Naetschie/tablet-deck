@@ -237,7 +237,7 @@ class Parse(unittest.TestCase):
                          [("Wolf Hunt", "Main Quests"), ("Old Well", "Main Quests"), ("Lost Helm", "Side Quests")])
 
     def test_headings_of_other_groups(self):
-        for name in ("COMPLETED QUESTS", "ABGESCHLOSSENE AUFGABEN", "ABGESCHLOSSEN", "FAILED QUESTS", "COMPANION QUESTS"):
+        for name in ("COMPLETED QUESTS", "ABGESCHLOSSENE AUFGABEN", "ABGESCHLOSSEN", "FAILED QUESTS", "COMPANION QUESTS", "TRACKED QUESTS", "SECONDARY MISSIONS", "WEITERE QUESTS"):
             page = self.rows("JOURNAL", ("MAIN QUESTS", ""), ("WOLF HUNT", "Anna"), ("OLD WELL", "Bram"), (name, ""), ("LOST HELM", "Cora"))
             self.assertEqual([(q["title"], q["group"]) for q in quests.parse(page)["list"]],
                              [("WOLF HUNT", "MAIN QUESTS"), ("OLD WELL", "MAIN QUESTS"), ("LOST HELM", name)])

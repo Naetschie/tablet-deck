@@ -228,7 +228,8 @@ FINISHED = re.compile(r"(?:completed|finished|closed|abgeschlossene?|erledigte?|
 
 # Zwischenüberschrift dem Wort nach, auch wenn sie aussieht wie eine Quest
 SECTION = re.compile(r"(?:(?:main|side|optional|active|current|available|completed|finished|failed|daily|weekly|story|world|faction|guild|companion|misc|"
-                     r"miscellaneous|aktive|aktuelle|offene|verfügbare|abgeschlossene|erledigte|fehlgeschlagene|gescheiterte|tägliche|optionale|sonstige) )?"
+                     r"miscellaneous|aktive|aktuelle|offene|verfügbare|abgeschlossene|erledigte|fehlgeschlagene|gescheiterte|tägliche|optionale|sonstige|"
+                     r"tracked|other|new|primary|secondary|inactive|neue|weitere|verfolgte|laufende|inaktive|beendete) )?"
                      r"(?:quests|missions|tasks|(?:haupt|neben)?(?:quests|aufträge|aufgaben|missionen))|(?:main|side) (?:quest|mission)|"
                      r"(?:haupt|neben)(?:quest|mission)|main|side|active|aktiv", re.I)
 
