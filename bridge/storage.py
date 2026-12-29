@@ -2,8 +2,8 @@
 je Spiel eine Liste: gemerkt/<spiel>/kisten.json, die Symbole daneben als kiste-<nr>.jpg.
 
 {"things": [{"id", "name", "alt"}], "boxes": [{"id", "title", "own": Rucksack, "ts", "cells": [[Spalte, Zeile, Ding, Menge oder None]]}],
- "named": [Überschriften, auf die im Spiel umbenannt wurde], "next": nächste Nummer für ein Ding}
-Eine umbenannte Kiste führt unter "was" ihre früheren Überschriften.
+ "next": nächste Nummer für ein Ding}
+Eine umbenannte Kiste hat dazu "was" (frühere Überschriften) und "fixed" (der Nutzer gab ihr diesen Namen); "maybe" ist eine erst einmal gelesene neue.
 
 Ein Spiel verrät nicht, welche Kiste offen ist. Wiedererkannt wird sie am Inhalt, denn der ändert sich nur, während sie offen ist. Der
 Name darf wechseln; hat der Hub gesehen, wie sie ihn bekam, zählt er mehr als der Inhalt. Im Zweifel ist es eine neue Kiste: Eine doppelte
@@ -20,15 +20,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import chests, ocr
 from .mapfollow import Grabber, foreground
-from .quests import key
+from .quests import alike as similar, key
 
 log = logging.getLogger("kisten")
 LOOK_S = 0.5, 0.15              # Abstand der Blicke: nichts offen, Kiste offen
 GATE_H = 360                    # so klein ist das Bild, in dem nach einem Raster gesucht wird
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
 RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird trotzdem gelesen
-SAME_BOX = 0.6                  # gleiche Überschrift: so gut muss der Inhalt passen (0,5 = dieselben Dinge, aber andere Mengen)
-MOVED_BOX = 0.75                # andere Überschrift
+SAME_BOX = 0.8                  # gleiche Überschrift: so gut muss der Inhalt passen (0,5 = dieselben Dinge, aber andere Mengen)
+JUST_S = 120                    # so lange nach dem Schließen gilt eine Kiste als eben noch offen
+DOUBTS = 3                      # so oft wird je Öffnen wegen einer neuen Überschrift noch einmal gelesen
 FRAMES = 6
 PAUSE_S = 2                     # nach einem Fehler beim Lesen, je Fehler länger
 MAX_THINGS = 600
@@ -36,15 +37,15 @@ MAX_BOXES = 200
 ICON = re.compile(r"kiste-\d{1,6}\.jpg")
 
 
-def alike(now, was, hidden):
-    """Wie gut passt der gelesene Inhalt zu einer bekannten Kiste, 0 bis 1? Halb zählt, was darin ist, halb, ob es noch am selben Platz liegt."""
+def alike(now, was, hidden=()):
+    """Wie gut passt der gelesene Inhalt zu einer bekannten Kiste, 0 bis 1? Halb zählt, was darin ist, halb, ob es noch am selben Platz liegt.
+    Verdeckte Plätze bleiben außen vor."""
+    was = [c for c in was if (c[0], c[1]) not in hidden]
     if not now or not was:
         return float(not now and not was)
     a, b = {c[2] for c in now}, {c[2] for c in was}
     there = {(c[0], c[1]): c for c in was}
     same = sum((o := there.get((c[0], c[1]))) is not None and o[2] == c[2] and (o[3] == c[3] or None in (o[3], c[3])) for c in now)
-    if hidden:                                   # ein Teil ist verdeckt
-        return (len(a & b) / len(a) + same / len(now)) / 2
     return (len(a & b) / len(a | b) + same / max(len(now), len(was))) / 2
 
 
@@ -53,18 +54,20 @@ def shape(title):
     return key(title).translate(str.maketrans("1l0", "iio"))
 
 
-def which(boxes, own_names, title, cells, hidden):
-    """Bekannte Kiste zu diesem Inhalt oder None."""
+def which(boxes, title, cells, hidden=(), last=None):
+    """Bekannte Kiste zu diesem Inhalt oder None. last: Nummer der Kiste, die gerade eben noch offen war."""
+    def fits(b):
+        return alike(cells, b["cells"], hidden)
     named = [b for b in boxes if shape(b["title"]) == shape(title)]
-    best = max(named, key=lambda b: alike(cells, b["cells"], hidden), default=None)
-    if best and alike(cells, best["cells"], hidden) >= SAME_BOX:
+    best = max(named, key=fits, default=None)
+    if best and fits(best) >= SAME_BOX:
         return best
-    if len(named) == 1 and shape(title) in own_names:      # eigener Name: Der Inhalt darf ganz anders sein
+    if len(named) == 1 and best.get("fixed"):              # eigener Name: Der Inhalt darf ganz anders sein
         return best
-    # Umbenannt, ohne dass der Hub es sah? Nicht, wenn die Kiste früher so hieß: Dann gibt es zwei, und die andere trug den Namen zuerst
-    others = [b for b in boxes if b not in named and shape(title) not in b.get("was", [])]
-    other = max(others, key=lambda b: alike(cells, b["cells"], hidden), default=None)
-    return other if other and len(cells) >= 3 and alike(cells, other["cells"], hidden) >= MOVED_BOX else None
+    # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
+    # Wenige Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.
+    return next((b for b in boxes if b not in named and shape(title) not in b.get("was", []) and fits(b) >= 0.99
+                 and (len(cells) >= 3 or b["id"] == last)), None)
 
 
 class Storage:
@@ -76,12 +79,13 @@ class Storage:
         self.visit = 0                           # zählt, wie oft etwas offen war
         self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
         self.spare = None                        # überholtes Bild wie in frames, falls das neuere unlesbar ist
-        self.base = None                         # (Spiel, visit, kleines Bild): zuletzt ganz gelesen und eingetragen
+        self.base = None                         # (Spiel, visit, kleines Bild, Hinweisfenster darin): zuletzt ganz gelesen und eingetragen
+        self.unsaved = False
         self.loop = None
         self.cam = None                          # nur im Thread „kistenblick“
         self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)]): alle Plätze, sobald einmal gelesen ist
         self.hints = []                          # (Spiel, Symbol, Name): Namen aus überholten Bildern
-        self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "titles": {Kiste: zuletzt gelesene Überschrift}, "seen": {(Kiste, Überschrift)}}
+        self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "last": ids vom vorigen Öffnen, "doubts": wie oft unsicher, "at": Zeit}
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
@@ -99,7 +103,7 @@ class Storage:
             d = json.loads(p.read_text(encoding="utf-8"))
             [(t["id"] + 0, t["name"] + "") for t in d["things"]]
             [(b["id"] + b["ts"], b["title"] + "", [(c + r + t, n is None or n + 0) for c, r, t, n in b["cells"]]) for b in d["boxes"]]
-            [t + "" for t in d.get("named", []) + [t for b in d["boxes"] for t in b.get("was", [])]]
+            [t + "" for b in d["boxes"] for t in b.get("was", [])]
         except FileNotFoundError:
             d = {}
         except (ValueError, TypeError, KeyError, AttributeError) as e:      # OSError nicht: Gesperrt ist nicht kaputt
@@ -108,7 +112,7 @@ class Storage:
             log.error("Kisten von %s nicht lesbar (%s), beiseitegelegt: %s", gid, e.__class__.__name__, bad.name)
             d = {}
         icons = [int(f.stem[6:]) for f in self.folder(gid).glob("kiste-*.jpg") if ICON.fullmatch(f.name)]        # auch die einer kaputten Liste
-        self.data[gid] = {"things": d.get("things", []), "boxes": d.get("boxes", []), "named": d.get("named", []),
+        self.data[gid] = {"things": d.get("things", []), "boxes": d.get("boxes", []),
                           "next": max([d.get("next", 1)] + [i + 1 for i in icons + [t["id"] for t in d.get("things", [])]])}
         return self.data[gid]
 
@@ -128,7 +132,7 @@ class Storage:
             return self.load(gid)
         except OSError as e:
             log.warning("Kisten von %s gerade nicht lesbar: %s", gid, e.__class__.__name__)
-            return {"things": [], "boxes": [], "named": [], "next": 1}
+            return {"things": [], "boxes": [], "next": 1}
 
     def view(self, gid):
         """Fürs Tablet: {"all": alles zusammengezählt, "boxes": je Kiste}. Gleiche Namen zählen zusammen, Unbenanntes steht hinten."""
@@ -140,7 +144,7 @@ class Storage:
             out = {}
             for _, _, t, n in cells:
                 name = names.get(t, "")
-                i = out.setdefault(key(name) or t, {"name": name, "img": f"kiste-{t}.jpg", "n": 0, "more": False})
+                i = out.setdefault(key(name) or t, {"key": key(name) or str(t), "name": name, "img": f"kiste-{t}.jpg", "n": 0, "more": False})
                 i["n"] += n or 0
                 i["more"] = i["more"] or n is None       # eine Menge war nicht zu lesen
             return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
@@ -169,7 +173,7 @@ class Storage:
             left = [b for b in d["boxes"] if b["id"] != box]
             if len(left) == len(d["boxes"]):
                 return False
-            d["boxes"], self.open, self.last = left, None, None
+            d["boxes"], self.open, self.last, self.base = left, None, None, None
             self.save(gid)
             return True
 
@@ -234,50 +238,60 @@ class Storage:
             (self.folder(gid) / f"kiste-{t['id']}.jpg").unlink(missing_ok=True)
 
     def take(self, gid, panels, tip, now, visit=0):
-        """Gelesene Fenster eintragen. "hidden": verdeckte Plätze, True = nicht zu sagen, welche. panels: [{"title", "own", "hidden", "cells": {(Spalte, Zeile): (Ding, Menge)}}] -> hat sich etwas geändert?"""
+        """Gelesene Fenster eintragen. "hidden": verdeckte Plätze, True = Inhalt nicht zu bestimmen. panels: [{"title", "own", "hidden", "cells": {(Spalte, Zeile): (Ding, Menge)}}] -> hat sich etwas geändert?"""
         d = self.load(gid)
         was = json.dumps(d)
         if not self.open or self.open["visit"] != (gid, visit):
-            self.open = {"visit": (gid, visit), "ids": {}, "titles": {}, "seen": set()}
+            just = self.open and self.open["visit"][0] == gid and now - self.open["at"] < 1000 * JUST_S
+            self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0}
+        self.open["at"], doubt = now, False
         for n, p in enumerate(panels):
+            if p["hidden"] is True:              # nicht zu sagen, was darin liegt
+                continue
             cells = [[c, r, t, a] for (c, r), (t, a) in sorted(p["cells"].items(), key=lambda e: (e[0][1], e[0][0])) if t is not None]
             box = next((b for b in d["boxes"] if b["id"] == self.open["ids"].get(n)), None)
             if p["own"]:
                 box = box or next((b for b in d["boxes"] if b.get("own")), None)
-            elif box and shape(p["title"]) != shape(box["title"]) and alike(cells, box["cells"], p["hidden"]) < 0.25:
-                self.open["ids"].pop(n)          # Name und Inhalt auf einmal anders: eine andere Kiste, das Schließen dazwischen ging unter
+            elif box and max(similar(shape(p["title"]), shape(t)) for t in (box["title"], box.get("maybe", ""))) < 0.6 and alike(cells, box["cells"], p["hidden"]) < 0.99:
+                self.open["ids"].pop(n)          # Name (nicht nur verlesen) und Inhalt auf einmal anders: eine andere Kiste, das Schließen ging unter
                 box = None
+            if not box and not cells and p["hidden"]:
+                continue                         # alles, was etwas verraten könnte, ist verdeckt
             if not box and not p["own"]:
                 taken = set(self.open["ids"].values())
-                box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], d["named"], p["title"], cells, p["hidden"])
+                box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], p["title"], cells, p["hidden"], self.open["last"].get(n))
             if not box:
                 if len(d["boxes"]) >= MAX_BOXES:
                     continue
                 box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": []}
                 d["boxes"].append(box)
             self.open["ids"][n] = box["id"]
-            if p["title"] != box["title"]:
-                if self.open["titles"].get(box["id"]) == p["title"]:     # zweimal gleich gelesen: umbenannt
-                    was, new = shape(box["title"]), shape(p["title"])
-                    if not p["own"] and was != new:
-                        box["was"] = [t for t in box.get("was", []) if t not in (was, new)][-9:] + [was]
-                        if (box["id"], was) in self.open["seen"] and new not in d["named"]:       # vor den Augen des Hubs
-                            d["named"].append(new)
-                    box["title"] = p["title"]
-                self.open["titles"][box["id"]] = p["title"]
+            before, new = shape(box["title"]), shape(p["title"])
+            if before == new:
+                box.pop("maybe", None)
+            elif shape(box.get("maybe", "")) != new:
+                box["maybe"], doubt = p["title"], True           # einmal gelesen: vielleicht verlesen
             else:
-                self.open["titles"].pop(box["id"], None)
-            self.open["seen"].add((box["id"], shape(p["title"])))
+                past = box.get("was", [])
+                # Ein ähnlicher Name war vielleicht nur verlesen, dann heißt so womöglich jede neue Kiste
+                box["fixed"] = not p["own"] and new not in past and similar(before, new) < 0.6 and not any(
+                    new in (shape(b["title"]), *b.get("was", [])) for b in d["boxes"] if b is not box)
+                box["was"] = [t for t in past if t not in (before, new)][-9:] + [before]
+                box["title"] = p["title"]
+                box.pop("maybe")
             old = {(c[0], c[1]): c for c in box["cells"]}
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
                 if c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
                     c[3] = o[3]
             if p["hidden"]:
-                cells += [c for at, c in old.items() if at not in p["cells"] and (p["hidden"] is True or at in p["hidden"])]
+                cells += [c for at, c in old.items() if at not in p["cells"] and at in p["hidden"]]
             if cells != box["cells"]:
                 box["cells"] = cells
             if json.dumps(d) != was:
                 box["ts"] = now
+        if doubt and self.open["doubts"] < DOUBTS:       # gleich noch einmal lesen
+            self.open["doubts"] += 1
+            self.last = self.base = None
         if tip:
             at = panels[tip[0]]["cells"].get(tip[1])
             if at and at[0] is not None:
@@ -383,11 +397,15 @@ class Storage:
     def moved(self, cv, np, img, over):
         """Liegt seit dem letzten vollständigen Lesen irgendwo etwas anderes? Was das Hinweisfenster verdeckt, zählt nicht."""
         now, was = self.see(cv, img), self.base[2]
+
+        def under(x, y, h, windows):
+            return any(x + h > a and x - h < c and y + h > b and y - h < e for a, b, c, e in windows)
         f = now.shape[0] / self.slots[2]
         for x, y, d in self.slots[3]:
-            h = 0.5 * d
-            if any(x + h > a and x - h < c and y + h > b and y - h < e for a, b, c, e in over):
+            if under(x, y, 0.5 * d, over):
                 continue
+            if under(x, y, 0.5 * d, self.base[3]):               # war beim Lesen verdeckt
+                return True
             l, t, r, b = (max(0, round(f * v)) for v in (x - 0.36 * d, y - 0.36 * d, x + 0.36 * d, y + 0.36 * d))
             if int((cv.absdiff(now[t:b, l:r], was[t:b, l:r]) > 30).sum()) >= 4:
                 return True
@@ -399,12 +417,13 @@ class Storage:
         return cv.cvtColor(cv.resize(img, (round(img.shape[1] * f), round(img.shape[0] * f)), interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY)
 
     def learn(self, cv, np, gid, found):
-        """Gelesene Namen [(Symbol, Name)] eintragen -> hat sich etwas geändert?"""
-        known, changed = self.known(cv, np, gid), False
+        """Gelesene Namen [(Symbol, Name)] eintragen -> (hat sich etwas geändert, ist das letzte Symbol bekannt)."""
+        known, changed, hit = self.known(cv, np, gid), False, False
         for d, (_, name) in zip(chests.distances(cv, np, [f[0] for f in found], list(known.values())), found):
-            if len(d) and d.min() < chests.SAME:
+            hit = bool(len(d) and d.min() < chests.SAME)
+            if hit:
                 changed = self.name(gid, list(known)[int(d.argmin())], name) or changed
-        return changed
+        return changed, hit
 
     def digest(self):
         """Die wartenden Bilder einer Kiste lesen und eintragen (blockierend) -> Spiel, wenn sich etwas geändert hat. Erst die Namen aus den
@@ -417,16 +436,16 @@ class Storage:
         folder = self.folder(gid)
         folder.mkdir(parents=True, exist_ok=True)
         slots = self.slots[3] if self.slots and self.slots[:2] == (gid, visit) else None
-        area, changed = None, False
+        area, changed, hit = None, False, False
         if slots:
             xs, ys, d = [s[0] for s in slots], [s[1] for s in slots], slots[0][2]        # das Fenster steht ein Stück über
             area = max(0, int(min(xs) - 3 * d)), max(0, int(min(ys) - 1.5 * d)), int(max(xs) + 6 * d), int(max(ys) + d)
-        else:
-            todo.pop()                           # noch nie gelesen: Das letzte Bild wird gleich ganz gelesen
-        found, over = chests.hints(cv, np, [f[2] for f in todo], self.read, folder, area) if todo else ([], [])
+        pics = [f[2] for f in (todo if slots else todo[:-1])]        # noch nie gelesen: Das letzte Bild wird gleich ganz gelesen
+        found, over, last = chests.hints(cv, np, pics, self.read, folder, area) if pics else ([], [], False)
         if slots and found:
             with self.lock:
-                changed = self.learn(cv, np, gid, found)
+                changed, hit = self.learn(cv, np, gid, found)
+                hit = hit and last
                 if changed:
                     self.save(gid)
             if changed and self.loop:            # gleich zeigen, das ganze Fenster zu lesen dauert länger
@@ -437,12 +456,16 @@ class Storage:
             self.spare = gid, visit, img
             self.hints += [(gid, *f) for f in found]
             return gid if changed else None
-        if slots and self.base and self.base[:2] == (gid, visit) and not self.moved(cv, np, img, over):
+        # Zeigt ein Fenster etwas, das so nicht zu lesen war, hilft vielleicht das gründliche Lesen
+        if slots and (hit or not over) and self.base and self.base[:2] == (gid, visit) and not self.moved(cv, np, img, over):
+            self.spare = None
             return gid if changed else None
-        got = chests.read(cv, np, img, self.read, folder)
+        for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
+            if got := chests.read(cv, np, img, self.read, folder):
+                break
         if got:
             self.slots = gid, visit, img.shape[0], got["slots"]
-            if got["tip"]:
+            if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal
                 n, q, name = got["tip"]
                 found.append((got["panels"][n]["cells"][q][0], name))
         if self.waiting(gid, visit):
@@ -455,15 +478,17 @@ class Storage:
         self.spare = None
         if not got:
             return gid if changed else None
+        self.base = gid, visit, self.see(cv, img), got["over"]
         with self.lock:
             self.number(cv, np, gid, got)
             fresh = self.take(gid, got["panels"], None, int(time.time() * 1000), visit)
             found, self.hints = found + [h[1:] for h in self.hints if h[0] == gid], []
-            fresh = self.learn(cv, np, gid, found) or fresh
+            fresh = self.learn(cv, np, gid, found)[0] or fresh
             self.prune(gid)
-            if fresh:
+            if fresh or self.unsaved:
+                self.unsaved = True              # bleibt so, wenn das Speichern scheitert
                 self.save(gid)
-        self.base = gid, visit, self.see(cv, img)
+                self.unsaved = False
         return gid if changed or fresh else None
 
     async def reading(self):

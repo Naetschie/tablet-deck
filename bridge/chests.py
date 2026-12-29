@@ -107,13 +107,31 @@ def fill(cv, np, gray, grid):
     return out
 
 
+def window(cv, np, gray, grids):
+    """Ein Hinweisfenster mit klarem Rand rundherum, das auch über mehreren Rastern liegen darf -> [(links, oben, rechts, unten)]."""
+    top = [g for g in grids if g["y"] < 0.7 * gray.shape[0]]
+    if not top:
+        return []
+    step = top[0]["step"]
+    x0, y0 = max(0, int(min(g["x"] for g in top) - 3 * step)), max(0, int(min(g["y"] for g in top) - 1.5 * step))
+    cut = gray[y0:int(y0 + 11 * step), x0:int(max(g["x"] + max(c for c, _ in g["cells"]) * step for g in top) + 7 * step)]
+    around, best = float(np.median(cut)), None
+    for c in cv.findContours(cv.dilate(cv.Canny(cut, 30, 90), np.ones((3, 3), np.uint8)), cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE)[0]:
+        x, y, w, h = cv.boundingRect(c)
+        if min(w, h) > 2.5 * step and cv.contourArea(c) > 0.8 * w * h and (not best or w * h > best[2] * best[3]) \
+                and abs(float(np.median(cut[y + 8:y + h - 8, x + 8:x + w - 8])) - around) > 22:       # gemessen: Fenster ab 31, die Felder selbst bis 18
+            best = x, y, w, h
+    return [(x0 + best[0], y0 + best[1], x0 + best[0] + best[2], y0 + best[1] + best[3])] if best else []
+
+
 def windows(cv, np, gray, grids):
     """Fenster, die über den Rastern liegen (Hinweis beim Draufzeigen) -> [(links, oben, rechts, unten)], soweit sie das Raster verdecken.
-    Gesucht wird je Raster nur dort: Außerhalb ist so ein Fenster oft durchscheinend und ohne klaren Rand."""
+    Ohne klaren Rand rundherum wird je Raster nur dort gesucht: Außerhalb ist so ein Fenster oft durchscheinend."""
+    whole = window(cv, np, gray, grids)          # seine Teile unten zeigen die Kanten genauer
     out, wide = [], max((c for g in grids for c, _ in g["cells"]), default=0)
     for g, wide in [(g, w) for w in (wide, 11) for g in grids]:             # wie breit das Raster ist, weiß hier noch niemand
         step = g["step"]
-        if wide == 11 and out:
+        if wide == 11 and (out or whole):
             break
         if g["y"] > 0.7 * gray.shape[0]:
             continue
@@ -153,6 +171,9 @@ def windows(cv, np, gray, grids):
             free = sum(q[0] < o["x"] + a * o["step"] < q[2] and q[1] < o["y"] + b * o["step"] < q[3] for o in grids for a, b in o["cells"])
             if min(side, level) >= 15 and free < 2 and not any(abs(q[0] - o[0]) + abs(q[1] - o[1]) + abs(q[2] - o[2]) + abs(q[3] - o[3]) < step for o in out):
                 out.append(q)
+    for a, b, c, d in whole:
+        parts = [(max(a, o[0]), max(b, o[1]), min(c, o[2]), min(d, o[3]), 0.6 * (o[2] - o[0]) * (o[3] - o[1])) for o in out]
+        out = whole + [o[:4] for o in parts if o[2] > o[0] and (o[2] - o[0]) * (o[3] - o[1]) > o[4]]
     return out
 
 
@@ -287,7 +308,7 @@ def headed(grids, lines, limit=float("inf")):
             z = dict(z, cx=z["x"] + z["w"] / 2, cy=z["y"] + z["h"] / 2)
             if letters(z["t"]) >= 3 and 0.55 < (g["y"] - z["cy"]) / g["step"] < 2.4 and -0.5 < (z["cx"] - g["x"]) / g["step"] < 12:
                 out.append((z["cx"] - g["x"], z, g))
-    own = sorted((e for e in out if OWN.search(e[1]["t"])), key=lambda e: e[0])
+    own = sorted((e for e in out if OWN.search(e[1]["t"])), key=lambda e: (not OWN.fullmatch(e[1]["t"].strip()), e[1]["cx"], e[0]))        # eine Kiste kann „Tasche Erz“ heißen
     if not own:
         return []
     _, head, bag = own[0]
@@ -323,6 +344,14 @@ def scattered(cv, np, gray, g, over, limit):
     """Belegte Plätze, die abseits der anderen liegen: jeden Platz des Fensters prüfen -> {(Spalte, Zeile)} in der Zählung des Rasters."""
     if not g["cols"]:
         return set()
+    if not g["cells"]:                           # Lage nur aus der Überschrift geschätzt: ein paar Punkte daneben suchen
+        x, tries = g["x"], []
+        for k in (0, 1, -1, 2, -2, 3, -3, 4, -4):
+            g["x"], g["cells"] = x + k * 0.03 * g["step"], {None}
+            got = scattered(cv, np, gray, g, over, limit)
+            tries.append((sum(looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], g["side"])[0] for c, r in got), -abs(k), g["x"], got))
+        (_, _, g["x"], got), g["cells"] = max(tries, key=lambda t: t[:2]), set()
+        return got
     out = set()
     for r in range(-g["off"][1], int((limit - g["y"]) / g["step"])):
         for q in ((c, r) for c in range(-g["off"][0], g["cols"] - g["off"][0])):
@@ -335,24 +364,24 @@ def scattered(cv, np, gray, g, over, limit):
 
 
 def pointed(cv, np, gray, over, panels):
-    """Zu welchem Feld gehört das Fenster? Es liegt direkt daneben, und das Feld ist hervorgehoben -> (Nr. in panels, Feld) oder None."""
+    """Zu welchem Feld gehört das Fenster? Es liegt direkt daneben, und das Feld ist hervorgehoben -> (Nr. in panels, Feld, Fenster) oder None."""
     found = {}
-    for a, b, c, d in over:
+    for a, b, c, d in sorted(over, key=lambda o: (o[2] - o[0]) * (o[3] - o[1])):        # das größte gewinnt, manche sind nur ein Stück davon
         for i, (_, g, _) in enumerate(panels):
             for q in g["filled"] if g else ():
                 x, y, h = g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], 0.5 * g["side"]
                 gap = max(a - x - h, x - h - c, b - y - h, y - h - d)
                 if -0.2 * g["step"] < gap < 0.3 * g["step"]:
                     even = min(abs(x - h - a), abs(x + h - c), abs(y - h - b), abs(y + h - d)) / g["step"]        # schließt mit einer Kante des Fensters ab
-                    found[i, q] = looks(cv, np, gray, x, y, g["side"])[0], min(even, found.get((i, q), (0, 9))[1])
+                    found[i, q] = looks(cv, np, gray, x, y, g["side"])[0], min(even, found.get((i, q), (0, 9))[1]), (a, b, c, d)
     if not found:
         return None
-    top = max(rim for rim, _ in found.values())
+    top = max(f[0] for f in found.values())
     usual = sorted(looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])[0] for _, g, _ in panels if g for q in g["filled"])
     if top < 1.5 * usual[len(usual) // 2]:       # nichts leuchtet: lieber kein Name als der falsche
         return None
-    lit = sorted((even, k) for k, (rim, even) in found.items() if rim > 0.7 * top)       # neben dem Feld unter der Maus leuchtet manchmal noch ein gewähltes
-    return lit[0][1] if len(lit) == 1 or lit[0][0] < 0.15 and lit[1][0] > 0.3 else None
+    lit = sorted((even, k) for k, (rim, even, _) in found.items() if rim > 0.7 * top)       # neben dem Feld unter der Maus leuchtet manchmal noch ein gewähltes
+    return (*lit[0][1], found[lit[0][1]][2]) if len(lit) == 1 or lit[0][0] < 0.15 and lit[1][0] > 0.3 else None
 
 
 def recognize(cv, pics, ocr, folder):
@@ -367,9 +396,9 @@ def recognize(cv, pics, ocr, folder):
             f.unlink(missing_ok=True)
 
 
-def spread(cv, over, img):
+def spread(cv, window, img):
     """Hinweisfenster, etwas vergrößert: So las Windows alle Namen richtig, unvergrößert wurde aus „Twigs“ ein „Twios“."""
-    a, b, c, d = max(over, key=lambda o: (o[2] - o[0]) * (o[3] - o[1]))
+    a, b, c, d = window
     return cv.resize(img[b:d, a:c], None, fx=1.5, fy=1.5, interpolation=cv.INTER_CUBIC)
 
 
@@ -380,22 +409,22 @@ def called(lines):
 
 def hints(cv, np, imgs, ocr, folder, area=None):
     """Nur die Hinweisfenster mehrerer Bilder lesen, viel schneller als read(). area: (links, oben, rechts, unten), wo die Kisten stehen
-    -> ([(Symbol, Name)], Fenster im letzten Bild)."""
-    icons, pics, over = [], [], []
+    -> ([(Symbol, Name)], Fenster im letzten Bild, ist der letzte Name aus dem letzten Bild)."""
+    icons, pics, over, pic = [], [], [], None
     for img in imgs:
         a, b, c, d = area or (0, 0, img.shape[1], img.shape[0])
         cut = img[b:d, a:c]
         grids, over = scan(cv, np, cut)
-        at = over and pointed(cv, np, cv.cvtColor(cut, cv.COLOR_BGR2GRAY), over, [("", g, False) for g in grids])
+        at, pic = over and pointed(cv, np, cv.cvtColor(cut, cv.COLOR_BGR2GRAY), over, [("", g, False) for g in grids]), None
         if at:
             g, q = grids[at[0]], at[1]
             pic = icon(cv, cut, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])
             if pic is not None:
                 icons.append(pic)
-                pics.append(spread(cv, over, cut))
+                pics.append(spread(cv, at[2], cut))
         over = [(o[0] + a, o[1] + b, o[2] + a, o[3] + b) for o in over]
     names = [called(p) for p in recognize(cv, pics, ocr, folder)] if pics else []
-    return [(i, n) for i, n in zip(icons, names) if n], over
+    return [(i, n) for i, n in zip(icons, names) if n], over, pic is not None and bool(names[-1])
 
 
 def read(cv, np, img, ocr, folder):
@@ -430,7 +459,7 @@ def read(cv, np, img, ocr, folder):
     nums, sheets, rows = numbers([(where[id(g)], q) for g in tops for q in sorted(g["filled"], key=lambda q: (q[1], q[0])) if not covered(g, q, over)])
     pics = [img[y0:y1], *sheets]
     if over:
-        pics.append(spread(cv, over, img))
+        pics.append(spread(cv, max(over, key=lambda o: (o[2] - o[0]) * (o[3] - o[1])), img))
     pages = recognize(cv, pics, ocr, folder)
     lines = [dict(z, x=z["x"] * wide, w=z["w"] * wide, y=y0 + z["y"] * (y1 - y0), h=z["h"] * (y1 - y0)) for z in pages[0] or []]
     panels = headed(grids, lines, 0.7 * high)
@@ -451,7 +480,7 @@ def read(cv, np, img, ocr, folder):
         read.update(result(nums, recognize(cv, sheets, ocr, folder), rows))
     out, slots = [], []
     for text, g, own in panels:
-        got, hidden = {}, bool(over)             # ohne Raster ist nicht zu sagen, was verdeckt ist
+        got, hidden = {}, set() if g else True   # ohne Raster ist nicht zu sagen, was darin liegt
         for q in g["filled"] if g else ():
             k = where[id(g)], q
             pic = None if covered(g, q, over) else icon(cv, img, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])
@@ -460,8 +489,12 @@ def read(cv, np, img, ocr, folder):
         for r in range(-g["off"][1], int((0.7 * high - g["y"]) / g["step"])) if g else ():       # alle Plätze des Fensters, auch leere
             row = range(-g["off"][0], g["cols"] - g["off"][0]) if g["cols"] else range(max((c for c, _ in g["filled"]), default=0) + 2)
             slots += [(g["x"] + c * g["step"], g["y"] + r * g["step"], g["step"]) for c in row]
-            hidden = (set() if hidden is True or not hidden else hidden) | {(c + g["off"][0], r + g["off"][1]) for c in row if covered(g, (c, r), over)}
+            hidden |= {(c + g["off"][0], r + g["off"][1]) for c in row if covered(g, (c, r), over)}
         out.append({"title": " ".join(text.split()), "own": own, "cells": got, "hidden": hidden})
+    for z in lines:                              # auch die Überschriften: Umbenennen soll auffallen
+        if any(g and z["t"] == t for t, g, _ in panels):
+            d = grids[0]["step"]
+            slots += [(z["x"] + z["w"] / 2 + k * 0.72 * d, z["y"] + z["h"] / 2, d) for k in (-2, -1, 0, 1, 2)]
     tip, at = None, over and pointed(cv, np, gray, over, panels)
     name = called(pages[-1]) if at else ""
     if name:
@@ -471,4 +504,4 @@ def read(cv, np, img, ocr, folder):
         n = out[at[0]]["cells"].get(at[1], (None, None))[1]
         if len(counts) != 1 or n is None or n == counts[0]:        # die Menge im Fenster muss zum Feld passen
             tip = (*at, name)
-    return {"panels": out, "tip": tip, "slots": slots}
+    return {"panels": out, "tip": tip, "slots": slots, "over": over}

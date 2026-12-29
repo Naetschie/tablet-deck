@@ -168,6 +168,7 @@ What do I have, and which chest is it in? Open a chest in the game, that is all:
 things around. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
 
 - **Everything** adds up the same things from all chests, in alphabetical order and with a search field. Below it is each chest on its own.
+- **Tap a thing:** a popup shows which chests hold it and how much. Tapping a chest there opens it.
 - **Names** are only shown by the game in its hint window. Point at a thing briefly until the window is there, then the hub knows its name for all chests. Until then
   you only see the picture.
 - **Renaming** a chest in the game is fine, the hub recognises it by its contents. If in doubt it adds a new chest rather than overwriting another

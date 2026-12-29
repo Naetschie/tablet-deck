@@ -169,6 +169,7 @@ Was habe ich, und in welcher Kiste liegt es? Öffne im Spiel eine Kiste, mehr is
 wenn du etwas umräumst. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
 
 - **Alles zusammen** zählt gleiche Dinge aus allen Kisten zusammen, nach dem Alphabet und mit Suchfeld. Darunter steht jede Kiste einzeln.
+- **Tipp auf ein Ding:** Ein Popup zeigt, in welchen Kisten es liegt und wie viel. Ein Tipp auf die Kiste darin öffnet sie.
 - **Namen** zeigt das Spiel nur im Hinweisfenster. Zeig kurz mit der Maus auf ein Ding, bis das Fenster steht, dann kennt der Hub den Namen für alle
   Kisten. Bis dahin steht dort nur das Bild.
 - **Umbenennen** im Spiel ist kein Problem, der Hub erkennt die Kiste am Inhalt. Ist er sich nicht sicher, legt er lieber eine neue an, als eine

@@ -14,7 +14,7 @@ from bridge import mapfollow, storage
 LIBS = mapfollow.libs()
 
 
-def panel(title, cells, own=False, hidden=False):
+def panel(title, cells, own=False, hidden=()):
     return {"title": title, "own": own, "hidden": hidden, "cells": {(i % 8, i // 8): v for i, v in enumerate(cells) if v}}
 
 
@@ -78,25 +78,81 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Kiste", [(6, 2)]))
         self.assertEqual(self.boxes(), [("Rucksack", 1), ("Kiste", 2), ("Schmiede", 5)])
 
+    def test_renamed_while_the_game_closes_the_chest(self):
+        """Manche Spiele schließen die Kiste für den Dialog: neue Überschrift beim nächsten Öffnen. Dann wird gleich noch einmal gelesen."""
+        bag, visit = panel("Rucksack", [(9, 1)], own=True), 0
+        for t, inside in (("Kiste", [(1, 60)]), ("Dinge", [(1, 60)]), ("Leer", [])):
+            for title in dict.fromkeys(("Kiste", t)):
+                visit += 1
+                self.s.open = None if title == "Kiste" else self.s.open            # die andere stand woanders
+                self.s.load("spiel")["boxes"][1:] = [] if title == "Kiste" else self.s.load("spiel")["boxes"][1:]
+                self.s.last = self.s.base = "Bild"
+                self.s.take("spiel", [bag, panel(title, inside)], None, visit, visit)
+                if title != "Kiste":
+                    self.assertIsNone(self.s.last)
+                    self.s.take("spiel", [bag, panel(title, inside)], None, visit, visit)
+            self.assertEqual([b[0] for b in self.boxes()], ["Rucksack", t])
+
+    def test_title_misread_once(self):
+        bag, inside = panel("Rucksack", [(9, 1)], own=True), [(1, 60), (2, 10), (3, 1)]
+        for t in ("Kiste", "Kjste", "Kiste", "Kjste", "Kiste"):
+            self.see(bag, panel(t, inside))
+        self.assertEqual(self.boxes(), [("Rucksack", 1), ("Kiste", 71)])
+
     def test_no_chest_overwrites_another(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
         self.see(bag, panel("Truhe", [(1, 50)]))
         self.see(bag, panel("Truhe", [(1, 20)]))                                   # dasselbe Ding am selben Platz, andere Menge
         self.see(bag, panel("Große Truhe", [(2, 5), (3, 5)]))
         self.see(bag, panel("Große Truhe", [(4, 5), (5, 5)]))
-        self.assertEqual(self.boxes()[1:], [("Große Truhe", 10), ("Große Truhe", 10), ("Truhe", 50), ("Truhe", 20)])
-        same = [(6, 999), (6, 999), (6, 999)]                                      # gleich gefüllt, verschiedene Namen
+        self.see(bag, panel("Volle Truhe", [(1, 999)] * 8))
+        self.see(bag, panel("Volle Truhe", [(1, 999)] * 2))
+        self.assertEqual(self.boxes()[1:], [("Große Truhe", 10), ("Große Truhe", 10), ("Truhe", 50), ("Truhe", 20), ("Volle Truhe", 7992), ("Volle Truhe", 1998)])
+        self.see(bag, panel("Stein C", [(6, 999), (6, 999), (6, 999), (6, 500)]))
+        self.see(bag, panel("Stein D", [(6, 999), (6, 999), (6, 999), (6, 20)]))    # fast gleich gefüllt
+        self.assertEqual([b[0] for b in self.boxes() if "Stein" in b[0]], ["Stein C", "Stein D"])
+
+    def test_same_contents_different_names(self):
+        bag, same = panel("Rucksack", [(9, 1)], own=True), [(6, 999), (6, 999), (6, 999)]
         for _ in range(3):
             for t in ("Stein A", "Stein B"):
                 self.see(bag, panel(t, same), close=False)
                 self.see(bag, panel(t, same))
-        self.assertEqual([b for b in self.boxes() if "Stein" in b[0]], [("Stein A", 2997), ("Stein B", 2997)])
+        self.assertEqual(self.boxes()[1:], [("Stein A", 2997), ("Stein B", 2997)])
+
+    def test_title_cut_off_at_first(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.see(bag, panel("rage Chest", []), close=False)
+        self.see(bag, panel("Storage Chest", [(1, 5)]), close=False)
+        self.see(bag, panel("Storage Chest", [(1, 5)]))
+        self.assertEqual(self.boxes()[1:], [("Storage Chest", 5)])
+        self.see(bag, panel("Storage Chest", [(2, 7), (3, 7)]))                    # eine zweite, die auch so heißt
+        self.assertEqual(self.boxes()[1:], [("Storage Chest", 5), ("Storage Chest", 14)])
+
+    def test_renamed_back(self):
+        bag, visit = panel("Rucksack", [(9, 1)], own=True), 0
+        for t in ("Kiste", "Erz", "Kiste"):
+            self.see(bag, panel(t, [(1, 5), (2, 5), (3, 5)]), close=False)
+            self.see(bag, panel(t, [(1, 5), (2, 5), (3, 5)]), close=False)
+        self.s.open = None
+        self.see(bag, panel("Kiste", [(7, 1), (8, 1)]))                            # so heißt auch jede neue
+        self.assertEqual(self.boxes()[1:], [("Kiste", 15), ("Kiste", 2)])
+
+    def test_first_look_with_a_window_in_front(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.see(bag, panel("Kiste", [(n, 5) for n in range(1, 7)]))
+        self.see(bag, panel("Kiste", [(1, 5)], hidden={(7, 0)}))
+        self.assertEqual(self.boxes()[1:], [("Kiste", 30), ("Kiste", 5)])
+        self.see(bag, panel("Kiste", [(1, 5), (2, 5), None, (4, 5), (5, 5), (6, 5)], hidden={(2, 0)}))       # verdeckt: die erste
+        self.assertEqual(self.boxes()[1:], [("Kiste", 30), ("Kiste", 5)])
+        self.see(bag, panel("Kiste", [], hidden=True))                             # nicht zu bestimmen: nichts geändert
+        self.assertEqual(self.boxes()[1:], [("Kiste", 30), ("Kiste", 5)])
 
     def test_change_of_chest_without_a_look_in_between(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
-        self.see(bag, panel("Erz", [(1, 50), (2, 1)]), close=False)
-        self.see(bag, panel("Holz", [(3, 7), (4, 1)]))
-        self.assertEqual(self.boxes()[1:], [("Erz", 51), ("Holz", 8)])
+        self.see(bag, panel("Erz", [(1, 50), (2, 5)]), close=False)
+        self.see(bag, panel("Holz", [(1, 50), (3, 4)]))
+        self.assertEqual(self.boxes()[1:], [("Erz", 55), ("Holz", 54)])
 
     def test_similar_letters_are_the_same_name(self):
         bag, inside = panel("Rucksack", [(9, 1)], own=True), [(1, 60), (2, 10)]
@@ -132,7 +188,7 @@ class Chests(unittest.TestCase):
     def test_covered_slots_keep_what_was_there(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
         self.see(bag, panel("Kiste", [(1, 60), (2, 10), (3, 5)]), close=False)
-        self.see(bag, panel("Kiste", [(1, 60)], hidden=True), close=False)
+        self.see(bag, panel("Kiste", [(1, 60)], hidden={(1, 0), (2, 0)}), close=False)
         self.assertEqual(self.boxes()[1], ("Kiste", 75))
         self.see(bag, panel("Kiste", [(1, None), (2, 10), (3, 5)]))                # Menge nicht lesbar: die alte gilt
         self.assertEqual(self.boxes()[1], ("Kiste", 75))
@@ -200,6 +256,8 @@ class Amounts(unittest.TestCase):
         self.assertEqual(c.headed([bag, box], [lines[0], z("TASCHE ERZ", 2230)])[1][2], False)     # heißt nur so
         empty = c.headed([bag], lines)[1]                                          # leere Kiste: die Plätze wie beim Rucksack
         self.assertEqual((empty[0], empty[2], round(empty[1]["x"], -1), empty[1]["y"], empty[1]["cells"]), ("STORAGE CHEST", False, 2000, 200, set()))
+        near = dict(box, x=2188)                                                   # links leer: Der Rucksack ist trotzdem der Rucksack
+        self.assertEqual([e[2] for e in c.headed([bag, near], [lines[0], z("TASCHE ERZ", 2230)])], [True, False])
         self.assertEqual(c.headed([box], lines[1:]), [])                           # ohne Rucksack: Händler oder Menü
         self.assertEqual(c.headed([bag], [z("WORLD", 1050), z("BACKPACK", 1500)]), [])            # Reiterleiste eines Menüs
 
@@ -255,8 +313,8 @@ class Picture(unittest.TestCase):
         cv.rectangle(img, (300 + 2 * 94, 160), (300 + 2 * 94 + 90, 250), (255, 255, 255), 3)
         with tempfile.TemporaryDirectory() as tmp:
             for area in (None, (200, 60, 1500, 1100)):
-                [(pic, name)], [over] = c.hints(cv, np, [img], lambda files: [[{"t": "Stein 11", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]], Path(tmp), area)
-                self.assertEqual((name, list(Path(tmp).iterdir())), ("Stein II", []))
+                [(pic, name)], [over, *_], last = c.hints(cv, np, [img], lambda files: [[{"t": "Stein 11", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]], Path(tmp), area)
+                self.assertEqual((name, last, list(Path(tmp).iterdir())), ("Stein II", True, []))
                 self.assertLess(abs(over[0] - 580) + abs(over[1] - 230), 8)
         g = c.scan(cv, np, self.draw([(300, [(k, 1) for k in range(8)])]))[0][0]
         all_ = [c.icon(cv, self.draw([(300, [(k, 1) for k in range(8)])]), g["x"] + k * g["step"], g["y"], g["side"]) for k in range(8)]
@@ -287,6 +345,13 @@ class Picture(unittest.TestCase):
             self.assertEqual(reads[before:], [1])
             names, [bag] = {t["id"]: t["name"] for t in s.load("spiel")["things"]}, s.load("spiel")["boxes"]
             self.assertEqual({(c, r): names[t] for c, r, t, _ in bag["cells"] if names[t]}, {(2, 0): "Stein"})
+
+    def test_window_over_two_grids(self):
+        cv, np = LIBS
+        img = self.draw([(300, [(k, 1) for k in range(8)]), (1300, [(k, 1) for k in range(8)])], tip=(960, 130, 1900, 800))
+        g = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+        over = c.windows(cv, np, g, c.lattices(np, c.squares(cv, np, g)))[0]
+        self.assertLess(max(abs(a - b) for a, b in zip(over, (960, 130, 1900, 800))), 6)
 
     def test_game_world_has_no_grid(self):
         cv, np = LIBS
@@ -354,7 +419,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
         keep.tell, keep.bridge.game = mock.AsyncMock(), "spiel"
         s = storage.Storage(keep)
         s.active = lambda: "spiel"
-        s.data["spiel"] = {"things": [], "boxes": [], "named": []}
+        s.data["spiel"] = {"things": [], "boxes": []}
         looks, reads, real = iter([OSError("gesperrt")]), iter([RuntimeError("Texterkennung"), "spiel"]), asyncio.sleep
 
         def watch(gid):
