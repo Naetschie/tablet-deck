@@ -60,6 +60,7 @@ class MapFollow {
 
     /** Seite geladen: Hilfen einfügen und warten, bis die Karte gezeichnet ist. */
     void pageFinished(WebView w, String url) {
+        if (w.getUrl() != null && !samePage(url, w.getUrl())) return;   // nicht angekommen, es steht noch die alte Karte
         if (!isMapGenie(url) || scanning) return;   // beim Einlesen zählt nur eine wirklich neue Seite (pageStarted)
         if (js == null) js = read();
         w.evaluateJavascript(js, null);

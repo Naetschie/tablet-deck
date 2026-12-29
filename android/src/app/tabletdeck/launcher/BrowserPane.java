@@ -105,7 +105,12 @@ public class BrowserPane extends LinearLayout {
         bar = new LinearLayout(a);
         bar.setOrientation(HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.addView(button("‹", v -> { if (!homeShown() && web != null && web.canGoBack()) web.goBack(); }),
+        bar.addView(button("‹", v -> {
+            if (homeShown() || web == null || !web.canGoBack()) return;
+            cancelNetRetry();
+            wanted = null;
+            web.goBack();
+        }),
                 new LayoutParams(a.dp(56), -1));
         bar.addView(button("⟳", v -> reloadFromBar()), new LayoutParams(a.dp(56), -1));
         bar.addView(button("⌂", v -> showHome()), new LayoutParams(a.dp(56), -1));
@@ -223,6 +228,7 @@ public class BrowserPane extends LinearLayout {
         cancelNetRetry();
         netRetries = 0;
         certRetries = 0;
+        if (u.getPath() == null || u.getPath().isEmpty()) url = u.buildUpon().path("/").build().toString();   // so meldet sie die WebView
         wanted = url;
         if (web == null) createWeb();
         if (home != null) home.setVisibility(GONE);
@@ -390,7 +396,7 @@ public class BrowserPane extends LinearLayout {
             public void onReceivedSslError(WebView view, android.webkit.SslErrorHandler handler, android.net.http.SslError err) {
                 handler.cancel();
                 String target = wanted;
-                if (view != web || target == null || !target.equals(err.getUrl())) return;
+                if (view != web || homeShown() || target == null || !target.equals(err.getUrl())) return;
                 if (certRetries >= CERT_RETRY_S.length) {
                     Log.w(TAG, "Web: Zertifikat abgelehnt (" + err.getPrimaryError() + "), keine weiteren Versuche");
                     return;

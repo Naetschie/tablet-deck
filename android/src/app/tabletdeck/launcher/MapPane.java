@@ -115,7 +115,7 @@ public class MapPane extends FrameLayout {
         // oben rechts: Neu laden, Vollbild
         right = new LinearLayout(a);
         right.setOrientation(LinearLayout.HORIZONTAL);
-        right.addView(iconButton(R.drawable.ic_refresh, Txt.t("Neu laden"), v -> browser.reload(mapUrl)));
+        right.addView(iconButton(R.drawable.ic_refresh, Txt.t("Neu laden"), v -> reload()));
         right.addView(iconButton(R.drawable.ic_fullscreen, Txt.t("Vollbild"), v -> setFull(!full)));
         LayoutParams rp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         rp.setMargins(0, a.dp(16), a.dp(16), 0);
@@ -126,7 +126,7 @@ public class MapPane extends FrameLayout {
         gp.setMargins(a.dp(8), 0, 0, a.dp(8));
         grow.setVisibility(GONE);
         addView(grow, gp);
-        again = iconButton(R.drawable.ic_refresh, Txt.t("Neu laden"), v -> browser.reload(mapUrl));
+        again = iconButton(R.drawable.ic_refresh, Txt.t("Neu laden"), v -> reload());
         LayoutParams ap = new LayoutParams(a.dp(48), a.dp(48), Gravity.BOTTOM | Gravity.START);
         ap.setMargins(a.dp(64), 0, 0, a.dp(8));
         again.setVisibility(GONE);
@@ -422,6 +422,20 @@ public class MapPane extends FrameLayout {
         setLayoutParams(p);
         grow.setVisibility(r != null && a.mapsTile() != null ? VISIBLE : GONE);
         again.setVisibility(r != null ? VISIBLE : GONE);
+    }
+
+    /** Neu laden. Steht noch die Karte eines anderen Spiels, die gewählte; eine in der Seite gewechselte Karte desselben Spiels bleibt. */
+    void reload() {
+        String now = browser.empty() ? null : browser.web.getUrl();
+        if (now != null && mapUrl != null && !place(now).equals(place(mapUrl))) browser.load(mapUrl);
+        else browser.reload(mapUrl);
+    }
+
+    /** Anbieter und Spiel einer Kartenadresse: mapgenie.io/gothic-1-remake */
+    static String place(String url) {
+        android.net.Uri u = android.net.Uri.parse(url);
+        List<String> p = u.getPathSegments();
+        return u.getHost() + "/" + (p.isEmpty() ? "" : p.get(0));
     }
 
     /** Karte dieses Spiels zeigen, wenn gerade ein anderes gezeigt wird. */
