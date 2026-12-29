@@ -50,7 +50,7 @@ foreach ($file in (ConvertFrom-Json $order)) {
         })
         $answer = ConvertTo-Json -Compress -Depth 6 @{ lines = $lines }
     } catch {
-    } finally {                                  # sonst bleibt die Bilddatei gesperrt und der Speicher belegt
+    } finally {                                  # gleich freigeben, der Prozess laeuft weiter
         if ($bitmap) { $bitmap.Dispose() }
         if ($stream) { $stream.Dispose() }
     }

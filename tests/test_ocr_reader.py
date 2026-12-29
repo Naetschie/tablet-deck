@@ -68,6 +68,16 @@ class Readers(unittest.TestCase):
         ocr.waiting[0].p.wait()
         self.assertEqual(len({first, second, third, self.ask("a")[0][0]}), 4)
 
+    def test_answer_in_the_last_moment(self):
+        """Die Zeit läuft ab, wenn die Antwort gerade da ist: Der beendete Prozess darf nicht auf das nächste Bild warten."""
+        class Late(threading.Timer):
+            def cancel(self):
+                self.function()
+                super().cancel()
+        with mock.patch.object(ocr.threading, "Timer", Late), self.assertRaises(ocr.Failed):
+            ocr.run(["a"], [None], 10)
+        self.assertEqual(ocr.waiting, [])
+
     def test_ends_without_work(self):
         with mock.patch.object(ocr, "IDLE", 0.2):
             self.ask("a")
@@ -76,24 +86,31 @@ class Readers(unittest.TestCase):
         self.assertEqual(ocr.waiting, [])
 
     def test_side_by_side_only_some_stay(self):
-        gate, got = threading.Barrier(4), []
+        gate, got, made = threading.Barrier(4), [], []
+
+        class Seen(ocr.Reader):
+            def __init__(self):
+                super().__init__()
+                made.append(self)
 
         def one(i):
             gate.wait()
             got.append(self.ask(*[f"{i}-{n}" for n in range(20)]))
         threads = [threading.Thread(target=one, args=(i,)) for i in range(4)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        with mock.patch.object(ocr, "Reader", Seen):
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
         self.assertEqual(sorted([z[1] for z in part] for part in got), [[f"{i}-{n}" for n in range(20)] for i in range(4)])
         self.assertLessEqual(len(ocr.waiting), ocr.KEEP)
+        self.assertEqual([r for r in made if r not in ocr.waiting and r.p.poll() is None], [])       # die übrigen sind beendet
 
 
 @unittest.skipUnless(os.name == "nt", "nur Windows")
 class Windows(unittest.TestCase):
     def test_real_script(self):
-        """Das echte Skript: zweites Bild im selben Prozess, Umlaute im Pfad, Bild danach löschbar, Fehler bei nur einem Bild."""
+        """Das echte Skript: zweites Bild im selben Prozess, Umlaute im Pfad, Fehler bei nur einem Bild."""
         from PIL import Image, ImageDraw, ImageFont
         ocr.close()
         self.addCleanup(ocr.close)
@@ -110,7 +127,6 @@ class Windows(unittest.TestCase):
             self.assertIs(ocr.waiting[0], reader)
             self.assertEqual(first[0][0]["t"], "Hello World 42")
             self.assertEqual(ocr.run([Path(t) / "fehlt.png", p], [None, None], 30), [None, first[0]])
-            p.unlink()
 
 
 if __name__ == "__main__":

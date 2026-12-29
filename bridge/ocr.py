@@ -60,7 +60,12 @@ class Reader:
 
     def ask(self, order, n, timeout):
         """Auftrag schicken -> n Antwortzeilen. Dauert es zu lange, wird der Prozess beendet, dann fehlen Zeilen."""
-        late = threading.Timer(timeout, self.p.kill)
+        over = []
+
+        def end():
+            over.append(True)
+            self.p.kill()
+        late = threading.Timer(timeout, end)
         late.daemon = True
         late.start()
         try:
@@ -71,7 +76,8 @@ class Reader:
             out = []
         finally:
             late.cancel()
-        if len(out) == n and all(out):
+            late.join()                          # knapp fertig geworden, aber schon beendet: nicht noch einmal benutzen
+        if len(out) == n and all(out) and not over:
             return out
         self.close()
         if self.p.returncode == 3:               # keine Sprache mit Texterkennung eingerichtet
