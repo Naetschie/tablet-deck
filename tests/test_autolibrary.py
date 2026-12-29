@@ -118,6 +118,8 @@ class MapGenieTest(unittest.TestCase):
         skyrim = "The Elder Scrolls V: Skyrim Special Edition"
         self.assertEqual(mapgenie.names(skyrim), [skyrim, "The Elder Scrolls V: Skyrim", "Skyrim"])
         self.assertEqual(mapgenie.names("Mass Effect: Andromeda"), ["Mass Effect: Andromeda"])       # ohne Nummer: könnte ein anderes Spiel sein
+        self.assertEqual(mapgenie.names("Warhammer 40,000: Space Marine"), ["Warhammer 40,000: Space Marine"])        # keine Nummer einer Reihe
+        self.assertEqual(mapgenie.names("The Elder Scrolls® V: Skyrim® Special Edition™")[-1], "Skyrim")
         asked = []
 
         def ask(req, timeout):

@@ -362,7 +362,7 @@ at the top right (touching the map hides both). When a game is running, the tile
 When the map lies in the panel, **Reload** is at its bottom left: tap it if the map hangs or still shows the previous game.
 
 - **Where the maps come from:** bundled games from `games.json`; for all other installed games (Steam, Epic, GOG …) the
-  hub searches Map Genie in the background and offers every map directly.
+  hub searches Map Genie in the background and offers every map directly, even if the game has a shorter name there (“Skyrim”).
 - **Your own list:** in the editor under **Maps**, choose a game, add, rename and delete maps and sort them with ↑/↓ (the
   first one is shown first). **Search Map Genie** looks the game up again, **Show** opens a saved map on the tablet
   immediately, **Default** restores the bundled or found list. The list is saved in `maps.json` on the PC; `games.json`

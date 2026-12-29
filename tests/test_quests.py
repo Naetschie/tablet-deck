@@ -184,6 +184,14 @@ class Parse(unittest.TestCase):
             out += [z(t, y + 0.1 * i, 0.022, 0.25, 0.3)] + ([z(by, y + 0.031 + 0.1 * i, 0.016, 0.25, 0.1)] if by else [])
         return out
 
+    def test_quest_named_like_heading(self):
+        """„Neue Aufgaben“ kann eine Quest sein, „Neue Quests“ nicht."""
+        for name, quest in (("NEUE AUFGABEN", True), ("WEITERE AUFGABEN", True), ("OTHER TASKS", True), ("NEW MISSIONS", True), ("NEUE QUESTS", False)):
+            lines = (self.rows("MAIN QUESTS", ("WOLF HUNT", "Anna"), ("OLD WELL", "Bram"), (name, ""), ("LOST HELM", "Cora"), y=0.2)
+                     + self.rows("SIDE QUESTS", ("RED BARN", "Dora"), y=0.75))
+            titles = [q["title"] for q in quests.parse(lines)["list"]]
+            self.assertEqual((name in titles, "LOST HELM" in titles), (quest, True), name)
+
     def test_quest_without_giver_moves_up(self):
         """Unten steht sie als Quest da, nach dem Scrollen in der Mitte wie eine Überschrift. Sie bleibt eine Quest."""
         a = quests.parse(self.rows("", ("DER SUMPF", "Lee"), ("DIE LISTE", "Lares"), ("DER TURM", "Ulf"), ("NEUE LISTEN", "")))

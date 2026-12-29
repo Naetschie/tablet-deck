@@ -34,13 +34,13 @@ def slug(name):
 
 EDITION = re.compile(r"[\s:–—-]*\b(?:(?:special|anniversary|definitive|enhanced|complete|ultimate|deluxe|gold|legendary|goty|game of the year|pc|standard|"
                      r"remastered|director['’]?s cut) edition|director['’]?s cut|goty|remastered)\s*$", re.I)
-SERIES = re.compile(r".*\b(?:\d+|[IVX]+)\s*[:–—]\s*(\S.*)")
+SERIES = re.compile(r".*(?<![\d,.])\b(?:\d{1,2}|[IVX]+)\s*[:–—]\s*(\S.*)")
 
 
 def names(name):
     """Unter welchen Namen ein Spiel dort stehen kann: „The Elder Scrolls V: Skyrim Special Edition“ heißt nur „Skyrim“. Der Teil nach dem
     Doppelpunkt gilt nur hinter der Nummer einer Reihe, sonst trifft er leicht ein anderes Spiel."""
-    name = str(name)
+    name = re.sub("[™®©]", "", str(name))
     short = EDITION.sub("", name).strip()
     part = SERIES.fullmatch(short)
     out = []
