@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes as w
 from pathlib import Path
 
@@ -25,7 +26,6 @@ POLL_MS = 15
 LOOK_MS = 60                    # Mitlesen beim Scrollen: Pause zwischen zwei Blicken,
 LOOK_IDLE, LOOK_MAX = 20, 180   # nach so vielen Sekunden ohne Änderung bzw. insgesamt aufhören,
 LOOK_PICS = 160                 # höchstens so viele Bilder,
-BUSY_S, PAUSE_S = 1.5, 0.4      # was sich so lange ohne eine solche Pause bewegt, ist Hintergrund
 LOOK_REST = {"list": 0.6, "page": 1.2}      # kommt ein Ausschnitt so viele Sekunden nicht zur Ruhe, trotzdem eines nehmen
 C = themes.colors(themes.DEFAULT)
 BG, FIELD, TEXT, MUTED, ACCENT = C["bg"], C["s2"], C["tx"], C["dim"], C["ac"]
@@ -61,21 +61,32 @@ def moved(a, b, where=None):
     return sum(ImageChops.difference(a, b).histogram(where)[16:]) >= 40
 
 
-def pauses(a, b, dt, before=None):
-    """Wie lange steht jedes Feld (10 x 10 Punkte) schon still? -> Bild in Hundertstelsekunden, höchstens 2,55 s"""
-    new = ImageChops.difference(a, b).point(lambda v: 255 if v >= 16 else 0).resize((32, 20), Image.BOX).point(lambda v: 0 if v else 255)
-    age = (before or Image.new("L", new.size, 255)).point(lambda v: min(255, v + round(dt * 100)))
-    return ImageChops.darker(age, new)
+def change(a, b):
+    """Weiß, wo sich etwas geändert hat."""
+    return ImageChops.difference(a, b).point(lambda v: 255 if v >= 16 else 0)
 
 
-def quiet(past):
-    """Maske ohne den Hintergrund: Läuft das Spiel hinter dem Tagebuch weiter, bewegen sich Wasser, Gras und Figuren am Rand des Rahmens ohne Pause.
-    Eine Seite, die beim Anklicken hereingleitet, steht dazwischen still. None, wenn sich mehr als die Hälfte bewegt: Dann scrollt der Spieler."""
-    longest = past[0]
-    for more in past[1:]:
-        longest = ImageChops.lighter(longest, more)
-    mask = longest.filter(ImageFilter.MinFilter(3)).point(lambda v: 0 if v < PAUSE_S * 100 else 255)
+def fields(diff):
+    """Je Feld (10 x 10 Punkte) 1, wenn sich dort etwas geändert hat."""
+    return diff.resize((32, 20), Image.BOX).point(lambda v: 1 if v else 0)
+
+
+def quiet(moves):
+    """Maske ohne den Hintergrund: die Felder, in denen sich bei stehender Seite immer wieder etwas bewegt. Eine umgeblätterte Seite ändert sich
+    nur einmal. None, wenn es mehr als die Hälfte ist (dann scrollt der Spieler) oder noch zu wenig zu sehen war. moves: fields() je Blick"""
+    if len(moves) < 3:
+        return None
+    count = moves[0]
+    for more in moves[1:]:
+        count = ImageChops.add(count, more)
+    mask = count.point(lambda v: 255 if v >= 3 else 0).filter(ImageFilter.MaxFilter(3)).point(lambda v: 255 - v)
     return mask.resize((320, 200), Image.NEAREST) if mask.histogram()[0] <= 0.5 * mask.width * mask.height else None
+
+
+def steady(seen, n):
+    """Bewegt sich nur noch so viel wie sonst, wenn die Seite steht? Hinter dem Tagebuch laufen Gras und Wasser immer weiter, beim Umblättern
+    ändert sich ein Vielfaches davon. seen: Bewegung je Blick, zuletzt"""
+    return len(seen) >= 8 and n <= 2.5 * sorted(seen)[len(seen) // 5] + 40
 
 
 def small(im):
@@ -135,6 +146,8 @@ def game_window(u, exe):
 
 
 class Snip:
+    disk = None                                          # Faden zum Speichern: Ein großes Bild hielte die Blicke sonst 0,2 s auf
+
     def __init__(self, say, place=None):
         self.say, self.place = say, place                # say(dict): Meldung an den Hub; place: fester Bereich statt des Spielfensters (Selbsttest)
         self.share = None                                # letzter Rahmen
@@ -152,7 +165,7 @@ class Snip:
             if self.u:
                 self.u.LockSetForegroundWindow(2)
         self.root.report_callback_exception = self.failed     # sonst verschwindet ein Fehler beim Speichern spurlos
-        self.jobs = queue.Queue()
+        self.jobs, self.disk = queue.Queue(), ThreadPoolExecutor(1, "speichern")
         self.toasts, self.field, self.store = [], None, None
         self.looking = None                              # laufendes Mitlesen: {"ref", "dir", "parts", "still", "rest", "since", "until", "n"}
         self.grabs = {}                                  # dafür: Ausschnitt -> Grabber
@@ -303,8 +316,19 @@ class Snip:
 
     def seen(self, job, part, cut):
         path = job["dir"] / f"lesen-{time.time_ns()}.png"
-        cut.save(path, compress_level=1)
-        self.say({"ev": "look", "ref": job["ref"], "file": path.name, "part": part})
+
+        def keep():
+            try:
+                cut.save(path, compress_level=1)
+            except OSError as e:                         # z. B. Platte voll
+                path.unlink(missing_ok=True)
+                return self.say({"ev": "error", "ref": job["ref"], "why": e.__class__.__name__})
+            self.say({"ev": "look", "ref": job["ref"], "file": path.name, "part": part})
+        self.later(keep)
+
+    def later(self, fn):
+        """Der Reihe nach im Hintergrund, damit „fertig“ nie vor dem letzten Bild ankommt."""
+        self.disk.submit(fn) if self.disk else fn()
 
     # -------- Mitlesen: neue Bilder der Liste und der Fläche daneben, solange der Spieler scrollt oder Quests anwählt
     def look(self, job):
@@ -324,26 +348,27 @@ class Snip:
                 for part, cut in cuts.items():
                     look, last = small(cut), job["parts"][part][1]
                     before, job["still"][part] = job["still"].get(part), look
-                    past = job.setdefault("past", {}).setdefault(part, [])     # [(Zeitpunkt, Pausen)]
-                    if before:
-                        past.append((now, pauses(look, before, now - past[-1][0] if past else 0, past[-1][1] if past else None)))
-                        while now - past[0][0] > BUSY_S:
-                            past.pop(0)
                     still = before and not moved(look, before)
-                    where = quiet([p for _, p in past]) if before and not still and now - past[0][0] > 0.8 * BUSY_S else None
-                    calm = job.setdefault("calm", {})    # so viele Blicke ruht alles außer dem Hintergrund
-                    calm[part] = calm.get(part, 0) + 1 if where and not moved(look, before, where) else 0
+                    flow = job.setdefault("flow", {}).setdefault(part, {"seen": [], "moves": []})
+                    diff = change(look, before) if before else None
+                    n = sum(diff.histogram()[1:]) if before else 0
+                    rests = steady(flow["seen"], n)
+                    if before:
+                        flow["seen"] = flow["seen"][-99:] + [n]
+                    if rests and not still:
+                        flow["moves"] = flow["moves"][-29:] + [fields(diff)]
+                    where = quiet(flow["moves"]) if rests else None
                     # Erst, wenn es stillsteht: Beim Scrollen und Einblenden ist die Schrift nicht zu lesen
                     if still:
                         job["rest"].pop(part, None)
-                    elif calm[part] < 2 or last and not moved(look, last, where):
+                    elif where and (not last or moved(look, last, where)):       # umgeblättert, und die neue Seite steht
+                        job["rest"].pop(part, None)
+                    else:
                         since, wait = job["rest"].setdefault(part, (now, LOOK_REST[part]))
                         if now - since < wait:
                             continue
                         # Bewegt sich dort immer etwas: seltener. Ist es nur der Hintergrund, noch seltener, jedes Bild kostet Lesezeit
-                        job["rest"][part] = now, min(wait * 2, 9.6 if calm[part] else 2.4)
-                    else:                                # nur der Hintergrund bewegt sich, der Rest steht still und ist neu
-                        job["rest"][part] = now, job["rest"].get(part, (0, LOOK_REST[part]))[1]
+                        job["rest"][part] = now, min(wait * 2, 9.6 if where else 2.4)
                     if last and not moved(look, last):
                         continue
                     job["parts"][part][1] = look
@@ -359,11 +384,17 @@ class Snip:
         job, fg = self.looking, foreground()
         if not job or not fg or self.u.GetForegroundWindow() != self.game or fg[1] != self.box:
             return
-        self.untoast()
+        if self.toasts:
+            self.untoast()
+            time.sleep(0.05)                             # bis sie vom Bildschirm ist
         for part, (box, last) in job["parts"].items():
             if box:
-                cut = self.grab(part, tuple(v + self.box[i % 2] for i, v in enumerate(box)))
-                if self.u.GetForegroundWindow() == self.game and (not last or moved(cut, last)):
+                spot = tuple(v + self.box[i % 2] for i, v in enumerate(box))
+                before = small(self.grab(part, spot))
+                time.sleep(0.06)
+                cut = self.grab(part, spot)
+                n, seen = sum(change(small(cut), before).histogram()[1:]), job.get("flow", {}).get(part, {}).get("seen", [])
+                if self.u.GetForegroundWindow() == self.game and (n < 40 or steady(seen, n)) and (not last or moved(cut, last)):   # nicht mitten im Umblättern
                     self.seen(job, part, cut)
 
     def grab(self, part, box):
@@ -377,7 +408,7 @@ class Snip:
         while self.grabs:
             self.grabs.popitem()[1].close()
         if job:
-            self.say({"ev": "looked", "ref": job["ref"]})
+            self.later(lambda: self.say({"ev": "looked", "ref": job["ref"]}))
 
     def toast(self, text, ms=1200):
         """Kurze Meldung, nimmt dem Spiel die Tastatur nicht weg."""
@@ -433,13 +464,21 @@ class Snip:
 
     # -------- Befehle vom Hub
     def run(self, job):
-        """{"cmd": "shot" | "frame" | "note" | "timer" | "stop", "watch": danach mitlesen, "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
+        """{"cmd": "shot" | "frame" | "note" | "timer" | "stop" | "inside" (Text steht im Rahmen, daneben ist nur das Spiel), "watch": danach mitlesen, "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
         "title": "", "max": Zeichen, "exe": Programm des Spiels}"""
         i18n.set_lang(job.get("lang", i18n.SOURCE))
-        if job["cmd"] == "stop":
-            self.final()
-        if job["cmd"] != "timer":
-            self.looked()
+        if job["cmd"] == "inside":
+            if self.looking and self.looking["ref"] == job.get("ref"):
+                self.looking["parts"]["page"][0] = None
+                if "page" in self.grabs:
+                    self.grabs.pop("page").close()
+            return
+        try:
+            if job["cmd"] == "stop":
+                self.final()
+        finally:
+            if job["cmd"] != "timer":
+                self.looked()
         if job["cmd"] == "stop":
             return
         if job["cmd"] == "timer":
@@ -500,9 +539,12 @@ class Snip:
 def main():
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))      # echte Pixel
 
+    lock = threading.Lock()
+
     def say(msg):
-        sys.stdout.write(json.dumps(msg) + "\n")
-        sys.stdout.flush()
+        with lock:                                       # auch aus dem Faden zum Speichern
+            sys.stdout.write(json.dumps(msg) + "\n")
+            sys.stdout.flush()
     s = Snip(say)
 
     def read():

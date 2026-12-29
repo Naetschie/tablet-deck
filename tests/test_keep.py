@@ -615,17 +615,73 @@ class Frame(unittest.TestCase):
     def test_pages_sliding_in_are_no_background(self):
         """Wer Quests schnell nacheinander anklickt: Das hereingleitende Papier ist kein Hintergrund, nur was sich ohne Pause bewegt."""
         from PIL import Image
-        def past(moving):                                                  # 1,5 s, je 0,1 s ein Blick
-            out = []
-            for i in range(16):
-                a, b = Image.new("L", (320, 200)), Image.new("L", (320, 200))
-                for box in [(0, 0, 40, 200)] + ([(60, 20, 300, 180)] if moving(i) else []):
-                    b.paste(255, box)
-                out.append(snip.pauses(a, b, 0.1, out[-1] if out else None))
-            return snip.quiet(out)
-        mask = past(lambda i: i % 13 < 8)                                  # 0,8 s Bewegung, 0,5 s Ruhe
+        def look(*boxes):
+            im = Image.new("L", (320, 200))
+            for box in boxes:
+                im.paste(255, box)
+            return snip.fields(im)
+        edge, paper = (0, 0, 40, 200), (60, 20, 300, 180)
+        mask = snip.quiet([look(edge)] * 9 + [look(edge, paper)] * 2 + [look(edge)] * 9)
         self.assertEqual((mask.getpixel((10, 100)), mask.getpixel((180, 100))), (0, 255))
-        self.assertIsNone(past(lambda i: True))                            # fast alles, ohne Pause: gescrollt
+        self.assertIsNone(snip.quiet([look(edge, paper)] * 9))             # fast alles, immer wieder: gescrollt
+        rest = [500, 700, 600, 45000, 46000, 5000, 800, 650, 400, 700]     # Gothic 1 Remake: Gras am Rand, dazwischen umgeblättert
+        self.assertEqual([snip.steady(rest, n) for n in (0, 450, 1000, 2800, 45000)], [True, True, True, False, False])
+        self.assertFalse(snip.steady(rest[:5], 500))                       # noch nichts zu vergleichen
+
+    def test_quick_pages_before_a_moving_background(self):
+        """Papier gleitet 0,3 s lang herein und steht dann nur 0,3 s."""
+        import random
+        from PIL import Image, ImageDraw
+        rnd, W = random.Random(2), (640, 400)
+        def paper(n):
+            im = Image.new("RGB", W, (12, 12, 14))
+            if n % 2:                                                      # dazwischen immer wieder die Liste
+                ImageDraw.Draw(im).rectangle((90, 20, 560, 380), fill=(220, 210, 200))
+            for i in range(8):
+                ImageDraw.Draw(im).rectangle((120, 40 + i * 40, 200 + 37 * ((i + 3 * n) % 9), 54 + i * 40), fill=(20, 20, 20) if n % 2 else (200, 200, 200))
+            return im
+        def shown(t):
+            n = max(0, int((t - 1.5) / 0.6) + 1) if t >= 1.5 else 0
+            slide = (t - 1.5) % 0.6 / 0.3 if n else 1
+            im = paper(n)
+            if slide < 1:
+                im = paper(n - 1)
+                im.paste(paper(n).crop((90, 0, 560, 400)), (90, int(400 * (1 - slide))))
+            for _ in range(300):
+                x, y = rnd.choice((rnd.randint(0, 60), rnd.randint(590, 636))), rnd.randint(0, 396)
+                ImageDraw.Draw(im).rectangle((x, y, x + 5, y + 5), fill=(rnd.randint(0, 255),) * 3)
+            return im, n, slide >= 1
+        said, box, clock, seen = [], (0, 0, 800, 600), mock.Mock(), set()
+        s = snip.Snip.__new__(snip.Snip)
+        s.say, s.toasts, s.game, s.box, s.root, s.grabs = said.append, [], 7, box, mock.Mock(), {}
+        s.u = mock.Mock(**{"GetForegroundWindow.return_value": 7})
+        s.seen = lambda job, part, cut: said.append(part)
+        s.looking = job = {"ref": {}, "dir": None, "parts": {"list": [(0, 0, *W), snip.small(paper(0))], "page": [None, None]},
+                           "still": {}, "rest": {}, "since": 0, "until": 99, "n": 0}
+        with mock.patch.object(snip, "foreground", lambda: (1, box)), mock.patch.object(snip, "Grabber") as grabber, mock.patch.object(snip.time, "monotonic", clock):
+            for i in range(87):
+                im, n, rests = shown(i * 0.075)
+                grabber.return_value.image.return_value, clock.return_value, before = im, i * 0.075, len(said)
+                s.look(job)
+                if rests and len(said) > before:
+                    seen.add(n)
+        self.assertLessEqual({1, 2, 3, 4, 5, 6, 7}, seen)
+
+    def test_stop_ends_reading_even_without_a_last_picture(self):
+        said, s = [], snip.Snip.__new__(snip.Snip)
+        s.say, s.looking, s.grabs = said.append, {"ref": {}, "parts": {}}, {}
+        with mock.patch.object(snip, "foreground", side_effect=OSError), self.assertRaises(OSError):
+            s.run({"cmd": "stop"})
+        self.assertEqual((said, s.looking), ([{"ev": "looked", "ref": {}}], None))
+
+    def test_the_game_beside_the_frame_is_left_alone(self):
+        s, beside = snip.Snip.__new__(snip.Snip), mock.Mock()
+        s.looking, s.grabs = {"ref": {"gid": "a"}, "parts": {"list": [(0, 0, 9, 9), None], "page": [(9, 0, 99, 9), None]}}, {"page": beside}
+        s.run({"cmd": "inside", "ref": {"gid": "b"}})                     # längst ein anderes Einlesen
+        self.assertTrue(s.looking["parts"]["page"][0])
+        s.run({"cmd": "inside", "ref": {"gid": "a"}})
+        self.assertIsNone(s.looking["parts"]["page"][0])
+        beside.close.assert_called_once_with()
 
     def test_stop_takes_what_is_open_right_now(self):
         from PIL import Image

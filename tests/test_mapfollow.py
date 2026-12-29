@@ -129,6 +129,27 @@ class Flow(unittest.IsolatedAsyncioTestCase):
             f.gone(ws)
             self.assertEqual((f.tours, f.later), ({}, {}))
 
+    async def test_map_chosen_by_hand_is_left_alone(self):
+        f, ws = self.make(("a", "b", "c")), FakeWs()
+        await self.scan(f, ws, "a")
+        with mock.patch.object(m, "QUIET_S", 0.02):
+            await f.on_message(ws, {"t": "map_ready", "url": U + "c"})             # statt "b", im Spiel war keine Karte offen
+            await f.on_message(ws, {"t": "map_scanned", "url": U + "c", "n": 0, "err": "x"})
+            n = len(ws.sent)
+            await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+            await asyncio.sleep(0.08)
+        self.assertEqual((ws.sent[n:], f.later), ([], {}))
+
+    async def test_map_that_never_loads_is_given_up(self):
+        f, ws = self.make(("a", "b")), FakeWs()
+        await self.scan(f, ws, "a")
+        with mock.patch.object(m, "QUIET_S", 0.01):
+            for _ in range(5):
+                f.last = (time.monotonic(), {"t": "map_pos", "url": U + "a"})
+                await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+                await asyncio.sleep(0.05)
+        self.assertEqual(sum(x["t"] == "map_open" for x in ws.sent), m.MAX_FAILS)
+
     async def test_no_tour_with_many_maps_or_other_game(self):
         f, ws = self.make([chr(97 + i) for i in range(m.TOUR_MAX + 1)]), FakeWs()
         await self.scan(f, ws, "a")

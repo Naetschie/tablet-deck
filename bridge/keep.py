@@ -564,7 +564,8 @@ class Keep:
         elif kind in ("look", "looked"):
             mine = self.trip and self.trip["ref"] == ref and not self.trip["over"]
             if mine and kind == "look":
-                self.trip["files"].append((self.store / ref["gid"] / ev["file"], ev.get("part") == "page", time.monotonic()))
+                self.trip["n"] = self.trip.get("n", 0) + 1
+                self.trip["files"].append((self.store / ref["gid"] / ev["file"], ev.get("part") == "page", time.monotonic(), self.trip["n"]))
             elif kind == "look":
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
             elif mine:
@@ -665,6 +666,7 @@ class Keep:
     async def read_on(self, gid, trip):
         """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört oder das Tagebuch zu ist."""
         job, strange, held = self.trip, 0, []
+        lists = [(-1, 0, True)]                              # (Nummer, Zeitpunkt, passt): Lesungen der Liste, das erste Bild passte
         while strange < 3:
             await self.store_changed()
             await self.tell({"t": "keep_info", "why": "quests_run" if job["over"] and job["files"] else "quests_more", "n": len(trip["seen"])})
@@ -682,7 +684,9 @@ class Keep:
                 job["files"] = [x for x in job["files"] if not x[1]]
                 if not job["files"]:
                     continue
-            files, job["files"] = job["files"][:4], job["files"][4:]
+            # Listen zuerst: Steht der Text im Rahmen, sind die großen Bilder daneben überflüssig
+            files = ([x for x in job["files"] if not x[1]] or job["files"])[:4]
+            job["files"] = [x for x in job["files"] if x not in files]
             try:
                 pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, [f for f, *_ in files])
             except (ocr.Failed, OSError) as e:               # das bisher Gelesene bleibt gültig
@@ -693,23 +697,33 @@ class Keep:
                     f.unlink(missing_ok=True)
             d = self.load(gid)
             texts = []
-            for lines, (_, page, at) in zip(pages, files):
-                if page:                                     # nur, solange das Tagebuch offen war, als das Bild entstand
-                    if not strange:
-                        texts.append(lines or [])
-                    elif strange == 1:                       # eine einzelne unlesbare Liste: warten, ob gleich wieder eine passt
-                        held.append((lines or [], at))
+            for lines, (_, page, at, nr) in zip(pages, files):
+                if page:
+                    held.append((lines or [], at, nr))
                     continue
                 found = quests.parse(lines or [])
                 if quests.belongs(d["quests"], found, trip):
                     quests.merge(d["quests"], found, int(time.time() * 1000), trip=trip)
-                    trip["inside"] = trip.get("inside") or bool(found["open"] and not trip.get("texts"))
-                    texts += [x for x, t in held if at - t <= HOLD]
-                    held, strange = [], 0
+                    if found["open"] and not trip.get("texts") and not trip.get("inside"):
+                        trip["inside"] = True
+                        if not job["over"]:
+                            await self.order({"cmd": "inside", "ref": job["ref"]})
+                    strange = 0
+                    lists.append((nr, at, True))
                 else:
                     strange += 1
-                    if strange > 1:
-                        held = []
+                    lists.append((nr, at, False))
+            waiting = []
+            for lines, at, nr in held:                       # nur, solange das Tagebuch offen war, als das Bild entstand
+                before, after = [x for x in lists if x[0] < nr], next((x for x in lists if x[0] > nr), None)
+                if before[-1][2]:
+                    texts.append(lines)
+                elif before[-2][2]:                          # eine einzelne unlesbare Liste: warten, ob gleich wieder eine passt
+                    if not after:
+                        waiting.append((lines, at, nr))
+                    elif after[2] and after[1] - at <= HOLD:
+                        texts.append(lines)
+            held = waiting
             for lines in texts:                              # erst nach den Listen: Daraus sind die Namen bekannt
                 opened = quests.detail(lines, d["quests"])
                 trip["texts"] = trip.get("texts", 0) + bool(opened)

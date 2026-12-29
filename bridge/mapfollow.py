@@ -477,6 +477,8 @@ class MapFollow:
         self.shots = {}         # ws -> {"key", "parts"}: laufende Aufnahme
         self.fails = {}         # (slug, karte) -> vergebliche Versuche seit dem Start
         self.tours = {}         # ws -> {"game", "home", "next", "todo"}: übrige Karten des Spiels einlesen
+        self.opened = {}        # (slug, karte) -> so oft zum Einlesen geöffnet
+        self.hand = set()       # Spiele, bei denen der Nutzer beim Einlesen selbst eine andere Karte gewählt hat
         self.later = {}         # ws -> Task: unterbrochenes Einlesen fortsetzen, wenn Ruhe ist
         self.queues = {}        # ws -> (Warteschlange, Task): der Steuerkanal selbst wartet nie auf Bilder
         self.last = None        # (Zeitpunkt, map_pos-Nachricht)
@@ -541,9 +543,13 @@ class MapFollow:
         t = msg["t"]
         if t == "map_ready":
             self.shots.pop(ws, None)
+            if ws in self.later:
+                self.later.pop(ws).cancel()
             tour = self.tours.get(ws)
             if tour and tour["next"] != key:
-                del self.tours[ws]               # von Hand gewechselt: nicht dazwischenfunken
+                del self.tours[ws]
+                if not (self.last and parse_url(self.last[1]["url"]) == key):      # von Hand gewechselt: nicht dazwischenfunken
+                    self.hand.add(tour["game"])
             if not await self.work(self._libs):
                 return
             if await self.work(self._ref, key) is None:
@@ -551,9 +557,7 @@ class MapFollow:
                     self.shots[ws] = {"key": key, "parts": []}
                     await ws.send(json.dumps({"t": "map_scan", "url": msg["url"]}))
                 return
-            if ws not in self.tours:
-                if ws in self.later:
-                    self.later.pop(ws).cancel()
+            if ws not in self.tours and self.bridge.game not in self.hand:
                 self.later[ws] = asyncio.ensure_future(self.resume(ws, key, msg["url"]))
             if self.last and time.monotonic() - self.last[0] < KEEP_S and parse_url(self.last[1]["url"]) == key:
                 await ws.send(json.dumps(dict(self.last[1], old=True)))
@@ -592,6 +596,8 @@ class MapFollow:
                 await self.tour(ws, key, url)
             except ConnectionClosed:
                 pass
+            except Exception as e:  # noqa: BLE001 - läuft allein, sonst erfährt es niemand
+                log.error("Karte %s: %s: %s", "/".join(key), e.__class__.__name__, e)
 
     async def tour(self, ws, key, url):
         """Eine Karte ist eingelesen: die übrigen des laufenden Spiels laden, am Ende zurück zur ersten."""
@@ -601,7 +607,8 @@ class MapFollow:
             if not act or key not in act[2] or len(act[2]) > TOUR_MAX:
                 return
             t = {"game": act[0], "home": (key, act[2][key]),
-                 "todo": [(k, u) for k, u in act[2].items() if k != key and not self.path(k).exists() and not self.fails.get(k)]}
+                 "todo": [(k, u) for k, u in act[2].items() if k != key and not self.path(k).exists() and not self.fails.get(k)
+                          and self.opened.get(k, 0) < MAX_FAILS]}
             if not t["todo"]:
                 return
             self.tours[ws] = t
@@ -609,6 +616,8 @@ class MapFollow:
         t["next"] = k
         if k == t["home"][0]:
             del self.tours[ws]
+        else:
+            self.opened[k] = self.opened.get(k, 0) + 1       # lädt sie nie, nicht ewig versuchen
         await ws.send(json.dumps({"t": "map_open", "game": t["game"], "url": u}))
 
     def _finish(self, key, parts):
