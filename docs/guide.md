@@ -69,7 +69,8 @@ Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 
 - **Übersicht:** oben die [Quests](#quests) aus dem Tagebuch des Spiels, darunter deine **Markierungen** auf der Karte, bei
   Survival-Spielen umgekehrt. Jeder Bereich ist so hoch wie sein Inhalt; wird es eng, scrollt jeder für sich.
-- [**Rezepte**](#rezepte): bei Survival-Spielen immer da, sonst sobald du ein Rezept gelesen hast. Nur dieser Reiter nimmt auch den Platz der Karte.
+- [**Rezepte**](#rezepte): bei Survival-Spielen immer da, sonst sobald du ein Rezept gelesen hast.
+- [**Kisten**](#kisten): ebenso, sonst sobald der Hub eine Kiste gesehen hat. Rezepte und Kisten nehmen auch den Platz der Karte.
 - **Gemerkt:** deine Bilder und Notizen, in der Nähe Liegendes zuerst, ganz unten **Erledigt (n)**.
 - [**Makros**](#makros)
 
@@ -155,13 +156,28 @@ oder du stellst unter **drei Punkte** → **Art des Spiels** auf **Survival**.
    zu sehen ist. Noch ein Tipp zeigt wieder alles, **Zum Rezept** führt zurück. An deinem Konto bei Map Genie ändert das nichts.
 3. **Fertig** nimmt das Rezept aus der Liste.
 
-Der **Bestand** entsteht nebenbei: Jedes gelesene Rezept bringt die aktuellen Mengen mit, auch für ältere Rezepte mit demselben Material. Kisten
-liest der Hub nicht.
+Der **Bestand** entsteht nebenbei: Jedes gelesene Rezept bringt die aktuellen Mengen mit, auch für ältere Rezepte mit demselben Material. Liegt
+etwas davon in einer [Kiste](#kisten), steht die Menge unter dem Material.
 
 Map Genie ist englisch. Spielst du auf Deutsch, bietet das Panel **Unter dem englischen Namen suchen** an (braucht einen
 [KI-Schlüssel](#7-ki-optional), im Test mit Claude rund 1 Cent je Rezept). Steht auf der Karte trotzdem nichts, sucht **KI fragen, woher** im Netz und
 nennt die Quelle, das kostet so viel wie ein [Hinweis](#quests). Beides wird gespeichert. An den Anbieter gehen der Name des Spiels, die Materialien mit
 ihrer Herkunft und die Kategorien der Karte.
+
+#### Kisten
+Was habe ich, und in welcher Kiste liegt es? Öffne im Spiel eine Kiste, mehr ist nicht zu tun: Der Hub erkennt sie, liest den Inhalt und schreibt mit,
+wenn du etwas umräumst. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
+
+- **Alles zusammen** zählt gleiche Dinge aus allen Kisten zusammen, nach dem Alphabet und mit Suchfeld. Darunter steht jede Kiste einzeln.
+- **Namen** zeigt das Spiel nur im Hinweisfenster. Fahr einmal mit der Maus über ein Ding, dann kennt der Hub den Namen für alle Kisten. Bis dahin
+  steht dort nur das Bild.
+- **Umbenennen** im Spiel ist kein Problem, der Hub erkennt die Kiste am Inhalt. Gib deinen Kisten am besten eigene Namen: Zwei gleichnamige mit
+  demselben Inhalt kann er nicht auseinanderhalten.
+- **?** oder **+** hinter einer Menge heißt: Mindestens eine Zahl war nicht sicher lesbar.
+- **Aus der Liste nehmen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
+
+Nicht gelesen werden der Rucksack ohne offene Kiste, die Schnellleiste und die Ausrüstung. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
+werden nur die Symbole der Dinge. Alles bleibt auf deinem PC.
 
 #### Makros
 Ein Makro ist eine Folge aus Tasten, Text, Pausen und Medientasten, die ein Tipp einmal ablaufen lässt. Die Tasten sind

@@ -69,7 +69,8 @@ The list is on the right. The tabs above it only change the list:
 
 - **Overview:** the [quests](#quests) from the journal of the game, below them your **marks** on the map, the other way
   round for survival games. Every area is as high as its content; when space gets tight, each one scrolls on its own.
-- [**Recipes**](#recipes): always there for survival games, otherwise once you have read a recipe. Only this tab also takes the place of the map.
+- [**Recipes**](#recipes): always there for survival games, otherwise once you have read a recipe.
+- [**Chests**](#chests): the same, otherwise once the hub has seen a chest. Recipes and chests also take the place of the map.
 - **Kept:** your pictures and notes, those near you first, **Done (n)** at the very bottom.
 - [**Macros**](#macros)
 
@@ -154,13 +155,28 @@ set **three dots** → **Kind of game** to **Survival**.
    Another tap shows everything again, **To the recipe** takes you back. Nothing changes in your Map Genie account.
 3. **Done** takes the recipe off the list.
 
-The **stock** builds up along the way: each recipe you read brings the current amounts, also for older recipes with the same material. The hub does
-not read chests.
+The **stock** builds up along the way: each recipe you read brings the current amounts, also for older recipes with the same material. If some
+of it is in a [chest](#chests), the amount is shown below the material.
 
 Map Genie is in English. If you play in another language, the panel offers **Search by the English name** (needs an [AI key](#7-ai-optional), about
 1 US cent per recipe in our test with Claude). If the map still has nothing, **Ask the AI where** searches the web and names its source, which
 costs as much as a [hint](#quests). Both are stored. The name of the game, the materials with their origin and the categories of the map go to
 the provider.
+
+#### Chests
+What do I have, and which chest is it in? Open a chest in the game, that is all: the hub recognises it, reads the contents and keeps up when you move
+things around. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
+
+- **Everything** adds up the same things from all chests, in alphabetical order and with a search field. Below it is each chest on its own.
+- **Names** are only shown by the game in its hint window. Move the mouse over a thing once, then the hub knows its name for all chests. Until then
+  you only see the picture.
+- **Renaming** a chest in the game is fine, the hub recognises it by its contents. It helps to give your chests names of their own: it cannot tell
+  apart two chests with the same name and the same contents.
+- **?** or **+** after an amount means that at least one number could not be read reliably.
+- **Remove from the list** deletes a chest that no longer exists in the game.
+
+The backpack without an open chest, the action bar and the equipment are not read. No screenshots are kept, only the icons of the things are stored.
+Everything stays on your PC.
 
 #### Macros
 A macro is a sequence of keys, text, pauses and media keys that one tap runs once. The buttons are split into **For this

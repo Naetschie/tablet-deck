@@ -2246,7 +2246,8 @@ async def main():
             tasks = [asyncio.create_task(bridge.watch_layout()), asyncio.create_task(bridge.watch_volume()),
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
                      asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
-                     asyncio.create_task(watch_loop()), asyncio.create_task(bridge.mapfollow.run())]
+                     asyncio.create_task(watch_loop()), asyncio.create_task(bridge.mapfollow.run()),
+                     asyncio.create_task(bridge.keep.chests.run())]
             bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
                 tasks.append(asyncio.create_task(proxy.serve(int(cfg.get("web_proxy_port", 8766)))))

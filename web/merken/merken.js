@@ -1,7 +1,7 @@
 "use strict";
 // Panel zum laufenden Spiel: Karte, Bilder, Notizen und Makros (bridge/keep.py). Rahmen und Text entstehen am PC.
 // Links steht die Karte, die Reiter wechseln nur die Spalte. Ein angetippter Eintrag öffnet sich als Popup darüber.
-// Nur der Reiter „Rezepte“ nimmt auch den Platz der Karte: links die Rezepte, in der Spalte der Bestand.
+// Nur „Rezepte“ und „Kisten“ nehmen auch den Platz der Karte: links Rezepte oder Inhalt, in der Spalte der Bestand oder die Kisten.
 // Die Karte zeichnet nicht diese Seite: Sie meldet nur, wo Platz ist (keep_map_box), der Launcher legt dort seine
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
@@ -12,6 +12,7 @@
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
   var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
   var found = null, craftAt = 0;              // gesuchtes Material {name, n, id: aus diesem Rezept}, Stelle im Reiter „Rezepte“
+  var chest = 0, wanted = "", chestAt = 0;     // gezeigte Kiste (0 = alle zusammen), Suchwort, Stelle im Reiter „Kisten“
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -154,7 +155,9 @@
   }
 
   // ---------------- Bild, Notiz oder Quest: Popup über der Karte, ohne Karte links
-  function visible() { return tab !== "craft" && (open || !state.map); }
+  function wide() { return tab === "craft" || tab === "chest"; }                       // Reiter ohne Karte
+  function visible() { return !wide() && (open || !state.map); }
+  function chests() { return !!state.chests && (state.kind === "survival" || !!state.chests.boxes.length); }
   function crafts() { return state.kind === "survival" || !!state.recipes.length; }    // Reiter „Rezepte“: immer oder sobald eins gelesen ist
   function empty(text) {
     img = null;
@@ -317,6 +320,7 @@
     var b = el("button", less ? "less" : ""), words = el("span", "words");
     words.appendChild(el("b", "", p.name));
     if (p.from) words.appendChild(el("small", "", p.from));
+    if (p.chest) words.appendChild(el("small", "", T("In Kisten: {0}", p.chest)));
     b.appendChild(words);
     b.appendChild(el("span", "count", p.have + "/" + p.need));
     b.addEventListener("click", function () {
@@ -349,6 +353,78 @@
       r.appendChild(el("span", "count", s.n));
       list.appendChild(r);
     });
+  }
+  // Reiter „Kisten“: links der Inhalt wie ein Inventar, in der Spalte die Auswahl
+  function boxName(b) {                               // gleichnamige bekommen eine Nummer
+    var same = state.chests.boxes.filter(function (x) { return x.title === b.title && !x.own; }), n = same.indexOf(b);
+    return calm(b.title) + (same.length > 1 && n >= 0 ? " " + (n + 1) : "");
+  }
+  function boxed() { return state.chests && state.chests.boxes.filter(function (b) { return b.id === chest; })[0]; }
+  function drawChest() {
+    var page = $("chest"), at = page.firstChild ? page.scrollTop : chestAt, typing = document.activeElement && document.activeElement.id === "wanted";
+    if (tab !== "chest") { page.textContent = ""; return; }
+    var b = boxed(), items = b ? b.items : state.chests.all, find = $("wanted"), head;
+    if (!state.chests.boxes.length) {
+      page.textContent = "";
+      page.appendChild(el("div", "empty", T("Öffne im Spiel eine Kiste. Ihr Inhalt steht dann von selbst hier.")));
+      return;
+    }
+    if (!find) {                                      // bleibt stehen: Neues aus dem Spiel darf das Tippen nicht unterbrechen
+      page.textContent = "";
+      head = el("div", "head");
+      head.appendChild(el("h1", ""));
+      find = el("input");
+      find.id = "wanted";
+      find.type = "search";
+      find.placeholder = T("Suchen");
+      find.setAttribute("aria-label", T("Suchen"));
+      find.value = wanted;
+      find.addEventListener("input", function () { wanted = find.value; page.scrollTop = 0; drawChest(); });
+      head.appendChild(find);
+      page.appendChild(head);
+      page.appendChild(el("div", "stuff"));
+    }
+    page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
+    var grid = page.lastChild, word = wanted.trim().toLowerCase(), nameless = 0;
+    grid.textContent = "";
+    items.forEach(function (i) {
+      if (!i.name) nameless++;
+      if (word && i.name.toLowerCase().indexOf(word) < 0) return;
+      var cell = el("div", "thing"), pic = el("div", "pic"), im = el("img");
+      im.src = src(i.img);
+      im.alt = "";
+      pic.appendChild(im);
+      pic.appendChild(el("b", "", (i.n || (i.more ? "?" : 0)) + (i.more && i.n ? "+" : "")));
+      cell.appendChild(pic);
+      cell.appendChild(el("span", i.name ? "" : "none", i.name || T("Ohne Namen")));
+      grid.appendChild(cell);
+    });
+    if (!grid.firstChild) grid.appendChild(el("p", "hint", word ? T("Nichts gefunden.") : T("Leer.")));
+    else if (nameless && !word) grid.appendChild(el("p", "hint", T("{0} ohne Namen. Zeig im Spiel kurz mit der Maus darauf, dann steht der Name hier.", nameless)));
+    if (typing) find.focus();
+    page.scrollTop = at;
+  }
+  function drawBoxes(list) {
+    if (!state.chests.boxes.length) return;
+    var pickBox = function (id, name, note) {
+      var r = el("button", "row" + (chest === id ? " on" : "")), words = el("span", "words");
+      words.appendChild(el("b", "", name));
+      words.appendChild(el("small", "", note));
+      r.appendChild(words);
+      r.addEventListener("click", function () { chest = id; chestAt = $("chest").scrollTop = 0; sure = null; draw(); });
+      list.appendChild(r);
+    };
+    if (chest && !boxed()) chest = 0;
+    pickBox(0, T("Alles zusammen"), T("{0} verschiedene Dinge", state.chests.all.length));
+    state.chests.boxes.forEach(function (b) { pickBox(b.id, boxName(b), b.items.length ? T("{0} verschiedene Dinge", b.items.length) : T("Leer.")); });
+    var b = boxed();
+    if (!b) return;
+    list.appendChild(el("p", "hint", T("Zuletzt geändert: {0}", when(b.ts))));
+    if (b.own) return;
+    var del = button(T("Aus der Liste nehmen"), function () {
+      twice("k" + b.id, del, function () { Hub.send({ t: "keep_chest", id: b.id }); chest = 0; });
+    }, "act wide");
+    list.appendChild(del);
   }
   function placeButtons(to, kind, x) {
     if (!state.map) return;
@@ -460,6 +536,7 @@
     list.classList.toggle("split", tab === "main" && !old);
     if (tab === "macros") drawMacros(list);
     else if (tab === "craft") drawStock(list);
+    else if (tab === "chest") drawBoxes(list);
     else if (old) {
       fold(list, T("‹ Zurück"), function () { old = open = false; pick = null; draw(); });
       rows(list, T("Erledigt"), done);
@@ -677,6 +754,7 @@
     if (tab === "macros" && name !== "macros") Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
     if (name !== "main" && state.map) seek(null);
     if (tab === "craft" && name !== "craft") craftAt = $("craft").scrollTop;
+    if (tab === "chest" && name !== "chest") chestAt = $("chest").scrollTop;
     if (name !== tab) old = open = false;
     tab = name;
     if (placing) place1(null); else closeSheet();
@@ -684,19 +762,23 @@
   function draw() {
     if (old && !entries(true).length) old = false;
     if (open && !current()) open = false;
-    if (tab !== "craft" && !current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
-    if (tab === "craft" && !crafts()) tab = "main";
+    if (!wide() && !current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
+    if (tab === "craft" && !crafts() || tab === "chest" && !chests()) tab = "main";
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current();
-    $("mapbox").hidden = !state.map || tab === "craft";
+    $("mapbox").hidden = !state.map || wide();
+    $("chest").hidden = tab !== "chest";
     $("craft").hidden = tab !== "craft";
     document.querySelector("[data-tab=craft]").hidden = !crafts();
-    $("tabs").classList.toggle("four", crafts());
+    document.querySelector("[data-tab=chest]").hidden = !chests();
+    $("tabs").classList.toggle("four", crafts() || chests());
+    $("side").classList.toggle("wide", crafts() && chests());
     $("view").hidden = !visible();
     $("view").className = !state.map ? "" : e && e.kind === "item" ? "pop pic" : "pop";
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
     drawList();
     drawCraft();
+    drawChest();
     drawBig();
     place();
     box();
@@ -809,6 +891,7 @@
     if (fresh && !m.map && tab !== "macros") { state = m; show("kept"); }        // ohne Karte ist links Platz dafür
     if (fresh && tab === "kept") { pick = fresh.key; page = fresh.page; old = false; }
     if (!same || first) { state = m; show("main"); }
+    if (!same) { chest = chestAt = 0; wanted = ""; $("chest").textContent = ""; }
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;

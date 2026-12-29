@@ -2,6 +2,18 @@
  "web": {
   "Offen": "To do",
   "Gescheitert": "Failed",
+  "Kisten": "Chests",
+  "In Kisten: {0}": "In chests: {0}",
+  "Öffne im Spiel eine Kiste. Ihr Inhalt steht dann von selbst hier.": "Open a chest in the game. Its contents then appear here by themselves.",
+  "Suchen": "Search",
+  "Alles zusammen": "Everything",
+  "Ohne Namen": "No name yet",
+  "Nichts gefunden.": "Nothing found.",
+  "Leer.": "Empty.",
+  "{0} ohne Namen. Zeig im Spiel kurz mit der Maus darauf, dann steht der Name hier.": "{0} without a name. Hover over them in the game for a moment, then the name appears here.",
+  "{0} verschiedene Dinge": "{0} different things",
+  "Zuletzt geändert: {0}": "Last change: {0}",
+  "Aus der Liste nehmen": "Remove from the list",
   "Rezept prüfen": "Check recipe",
   "Öffne im Spiel ein Rezept und tipp auf „Rezept prüfen“. Dann steht hier, was da ist und was fehlt.": "Open a recipe in the game and tap “Check recipe”. Then you see here what you have and what is missing.",
   "{0} von {1} da": "{0} of {1} ready",
@@ -1061,6 +1073,7 @@
   "Die Makros haben ungespeicherte Änderungen.\nTrotzdem den Reiter wechseln? (Die Änderungen bleiben hier erhalten.)": "The macros have unsaved changes.\nSwitch tabs anyway? (The changes are kept here.)"
  },
  "html": {
+  "Kisten": "Chests",
   "Rezepte": "Recipes",
   "Rahmen neu ziehen": "Draw a new frame",
   "Übersicht": "Overview",

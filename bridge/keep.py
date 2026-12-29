@@ -31,6 +31,7 @@ from pathlib import Path
 
 from . import ai_hints, i18n, ocr, quests, recipes, saves, themes
 from .mapfollow import parse_url
+from .storage import ICON, Storage
 
 log = logging.getLogger("merken")
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,6 +95,7 @@ class Keep:
         self.finds = {}          # Gerät -> letzte Nachricht dazu, für einen später verbundenen Launcher
         self.cats = {}           # Spiel -> Kategorien seiner Karte (vom Tablet gemeldet)
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
+        self.chests = Storage(self)      # Inhalt der Kisten, vom Hub selbst mitgelesen
         for f in self.store.glob("*/lesen-*.png"):      # beim Einlesen beendet
             f.unlink(missing_ok=True)
 
@@ -172,9 +174,14 @@ class Keep:
 
     def image(self, path):
         """HTTP-Pfad /gemerkt/<spiel>/<datei> -> Bilddaten oder None."""
-        m = re.fullmatch(r"/gemerkt/([a-z0-9-]+)/([0-9-]+\.jpg)", path)
-        f = self.store / m.group(1) / m.group(2) if m and FILE.fullmatch(m.group(2)) else None
+        m = re.fullmatch(r"/gemerkt/([a-z0-9-]+)/((?:kiste-)?[0-9-]+\.jpg)", path)
+        f = self.store / m.group(1) / m.group(2) if m and (FILE.fullmatch(m.group(2)) or ICON.fullmatch(m.group(2))) else None
         return f.read_bytes() if f and f.is_file() else None
+
+    def kind(self, gid, d=None):
+        """Art des Spiels: vom Nutzer gewählt, sonst am Namen erkannt."""
+        name = self.bridge.profiles.summary(gid)["name"] if gid != FREE else ""
+        return (d or self.load(gid))["kind"] or ("survival" if SURVIVAL.search(name) else "rpg")
 
     def msg(self):
         gid = self.gid()
@@ -190,12 +197,13 @@ class Keep:
                 x = dict(x, near=self.bridge.mapfollow.near(x["at"]) if here else None)
             return x
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
-                "map": bool(self.maps(gid)), "here": here, "kind": d["kind"] or ("survival" if SURVIVAL.search(s["name"]) else "rpg"),
+                "map": bool(self.maps(gid)), "here": here, "kind": self.kind(gid, d),
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
                 "quests": [self.shown(gid, more(q)) for q in d["quests"]], "framed": bool(d["qshare"]),
                 "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshare"]),
+                "chests": self.chests.view(gid) if self.bridge.mapfollow.installed() else None,
                 "macros": self.bridge.macro_store.buttons(gid),
                 "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
 
@@ -207,13 +215,14 @@ class Keep:
                 "stale": bool(n) and self.news(q, "asked")}
 
     def shown_recipes(self, gid, d):
-        out = recipes.view(d)
+        out, stored = recipes.view(d), self.chests.stored(gid)
         for p in (p for r in out for p in r["parts"]):
             w = d["where"].get(p["name"])
             p["where"] = {"text": w["text"], "src": sorted({ai_hints.host(u) for u in w["src"]})} if w else None
             en = d["english"].get(p["name"])
             p["english"] = en[0] if en else None
             p["asking"] = (gid, p["name"]) in self.asking
+            p["chest"] = stored.get(quests.key(p["name"]), 0)
         return out
 
     @staticmethod
@@ -376,6 +385,9 @@ class Keep:
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": self.load(gid)["rshare"] or WHOLE,
                               "store": str(self.store), "ref": {"gid": gid, "read": "recipe"},
                               "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"), "done": "Liest das Rezept …"})
+        elif t == "keep_chest" and isinstance(nid, int):       # Kiste gibt es im Spiel nicht mehr
+            if self.chests.drop(gid, nid):
+                await self.store_changed()
         elif t == "keep_find":
             await self.find(self.bridge.device_of(ws), gid, msg.get("name"))
         elif t == "keep_where":
