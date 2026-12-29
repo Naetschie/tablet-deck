@@ -1,0 +1,51 @@
+"""Gewollter Neustart des Hubs (bridge/restart.py) und die Pausen des Wächters (bridge/supervise.py)."""
+import os
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from bridge import restart, supervise  # noqa: E402
+
+
+class Pause(unittest.TestCase):
+    def test_wanted_restart_is_no_crash(self):
+        self.assertEqual(supervise.pause(restart.EXIT_RESTART, 3, 5), (0, 5))
+        self.assertEqual(supervise.pause(restart.EXIT_RESTART, 3, 40), (0, 40))        # verkürzt die Pause echter Abstürze nicht
+        self.assertNotIn(restart.EXIT_RESTART, supervise.NO_RESTART)
+
+    def test_crashes_wait_longer_each_time(self):
+        wait, got = supervise.MIN_WAIT, []
+        for _ in range(8):
+            now, wait = supervise.pause(1, 3, wait)
+            got.append(now)
+        self.assertEqual(got, [5, 10, 20, 40, 80, 160, 300, 300])
+        self.assertEqual(supervise.pause(1, supervise.STABLE_S, wait), (5, 10))
+
+
+@unittest.skipUnless(os.name == "nt", "nur Windows")
+class Event(unittest.TestCase):
+    def test_hub_hears_the_request(self):
+        name, heard = f"Local\\TabletDeckTest{os.getpid()}", threading.Event()
+        self.assertFalse(restart.ask(name))              # niemand horcht
+        restart.listen(heard.set, name)
+        self.assertFalse(heard.wait(0.1))
+        self.assertTrue(restart.ask(name))
+        self.assertTrue(heard.wait(5))
+
+    def test_waits_for_the_new_hub(self):
+        name, nothing = f"Local\\TabletDeckTestB{os.getpid()}", lambda: None
+        restart.listen(lambda: threading.Timer(0.3, restart.listen, [nothing, name]).start(), name)
+        self.assertIn("alte Hub", restart.swapped(name, 0.1))                # noch nichts verlangt
+        restart.ask(name)
+        start = time.monotonic()
+        self.assertIsNone(restart.swapped(name, 5))
+        self.assertGreater(time.monotonic() - start, 0.2)
+        restart.ask(name)                                                    # der neue endet und kommt nicht wieder
+        self.assertIn("nicht wieder", restart.swapped(name, 0.3))
+
+
+if __name__ == "__main__":
+    unittest.main()

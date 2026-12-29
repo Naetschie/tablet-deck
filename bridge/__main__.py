@@ -24,7 +24,7 @@ from websockets.http11 import Response
 
 from .audio import Audio, AudioWorker, mixer_changed
 from .quiet import silence_spacedesk
-from . import proxy
+from . import proxy, restart
 from .session import watch_session_end
 from .tls import ServerTLS
 from .autoprofile import auto_modes
@@ -2231,7 +2231,18 @@ async def main():
         raise SystemExit(f"host={host}: Zugriff aus dem Netz ist erst mit Kopplung erlaubt (docs/install.md, WLAN-Betrieb). "
                          "Bitte host=127.0.0.1 verwenden.")
     install_close_handler(bridge.out)
-    stop = asyncio.Event()
+    stop, again = asyncio.Event(), []
+    if os.environ.get("TABLETDECK_SUPERVISED") == "1":       # ohne Wächter käme der Hub nicht wieder
+        loop = asyncio.get_running_loop()
+
+        def restart_asked():
+            log.info("Neustart verlangt")
+            again.append(True)
+            loop.call_soon_threadsafe(stop.set)
+        try:
+            restart.listen(restart_asked)
+        except OSError as e:
+            log.warning("Neustart-Befehl nicht verfügbar: %s", e)
     tray = Tray(bridge, asyncio.get_running_loop(), stop) if cfg.get("tray", True) else None
     bridge.on_tiles_changed = tray.refresh if tray else None
     try:
@@ -2288,13 +2299,15 @@ async def main():
         bridge.head.close()
         bridge.out.close()
         await bridge.keep.close()
+    return restart.EXIT_RESTART if again else 0
 
 
 if __name__ == "__main__":
     if os.name != "nt":
         sys.exit("Nur Windows")
+    code = 0
     try:
-        asyncio.run(main())
+        code = asyncio.run(main())
     except KeyboardInterrupt:
         pass
     except SystemExit as e:
@@ -2318,3 +2331,4 @@ if __name__ == "__main__":
     except BaseException:
         log.exception("Bridge abgestürzt")
         raise
+    sys.exit(code)

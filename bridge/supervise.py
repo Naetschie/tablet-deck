@@ -3,6 +3,7 @@
 Aufruf (aus der geplanten Aufgabe): pythonw -m bridge.supervise [config.json]
 - Exit-Code 0 (z. B. "Beenden" im Taskleisten-Menü): Wächter beendet sich ebenfalls.
 - Exit-Code 75 (Port belegt: Bridge läuft schon) oder 78 (Konfigurationsfehler): kein Neustart, Ende.
+- Exit-Code 76 (gewollt: python -m bridge.restart): sofortiger Neustart, zählt nicht als Absturz.
 - Anderer Exit-Code / Absturz: Neustart nach 5 s, bei schnellen Folgeabstürzen wachsende Pause bis
   5 min. Lief die Bridge mindestens 10 min stabil, beginnt die Pause wieder bei 5 s.
 - Die Bridge hängt in einem Job-Objekt mit KILL_ON_JOB_CLOSE: Wird der Wächter beendet (z. B. die
@@ -20,6 +21,8 @@ import time
 from ctypes import wintypes
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+from .restart import EXIT_RESTART
 
 ROOT = Path(__file__).resolve().parent.parent
 CREATE_NO_WINDOW = 0x08000000
@@ -99,6 +102,13 @@ def find_adb():
     return None
 
 
+def pause(rc, ran, wait):
+    """Bridge endete mit Code rc nach ran Sekunden, wait: die Pause, die jetzt dran wäre -> (Pause jetzt, Pause beim nächsten Mal)"""
+    if ran >= STABLE_S:
+        wait = MIN_WAIT
+    return (0, wait) if rc == EXIT_RESTART else (wait, min(MAX_WAIT, wait * 2))
+
+
 def main():
     log = logging.getLogger("supervise")
     log.setLevel(logging.INFO)
@@ -159,11 +169,12 @@ def main():
             if rc == SYSTEM_KILL and not ending["on"]:
                 time.sleep(2)        # abgebrochen: Bridge wieder starten
             continue
-        if time.monotonic() - started >= STABLE_S:
-            wait = MIN_WAIT
-        log.warning("Bridge beendet mit Code %s - Neustart in %d s", rc, wait)
-        time.sleep(wait)
-        wait = min(MAX_WAIT, wait * 2)
+        now, wait = pause(rc, time.monotonic() - started, wait)
+        if now:
+            log.warning("Bridge beendet mit Code %s - Neustart in %d s", rc, now)
+        else:
+            log.info("Neustart verlangt")
+        time.sleep(now)
 
 
 if __name__ == "__main__":
