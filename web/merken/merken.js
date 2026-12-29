@@ -406,7 +406,7 @@
     var b = boxed(), items = b ? b.items : state.chests.all, find = $("wanted"), head;
     if (!state.chests.boxes.length && !looted().length) {
       page.textContent = "";
-      page.appendChild(el("div", "empty", T("Öffne im Spiel eine Kiste. Steht ein # in ihrem Namen, etwa „# Holz“, bleibt ihr Inhalt von selbst hier.")));
+      page.appendChild(el("div", "empty", T("Öffne im Spiel eine Kiste. Steht ein # in ihrem Namen, etwa „# Holz 1“, bleibt ihr Inhalt von selbst hier. Gib jeder einen eigenen Namen.")));
       return;
     }
     if (!find) {                                      // bleibt stehen: Neues aus dem Spiel darf das Tippen nicht unterbrechen
@@ -428,7 +428,7 @@
       page.appendChild(el("div", "stuff"));
     }
     page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
-    page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Schreib # in ihren Namen") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
+    page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Nenn sie im Spiel etwa „# Holz 1“") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
     var grid = page.lastChild, word = wanted.trim().toLowerCase(), nameless = 0;
     grid.textContent = "";
     items.forEach(function (i) {
@@ -479,9 +479,10 @@
     };
     if (chest && !boxed()) chest = 0;
     pickBox(0, T("Alles zusammen"), T("{0} verschiedene Dinge", state.chests.all.length));
-    state.chests.boxes.forEach(function (b) { pickBox(b.id, boxName(b), b.items.length ? T("{0} verschiedene Dinge", b.items.length) : T("Leer.")); });
+    state.chests.boxes.forEach(function (b) { pickBox(b.id, boxName(b), b.twice ? T("Name doppelt vergeben") : b.items.length ? T("{0} verschiedene Dinge", b.items.length) : T("Leer.")); });
     var b = boxed(), loot = looted();
     if (b && loot.indexOf(b) < 0) {
+      if (b.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", boxName(b))));
       list.appendChild(el("p", "hint", T("Zuletzt geändert: {0}", when(b.ts))));
       if (!b.own) {
         var del = button(T("Aus der Liste nehmen"), function () {

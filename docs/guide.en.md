@@ -172,7 +172,8 @@ the provider.
 
 #### Chests
 What do I have, and which chest is it in? Open a chest in the game, that is all: the hub recognises it, reads the contents and keeps up when you move
-things around. **Put a `#` in the name of your chests in the game**, such as `# Wood`: that is how the hub knows they are yours. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
+things around. **Put a `#` in the name of your chests in the game and give each its own name**, such as `# Weapons 1` and `# Weapons 2`: that is how
+the hub knows a chest is yours and which one it is. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
 
 ![Chests tab: a tap on a thing shows where it is (made-up game)](bilder/en/spiel-kisten.png)
 
@@ -183,9 +184,9 @@ things around. **Put a `#` in the name of your chests in the game**, such as `# 
 - **Tap a thing:** a popup shows which chests hold it and how much. Tapping a chest there opens it.
 - **Names** are only shown by the game in its hint window. Point at a thing briefly until the window is there, then the hub knows its name for all chests. Until then
   you only see the picture.
-- **Renaming** a chest in the game is fine, the hub recognises it by its contents. If in doubt it adds a new chest rather than overwriting another
-  one. It helps to give your chests names of their own: it cannot tell
-  apart two chests with the same name and the same contents.
+- **The name decides:** if other players move things around, it is still the same chest. Use a word plus a number if needed (`# Wood 2`), a number alone
+  (`# 1`) is usually missed when reading the screen. If two chests share a name, the list only has one of them. When the hub notices, it says **Name used twice**.
+- **Renaming** a chest in the game is fine as long as its contents stay the same meanwhile: that is how the hub recognises it under its new name.
 - **?** or **+** after an amount means that at least one number could not be read reliably.
 - **Remove from the list** deletes a chest that no longer exists in the game.
 

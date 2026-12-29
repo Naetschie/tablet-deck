@@ -7,9 +7,10 @@ Eigen ist eine Kiste mit # im Namen ("mark"), oder die der Spieler am Tablet beh
 Sie zählen nirgends mit und werden am Ende des Spiels vergessen. Kisten von früher haben kein "loot" und bleiben.
 Eine umbenannte Kiste hat dazu "was" (frühere Überschriften) und "fixed" (der Nutzer gab ihr diesen Namen); "maybe" ist eine erst einmal gelesene neue.
 
-Ein Spiel verrät nicht, welche Kiste offen ist. Wiedererkannt wird sie am Inhalt, denn der ändert sich nur, während sie offen ist. Der
-Name darf wechseln; hat der Hub gesehen, wie sie ihn bekam, zählt er mehr als der Inhalt. Im Zweifel ist es eine neue Kiste: Eine doppelte
-sieht man und kann sie löschen, eine überschriebene fehlt still. Bilder bleiben im Arbeitsspeicher, für die
+Ein Spiel verrät nicht, welche Kiste offen ist. Mit # im Namen entscheidet nur der Name (called): Andere Spieler räumen um, am Inhalt ist sie dann nicht
+mehr zu erkennen. Heißen zwei so, hat die Liste trotzdem nur eine; kommt der vorige Inhalt ("prev") wieder, sagt das Tablet es ("twice").
+Ohne # wird sie am Inhalt wiedererkannt. Der Name darf wechseln; hat der Hub gesehen, wie sie ihn bekam, zählt er mehr als der Inhalt. Im Zweifel ist
+es eine neue Kiste: Eine doppelte sieht man und kann sie löschen, eine überschriebene fehlt still. Bilder bleiben im Arbeitsspeicher, für die
 Texterkennung liegen sie kurz im Ordner des Spiels und werden sofort gelöscht."""
 import asyncio
 import json
@@ -64,7 +65,7 @@ def cut(a, b):
     """Ist eine der Überschriften nur ein abgeschnittener Teil der anderen („rage Chest“)? Ganze Wörter dazu heißt umbenannt („Kiste Holz“)."""
     x, y = shape(a), shape(b)
     v, w = ({shape(t) for t in s.split()} for s in (a, b))
-    return (x in y or y in x) and not (v <= w or w <= v)
+    return (x in y or y in x) and not (v <= w or w <= v) and re.findall(r"\d", a) == re.findall(r"\d", b)
 
 
 def which(boxes, title, cells, hidden=(), last=None, mark=False):
@@ -88,6 +89,17 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
     # Waren es doch zwei, bekommt die andere beim nächsten Öffnen wieder ihren eigenen Eintrag.
     return next((b for b in boxes if b not in named and shape(title) not in b.get("was", []) and fits(b) >= 0.99
                  and (len({c[2] for c in cells}) >= 3 or b["id"] == last)), None)
+
+
+def called(boxes, title, cells, hidden=()):
+    """Eigene Kiste mit # und diesem Namen oder None. Was darin liegt, ist gleich, außer genau dieser Inhalt steht unter einem anderen Namen: Dann
+    ist der Name vielleicht verlesen, und es gilt vorerst die andere."""
+    mine = [b for b in boxes if b.get("mark") and not b.get("loot")]
+    named = [b for b in mine if shape(b["title"]) == shape(title)]
+    best = max(named, key=lambda b: (alike(cells, b["cells"], hidden), b["ts"]), default=None)      # mehrere nur aus alten Listen
+    if best and alike(cells, best["cells"], hidden) < SAME_BOX and len({c[2] for c in cells}) >= 3:
+        return next((b for b in mine if b not in named and alike(cells, b["cells"], hidden) >= 0.99), best)
+    return best
 
 
 def twin(other, box):
@@ -203,7 +215,9 @@ class Storage:
 
 
         def shown(b):
-            return {"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"])}
+            return {"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"]), **({"twice": True} if b["id"] in twice else {})}
+        marked = [b for b in d["boxes"] if b.get("mark") and not b.get("loot")]
+        twice = {b["id"] for b in marked if b.get("twice") or any(o is not b and shape(o["title"]) == shape(b["title"]) for o in marked)}
         loot = sorted((b for b in d["boxes"] if b.get("loot")), key=lambda b: (-b["ts"], -b["id"]))
         boxes = sorted((b for b in d["boxes"] if not b.get("loot")), key=lambda b: (not b.get("own"), b["title"].casefold(), b["id"]))
         return {"all": items([c for b in boxes for c in b["cells"]]),
@@ -359,25 +373,43 @@ class Storage:
             box = next((b for b in d["boxes"] if b["id"] == self.open["ids"].get(n)), None)
             if p["own"]:
                 box = box or next((b for b in d["boxes"] if b.get("own")), None)
-            elif box and max(similar(shape(p["title"]), shape(t)) for t in (box["title"], box.get("maybe", ""))) < 0.6 and alike(cells, box["cells"], p["hidden"]) < 0.99:
+            elif box and mark and box.get("mark") and shape(box["title"]) != shape(p["title"]):
+                other = next((b for b in d["boxes"] if b.get("mark") and shape(b["title"]) == shape(p["title"]) and b["id"] not in self.open["ids"].values()), None)
+                if alike(cells, box["cells"], p["hidden"]) < SAME_BOX and (other or not cut(box["title"], p["title"])):
+                    self.open["ids"].pop(n)      # Name und Inhalt anders: das Schließen ging unter
+                    box = None
+                elif other and shape(box.get("maybe", "")) == shape(p["title"]):
+                    # Zweimal so gelesen: Sie ist es, und die eben erst angelegte hatte nur einen verlesenen Namen
+                    box.pop("maybe")
+                    if now - self.open["fresh"].get(box["id"], float("-inf")) < 1000 * MISREAD_S:
+                        d["boxes"].remove(box)
+                    self.open["ids"][n], box = other["id"], other
+            elif box and not (mark and box.get("mark")) and max(similar(shape(p["title"]), shape(t)) for t in (box["title"], box.get("maybe", ""))) < 0.6 and alike(cells, box["cells"], p["hidden"]) < 0.99:
                 self.open["ids"].pop(n)          # Name (nicht nur verlesen) und Inhalt auf einmal anders: eine andere Kiste, das Schließen ging unter
                 box = None
-            elif box and n in self.open["loose"] and not p["hidden"] and alike(cells, box["cells"]) < SAME_BOX:
+            elif box and not mark and n in self.open["loose"] and not p["hidden"] and alike(cells, box["cells"]) < SAME_BOX:
                 self.open["ids"].pop(n)          # jetzt ist alles zu sehen, und es passt nicht
                 box = None
             if not p["hidden"]:
                 self.open["loose"].discard(n)
-            if box and mark and box.get("loot") and now - self.open["fresh"].get(box["id"], float("-inf")) < 1000 * MISREAD_S and shape(box["title"]) == shape(p["title"]):
-                # Das # wurde eben übersehen, so schnell benennt niemand um: vielleicht ist es eine bekannte
-                mine = [b for b in d["boxes"] if not b.get("own") and not b.get("loot") and b["id"] not in self.open["ids"].values()]
-                if known := which([b for b in mine if shape(b["title"]) == shape(p["title"])], p["title"], cells, p["hidden"], self.open["last"].get(n), True):
-                    d["boxes"].remove(box)
-                    box = known
+            if box and mark and box.get("loot") and shape(box["title"]) == shape(p["title"]) and any(
+                    b.get("mark") and shape(b["title"]) == shape(p["title"]) and b["id"] not in self.open["ids"].values() for b in d["boxes"]):
+                d["boxes"].remove(box)           # das # wurde vorhin übersehen, oder sie bekam es gerade: Der Name entscheidet
+                box = None
             if not box and not cells and p["hidden"]:
                 continue                         # alles, was etwas verraten könnte, ist verdeckt
             if not box and not p["own"]:
                 taken = set(self.open["ids"].values())
-                box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], p["title"], cells, p["hidden"], self.open["last"].get(n), mark)
+                free = [b for b in d["boxes"] if not b.get("own") and b["id"] not in taken]
+                box = mark and called(free, p["title"], cells, p["hidden"]) or which(free, p["title"], cells, p["hidden"], self.open["last"].get(n), mark)
+                if box and mark and box.get("mark") and shape(box["title"]) == shape(p["title"]) and not p["hidden"] and len({c[2] for c in cells}) >= 3 and (
+                        alike(cells, box["cells"]) < 0.5):
+                    if alike(cells, box.get("prev", [])) >= SAME_BOX:
+                        box["twice"] = True      # der vorige Inhalt ist zurück: Es sind zwei Kisten
+                    box["prev"] = box["cells"]
+                if box and mark and box.get("mark") and len({c[2] for c in cells}) >= 3:       # vorhin ohne # gelesen: Das war sie
+                    d["boxes"][:] = [b for b in d["boxes"] if not b.get("loot") or b["id"] in taken or shape(b["title"]) != shape(p["title"]) or
+                                     alike(cells, b["cells"], p["hidden"]) < SAME_BOX]
                 if box and p["hidden"]:
                     self.open["loose"].add(n)
             if not box:
@@ -386,8 +418,11 @@ class Storage:
                 box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": [], **({} if p["own"] or mark else {"loot": True}),
                        **({"half": sorted(map(list, p["hidden"]))} if p["hidden"] else {})}        # Plätze, die noch nie zu sehen waren
                 d["boxes"].append(box)
+                self.open["fresh"][box["id"]] = now
+                if mark:
+                    doubt = doubt or any(b.get("mark") and b is not box and similar(shape(b["title"]), shape(box["title"])) >= 0.8 for b in d["boxes"])      # nur verlesen?
+                    self.settled(d, box, cells)
                 if box.get("loot"):
-                    self.open["fresh"][box["id"]] = now
                     doubt = doubt or any(b.get("mark") and shape(b["title"]) == shape(box["title"]) for b in d["boxes"])      # das # übersehen?
             seen = json.dumps(box)
             if mark:
@@ -413,6 +448,8 @@ class Storage:
                     box["was"] = [t for t in past if t not in (before, new)][-9:] + [before]
                 box["title"] = p["title"]
                 box.pop("maybe")
+                if mark:
+                    self.settled(d, box, cells)
             old = {(c[0], c[1]): c for c in box["cells"]}
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
                 if c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
@@ -439,6 +476,14 @@ class Storage:
             if at and at[0] is not None:
                 self.name(gid, at[0], tip[2])
         return json.dumps(d) != was
+
+    @staticmethod
+    def settled(d, box, cells):
+        """Diese Kiste hat jetzt ihren eigenen Namen: Wo ihr Inhalt der andere von zweien war, ist nichts mehr doppelt."""
+        for b in d["boxes"]:
+            if b is box or "prev" in b and cells and alike(cells, b["prev"]) >= SAME_BOX:
+                b.pop("prev", None)
+                b.pop("twice", None)
 
     # -------- Zuschauen
     def active(self):

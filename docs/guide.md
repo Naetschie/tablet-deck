@@ -173,7 +173,8 @@ ihrer Herkunft und die Kategorien der Karte.
 
 #### Kisten
 Was habe ich, und in welcher Kiste liegt es? Öffne im Spiel eine Kiste, mehr ist nicht zu tun: Der Hub erkennt sie, liest den Inhalt und schreibt mit,
-wenn du etwas umräumst. **Schreib im Spiel ein `#` in den Namen deiner Kisten**, etwa `# Holz`: Daran erkennt der Hub, dass sie dir gehören. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
+wenn du etwas umräumst. **Schreib im Spiel ein `#` in den Namen deiner Kisten und gib jeder einen eigenen**, etwa `# Waffen 1` und `# Waffen 2`: Daran erkennt
+der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
 
 ![Reiter Kisten: Ein Tipp auf ein Ding zeigt, wo es liegt (erfundenes Spiel)](bilder/spiel-kisten.png)
 
@@ -184,9 +185,9 @@ wenn du etwas umräumst. **Schreib im Spiel ein `#` in den Namen deiner Kisten**
 - **Tipp auf ein Ding:** Ein Popup zeigt, in welchen Kisten es liegt und wie viel. Ein Tipp auf die Kiste darin öffnet sie.
 - **Namen** zeigt das Spiel nur im Hinweisfenster. Zeig kurz mit der Maus auf ein Ding, bis das Fenster steht, dann kennt der Hub den Namen für alle
   Kisten. Bis dahin steht dort nur das Bild.
-- **Umbenennen** im Spiel ist kein Problem, der Hub erkennt die Kiste am Inhalt. Ist er sich nicht sicher, legt er lieber eine neue an, als eine
-  andere zu überschreiben. Gib deinen Kisten am besten eigene Namen: Zwei gleichnamige mit
-  demselben Inhalt kann er nicht auseinanderhalten.
+- **Der Name entscheidet:** Räumen Mitspieler um, bleibt es trotzdem dieselbe Kiste. Nimm ein Wort und bei Bedarf eine Nummer (`# Holz 2`), eine Nummer allein
+  (`# 1`) übersieht die Texterkennung meist. Heißen zwei Kisten gleich, hat die Liste nur eine davon. Merkt der Hub es, steht dort **Name doppelt vergeben**.
+- **Umbenennen** im Spiel ist kein Problem, solange der Inhalt dabei gleich bleibt: Daran erkennt der Hub die Kiste unter ihrem neuen Namen.
 - **?** oder **+** hinter einer Menge heißt: Mindestens eine Zahl war nicht sicher lesbar.
 - **Aus der Liste nehmen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
 

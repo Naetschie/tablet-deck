@@ -441,7 +441,7 @@ def headed(grids, lines, limit=float("inf")):
         g["off"] = round(left) if fits else 0, max(0, round((g["y"] - bag["y"]) / bag["step"]))
         g["cols"] = round(2 * half) + 1 if fits else 0
     for i, (z, (t, g, own)) in enumerate(zip(heads, found)):
-        if not g and bag["cols"]:                # kein Umriss gefunden: Die Plätze liegen so wie beim Rucksack
+        if not g and bag.get("cols"):            # kein Umriss gefunden: Die Plätze liegen so wie beim Rucksack
             found[i] = t, {"x": z["cx"] - half * bag["step"], "y": bag["y"] - bag["off"][1] * bag["step"], "step": bag["step"], "side": bag.get("side"),
                            "clear": bag.get("clear"), "cells": set(), "filled": set(), "off": (0, 0), "cols": bag["cols"]}, own
     # Hat der Rucksack kein Raster, ein anderes Wort daneben aber schon, ist es die Reiterleiste eines Menüs
