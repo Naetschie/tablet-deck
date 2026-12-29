@@ -37,10 +37,10 @@ def unmark(text):
 # Zeichen, die die Texterkennung selbst liefert. ☐, ☑ und • stehen nur vor einer Zeile, wenn der Hub sie gesetzt hat.
 SIGNS = {**dict.fromkeys("□◇○", OPEN), **dict.fromkeys("✓✔", DONE), **dict.fromkeys("■▪◦●◆", POINT)}
 RAW = str.maketrans("☐☑•", "□✓▪")
-# Zwischenüberschrift, die über den Stand der Aufgaben darunter etwas sagt
-TASKS = re.compile(r"\b(?:objectives?|tasks?|goals?|aufgaben?|ziele?)\b", re.I)
-STATES = (DONE, re.compile(r"\b(?:completed?|finished|done|abgeschlossene?|erledigte?|erfüllte?)\b", re.I)), \
-    (OPEN, re.compile(r"\b(?:active|current|open|remaining|aktive?|aktuelle?|offene?)\b", re.I))
+# Zwischenüberschrift, die über den Stand der Aufgaben darunter etwas sagt. Nur als ganze Zeile: „Erledigte Aufgaben: 1 von 3“ ist keine.
+TASKS = r" (?:quest ?)?(?:objectives?|tasks?|goals?|aufgaben?|ziele?)\W*"
+STATES = (DONE, re.compile(r"\W*(?:completed|finished|abgeschlossene|erledigte|erfüllte)" + TASKS, re.I)), \
+    (OPEN, re.compile(r"\W*(?:active|current|open|remaining|aktive|aktuelle|offene)" + TASKS, re.I))
 
 
 def bare(text):
@@ -48,31 +48,46 @@ def bare(text):
     return re.sub(rf"^[{OPEN}{DONE}{POINT}] ", "", text, flags=re.M)
 
 
+def stated(line):
+    """Stand der Aufgaben unter dieser Zwischenüberschrift, sonst "" """
+    return next((s for s, words in STATES if words.fullmatch(bare(line))), "")
+
+
 def states(text):
-    """Sagt das Zeichen vor einer Aufgabe nichts über ihren Stand, oder fehlt es, gilt die Zwischenüberschrift."""
+    """Ein Punkt vor einer Aufgabe sagt nichts über ihren Stand, dann gilt die Zwischenüberschrift. Jede Zeile ohne Zeichen beendet sie."""
     out, state = [], ""
     for line in text.split("\n"):
-        head = letters(line) < LONG and line == bare(line) and not re.search(r"[.!?]$", line)
-        if head and (TASKS.search(line) or line.isupper()):
-            state = next((s for s, words in STATES if TASKS.search(line) and words.search(line)), "")
-        elif state and letters(line) >= 3 and line[:1] not in (OPEN, DONE):
+        if head := stated(line):
+            state, line = head, bare(line)
+        elif line == bare(line):
+            state = state if not line else ""
+        elif state and line[0] == POINT:
             line = f"{state} {bare(line)}"
         out.append(line)
     return "\n".join(out)
 
 
 def signs(text, *readings):
-    """Die Zeichen vor den Aufgaben wieder einsetzen, die der neuesten Lesung zuerst."""
-    known = [[(key(bare(z)), z[0] if z != bare(z) else "") for z in r.split("\n")] for r in readings]
-    out = []
-    for line in text.split("\n"):
+    """Die Zeichen vor den Aufgaben wieder einsetzen, die der neuesten Lesung zuerst. Ähnlich genügt nur, wenn die Zeile dort keine andere ist:
+    „Sammle 3 Felle“ bekommt nie das Häkchen von „Sammle 5 Felle“."""
+    lines, out = text.split("\n"), []
+    here = {key(z) for z in lines}
+    known = [[(bare(z), z[0] if z != bare(z) else "") for z in r.split("\n")] for r in readings]
+    for line in lines:
         k, sign = key(line), ""
-        for lines in known if len(k) >= 3 else ():
-            near = [(alike(k[:n], o[:n]), s) for o, s in lines if (n := min(len(k), len(o))) >= min(8, len(k))]
-            best = max(near, default=(0, ""))
-            sign = sign or (best[1] if best[0] >= 0.85 else "")
+        for old in known if len(k) >= 3 else ():
+            found = {s for t, s in old if key(t) == k} or {s for t, s in old if key(t) not in here and close(t, line)}
+            sign = sign or (found.pop() if len(found) == 1 else "")
         out.append(f"{sign} {line}" if sign else line)
     return "\n".join(out)
+
+
+def close(a, b):
+    """Dieselbe Aufgabe mit Lesefehler oder am Ende noch nicht ganz zu sehen?"""
+    x, y = sorted((key(a), key(b)), key=len)
+    if re.findall(r"\d+|\b[IVX]+\b", a) != re.findall(r"\d+|\b[IVX]+\b", b) or len(x) < 0.75 * len(y):
+        return False
+    return same(a, b) or len(x) >= 12 and y.startswith(x)
 
 
 def prose(z):
@@ -84,8 +99,8 @@ def prose(z):
     text, lead = unmark(clean(line)), re.match(r"(?:[—–…]|\.{3}) ?(?=[\w\"„“'‚(])", line)
     if lead and not text.isupper() and not re.search(r"[—–]$", line):
         text = lead[0] + text
-    sign = z.get("mark") or next((SIGNS[c] for c in mark if c in SIGNS), "")
-    return f"{sign} {text}" if sign else text, bool(sign or re.search(r"[^\W\d_]|[\[\](){}]", mark))
+    sign = z.get("mark") or next((SIGNS[c] for c in mark if c in SIGNS), "") or (POINT if re.search(r"[^\W\d_]|[\[\](){}]", mark) else "")
+    return f"{sign} {text}" if sign else text, bool(sign)
 
 
 def columns(lines):
@@ -223,10 +238,13 @@ def opened(lines):
         top, first, head = 0, 1, lines[:1]
     body, pitch = [], sorted(b["y"] - a["y"] for a, b in zip(lines[first:], lines[first + 1:]))
     step = pitch[(len(pitch) - 1) // 2] if pitch else 1
+    after = False                                # stand darüber eine Zwischenüberschrift?
     for i, z in enumerate(lines[first:], first):
         text, box = prose(z)
-        apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box else " "      # jedes Kästchen beginnt eine Zeile
+        alone = bool(stated(text)) or letters(text) < LONG and text.isupper() and not (body and body[-1].isupper())
+        apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box or alone or after else " "      # eigene Zeile
         body.append(apart + text if body else text)
+        after = alone
     return {"title": head[top]["t"][:MAX_TITLE * 2] if head else "",
             "by": " · ".join(z["t"] for z in head[top + 1:])[:MAX_TITLE] if head else "",
             "text": states("".join(body))[:MAX_BODY]}

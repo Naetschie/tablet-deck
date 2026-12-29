@@ -1,7 +1,7 @@
 """Kästchen, Häkchen und Aufzählungszeichen vor einer Zeile im Bild erkennen. Die Texterkennung lässt sie meist weg oder liest einen Buchstaben.
 
-Jedes Spiel malt sie anders, deshalb zählt nur die Form: hohl = offen, Kästchen mit etwas darin oder Häkchen = erledigt,
-ausgefüllt = Aufzählungspunkt, der nichts über den Stand sagt. Im Zweifel nichts."""
+Jedes Spiel malt sie anders, deshalb zählt nur die Form: hohl = offen, Häkchen oder Kreuz im Kästchen und
+Häkchen allein = erledigt, alles andere höchstens ein Aufzählungspunkt, der nichts über den Stand sagt. Ein falsches „erledigt“ wäre schlimmer als keins."""
 OPEN, DONE, POINT = "☐", "☑", "•"
 SIDE = 64                       # höher muss eine Zeile dafür nicht aufgelöst sein
 
@@ -92,16 +92,51 @@ def shape(rows):
     middle = [v for r in rows[int(h * 0.36):max(int(h * 0.64), int(h * 0.36) + 1)] for v in r[int(w * 0.36):max(int(w * 0.64), int(w * 0.36) + 1)]]
     if area >= 0.18 * w * h and sum(middle) <= 0.04 * len(middle) and sum(len(p[4]) for p in holes) < 1.15 * area:
         return OPEN
-    long = [run(r) >= 0.55 * w for r in rows], [run(c) >= 0.55 * h for c in cols]
-    if holes and all(any(s[:len(s) // 2]) and any(s[-(len(s) // 2):]) for s in long):      # vier gerade Seiten und etwas darin
-        return DONE
-    low = [i for i, v in enumerate(rows[-1]) if v]
-    foot = sum(low) / len(low) / w if low else 0
-    arms = any(rows[j][i] for j in range(h // 2) for i in range(w - max(1, w // 5), w)), any(rows[j][i] for j in range(int(h * 0.75)) for i in range(max(1, w // 5)))
-    valley = any(any(r[int(w * 0.35):int(w * 0.6)]) for r in rows[:h // 4])      # oben offen
-    if not holes and 0.15 <= foot <= 0.65 and all(arms) and not valley and ink < 0.55 * w * h and len(low) < 0.5 * w and w >= 0.7 * h:
-        return DONE                              # Häkchen ohne Kästchen
-    return ""
+    left, right, top, bottom = side(cols), side(cols[::-1]), side(rows), side(rows[::-1])
+    if holes and min(left, right, top, bottom) >= 0:       # vier gerade Seiten: Was steht darin?
+        inner = trim([r[left + 1:w - 1 - right] for r in rows[top + 1:h - 1 - bottom]])
+        if not inner:
+            return OPEN                          # doppelter Rand
+        big = len(inner) >= 0.45 * (h - top - bottom) and len(inner[0]) >= 0.45 * (w - left - right)
+        return DONE if big and (tick(inner) or cross(inner)) else POINT      # Taste, Symbol, Füllung: sagt nichts
+    return DONE if not holes and w >= 0.7 * h and tick(rows, True) else ""
+
+
+def side(lines):
+    """Wie weit innen die gerade Seite eines Kästchens liegt, -1 = keine da"""
+    size = len(lines[0])
+    return max((i for i, z in enumerate(lines[:max(1, int(len(lines) * 0.3))]) if run(z) >= 0.55 * size), default=-1)
+
+
+def trim(rows):
+    """Leere Ränder weg"""
+    rows = [i for i in rows if any(i)] and rows[next(i for i, r in enumerate(rows) if any(r)):len(rows) - next(i for i, r in enumerate(rows[::-1]) if any(r))]
+    if not rows:
+        return []
+    used = [i for i, c in enumerate(zip(*rows)) if any(c)]
+    return [r[used[0]:used[-1] + 1] for r in rows]
+
+
+def tick(rows, bare=False):
+    """Häkchen: unten eine Spitze, oben in der Mitte offen. bare: ohne Kästchen, dann muss der rechte Arm höher reichen als der linke („⌄“, „V“)"""
+    h, w = len(rows), len(rows[0])
+    if h < 4 or w < 4:
+        return False
+    low, edge = [i for i, v in enumerate(rows[-1]) if v], max(1, w // 5)
+    tops = [next((j for j, r in enumerate(rows) if any(r[a:b])), h) for a, b in ((0, edge), (w - edge, w))]
+    return 0.15 <= sum(low) / len(low) / w <= 0.65 and len(low) < 0.5 * w and tops[0] < 0.75 * h and tops[1] < 0.35 * h \
+        and sum(map(sum, rows)) < 0.6 * w * h and not any(any(r[int(w * 0.35):int(w * 0.6)]) for r in rows[:max(1, h // 4)]) \
+        and (not bare or tops[0] - tops[1] >= 0.2 * h)
+
+
+def cross(rows):
+    """Kreuz: alle vier Ecken und die Mitte, aber nicht die Mitte der Seiten"""
+    h, w = len(rows), len(rows[0])
+    if h < 5 or w < 5:
+        return False
+    at = lambda x, y: any(v for r in rows[max(0, int((y - 0.1) * h)):int((y + 0.1) * h) + 1] for v in r[max(0, int((x - 0.1) * w)):int((x + 0.1) * w) + 1])
+    return all(at(x, y) for x, y in ((0.05, 0.05), (0.95, 0.05), (0.05, 0.95), (0.95, 0.95), (0.5, 0.5))) \
+        and not any(at(x, y) for x, y in ((0.5, 0.02), (0.5, 0.98), (0.02, 0.5), (0.98, 0.5)))
 
 
 def run(line):

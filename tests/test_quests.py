@@ -183,7 +183,7 @@ class Parse(unittest.TestCase):
             self.assertEqual(quests.unmark("ACTIVE\n" + text), "ACTIVE\nGardener Eogan", text)
         for text in ("I Need", "A Crow", "À Paris", "3 Wölfe", "0/1 Carapace", "\"Zitat\" Text", "Zu Hause", "Er Ist", "— Nein", "… Dann", "E Poi"):
             self.assertEqual(quests.unmark(text), text)
-        for second, text in (("Ü Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
+        for second, text in (("Ü Berichte dem Wächter vor dem großen Tor", "\n• Berichte dem Wächter vor dem großen Tor"),
                              ("□ Berichte dem Wächter vor dem großen Tor", "\n☐ Berichte dem Wächter vor dem großen Tor"),
                              ("• Berichte dem Wächter vor dem großen Tor", "\n• Berichte dem Wächter vor dem großen Tor"),
                              ("□ Ü Berichte dem Wächter vor dem großen Tor", "\n☐ Berichte dem Wächter vor dem großen Tor"),
@@ -245,12 +245,12 @@ class Parse(unittest.TestCase):
         q = [{"id": i, "title": t.upper(), "by": "", "group": "", "text": "", "done": False} for i, t in enumerate(self.NAMES)]
         found = quests.detail(self.DETAIL, q)
         self.assertEqual((found["title"], found["text"]), ("Der Turm", "Haupt · Hafen · Kapitel 2\nOFFENE ZIELE\n☐ Den Wächter im obersten Stock nach dem Schlüssel fragen."
-                                                                       "\nERLEDIGTE ZIELE\n☑ Den Turm finden."))
+                                                                       "\nERLEDIGTE ZIELE\nDen Turm finden."))
         self.assertIsNone(quests.detail(self.DETAIL[1:], q))                       # keine bekannte Quest offen
         self.assertEqual(quests.merge(q, {"list": [], "open": found}, 9), (0, 1))
         again = dict(found, text=found["text"].replace("Wächter", "Wachter"))
         self.assertEqual((quests.merge(q, {"list": [], "open": again}, 9), q[0]["text"]), ((0, 0), found["text"]))      # nur ein Lesefehler
-        more = dict(found, text=found["text"].replace("☑ Den Turm finden.", "☑ Den Schlüssel holen.\n☑ Den Turm finden."))
+        more = dict(found, text=found["text"].replace("Den Turm finden.", "Den Schlüssel holen.\nDen Turm finden."))
         self.assertEqual((quests.merge(q, {"list": [], "open": more}, 9), q[0]["text"]), ((0, 1), more["text"]))
 
     def test_signs_in_front_of_objectives(self):
@@ -263,14 +263,26 @@ class Parse(unittest.TestCase):
         half = both.replace("☐ Den", "☑ Den")
         self.assertEqual((read(half), q[0]["text"]), (1, half))                    # inzwischen erledigt
         self.assertFalse(quests.news(both, half))
+        for text, new, old, want in (                                              # kein Häkchen von einer ähnlichen Aufgabe
+                ("Talk to the guard\nTalk to the guard captain", "☑ Talk to the guard\n☐ Talk to the guard captain", "", "☑ Talk to the guard\n☐ Talk to the guard captain"),
+                ("Find the tower before the night falls\nFind the tower", "Find the tower before the night falls\n☑ Find the tower", "", "Find the tower before the night falls\n☑ Find the tower"),
+                ("Sammle 3 Felle\nSammle 5 Felle", "☑ Sammle 5 Felle", "☐ Sammle 3 Felle\n☑ Sammle 5 Felle", "☐ Sammle 3 Felle\n☑ Sammle 5 Felle"),
+                ("Sammle 3 Felle", "☑ Sammle 5 Felle", "", "Sammle 3 Felle"), ("Prüfung II", "☑ Prüfung I", "", "Prüfung II"),
+                ("Den Wächter fragen", "☑ Den Wachter fragen", "☐ Den Wächter fragen", "☑ Den Wächter fragen")):
+            self.assertEqual(quests.signs(text, new, old), want)
         self.assertEqual(quests.unmark(half), half)                                # beim Laden aus der Liste
 
     def test_heading_tells_the_state(self):
         for text, want in (("COMPLETED OBJECTIVES\n• Find the tower.", "COMPLETED OBJECTIVES\n☑ Find the tower."),
-                           ("Active Objectives\nFind the tower.\nREWARDS\n• Gold", "Active Objectives\n☐ Find the tower.\nREWARDS\n• Gold"),
+                           ("Active Objectives\n• Find the tower.\nRewards\n• Gold", "Active Objectives\n☐ Find the tower.\nRewards\n• Gold"),
                            ("COMPLETED OBJECTIVES\n☐ Find the tower.", "COMPLETED OBJECTIVES\n☐ Find the tower."),      # das Zeichen im Bild geht vor
-                           ("I completed the task.\nThen I went home.", "I completed the task.\nThen I went home.")):
+                           ("COMPLETED OBJECTIVES\n• One.\n• ACTIVE OBJECTIVES\n• Two.", "COMPLETED OBJECTIVES\n☑ One.\nACTIVE OBJECTIVES\n☐ Two.")):
             self.assertEqual(quests.states(text), want)
+        for line in ("Tasks completed: 1/3", "Erledigte Aufgaben: 1 von 3", "Complete all tasks", "COMPLETE THE TASKS", "I completed the task."):
+            self.assertEqual(quests.states(line + "\n• Weiter"), line + "\n• Weiter")
+        page = quests.parse([z("DER TURM", 0.05, 0.05, w=0.3), z("Der alte Turm steht im Norden der Insel und", 0.2, 0.03, w=0.7), z("niemand weiß, wer ihn vor so langer Zeit baute.", 0.25, 0.03, w=0.7),
+                             z("ERLEDIGTE ZIELE", 0.3, 0.03, w=0.3), z("▪ Den Wächter nach dem Weg zum Turm fragen", 0.35, 0.03, w=0.7)])
+        self.assertEqual(page["open"]["text"].split("\n")[1:], ["ERLEDIGTE ZIELE", "☑ Den Wächter nach dem Weg zum Turm fragen"])
 
     def test_other_picture_does_not_belong(self):
         n, q, t = self.NAMES, [], quests.start()
