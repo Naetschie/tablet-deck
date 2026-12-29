@@ -383,6 +383,12 @@ class Parse(unittest.TestCase):
         for t in ("Keine erledigten Aufgaben", "Keine verpassten Quests", "Keine beendeten Missionen", "No missed quests", "No failed quests"):
             self.assertTrue(quests.NONE.fullmatch(t), t)
 
+    def test_cut_title_is_no_sentence(self):
+        names = ["Main Quests", "The Long Road to the Sunken Capital...", "Rewards", "Night Work", "Lost Ring"]
+        f = quests.parse([z(t, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(t)) for i, t in enumerate(names)])
+        self.assertIsNone(f["open"])
+        self.assertLessEqual({"Night Work", "Lost Ring"}, {q["title"] for q in f["list"]})
+
     def test_list_below_tasks_is_no_page(self):
         page = [z(t, 0.1 + 0.06 * i, 0.02, 0.1, 0.012 * len(t)) for i, t in enumerate(["Tasks", "The Disappearance of the Miller", "Lost Ring", "Night Work"])]
         f = quests.parse(page)

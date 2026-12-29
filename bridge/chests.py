@@ -8,6 +8,7 @@ import re
 from difflib import SequenceMatcher
 
 from .ocr import letters, title
+from .quests import size
 
 SIDE = 64                       # so groß wird ein Symbol gespeichert
 SAME = 0.2                      # Abstand, bis zu dem zwei Symbole dasselbe Ding sind (gemessen: gleiche bis 0,07, verschiedene ab 0,35)
@@ -519,13 +520,14 @@ def bold(np, pic):
 
 def named(plain, clear):
     """Name aus beiden Fassungen des Fensters. Farbige Schrift fehlt in der hellen, dann gilt die andere."""
-    (a, high, big), (b, top, tall) = called(plain), called(clear)
-    if a and b and abs(high - top) > 0.05:
-        # Hat eine Fassung die Titelzeile verloren, kennt die andere auch die Zeile, die jene für den Titel hält, und der Name ist größer
-        # geschrieben. Sonst ist es vielleicht Zeichensalat vom Bild: lieber kein Name als ein falscher
-        upper, lower, lines, more = (a, b, plain, big / tall) if high < top else (b, a, clear, tall / big)
-        known = any(SequenceMatcher(None, " ".join(z["t"].split()), lower, autojunk=False).ratio() > 0.6 for z in lines)
-        return upper if known and more > 1.15 else ""
+    (a, one), (b, two) = called(plain), called(clear)
+    if a and b and abs(one["y"] - two["y"]) > 0.05:
+        # Hat eine Fassung die Titelzeile verloren, kennt die andere auch die Zeile, die jene für den Titel hält, und der Name steht
+        # größer geschrieben am selben Rand. Sonst ist es vielleicht Zeichensalat vom Bild: lieber kein Name als ein falscher
+        name, up, low, lines = (a, one, two, plain) if one["y"] < two["y"] else (b, two, one, clear)
+        known = any(SequenceMatcher(None, z["t"], low["t"], autojunk=False).ratio() > 0.6 for z in lines)
+        big = max(up["h"] / low["h"], size(up) / size(low)) > 1.15       # je nach Buchstaben stimmt das eine oder das andere
+        return name if known and big and abs(up["x"] - low["x"]) < 0.03 else ""
     if a[:-1] == b[:-1] and {a[-1:], b[-1:]} == {"1", "I"}:     # eine einzelne römische Eins, von einer Fassung richtig gelesen
         return a[:-1] + "I"
     number = [re.findall(r" ([IVX]+)$", t) for t in (a, b)]
@@ -536,11 +538,11 @@ def named(plain, clear):
 
 
 def called(lines):
-    """Name eines Dings aus den Zeilen des Hinweisfensters -> (Name, wie weit oben, Höhe). Römische Zahlen am Ende liest Windows gern als 11 oder 111."""
+    """Name eines Dings aus den Zeilen des Hinweisfensters -> (Name, seine Zeile). Römische Zahlen am Ende liest Windows gern als 11 oder 111."""
     lines = [z for z in lines or [] if letters(z["t"]) >= 3]
     name = title(lines)
-    high, tall = next(((z["y"], z["h"]) for z in lines if " ".join(z["t"].split())[:20] == name[:20]), (0, 1))
-    return re.sub(r"(?<= )[1Il]{2,3}$", lambda m: "I" * len(m[0]), re.sub(r"[\s—–_-]+$", "", name)), high, tall
+    line = next((z for z in lines if " ".join(z["t"].split())[:20] == name[:20]), None)
+    return re.sub(r"(?<= )[1Il]{2,3}$", lambda m: "I" * len(m[0]), re.sub(r"[\s—–_-]+$", "", name)), line
 
 
 def spots(cv, np, gray, grids, over, places):

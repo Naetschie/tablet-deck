@@ -710,6 +710,12 @@ class Picture(unittest.TestCase):
         self.assertEqual(c.named(page(("Ice Bolt I", 0.05)), page(("Ice Bolt 1", 0.05))), "Ice Bolt I")
         self.assertEqual(c.named(page(("Lieferung 1", 0.05)), page(("Lieferung 1", 0.05))), "Lieferung 1")        # nicht jedes Spiel zählt römisch
         # Zeichensalat aus dem Bild des Dings steht auch weiter oben, ist aber keine verlorene Titelzeile
+        a, b = page(("Weapon", 0.3)), page(("Flint Axe", 0.05), ("Weapon", 0.3))
+        a[0]["h"], b[0]["h"], b[1]["h"] = 0.04, 0.042, 0.04                        # Schrift 1,35-mal so groß, aber ohne Unterlänge
+        self.assertEqual(c.named(a, b), "Flint Axe")
+        good, bad = page(("Stone Block", 0.12), ("Common", 0.3)), page(("Wer", 0.02), ("Stone Black", 0.12))
+        bad[0].update(x=0.6, h=0.08)             # groß, aber mitten im Bild des Dings
+        self.assertEqual((c.named(good, bad), c.named(bad, good)), ("", ""))
         good, bad = page(("Stone Block", 0.12), ("Common", 0.3)), page(("Wer", 0.02), ("Stone Black", 0.12))
         self.assertEqual((c.named(good, bad), c.named(bad, good)), ("", ""))       # lieber kein Name als ein falscher
         self.assertEqual(c.named(page(("Stone Block——", 0.05)), []), "Stone Block")

@@ -188,7 +188,7 @@ def parse(lines):
             cols = split if len(split) > 1 else cols
     # Kurz, aber unter dem Titel steht „OBJECTIVE“ mit Text darunter oder einem ganzen Satz darüber
     text = [c for c in cols if (n := sum(letters(z["t"]) >= LONG for z in c)) >= 2 or n and any(
-        label(z["t"]) and any(letters(o["t"]) >= LONG and (j > i or o["t"].rstrip()[-1:] in ".!?") for j, o in enumerate(c) if j) for i, z in enumerate(c) if i)]
+        label(z["t"]) and any(letters(o["t"]) >= LONG and (j > i or re.search(r"(?<!\.)[.!?]$", o["t"].rstrip())) for j, o in enumerate(c) if j) for i, z in enumerate(c) if i)]
     rest = [c for c in cols if c not in text]
     page = max(text, key=lambda c: sum(letters(z["t"]) for z in c), default=None)
     names = max(rest, key=len, default=[])
