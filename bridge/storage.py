@@ -125,7 +125,7 @@ class Storage:
         self.unsaved = False
         self.loop = None
         self.cam = None                          # nur im Thread „kistenblick“
-        self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)]): alle Plätze, sobald einmal gelesen ist
+        self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)], [(x, y)]): alles, was sich ändern kann, und nur die Plätze, sobald einmal gelesen ist
         self.hints = []                          # (Spiel, Symbol, Name): Namen aus überholten Bildern
         self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "last": ids vom vorigen Öffnen, "doubts": wie oft unsicher, "at": Zeit,
                                                  # "loose": Fenster, deren Kiste nur an einem Teil des Inhalts erkannt ist, "fresh": {neue Kiste ohne #: seit wann}}
@@ -562,7 +562,7 @@ class Storage:
             xs, ys, d = [s[0] for s in slots], [s[1] for s in slots], slots[0][2]        # das Fenster steht ein Stück über
             area = max(0, int(min(xs) - 3 * d)), max(0, int(min(ys) - 1.5 * d)), int(max(xs) + 10 * d), int(max(ys) + 8 * d)
         pics = [f[2] for f in (todo if slots else todo[:-1])]        # noch nie gelesen: Das letzte Bild wird gleich ganz gelesen
-        found, over, last = chests.hints(cv, np, pics, self.read, folder, area) if pics else ([], [], False)
+        found, over, last = chests.hints(cv, np, pics, self.read, folder, area, self.slots[4] if slots else ()) if pics else ([], [], False)
         if slots and found:
             with self.lock:
                 changed, hit = self.learn(cv, np, gid, found)
@@ -585,7 +585,7 @@ class Storage:
             if got := chests.read(cv, np, img, self.read, folder):
                 break
         if got:
-            self.slots = gid, visit, img.shape[0], got["slots"]
+            self.slots = gid, visit, img.shape[0], got["slots"], got["places"]
             if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal
                 n, q, name = got["tip"]
                 found.append((got["panels"][n]["cells"][q][0], name))

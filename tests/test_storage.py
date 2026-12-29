@@ -603,6 +603,57 @@ class Picture(unittest.TestCase):
         over = c.windows(cv, np, g, c.lattices(np, c.squares(cv, np, g)))
         self.assertLess(max(abs(a - b) for a, b in zip(over[0], tip)), 6, over)
 
+    def world(self, img, x):
+        """Rechts neben der Kiste beginnt die Spielwelt, fast so dunkel wie das Hinweisfenster."""
+        cv, np = LIBS
+        dark = np.random.default_rng(2).integers(8, 34, (img.shape[0] // 40, (img.shape[1] - x) // 40, 3), np.uint8)
+        img[:, x:] = cv.resize(dark, (img.shape[1] - x, img.shape[0]), interpolation=cv.INTER_CUBIC)
+
+    def hinted(self, tip, slot, clear=0.12, cells=16):
+        """Durchscheinendes Fenster tip neben dem Feld slot, rechts davon die dunkle Spielwelt -> (Fenster, gelesene Namen)."""
+        cv, np = LIBS
+        img = self.draw([(300, [(k, 1) for k in range(cells)]), (1300, [(k + 30, 1) for k in range(cells)])])
+        self.world(img, 2100)
+        a, b, r, d = tip
+        img[b:d, a:r] = (img[b:d, a:r] * clear + 13).astype(np.uint8)
+        for y in (b + 290, b + 420):             # Trennlinien
+            cv.line(img, (a + 44, y), (r - 40, y), (120, 120, 120), 3)
+        x, y = 300 + slot[0] * 94 + (slot[0] > 7) * 248, 160 + slot[1] * 94
+        cv.rectangle(img, (x + 5, y + 5), (x + 85, y + 85), (255, 255, 255), 11)
+        places = [(q + 45 + 94 * c, 205 + 94 * r) for q in (300, 1300) for c in range(8) for r in range(3)]
+        lines = [{"t": "Stein", "x": 0.05, "y": 0.05, "w": 0.2, "h": 0.05}]
+        with tempfile.TemporaryDirectory() as tmp:
+            found, over, _ = c.hints(cv, np, [img], lambda files: [lines for _ in files], Path(tmp), (0, 0, 2560, 1100), places)
+        return over, [n for _, n in found]
+
+    def test_dark_window_before_a_dark_world(self):
+        """Enshrouded: Rechts und unten geht das Fenster in der Spielwelt unter, gemessen an 40 Bildern."""
+        for name, tip, slot in (("ragt hinaus", (1300 + 6 * 94 - 2, 158, 2560, 700), (13, 0)), ("über beiden Kisten", (300 + 7 * 94 - 2, 158, 1820, 700), (6, 0)),
+                                ("lang, unten abgeschnitten", (1300 + 2 * 94 - 2, 158, 2340, 1300), (9, 0)), ("fast alles verdeckt", (300 + 94 - 2, 158, 1160, 860), (0, 0))):
+            with self.subTest(name):
+                over, names = self.hinted(tip, slot)
+                self.assertEqual(names, ["Stein"], over)
+                self.assertLess(max(abs(over[0][0] - tip[0]), abs(over[0][1] - tip[1])), 8, over)
+
+    def test_no_window_no_name(self):
+        """Nur ein leuchtendes Feld am Rand vor der dunklen Welt ist kein Fenster."""
+        cv, np = LIBS
+        img = self.draw([(300, [(k, 1) for k in range(16)]), (1300, [(k + 30, 1) for k in range(16)])])
+        self.world(img, 2100)
+        cv.rectangle(img, (1300 + 7 * 94, 160), (1300 + 7 * 94 + 90, 250), (255, 255, 255), 5)
+        g = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+        self.assertEqual(c.windows(cv, np, g, c.lattices(np, c.squares(cv, np, g))), [])
+
+    def test_the_upper_line_is_the_name(self):
+        """Eine der beiden Fassungen verliert manchmal die ganze Titelzeile und nähme die nächste."""
+        def page(*rows):
+            return [{"t": t, "x": 0.1, "y": y, "w": 0.3, "h": 0.05} for t, y in rows]
+        whole, rest = page(("Entangle I", 0.05), ("LEVEL 5", 0.4), ("COMMON", 0.46)), page(("LEVEL 5", 0.4), ("COMMON", 0.46))
+        self.assertEqual(c.named(rest, whole), "Entangle I")
+        self.assertEqual(c.named(whole, rest), "Entangle I")
+        self.assertEqual(c.named(page(("Ice Bolt 1", 0.05)), page(("Ice Bolt I", 0.05))), "Ice Bolt I")
+        self.assertEqual(c.named(page(("Stone Block——", 0.05)), []), "Stone Block")
+
     def test_item_beside_an_empty_chosen_slot(self):
         cv, np = LIBS
         img = self.draw([(300, [(k, 1) for k in range(8)]), (1300, [(3, 1)])])

@@ -138,10 +138,92 @@ def window(cv, np, gray, grids):
     return [(x0 + best[0], y0 + best[1], x0 + best[0] + best[2], y0 + best[1] + best[3])] if best else []
 
 
-def windows(cv, np, gray, grids):
+def straight(cv, np, gray, step):
+    """Lange gerade Kanten, eine Seite deutlich dunkler -> {"left", "right", "top", "bottom": [(Lage, von, bis)]}, das Dunkle liegt innen."""
+    g, k, out = cv.blur(gray, (3, 3)).astype(np.int16), max(2, round(0.05 * step)), {}
+    for name, down, sign in (("left", True, 1), ("right", True, -1), ("top", False, 1), ("bottom", False, -1)):
+        d = np.zeros(g.shape, np.int16)
+        if down:
+            d[:, k:-k] = sign * (g[:, :-2 * k] - g[:, 2 * k:])
+        else:
+            d[k:-k] = sign * (g[:-2 * k] - g[2 * k:])
+        near, long = (np.ones((n, 1) if down else (1, n), np.uint8) for n in (round(0.2 * step), round(2.5 * step)))
+        mask = cv.morphologyEx(cv.morphologyEx((d > 8).astype(np.uint8), cv.MORPH_CLOSE, near), cv.MORPH_OPEN, long)
+        out[name] = [(x + w / 2, y, y + h) if down else (y + h / 2, x, x + w) for x, y, w, h, _ in cv.connectedComponentsWithStats(mask)[2][1:]
+                     if (w if down else h) < 0.4 * step]
+    return out
+
+
+def beside(cv, np, gray, grids, places):
+    """Dunkles Hinweisfenster direkt neben einem der Plätze [(x, y)], erkannt an einer Seite und der Unter- oder Oberkante -> [(links, oben, rechts, unten)].
+    Die anderen Ränder gehen vor der Spielwelt oft unter."""
+    tops = [g for g in grids if g["y"] < 0.7 * gray.shape[0]]
+    if not tops or not places:
+        return []
+    step, side = tops[0]["step"], tops[0]["side"]
+    xs, ys = [x for x, _ in places], [y for _, y in places]
+    a, b = max(0, int(min(xs) - 10 * step)), max(0, int(min(ys) - 1.5 * step))
+    f, best = 40 / step, None                    # klein genug, um schnell zu sein
+    small = cv.resize(gray[b:int(max(ys) + 11 * step), a:int(max(xs) + 11 * step)], None, fx=f, fy=f, interpolation=cv.INTER_AREA)
+    if min(small.shape) < 120:
+        return []
+    cells = [(g["x"] + c * step, g["y"] + r * step) for g in tops for c, r in g["cells"]]
+    rims = [looks(cv, np, gray, *p, side)[0] for p in cells]
+    bright = [p for p, rim in zip(cells, rims) if rim > 0.5 * sorted(rims)[3 * len(rims) // 4]]        # andere scheinen nur durch das Fenster
+    lines = straight(cv, np, small, 40)
+    for wall, sign in (("left", 1), ("right", -1)):
+        for x, y0, y1 in lines[wall]:
+            def reach(z, least=100, gap=12):     # beginnt an dieser Seite und reicht weit genug hinein -> wie weit
+                near, far = (z[1], z[2]) if sign > 0 else (z[2], z[1])
+                return far if sign * (near - x) <= gap and sign * (far - x) > least else None
+            if not any(-0.2 * step < sign * (a + x / f - px) - side / 2 < 0.3 * step and y0 / f - 0.8 * step < py - b < y1 / f + 0.8 * step for px, py in places):
+                continue
+            # Die Unterkante genau auf Höhe des Endes darf auch erst ein Stück weiter innen zu sehen sein
+            low = [r for z in lines["bottom"] if (d := abs(z[0] - y1)) < 12 and (r := reach(z, gap=100 if d < 5 else 12)) is not None]
+            # Darüber geht die Seite oft in die Kante eines Feldes über, und Felder scheinen durch: Die Linie, die am weitesten reicht, ist die
+            # Oberkante. Eine sehr lange Seite zählt auch mit einem kurzen Stück davon
+            above = [(sign * r, z[0], z) for z in lines["top"] if y0 - 12 <= z[0] <= y1 - 60 and (r := reach(z, 60 if y1 - y0 > 180 else 100)) is not None]
+            high = max((t for t in above if t[0] > max(above)[0] - 12), key=lambda t: t[1])[2] if above else None
+            top = high[0] if high else y0
+            inner = [(z, r) for z in lines["top"] + lines["bottom"] if top + 40 < z[0] < y1 and (r := reach(z, gap=40)) is not None]
+            split = any(sign * ((z[1] if sign > 0 else z[2]) - x) > 4 for z, _ in inner)        # Trennlinie, die erst im Fenster beginnt
+            if not low and not (high and (y1 >= small.shape[0] - 12 or y1 - y0 > 180 and split)):       # lange Fenster gehen unten aus dem Ausschnitt
+                continue
+            ends = low + ([reach(high, 0)] if high else []) + [r for _, r in inner]
+            far = max(ends) if sign > 0 else min(ends)
+            q = tuple(int(v) for v in (a + min(x, far) / f, b + top / f, a + max(x, far) / f, b + y1 / f))
+            free = sum(q[0] < x1 < q[2] and q[1] < y2 < q[3] for x1, y2 in bright)
+            size = (q[2] - q[0]) * (q[3] - q[1])
+            if free < 2 and (not best or size > best[0]):        # mehr Felder darin: Es ist die Kiste selbst
+                best = size, q
+    return [snap(np, gray, best[1], step)] if best else []
+
+
+def snap(np, gray, q, step):
+    """Ränder am vollen Bild genau legen: dorthin, wo sich die Helligkeit auf der ganzen Länge am stärksten ändert."""
+    out, n = list(q), round(0.12 * step)
+    for i in (1, 3, 0, 2):
+        lo, hi = (out[1], out[3]) if i % 2 == 0 else (out[0], out[2])
+        pad = (hi - lo) // 8
+        a, b = max(0, q[i] - n), q[i] + n
+        strip = gray[lo + pad:hi - pad, a:b] if i % 2 == 0 else gray[a:b, lo + pad:hi - pad].T
+        if min(strip.shape) > 2:
+            line = np.median(strip, axis=0).astype(np.int32)
+            jump = np.abs(line[2:] - line[:-2])
+            if jump.max() >= 8:
+                out[i] = a + 1 + int(np.median(np.flatnonzero(jump == jump.max())))
+    return tuple(out)
+
+
+def windows(cv, np, gray, grids, places=()):
     """Fenster, die über den Rastern liegen (Hinweis beim Draufzeigen) -> [(links, oben, rechts, unten)], soweit sie das Raster verdecken.
     Ohne klaren Rand rundherum wird je Raster nur dort gesucht: Außerhalb ist so ein Fenster oft durchscheinend."""
-    whole = window(cv, np, gray, grids)          # seine Teile unten zeigen die Kanten genauer
+    places = places or [(g["x"] + c * g["step"], g["y"] + r * g["step"]) for g in grids if g["y"] < 0.7 * gray.shape[0]
+                        for c in range(max(c for c, _ in g["cells"]) + 2) for r in range(max(r for _, r in g["cells"]) + 2)]
+    found, whole = beside(cv, np, gray, grids, places), window(cv, np, gray, grids)
+    if found and not any(max(abs(p - q) for p, q in zip(found[0], w)) < 0.5 * grids[0]["step"] for w in whole):
+        return found                             # der Umriss zeigt etwas anderes: Er ist oft nur ein Teil des Fensters
+    # seine Teile unten zeigen die Kanten genauer
     out, wide = [], max((c for g in grids for c, _ in g["cells"]), default=0)
     for g, wide in [(g, w) for w in (wide, 11) for g in grids]:             # wie breit das Raster ist, weiß hier noch niemand
         step = g["step"]
@@ -296,11 +378,22 @@ def amounts(found, pages):
     return out
 
 
-def scan(cv, np, img):
-    """Raster in einem Bild (BGR) -> (Raster mit belegten Feldern, Fenster darüber)."""
+def known(places):
+    """Ein Raster mit nur einem Feld aus den schon bekannten Plätzen, damit die Maße stimmen."""
+    gaps = sorted(q[0] - p[0] for p, q in zip(sorted(places, key=lambda p: (p[1], p[0])), sorted(places, key=lambda p: (p[1], p[0]))[1:]) if abs(p[1] - q[1]) < 2)
+    if not gaps:
+        return []
+    step, (x, y) = gaps[len(gaps) // 2], min(places, key=lambda p: (p[1], p[0]))
+    return [{"x": x, "y": y, "step": step, "side": 0.9 * step, "cells": {(0, 0)}}]
+
+
+def scan(cv, np, img, places=()):
+    """Raster in einem Bild (BGR) -> (Raster mit belegten Feldern, Fenster darüber). places: Mitten der Plätze, wenn schon bekannt."""
     gray = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
     grids = lattices(np, squares(cv, np, gray))
-    over = windows(cv, np, gray, grids)
+    if not grids and places:                     # ein großes Fenster lässt oft zu wenige Felder übrig
+        grids = known(places)
+    over = windows(cv, np, gray, grids, places)
     for g in grids:
         g["filled"] = fill(cv, np, gray, g)
     return grids, over
@@ -426,7 +519,9 @@ def bold(np, pic):
 
 def named(plain, clear):
     """Name aus beiden Fassungen des Fensters. Farbige Schrift fehlt in der hellen, dann gilt die andere."""
-    a, b = called(plain), called(clear)
+    (a, high), (b, top) = called(plain), called(clear)
+    if a and b and abs(high - top) > 0.05:                   # eine Fassung hat die Titelzeile verloren
+        return a if high < top else b
     number = [re.findall(r" ([IVX]+)$", t) for t in (a, b)]
     if number[1] and not number[0] and b.startswith(a):      # nur in einer Fassung ist die Zahl zu lesen
         return b
@@ -435,19 +530,35 @@ def named(plain, clear):
 
 
 def called(lines):
-    """Name eines Dings aus den Zeilen des Hinweisfensters. Römische Zahlen am Ende liest Windows gern als 11 oder 111."""
-    return re.sub(r"(?<= )[1Il]{2,3}$", lambda m: "I" * len(m[0]), title([z for z in lines or [] if letters(z["t"]) >= 3]))
+    """Name eines Dings aus den Zeilen des Hinweisfensters -> (Name, wie weit oben). Römische Zahlen am Ende liest Windows gern als 1, 11 oder 111."""
+    lines = [z for z in lines or [] if letters(z["t"]) >= 3]
+    name = title(lines)
+    high = next((z["y"] for z in lines if " ".join(z["t"].split())[:20] == name[:20]), 0)
+    return re.sub(r"(?<= )[1Il]{1,3}$", lambda m: "I" * len(m[0]), re.sub(r"[\s—–_-]+$", "", name)), high
 
 
-def hints(cv, np, imgs, ocr, folder, area=None):
+def spots(cv, np, gray, grids, over, places):
+    """Belegte Plätze als lauter einzelne Raster: Neben einem großen Fenster ist von der Kiste oft nur noch das Feld unter der Maus zu sehen."""
+    step, side = grids[0]["step"], grids[0]["side"]
+    one = [{"x": x, "y": y, "step": step, "side": side, "filled": {(0, 0)}} for x, y in places]
+    return [g for g in one if not any(o[0] < g["x"] < o[2] and o[1] < g["y"] < o[3] for o in over) and looks(cv, np, gray, g["x"], g["y"], side)[1] > 1.2]
+
+
+def hints(cv, np, imgs, ocr, folder, area=None, places=()):
     """Nur die Hinweisfenster mehrerer Bilder lesen, viel schneller als read(). area: (links, oben, rechts, unten), wo die Kisten stehen
     -> ([(Symbol, Name)], Fenster im letzten Bild, ist der letzte Name aus dem letzten Bild)."""
     icons, pics, over, pic = [], [], [], None
     for img in imgs:
         a, b, c, d = area or (0, 0, img.shape[1], img.shape[0])
         cut = img[b:d, a:c]
-        grids, over = scan(cv, np, cut)
-        at, pic = over and pointed(cv, np, cv.cvtColor(cut, cv.COLOR_BGR2GRAY), over, [("", g, False) for g in grids]), None
+        here = [(x - a, y - b) for x, y in places]
+        grids, over = scan(cv, np, cut, here)
+        gray = cv.cvtColor(cut, cv.COLOR_BGR2GRAY)
+        at = over and pointed(cv, np, gray, over, [("", g, False) for g in grids])
+        if over and not at and here:
+            grids = spots(cv, np, gray, grids, over, here)
+            at = pointed(cv, np, gray, over, [("", g, False) for g in grids])
+        pic = None
         if at:
             g, q = grids[at[0]], at[1]
             pic = icon(cv, cut, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])
@@ -526,6 +637,7 @@ def read(cv, np, img, ocr, folder):
             slots += [(g["x"] + c * g["step"], g["y"] + r * g["step"], g["step"]) for c in row]
             hidden |= {(c + g["off"][0], r + g["off"][1]) for c in row if covered(g, (c, r), over)}
         out.append({"title": " ".join(text.split()), "own": own, "cells": got, "hidden": hidden})
+    places = [s[:2] for s in slots]
     for z in lines:                              # auch die Überschriften: Umbenennen soll auffallen
         if any(g and z["t"] == t for t, g, _ in panels):
             d = grids[0]["step"]
@@ -539,4 +651,4 @@ def read(cv, np, img, ocr, folder):
         n = out[at[0]]["cells"].get(at[1], (None, None))[1]
         if len(counts) != 1 or n is None or n == counts[0]:        # die Menge im Fenster muss zum Feld passen
             tip = (*at, name)
-    return {"panels": out, "tip": tip, "slots": slots, "over": over}
+    return {"panels": out, "tip": tip, "slots": slots, "places": places, "over": over}
