@@ -150,6 +150,37 @@ class Chests(unittest.TestCase):
             self.see(bag, panel("Holz", other))
             self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 71), ("Holz", 12)], []), close)
 
+    def test_marked_while_the_game_closes_the_chest(self):
+        """Beim Umbenennen kurz zu, danach ist eine Menge unlesbar und ein Ding neu gelesen: trotzdem dieselbe."""
+        bag, inside = panel("Rucksack", [(9, 1)], own=True), [(i, 5) for i in range(1, 15)]
+        self.s.take("spiel", [bag, panel("Truhe", inside, mark="")], None, 1, 1)
+        self.s.take("spiel", [bag, panel("Holz", [*inside[:-1], (14, None), (15, 1)])], None, 2, 2)
+        self.assertEqual((len(self.boxes()), self.loot()), (2, []))
+        self.s.take("spiel", [bag, panel("Truhe", [(i, 5) for i in range(20, 30)], mark="")], None, 3, 3)      # eine ganz andere bleibt stehen
+        self.s.take("spiel", [bag, panel("Erz", inside[:5])], None, 4, 4)
+        self.assertEqual((len(self.boxes()), len(self.loot())), (3, 1))
+
+    def test_same_chest_listed_twice_becomes_one(self):
+        """Gleichnamige Kisten: Ein halb verdeckter erster Blick legt eine zweite an. Sobald alles zu sehen ist, verschwindet sie."""
+        bag, full = panel("Rucksack", [(9, 1)], own=True), [(i, 10 * i) for i in range(1, 13)]
+        def start(*others):
+            self.s.open = None
+            self.s.load("spiel")["boxes"][:] = [{"id": 5 + i, "title": t, "own": False, "ts": i, "cells": [[c % 8, c // 8, *v] for c, v in enumerate(cells) if v], **more}
+                                                for i, (t, cells, more) in enumerate(others)]
+        mark, half = {"mark": True}, [None, None, *full[2:5]]
+        start(("Lager", full, mark), ("Lager", [*full[:-1], (12, 7)], mark), ("Lager", half, mark), ("Truhe", full, {"loot": True}))
+        self.see(bag, panel("Lager", full))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Lager", 780)], []))
+        for other in (("Lager", [(1, 10), (2, 21), (3, 30)], mark),                # Menge anders
+                      ("Lager", [(1, 10), (2, 20)], mark),                         # zu wenig, um es zu wissen
+                      ("Erz", full, mark), ("Lager", [], mark)):                   # anderer Name, leer
+            start(("Lager", full, mark), other)
+            self.see(bag, panel("Lager", full))
+            self.assertEqual(len(self.boxes()), 3, other)
+        start(("Lager", full, mark), ("Lager", half, mark))
+        self.see(bag, panel("Lager", full, hidden=[(7, 3)]))                       # noch nicht alles zu sehen
+        self.assertEqual(len(self.boxes()), 3)
+
     def test_emptied_chest_beside_empty_loot(self):
         bag = self.own_name()
         self.see(bag, panel("Holz", [], mark=""))

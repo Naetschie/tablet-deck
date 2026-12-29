@@ -81,11 +81,23 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
     if len(some) == 1 and some[0].get("fixed") and (mark or not some[0].get("mark")) and (fits(some[0]) > 0 or not cells and some[0]["id"] == last):
         # eigener Name: Der Inhalt darf deutlich anders sein. Eine leere Kiste passt nur, wenn sie eben noch offen war.
         return some[0]
+    if mark and (just := next((b for b in boxes if b["id"] == last and b.get("loot") and b not in named), None)) and cells and fits(just) >= SAME_BOX:
+        return just                              # eben noch ohne # offen: Sie hat das # gerade bekommen
     # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
     # Wenige verschiedene Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.
     # Waren es doch zwei, bekommt die andere beim nächsten Öffnen wieder ihren eigenen Eintrag.
     return next((b for b in boxes if b not in named and shape(title) not in b.get("was", []) and fits(b) >= 0.99
                  and (len({c[2] for c in cells}) >= 3 or b["id"] == last)), None)
+
+
+def twin(other, box):
+    """Ist "other" dieselbe Kiste wie die eben ganz gelesene "box", nur versehentlich noch einmal angelegt? Zwei verschiedene
+    haben nie viele Dinge in gleicher Menge auf denselben Plätzen."""
+    if other.get("own") or not other.get("loot") and (shape(other["title"]) != shape(box["title"]) or bool(other.get("mark")) != bool(box.get("mark"))):
+        return False
+    kinds, there = len({c[2] for c in other["cells"]}), {(c[0], c[1]): c for c in box["cells"]}
+    part = all((c := there.get((o[0], o[1]))) and c[2] == o[2] and (c[3] == o[3] or None in (c[3], o[3])) for o in other["cells"])      # halb verdeckt gelesen
+    return kinds >= 3 and part or kinds >= 5 and alike(box["cells"], other["cells"]) >= SAME_BOX
 
 
 def relative(loot, boxes):
@@ -390,6 +402,11 @@ class Storage:
                 box["cells"] = cells
             if json.dumps(box) != seen:
                 box["ts"] = now
+            if not p["own"] and not box.get("loot") and not p["hidden"]:
+                double = [b for b in d["boxes"] if b is not box and b["id"] not in self.open["ids"].values() and twin(b, box)]
+                if any(b.get("fixed") for b in double):
+                    box["fixed"] = True
+                d["boxes"][:] = [b for b in d["boxes"] if b not in double]
         loot = sorted((b for b in d["boxes"] if b.get("loot") and b["id"] not in self.open["ids"].values()), key=lambda b: (b["ts"], b["id"]))
         extra = {b["id"] for b in loot[:max(0, len(loot) + len({b["id"] for b in d["boxes"] if b.get("loot")} & set(self.open["ids"].values())) - MAX_LOOT)]}
         d["boxes"][:] = [b for b in d["boxes"] if b["id"] not in extra]
