@@ -70,7 +70,7 @@ The list is on the right. The tabs above it only change the list:
 - **Overview:** the [quests](#quests) from the journal of the game, below them your **marks** on the map, the other way
   round for survival games. Every area is as high as its content; when space gets tight, each one scrolls on its own.
 - [**Recipes**](#recipes): always there for survival games, otherwise once you have read a recipe.
-- [**Chests**](#chests): the same, otherwise once the hub has seen a chest. Recipes and chests also take the place of the map.
+- [**Chests**](#chests): only for survival games. Recipes and chests also take the place of the map.
 - **Kept:** your pictures and notes, those near you first, **Done (n)** at the very bottom.
 - [**Macros**](#macros)
 
@@ -168,14 +168,15 @@ What do I have, and which chest is it in? Open a chest in the game, that is all:
 things around. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
 
 - **Everything** adds up the same things from all chests, in alphabetical order and with a search field. Below it is each chest on its own.
-- **Names** are only shown by the game in its hint window. Move the mouse over a thing once, then the hub knows its name for all chests. Until then
+- **Names** are only shown by the game in its hint window. Point at a thing briefly until the window is there, then the hub knows its name for all chests. Until then
   you only see the picture.
-- **Renaming** a chest in the game is fine, the hub recognises it by its contents. It helps to give your chests names of their own: it cannot tell
+- **Renaming** a chest in the game is fine, the hub recognises it by its contents. If in doubt it adds a new chest rather than overwriting another
+  one. It helps to give your chests names of their own: it cannot tell
   apart two chests with the same name and the same contents.
 - **?** or **+** after an amount means that at least one number could not be read reliably.
 - **Remove from the list** deletes a chest that no longer exists in the game.
 
-The backpack without an open chest, the action bar and the equipment are not read. No screenshots are kept, only the icons of the things are stored.
+In Enshrouded the backpack is only read while a chest is open next to it, the action bar and the equipment never. No screenshots are kept, only the icons of the things are stored.
 Everything stays on your PC.
 
 #### Macros

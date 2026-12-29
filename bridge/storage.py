@@ -2,10 +2,12 @@
 je Spiel eine Liste: gemerkt/<spiel>/kisten.json, die Symbole daneben als kiste-<nr>.jpg.
 
 {"things": [{"id", "name", "alt"}], "boxes": [{"id", "title", "own": Rucksack, "ts", "cells": [[Spalte, Zeile, Ding, Menge oder None]]}],
- "plain": [Überschriften, die mehrere Kisten tragen], "next": nächste Nummer für ein Ding}
+ "named": [Überschriften, auf die im Spiel umbenannt wurde], "next": nächste Nummer für ein Ding}
+Eine umbenannte Kiste führt unter "was" ihre früheren Überschriften.
 
 Ein Spiel verrät nicht, welche Kiste offen ist. Wiedererkannt wird sie am Inhalt, denn der ändert sich nur, während sie offen ist. Der
-Name darf wechseln; hat eine Kiste einen eigenen, zählt er mehr als der Inhalt. Bilder bleiben im Arbeitsspeicher, für die
+Name darf wechseln; hat der Hub gesehen, wie sie ihn bekam, zählt er mehr als der Inhalt. Im Zweifel ist es eine neue Kiste: Eine doppelte
+sieht man und kann sie löschen, eine überschriebene fehlt still. Bilder bleiben im Arbeitsspeicher, für die
 Texterkennung liegen sie kurz im Ordner des Spiels und werden sofort gelöscht."""
 import asyncio
 import json
@@ -14,7 +16,6 @@ import os
 import re
 import threading
 import time
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 from . import chests, ocr
@@ -22,10 +23,14 @@ from .mapfollow import Grabber, foreground
 from .quests import key
 
 log = logging.getLogger("kisten")
-LOOK_S = 0.5, 0.3               # Abstand der Blicke: nichts offen, Kiste offen
+LOOK_S = 0.5, 0.15              # Abstand der Blicke: nichts offen, Kiste offen
 GATE_H = 360                    # so klein ist das Bild, in dem nach einem Raster gesucht wird
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
 RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird trotzdem gelesen
+SAME_BOX = 0.6                  # gleiche Überschrift: so gut muss der Inhalt passen (0,5 = dieselben Dinge, aber andere Mengen)
+MOVED_BOX = 0.75                # andere Überschrift
+FRAMES = 6
+PAUSE_S = 2                     # nach einem Fehler beim Lesen, je Fehler länger
 MAX_THINGS = 600
 MAX_BOXES = 200
 ICON = re.compile(r"kiste-\d{1,6}\.jpg")
@@ -43,16 +48,23 @@ def alike(now, was, hidden):
     return (len(a & b) / len(a | b) + same / max(len(now), len(was))) / 2
 
 
-def which(boxes, plain, title, cells, hidden):
+def shape(title):
+    """Überschrift zum Vergleichen: Was die Texterkennung gern verwechselt, gilt als gleich."""
+    return key(title).translate(str.maketrans("1l0", "iio"))
+
+
+def which(boxes, own_names, title, cells, hidden):
     """Bekannte Kiste zu diesem Inhalt oder None."""
-    named = [b for b in boxes if key(b["title"]) == key(title)]
+    named = [b for b in boxes if shape(b["title"]) == shape(title)]
     best = max(named, key=lambda b: alike(cells, b["cells"], hidden), default=None)
-    if best and alike(cells, best["cells"], hidden) >= 0.5:
+    if best and alike(cells, best["cells"], hidden) >= SAME_BOX:
         return best
-    if len(named) == 1 and plain and key(title) not in plain:      # eigener Name: Der Inhalt darf ganz anders sein
+    if len(named) == 1 and shape(title) in own_names:      # eigener Name: Der Inhalt darf ganz anders sein
         return best
-    other = max((b for b in boxes if b not in named), key=lambda b: alike(cells, b["cells"], hidden), default=None)
-    return other if other and len(cells) >= 3 and alike(cells, other["cells"], hidden) >= 0.75 else None
+    # Umbenannt, ohne dass der Hub es sah? Nicht, wenn die Kiste früher so hieß: Dann gibt es zwei, und die andere trug den Namen zuerst
+    others = [b for b in boxes if b not in named and shape(title) not in b.get("was", [])]
+    other = max(others, key=lambda b: alike(cells, b["cells"], hidden), default=None)
+    return other if other and len(cells) >= 3 and alike(cells, other["cells"], hidden) >= MOVED_BOX else None
 
 
 class Storage:
@@ -62,10 +74,14 @@ class Storage:
         self.lock = threading.RLock()            # gelesen wird in einem eigenen Thread
         self.data, self.pics = {}, {}            # Spiel -> Liste; Spiel -> {Ding: Symbol}
         self.visit = 0                           # zählt, wie oft etwas offen war
-        self.frames = deque(maxlen=6)            # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
+        self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
+        self.spare = None                        # überholtes Bild wie in frames, falls das neuere unlesbar ist
+        self.base = None                         # (Spiel, visit, kleines Bild): zuletzt ganz gelesen und eingetragen
+        self.loop = None
+        self.cam = None                          # nur im Thread „kistenblick“
         self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)]): alle Plätze, sobald einmal gelesen ist
         self.hints = []                          # (Spiel, Symbol, Name): Namen aus überholten Bildern
-        self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "titles": {Kiste: zuletzt gelesene Überschrift}}
+        self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "titles": {Kiste: zuletzt gelesene Überschrift}, "seen": {(Kiste, Überschrift)}}
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
@@ -83,16 +99,17 @@ class Storage:
             d = json.loads(p.read_text(encoding="utf-8"))
             [(t["id"] + 0, t["name"] + "") for t in d["things"]]
             [(b["id"] + b["ts"], b["title"] + "", [(c + r + t, n is None or n + 0) for c, r, t, n in b["cells"]]) for b in d["boxes"]]
-            [t + "" for t in d["plain"]]
+            [t + "" for t in d.get("named", []) + [t for b in d["boxes"] for t in b.get("was", [])]]
         except FileNotFoundError:
             d = {}
-        except (OSError, ValueError, TypeError, KeyError) as e:
+        except (ValueError, TypeError, KeyError, AttributeError) as e:      # OSError nicht: Gesperrt ist nicht kaputt
             bad = p.with_name(time.strftime("kisten-kaputt-%Y%m%d-%H%M%S.json"))
             os.replace(p, bad)
             log.error("Kisten von %s nicht lesbar (%s), beiseitegelegt: %s", gid, e.__class__.__name__, bad.name)
             d = {}
-        self.data[gid] = {"things": d.get("things", []), "boxes": d.get("boxes", []), "plain": d.get("plain", []),
-                          "next": max([d.get("next", 1)] + [t["id"] + 1 for t in d.get("things", [])])}
+        icons = [int(f.stem[6:]) for f in self.folder(gid).glob("kiste-*.jpg") if ICON.fullmatch(f.name)]        # auch die einer kaputten Liste
+        self.data[gid] = {"things": d.get("things", []), "boxes": d.get("boxes", []), "named": d.get("named", []),
+                          "next": max([d.get("next", 1)] + [i + 1 for i in icons + [t["id"] for t in d.get("things", [])]])}
         return self.data[gid]
 
     def save(self, gid):
@@ -105,10 +122,18 @@ class Storage:
             os.fsync(f.fileno())
         os.replace(tmp, p)
 
+    def calm(self, gid):
+        """Wie load(), für die Anzeige: Ist die Datei gerade gesperrt, fehlt nur der Inhalt."""
+        try:
+            return self.load(gid)
+        except OSError as e:
+            log.warning("Kisten von %s gerade nicht lesbar: %s", gid, e.__class__.__name__)
+            return {"things": [], "boxes": [], "named": [], "next": 1}
+
     def view(self, gid):
         """Fürs Tablet: {"all": alles zusammengezählt, "boxes": je Kiste}. Gleiche Namen zählen zusammen, Unbenanntes steht hinten."""
         with self.lock:
-            d = json.loads(json.dumps(self.load(gid)))
+            d = json.loads(json.dumps(self.calm(gid)))
         names = {t["id"]: t["name"] for t in d["things"]}
 
         def items(cells):
@@ -124,21 +149,23 @@ class Storage:
                 "boxes": [{"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"])} for b in boxes]}
 
     def stored(self, gid):
-        """{Name eines Materials ohne Leer- und Sonderzeichen: Menge in allen Kisten}, ohne den Rucksack: Den zählen Rezepte im Spiel selbst mit."""
+        """{Name eines Materials ohne Leer- und Sonderzeichen: Menge in allen Kisten als Text, "5+" = mindestens}, ohne den Rucksack: Den zählen
+        Rezepte im Spiel selbst mit."""
         out = {}
         with self.lock:
-            d = self.load(gid)
+            d = self.calm(gid)
             names = {t["id"]: key(t["name"]) for t in d["things"] if t["name"]}
             for b in d["boxes"]:
                 for _, _, t, n in b["cells"] if not b.get("own") else ():
                     if t in names:
-                        out[names[t]] = out.get(names[t], 0) + (n or 0)
-        return out
+                        was, more = out.get(names[t], (0, False))
+                        out[names[t]] = was + (n or 0), more or n is None
+        return {t: (str(n) if n else "?" if more else "0") + ("+" if n and more else "") for t, (n, more) in out.items()}
 
     def drop(self, gid, box):
         """Kiste aus der Liste nehmen (im Spiel abgebaut). Öffnet man sie doch wieder, ist sie neu."""
         with self.lock:
-            d = self.load(gid)
+            d = self.calm(gid)
             left = [b for b in d["boxes"] if b["id"] != box]
             if len(left) == len(d["boxes"]):
                 return False
@@ -207,41 +234,46 @@ class Storage:
             (self.folder(gid) / f"kiste-{t['id']}.jpg").unlink(missing_ok=True)
 
     def take(self, gid, panels, tip, now, visit=0):
-        """Gelesene Fenster eintragen. panels: [{"title", "own", "hidden", "cells": {(Spalte, Zeile): (Ding, Menge)}}] -> hat sich etwas geändert?"""
+        """Gelesene Fenster eintragen. "hidden": verdeckte Plätze, True = nicht zu sagen, welche. panels: [{"title", "own", "hidden", "cells": {(Spalte, Zeile): (Ding, Menge)}}] -> hat sich etwas geändert?"""
         d = self.load(gid)
         was = json.dumps(d)
         if not self.open or self.open["visit"] != (gid, visit):
-            self.open = {"visit": (gid, visit), "ids": {}, "titles": {}}
+            self.open = {"visit": (gid, visit), "ids": {}, "titles": {}, "seen": set()}
         for n, p in enumerate(panels):
             cells = [[c, r, t, a] for (c, r), (t, a) in sorted(p["cells"].items(), key=lambda e: (e[0][1], e[0][0])) if t is not None]
             box = next((b for b in d["boxes"] if b["id"] == self.open["ids"].get(n)), None)
             if p["own"]:
                 box = box or next((b for b in d["boxes"] if b.get("own")), None)
-            elif not box:
+            elif box and shape(p["title"]) != shape(box["title"]) and alike(cells, box["cells"], p["hidden"]) < 0.25:
+                self.open["ids"].pop(n)          # Name und Inhalt auf einmal anders: eine andere Kiste, das Schließen dazwischen ging unter
+                box = None
+            if not box and not p["own"]:
                 taken = set(self.open["ids"].values())
-                box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], d["plain"], p["title"], cells, p["hidden"])
+                box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], d["named"], p["title"], cells, p["hidden"])
             if not box:
                 if len(d["boxes"]) >= MAX_BOXES:
                     continue
-                if not p["own"] and key(p["title"]) not in d["plain"] and any(key(b["title"]) == key(p["title"]) for b in d["boxes"]):
-                    d["plain"].append(key(p["title"]))           # so heißt jede Kiste
                 box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": []}
                 d["boxes"].append(box)
             self.open["ids"][n] = box["id"]
             if p["title"] != box["title"]:
                 if self.open["titles"].get(box["id"]) == p["title"]:     # zweimal gleich gelesen: umbenannt
-                    if not p["own"] and key(box["title"]) not in d["plain"] and key(box["title"]) != key(p["title"]):
-                        d["plain"].append(key(box["title"]))
+                    was, new = shape(box["title"]), shape(p["title"])
+                    if not p["own"] and was != new:
+                        box["was"] = [t for t in box.get("was", []) if t not in (was, new)][-9:] + [was]
+                        if (box["id"], was) in self.open["seen"] and new not in d["named"]:       # vor den Augen des Hubs
+                            d["named"].append(new)
                     box["title"] = p["title"]
                 self.open["titles"][box["id"]] = p["title"]
             else:
                 self.open["titles"].pop(box["id"], None)
+            self.open["seen"].add((box["id"], shape(p["title"])))
             old = {(c[0], c[1]): c for c in box["cells"]}
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
                 if c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
                     c[3] = o[3]
             if p["hidden"]:
-                cells += [c for at, c in old.items() if at not in p["cells"]]
+                cells += [c for at, c in old.items() if at not in p["cells"] and (p["hidden"] is True or at in p["hidden"])]
             if cells != box["cells"]:
                 box["cells"] = cells
             if json.dumps(d) != was:
@@ -277,7 +309,7 @@ class Storage:
             f = min(1.0, h / high)
             return cv.cvtColor(cv.resize(view, (round(wide * f), round(high * f)), interpolation=cv.INTER_AREA), cv.COLOR_BGRA2GRAY)
         grids = chests.lattices(np, chests.squares(cv, np, small(GATE_H)))
-        if sum(len(g["cells"]) for g in grids) < 2:
+        if sum(len(g["cells"]) for g in grids if g["y"] < 0.7 * GATE_H) < 2:      # ganz unten liegt die Schnellleiste, die bleibt immer stehen
             self.missed += 1
             if self.missed > 1:
                 self.closed()
@@ -306,7 +338,21 @@ class Storage:
         if differs(before) and now - self.since < RESTLESS_S:
             return                               # blendet noch ein, oder es wird gerade etwas verschoben
         self.last, self.since = seen, 0
-        self.frames.append((gid, self.visit, cv.cvtColor(view, cv.COLOR_BGRA2BGR)))
+        self.push((gid, self.visit, cv.cvtColor(view, cv.COLOR_BGRA2BGR)))
+
+    def push(self, frame):
+        with self.gate:
+            self.frames.append(frame)
+            if len(self.frames) > FRAMES:        # das letzte Bild jeder Kiste muss bleiben
+                last = {f[:2]: n for n, f in enumerate(self.frames)}
+                del self.frames[next((n for n, f in enumerate(self.frames) if last[f[:2]] != n), 0)]
+
+    def pull(self):
+        """Alle wartenden Bilder der ältesten Kiste."""
+        with self.gate:
+            todo = [f for f in self.frames if f[:2] == self.frames[0][:2]]
+            self.frames = self.frames[len(todo):]
+        return todo
 
     def number(self, cv, np, gid, got):
         """Symbole in gelesenen Fenstern durch die Nummern der Dinge ersetzen."""
@@ -316,73 +362,147 @@ class Storage:
             p["cells"] = {q: (ids[id(p), q], c[1]) for q, c in p["cells"].items()}
 
     def watch(self, gid):
-        cam = Grabber(self.bridge.mapfollow.libs[1])
+        self.cam = self.cam or Grabber(self.bridge.mapfollow.libs[1])
         try:
-            self.look(gid, cam)
-        finally:
+            self.look(gid, self.cam)
+        except Exception:
+            self.rest()
+            raise
+
+    def rest(self):
+        """Es gibt nichts zu sehen: Bildspeicher freigeben."""
+        self.closed()
+        cam, self.cam = self.cam, None
+        if cam:
             cam.close()
 
+    def waiting(self, gid, visit):
+        with self.gate:
+            return any(f[:2] == (gid, visit) for f in self.frames)
+
+    def moved(self, cv, np, img, over):
+        """Liegt seit dem letzten vollständigen Lesen irgendwo etwas anderes? Was das Hinweisfenster verdeckt, zählt nicht."""
+        now, was = self.see(cv, img), self.base[2]
+        f = now.shape[0] / self.slots[2]
+        for x, y, d in self.slots[3]:
+            h = 0.5 * d
+            if any(x + h > a and x - h < c and y + h > b and y - h < e for a, b, c, e in over):
+                continue
+            l, t, r, b = (max(0, round(f * v)) for v in (x - 0.36 * d, y - 0.36 * d, x + 0.36 * d, y + 0.36 * d))
+            if int((cv.absdiff(now[t:b, l:r], was[t:b, l:r]) > 30).sum()) >= 4:
+                return True
+        return False
+
+    @staticmethod
+    def see(cv, img):
+        f = min(1.0, SEE_H / img.shape[0])
+        return cv.cvtColor(cv.resize(img, (round(img.shape[1] * f), round(img.shape[0] * f)), interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY)
+
+    def learn(self, cv, np, gid, found):
+        """Gelesene Namen [(Symbol, Name)] eintragen -> hat sich etwas geändert?"""
+        known, changed = self.known(cv, np, gid), False
+        for d, (_, name) in zip(chests.distances(cv, np, [f[0] for f in found], list(known.values())), found):
+            if len(d) and d.min() < chests.SAME:
+                changed = self.name(gid, list(known)[int(d.argmin())], name) or changed
+        return changed
+
     def digest(self):
-        """Das neueste Bild lesen und eintragen (blockierend) -> Spiel, wenn sich etwas geändert hat."""
-        todo = []
-        while self.frames:
-            todo.append(self.frames.popleft())
+        """Die wartenden Bilder einer Kiste lesen und eintragen (blockierend) -> Spiel, wenn sich etwas geändert hat. Erst die Namen aus den
+        Hinweisfenstern, das geht schnell: Niemand soll im Spiel lange auf etwas zeigen müssen."""
+        todo = self.pull()
         if not todo:
             return None
         cv, np = self.bridge.mapfollow.libs
-        for n, (gid, visit, img) in enumerate(todo[:-1]):        # wer schnell über die Dinge fährt, soll trotzdem alle Namen bekommen
-            self.folder(gid).mkdir(parents=True, exist_ok=True)
-            if (gid, visit) != todo[n + 1][:2]:                  # das letzte Bild, bevor zu war: zählt ganz
-                self.frames.extendleft(reversed(todo[n + 1:]))
-                todo = todo[:n + 1]
-                break
-            if found := chests.hint(cv, np, img, self.read, self.folder(gid)):
-                self.hints.append((gid, *found))
         gid, visit, img = todo[-1]
-        self.folder(gid).mkdir(parents=True, exist_ok=True)
-        got = chests.read(cv, np, img, self.read, self.folder(gid))
-        if not got:
-            return None
-        self.slots = gid, visit, img.shape[0], got["slots"]
-        if any(f[:2] == (gid, visit) for f in self.frames):      # inzwischen wieder etwas verschoben: Dieses Bild ist überholt
+        folder = self.folder(gid)
+        folder.mkdir(parents=True, exist_ok=True)
+        slots = self.slots[3] if self.slots and self.slots[:2] == (gid, visit) else None
+        area, changed = None, False
+        if slots:
+            xs, ys, d = [s[0] for s in slots], [s[1] for s in slots], slots[0][2]        # das Fenster steht ein Stück über
+            area = max(0, int(min(xs) - 3 * d)), max(0, int(min(ys) - 1.5 * d)), int(max(xs) + 6 * d), int(max(ys) + d)
+        else:
+            todo.pop()                           # noch nie gelesen: Das letzte Bild wird gleich ganz gelesen
+        found, over = chests.hints(cv, np, [f[2] for f in todo], self.read, folder, area) if todo else ([], [])
+        if slots and found:
+            with self.lock:
+                changed = self.learn(cv, np, gid, found)
+                if changed:
+                    self.save(gid)
+            if changed and self.loop:            # gleich zeigen, das ganze Fenster zu lesen dauert länger
+                asyncio.run_coroutine_threadsafe(self.tell(), self.loop)
+                changed = False
+            found = []
+        if self.waiting(gid, visit):             # schon wieder etwas anderes zu sehen: Dieses Bild ist überholt
+            self.spare = gid, visit, img
+            self.hints += [(gid, *f) for f in found]
+            return gid if changed else None
+        if slots and self.base and self.base[:2] == (gid, visit) and not self.moved(cv, np, img, over):
+            return gid if changed else None
+        got = chests.read(cv, np, img, self.read, folder)
+        if got:
+            self.slots = gid, visit, img.shape[0], got["slots"]
             if got["tip"]:
                 n, q, name = got["tip"]
-                self.hints.append((gid, got["panels"][n]["cells"][q][0], name))
-            return None
+                found.append((got["panels"][n]["cells"][q][0], name))
+        if self.waiting(gid, visit):
+            self.spare = gid, visit, img
+            self.hints += [(gid, *f) for f in found]
+            return gid if changed else None
+        if not got and self.spare and self.spare[:2] == (gid, visit):        # das letzte Bild ist unlesbar: das davor
+            img = self.spare[2]
+            got = chests.read(cv, np, img, self.read, folder)
+        self.spare = None
+        if not got:
+            return gid if changed else None
         with self.lock:
             self.number(cv, np, gid, got)
-            changed = self.take(gid, got["panels"], got["tip"], int(time.time() * 1000), visit)
-            known, hints, self.hints = self.known(cv, np, gid), [h for h in self.hints if h[0] == gid], []
-            dist = chests.distances(cv, np, [h[1] for h in hints], list(known.values()))
-            for d, (_, _, name) in zip(dist, hints):
-                if len(d) and d.min() < chests.SAME:
-                    changed = self.name(gid, list(known)[int(d.argmin())], name) or changed
+            fresh = self.take(gid, got["panels"], None, int(time.time() * 1000), visit)
+            found, self.hints = found + [h[1:] for h in self.hints if h[0] == gid], []
+            fresh = self.learn(cv, np, gid, found) or fresh
             self.prune(gid)
-            if changed:
+            if fresh:
                 self.save(gid)
-        return gid if changed else None
+        self.base = gid, visit, self.see(cv, img)
+        return gid if changed or fresh else None
 
     async def reading(self):
         gid = await asyncio.get_running_loop().run_in_executor(self.pool, self.digest)
         if gid:
             d = self.data[gid]
             log.info("Kisten %s: %d Kisten, %d Dinge, %d ohne Namen", gid, sum(not b.get("own") for b in d["boxes"]), len(d["things"]), sum(not t["name"] for t in d["things"]))
-            await self.keep.tell(self.keep.msg())
+            await self.tell()
+
+    async def tell(self):
+        await self.keep.tell(self.keep.msg())
 
     async def run(self):
         loop, bad, gid, checked, job = asyncio.get_running_loop(), 0, None, float("-inf"), None
+        self.loop = loop
+        lost, again = 0, float("-inf")           # nacheinander gescheiterte Lesungen, wann die nächste beginnen darf
         while True:
             try:
                 if time.monotonic() - checked > 2:
-                    gid, checked = self.active(), time.monotonic()
+                    was, gid, checked = gid, self.active(), time.monotonic()
+                    if was and was != gid:
+                        await loop.run_in_executor(self.eye, self.rest)
                 if gid and not self.bridge.mapfollow.libs and not await self.bridge.mapfollow.work(self.bridge.mapfollow._libs):
                     gid = None
                 if gid and gid == self.bridge.game:
                     await loop.run_in_executor(self.eye, self.watch, gid)
                 if job and job.done():
                     job, done = None, job
-                    done.result()
-                if self.frames and not job:
+                    e = done.exception()
+                    if isinstance(e, ocr.Unavailable):
+                        log.error("Kisten: Windows hat keine Texterkennung, der Hub liest keine Kisten")
+                        await loop.run_in_executor(self.eye, self.rest)
+                        return
+                    lost = lost + 1 if e else 0
+                    if e:
+                        again, self.last = time.monotonic() + min(60, PAUSE_S * lost), None
+                    if lost in (1, 20):
+                        log.error("Kisten lesen: %s: %s", e.__class__.__name__, e)
+                if self.frames and not job and time.monotonic() >= again:
                     job = asyncio.ensure_future(self.reading())
                 bad = 0
             except Exception as e:  # noqa: BLE001 - z. B. Bildschirm gesperrt, Texterkennung hängt

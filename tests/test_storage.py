@@ -48,7 +48,7 @@ class Chests(unittest.TestCase):
         v = self.s.view("spiel")
         self.assertEqual([(i["name"], i["n"]) for i in v["all"]], [("Holz", 15), ("Stein", 60)])
         self.assertEqual([b["own"] for b in v["boxes"]], [True, False])
-        self.assertEqual(self.s.stored("spiel"), {"stein": 60, "holz": 10})       # ohne Rucksack
+        self.assertEqual(self.s.stored("spiel"), {"stein": "60", "holz": "10"})   # ohne Rucksack
 
     def test_two_chests_with_the_same_name(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
@@ -78,6 +78,57 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Kiste", [(6, 2)]))
         self.assertEqual(self.boxes(), [("Rucksack", 1), ("Kiste", 2), ("Schmiede", 5)])
 
+    def test_no_chest_overwrites_another(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.see(bag, panel("Truhe", [(1, 50)]))
+        self.see(bag, panel("Truhe", [(1, 20)]))                                   # dasselbe Ding am selben Platz, andere Menge
+        self.see(bag, panel("Große Truhe", [(2, 5), (3, 5)]))
+        self.see(bag, panel("Große Truhe", [(4, 5), (5, 5)]))
+        self.assertEqual(self.boxes()[1:], [("Große Truhe", 10), ("Große Truhe", 10), ("Truhe", 50), ("Truhe", 20)])
+        same = [(6, 999), (6, 999), (6, 999)]                                      # gleich gefüllt, verschiedene Namen
+        for _ in range(3):
+            for t in ("Stein A", "Stein B"):
+                self.see(bag, panel(t, same), close=False)
+                self.see(bag, panel(t, same))
+        self.assertEqual([b for b in self.boxes() if "Stein" in b[0]], [("Stein A", 2997), ("Stein B", 2997)])
+
+    def test_change_of_chest_without_a_look_in_between(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.see(bag, panel("Erz", [(1, 50), (2, 1)]), close=False)
+        self.see(bag, panel("Holz", [(3, 7), (4, 1)]))
+        self.assertEqual(self.boxes()[1:], [("Erz", 51), ("Holz", 8)])
+
+    def test_similar_letters_are_the_same_name(self):
+        bag, inside = panel("Rucksack", [(9, 1)], own=True), [(1, 60), (2, 10)]
+        for t in ("TEST1", "TESTI", "TEST1"):
+            self.see(bag, panel(t, inside))
+        self.assertEqual(len(self.boxes()), 2)
+
+    def test_visible_empty_slots_are_empty(self):
+        self.see(panel("Rucksack", [(9, 1)], own=True), panel("Kiste", [(1, 60), (2, 10), (3, 5)]), close=False)
+        self.see(panel("Rucksack", [(9, 1), (1, 60)], own=True, hidden={(5, 0)}), panel("Kiste", [None, (2, 10)], hidden={(2, 0)}))
+        self.assertEqual(self.boxes(), [("Rucksack", 61), ("Kiste", 15)])
+
+    def test_uncertain_amounts_are_marked(self):
+        self.named(Stein=1, Holz=2)
+        self.see(panel("Rucksack", [(9, 1)], own=True), panel("Kiste", [(1, 5), (1, None), (2, None)]))
+        self.assertEqual(self.s.stored("spiel"), {"stein": "5+", "holz": "?"})
+
+    def test_last_picture_of_every_chest_waits(self):
+        for f in [("s", 1, 0), ("s", 1, 1)] + [("s", 2, n) for n in range(9)]:
+            self.s.push(f)
+        self.assertEqual(self.s.pull(), [("s", 1, 1)])
+        self.assertEqual([f[2] for f in self.s.pull()], [4, 5, 6, 7, 8])
+        self.assertEqual(self.s.pull(), [])
+
+    def test_locked_file_is_not_set_aside(self):
+        self.see(panel("Rucksack", [(1, 7)], own=True))
+        self.s.save("spiel")
+        again = storage.Storage(self.keep)
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError), self.assertLogs("kisten", "WARNING"):
+            self.assertEqual(again.view("spiel"), {"all": [], "boxes": []})
+        self.assertEqual(len(again.view("spiel")["boxes"]), 1)
+
     def test_covered_slots_keep_what_was_there(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
         self.see(bag, panel("Kiste", [(1, 60), (2, 10), (3, 5)]), close=False)
@@ -105,7 +156,7 @@ class Chests(unittest.TestCase):
         self.assertTrue(again.drop("spiel", 2))
         self.assertFalse(again.drop("spiel", 2))
         self.assertEqual(len(storage.Storage(self.keep).view("spiel")["boxes"]), 1)
-        for bad in ("{", "[]", json.dumps({"things": [], "boxes": [{"id": 1}], "plain": []})):
+        for bad in ("{", "[]", json.dumps({"things": [], "boxes": [{"id": 1}]})):
             (self.dir / "spiel/kisten.json").write_text(bad, encoding="utf-8")
             with self.assertLogs("kisten", "ERROR"):
                 self.assertEqual(storage.Storage(self.keep).view("spiel"), {"all": [], "boxes": []})
@@ -145,8 +196,10 @@ class Amounts(unittest.TestCase):
             return {"t": t, "x": x, "y": y, "w": 200, "h": h}
         bag, box = ({"x": x, "y": 200, "step": 94, "cells": {(0, 0)}, "filled": {(0, 0)}} for x in (1000, 2000))
         lines = [z("BACKPACK", 1230), z("STORAGE CHEST", 2230)]
-        self.assertEqual(c.headed([bag, box], lines), [("BACKPACK", bag), ("STORAGE CHEST", box)])
-        self.assertEqual(c.headed([bag], lines), [("BACKPACK", bag), ("STORAGE CHEST", None)])    # leere Kiste
+        self.assertEqual(c.headed([bag, box], lines), [("BACKPACK", bag, True), ("STORAGE CHEST", box, False)])
+        self.assertEqual(c.headed([bag, box], [lines[0], z("TASCHE ERZ", 2230)])[1][2], False)     # heißt nur so
+        empty = c.headed([bag], lines)[1]                                          # leere Kiste: die Plätze wie beim Rucksack
+        self.assertEqual((empty[0], empty[2], round(empty[1]["x"], -1), empty[1]["y"], empty[1]["cells"]), ("STORAGE CHEST", False, 2000, 200, set()))
         self.assertEqual(c.headed([box], lines[1:]), [])                           # ohne Rucksack: Händler oder Menü
         self.assertEqual(c.headed([bag], [z("WORLD", 1050), z("BACKPACK", 1500)]), [])            # Reiterleiste eines Menüs
 
@@ -201,11 +254,39 @@ class Picture(unittest.TestCase):
         img = self.draw([(300, [(k, 1) for k in range(8)])], tip=(300 + 3 * 94 - 2, 230, 1100, 600))
         cv.rectangle(img, (300 + 2 * 94, 160), (300 + 2 * 94 + 90, 250), (255, 255, 255), 3)
         with tempfile.TemporaryDirectory() as tmp:
-            pic, name = c.hint(cv, np, img, lambda files: [[{"t": "Stein", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]], Path(tmp))
-            self.assertEqual((name, list(Path(tmp).iterdir())), ("Stein", []))
+            for area in (None, (200, 60, 1500, 1100)):
+                [(pic, name)], [over] = c.hints(cv, np, [img], lambda files: [[{"t": "Stein 11", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]], Path(tmp), area)
+                self.assertEqual((name, list(Path(tmp).iterdir())), ("Stein II", []))
+                self.assertLess(abs(over[0] - 580) + abs(over[1] - 230), 8)
         g = c.scan(cv, np, self.draw([(300, [(k, 1) for k in range(8)])]))[0][0]
         all_ = [c.icon(cv, self.draw([(300, [(k, 1) for k in range(8)])]), g["x"] + k * g["step"], g["y"], g["side"]) for k in range(8)]
         self.assertEqual(int(c.distances(cv, np, [pic], all_).argmin()), 2)
+
+    def test_name_is_shown_before_everything_is_read(self):
+        """Wer auf etwas zeigt, soll nicht auf das ganze Fenster warten; bewegt sich sonst nichts, wird es gar nicht gelesen."""
+        cv, np = LIBS
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp))
+            keep.bridge.mapfollow.libs = LIBS
+            s, reads = storage.Storage(keep), []
+
+            def ocr(files):
+                reads.append(len(files))
+                if len(files) == 1:
+                    return [[{"t": "Stein", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1}]]
+                return [[{"t": "Rucksack", "x": 560 / 2560, "y": 0.4, "w": 0.08, "h": 0.15}]] + [[]] * (len(files) - 1)
+            s.read = ocr
+            things = [(300, [(k, 2) for k in range(8)])]
+            s.push(("spiel", 0, self.draw(things)))
+            self.assertEqual(s.digest(), "spiel")
+            img = self.draw(things, tip=(300 + 3 * 94 - 2, 230, 1100, 600))
+            cv.rectangle(img, (300 + 2 * 94, 160), (300 + 2 * 94 + 90, 250), (255, 255, 255), 3)
+            before = len(reads)
+            s.push(("spiel", 0, img))
+            self.assertEqual(s.digest(), "spiel")
+            self.assertEqual(reads[before:], [1])
+            names, [bag] = {t["id"]: t["name"] for t in s.load("spiel")["things"]}, s.load("spiel")["boxes"]
+            self.assertEqual({(c, r): names[t] for c, r, t, _ in bag["cells"] if names[t]}, {(2, 0): "Stein"})
 
     def test_game_world_has_no_grid(self):
         cv, np = LIBS
@@ -273,7 +354,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
         keep.tell, keep.bridge.game = mock.AsyncMock(), "spiel"
         s = storage.Storage(keep)
         s.active = lambda: "spiel"
-        s.data["spiel"] = {"things": [], "boxes": [], "plain": []}
+        s.data["spiel"] = {"things": [], "boxes": [], "named": []}
         looks, reads, real = iter([OSError("gesperrt")]), iter([RuntimeError("Texterkennung"), "spiel"]), asyncio.sleep
 
         def watch(gid):
@@ -288,7 +369,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
                 raise v
             return v
         s.watch, s.digest = watch, digest
-        with mock.patch.object(storage, "asyncio", types.SimpleNamespace(get_running_loop=asyncio.get_running_loop, ensure_future=asyncio.ensure_future,
+        with mock.patch.object(storage, "PAUSE_S", 0.01), mock.patch.object(storage, "asyncio", types.SimpleNamespace(get_running_loop=asyncio.get_running_loop, ensure_future=asyncio.ensure_future,
                                                                          sleep=lambda t: real(0.001))), self.assertLogs("kisten", "INFO") as logs:
             t = asyncio.ensure_future(s.run())
             await real(0.3)

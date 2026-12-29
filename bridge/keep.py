@@ -222,7 +222,7 @@ class Keep:
             en = d["english"].get(p["name"])
             p["english"] = en[0] if en else None
             p["asking"] = (gid, p["name"]) in self.asking
-            p["chest"] = stored.get(quests.key(p["name"]), 0)
+            p["chest"] = stored.get(quests.key(p["name"]), "")
         return out
 
     @staticmethod

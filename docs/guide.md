@@ -70,7 +70,7 @@ Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 - **Übersicht:** oben die [Quests](#quests) aus dem Tagebuch des Spiels, darunter deine **Markierungen** auf der Karte, bei
   Survival-Spielen umgekehrt. Jeder Bereich ist so hoch wie sein Inhalt; wird es eng, scrollt jeder für sich.
 - [**Rezepte**](#rezepte): bei Survival-Spielen immer da, sonst sobald du ein Rezept gelesen hast.
-- [**Kisten**](#kisten): ebenso, sonst sobald der Hub eine Kiste gesehen hat. Rezepte und Kisten nehmen auch den Platz der Karte.
+- [**Kisten**](#kisten): nur bei Survival-Spielen. Rezepte und Kisten nehmen auch den Platz der Karte.
 - **Gemerkt:** deine Bilder und Notizen, in der Nähe Liegendes zuerst, ganz unten **Erledigt (n)**.
 - [**Makros**](#makros)
 
@@ -169,14 +169,15 @@ Was habe ich, und in welcher Kiste liegt es? Öffne im Spiel eine Kiste, mehr is
 wenn du etwas umräumst. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
 
 - **Alles zusammen** zählt gleiche Dinge aus allen Kisten zusammen, nach dem Alphabet und mit Suchfeld. Darunter steht jede Kiste einzeln.
-- **Namen** zeigt das Spiel nur im Hinweisfenster. Fahr einmal mit der Maus über ein Ding, dann kennt der Hub den Namen für alle Kisten. Bis dahin
-  steht dort nur das Bild.
-- **Umbenennen** im Spiel ist kein Problem, der Hub erkennt die Kiste am Inhalt. Gib deinen Kisten am besten eigene Namen: Zwei gleichnamige mit
+- **Namen** zeigt das Spiel nur im Hinweisfenster. Zeig kurz mit der Maus auf ein Ding, bis das Fenster steht, dann kennt der Hub den Namen für alle
+  Kisten. Bis dahin steht dort nur das Bild.
+- **Umbenennen** im Spiel ist kein Problem, der Hub erkennt die Kiste am Inhalt. Ist er sich nicht sicher, legt er lieber eine neue an, als eine
+  andere zu überschreiben. Gib deinen Kisten am besten eigene Namen: Zwei gleichnamige mit
   demselben Inhalt kann er nicht auseinanderhalten.
 - **?** oder **+** hinter einer Menge heißt: Mindestens eine Zahl war nicht sicher lesbar.
 - **Aus der Liste nehmen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
 
-Nicht gelesen werden der Rucksack ohne offene Kiste, die Schnellleiste und die Ausrüstung. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
+Der Rucksack wird in Enshrouded nur gelesen, wenn daneben eine Kiste offen ist, Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
 werden nur die Symbole der Dinge. Alles bleibt auf deinem PC.
 
 #### Makros
