@@ -726,7 +726,9 @@ def finish(quests, trip):
         whole = max((n for n in names if cut_front(n, q["title"]) and not re.match(r"\W|\d", n)), key=len, default="")
         if q["text"] or q.get("named"):          # über dem Text stand der Titel frei, das ist die beste Lesung
             words = [{key(w) for w in t.split()} for t in (q["title"], best, q["text"])]
-            if names.count(best) > 1 and not q.get("named") and same(best, q["title"]) and (words[1] - words[0]) & words[2] and not (words[0] - words[1]) & words[2]:
+            if key(best) != key(q["title"]) and key(best).replace("h", "u") == key(q["title"]):     # früher gelesen, als jedes H noch ein U war
+                q["title"] = best
+            elif names.count(best) > 1 and not q.get("named") and same(best, q["title"]) and (words[1] - words[0]) & words[2] and not (words[0] - words[1]) & words[2]:
                 q["title"] = best                # außer der Text schreibt den Namen so wie die Liste: „Gormander's“ statt „Gormanderrs“
             continue
         if names.count(best) > max(1, names.count(q["title"])):

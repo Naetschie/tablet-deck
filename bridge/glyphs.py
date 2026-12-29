@@ -1,0 +1,95 @@
+"""Am Bild nachsehen, ob ein gelesenes U ein H ist.
+
+In mancher Zierschrift sitzt der Querstrich des H so tief, dass Windows jedes H als U liest („KRIEGEREURE“). Das U ist unten in der Mitte
+geschlossen, das H offen. Geprüft wird nur, wo jeder Buchstabe eines großgeschriebenen Wortes für sich steht; im Zweifel bleibt das U.
+"""
+import re
+
+TALL = 14                                        # Pixel, darunter ist die Form nicht zu erkennen
+
+
+def look(gray, lines):
+    """gray: Bild in Graustufen, lines: gelesene Zeilen mit Lage in Anteilen -> dieselben Zeilen, verbessert"""
+    for z in lines or []:
+        if z.get("struck") or not any(suspect(w) for w in z["t"].split()):
+            continue
+        new = mend(gray, z)
+        if new != z["t"]:
+            if (rest := z.get("rest")) and z["t"].endswith(rest["t"]):
+                rest["t"] = new[len(new) - len(rest["t"]):]
+            z["t"] = new
+    return lines
+
+
+def suspect(word):
+    letters = re.sub(r"[\W\d_]", "", word)
+    return "U" in letters and len(letters) >= 3 and letters == letters.upper()
+
+
+def mend(gray, z):
+    w, h = gray.size
+    pad = 0.15 * z["h"] * h
+    box = (max(0, int(z["x"] * w - pad)), max(0, int(z["y"] * h - pad)), min(w, int((z["x"] + z["w"]) * w + pad)), min(h, int((z["y"] + z["h"]) * h + pad)))
+    if box[3] - box[1] < TALL or box[2] - box[0] < TALL:
+        return z["t"]
+    ink = Ink(gray.crop(box))
+    words, shapes = z["t"].split(), ink.words(len(z["t"].split()))
+    if len(shapes) != len(words):
+        return z["t"]
+    out = []
+    for word, glyphs in zip(words, shapes):
+        if suspect(word) and len(glyphs) == len(word):       # sonst berühren sich Buchstaben: Dann ist unklar, welcher welcher ist
+            word = "".join("H" if c == "U" and ink.open(*g) else c for c, g in zip(word, glyphs))
+        out.append(word)
+    return " ".join(out) if " ".join(words) == z["t"] else z["t"]
+
+
+class Ink:
+    """Schrift eines Zeilenbildes: je Spalte die Höhen, an denen Farbe ist"""
+
+    def __init__(self, im):
+        self.w, self.h = im.size
+        hist, total = im.histogram(), im.width * im.height
+        cut = split(hist, total)
+        dark = sum(hist[:cut + 1]) < total / 2   # die Schrift ist immer der kleinere Teil
+        data = im.tobytes()
+        self.on = [[(data[y * self.w + x] <= cut) == dark for y in range(self.h)] for x in range(self.w)]
+
+    def words(self, n):
+        """Buchstaben als Spalten (von, bis), an den n - 1 breitesten Lücken in Wörter geteilt"""
+        runs, start = [], None
+        for x, col in enumerate(self.on + [[]]):
+            if sum(col) >= 2 and start is None:
+                start = x
+            elif sum(col) < 2 and start is not None:
+                runs.append((start, x))
+                start = None
+        if len(runs) < n:
+            return []
+        gaps = sorted(range(1, len(runs)), key=lambda i: runs[i][0] - runs[i - 1][1])[len(runs) - n:]
+        cuts = [0, *sorted(gaps), len(runs)]
+        return [runs[a:b] for a, b in zip(cuts, cuts[1:])]
+
+    def open(self, a, b):
+        """Ist der Buchstabe oben und unten in der Mitte offen, dazwischen aber verbunden?"""
+        cols = self.on[a:b]
+        rows = [y for y in range(self.h) if sum(c[y] for c in cols) >= 2]
+        if not rows or rows[-1] - rows[0] < TALL * 0.6 or b - a < 5:
+            return False
+        top, tall = rows[0], rows[-1] + 1 - rows[0]
+        mid = cols[int(0.38 * len(cols)):max(int(0.38 * len(cols)) + 1, int(0.62 * len(cols)) + 1)]
+        full = [sum(c[y] for c in mid) / len(mid) for y in range(top, top + tall)]
+        edge = max(2, round(0.12 * tall))
+        return max(full[:edge]) < 0.35 and max(full[-edge:]) < 0.35 and max(full[edge:-edge]) > 0.65
+
+
+def split(hist, total):
+    """Grenze zwischen Schrift und Hintergrund (Otsu)"""
+    best, cut, below, low, whole = -1.0, 127, 0, 0, sum(i * n for i, n in enumerate(hist))
+    for i, n in enumerate(hist[:-1]):
+        below, low = below + n, low + i * n
+        if 0 < below < total:
+            gap = below * (total - below) * (low / below - (whole - low) / (total - below)) ** 2
+            if gap > best:
+                best, cut = gap, i
+    return cut

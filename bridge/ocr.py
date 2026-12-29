@@ -206,7 +206,7 @@ def read_text(paths):
     in einem Durchgang: doppelt so groß (verzierte Überschriften klappen mal in der einen, mal in der anderen Größe), kursiven Fließtext
     aufgerichtet (Windows liest ihn sonst ohne Leerzeichen) und in seiner Sprache."""
     from PIL import Image
-    from . import quests, strikes, ticks         # quests nutzt selbst dieses Modul
+    from . import glyphs, quests, strikes, ticks         # quests nutzt selbst dieses Modul
     jobs, grays, whole, struck, paths = [], {}, {}, {}, list(paths)
     made = jobs
     try:
@@ -248,7 +248,8 @@ def read_text(paths):
                 if n not in tilts:
                     tilts[n] = {i: slant(grays[n], into(z, place)) for i, z in enumerate(pages[n]) if letters(z["t"]) >= 3}
                 pages[n] = better(pages[n], lines, tilts[n], k)
-        return [strikes.mark(ticks.look(whole[n], lines, lambda t: quests.unmark(t) != t), struck.get(n, []), whole[n].size) for n, lines in enumerate(pages)]
+        pages = [strikes.mark(ticks.look(whole[n], lines, lambda t: quests.unmark(t) != t), struck.get(n, []), whole[n].size) for n, lines in enumerate(pages)]
+        return [glyphs.look(whole[n], lines) for n, lines in enumerate(pages)]
     finally:
         for f in [j[0] for j in made] + [paths[n] for n in struck]:
             f.unlink(missing_ok=True)
