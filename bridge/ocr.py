@@ -162,9 +162,14 @@ def better(lines, again, tilts, k):
     for i, z in enumerate(lines):
         same = [o for o in again if over(z, o)]
         fits = i in tilts and (tilts[i] >= SLANTED) == (k > 0) and len(same) == 1 and letters(same[0]["t"]) >= 0.9 * letters(z["t"]) \
-            and re.findall(r"\d+", same[0]["t"]) == re.findall(r"\d+", z["t"]) and (k > 0 or score(same[0]["t"]) >= score(z["t"]))
+            and numbers(same[0]["t"]) == numbers(z["t"]) and (k > 0 or score(same[0]["t"]) >= score(z["t"]))
         out.append(same[0] if fits else z)
     return out
+
+
+def numbers(text):
+    """Zahlen im Text. Ziffern mitten im Wort sind Lesefehler („He1p“) und zählen nicht."""
+    return re.findall(r"\d+", re.sub(r"(?<=[^\W\d_])\d+(?=[^\W\d_])", "", text))
 
 
 def over(z, o):

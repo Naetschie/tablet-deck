@@ -255,6 +255,14 @@ class Parse(unittest.TestCase):
         self.assertEqual(quests.merge(q, quests.parse(other), 9, picked=6), (0, 1))                       # angetippt und noch leer
         self.assertIsNone(quests.home(q[:1], quests.parse(other)["open"]))
 
+    def test_equally_good_reading_changes_only_spaces(self):
+        good = "OFFENE ZIELE\nGeh zu King's Turm, dann warte dort auf den Boten."
+        q = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "text": good.replace("'", " '"), "done": False}]
+        read = lambda text: quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": text}}, 9)
+        self.assertEqual((read(good), q[0]["text"]), ((0, 1), good))
+        for worse in (good.replace("'", " '"), good.replace(",", "").replace(".", ""), good.replace("\n", " "), good.replace("OFFENE", "Offene")):
+            self.assertEqual((read(worse), q[0]["text"]), ((0, 0), good), worse)
+
     def test_scrolled_text_is_joined(self):
         a, b = "eins zwei drei vier fünf sechs sieben acht", "drei vier fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn"
         self.assertEqual(quests.extend(a, b, False), "eins zwei drei vier fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn")
@@ -297,6 +305,11 @@ class Slanted(unittest.TestCase):
             self.assertEqual(ocr.better([z("Eisenbarren 8/3", 0.1, 0.03)], [z(new, 0.1, 0.03)], {0: 0}, 0)[0]["t"], "Eisenbarren 8/3")
         for words in (("It", "’s"), ("Don", "'t.")):                                   # nur ein Wort bleibt übrig
             self.assertEqual(ocr.line([[w, 0.1 + i / 10, 0.1, 0.05, 0.02] for i, w in enumerate(words)])["t"], "".join(words))
+
+    def test_second_reading_corrects_digits_inside_words(self):
+        a, b = [z("He1p the guard", 0.1, 0.03)], [z("Help the guard", 0.1, 0.03)]
+        self.assertEqual(ocr.better(a, b, {0: 0.3}, 0.3)[0]["t"], "Help the guard")
+        self.assertEqual([ocr.numbers(t) for t in ("He1p", "8/3", "3kg Erz 12", "Lv5")], [[], ["8", "3"], ["3", "12"], ["5"]])
 
     def test_second_reading_replaces_only_its_lines(self):
         a = [z("ACTIVE OBJECTIVES", 0.1, 0.03), z("Ihelped Vidareliminate", 0.2, 0.03), z("Unten", 0.3, 0.03)]
@@ -443,6 +456,15 @@ class Hub(Base):
         hud = [z("Goldbarren erhalten", 0.3, 0.02, 0.4)]
         await self.scan(rows, rows, {"page": [z("Der Turm", 0.1, 0.03), z("Geh zum alten Turm im Norden", 0.2, 0.02)]}, hud)      # alles in einem Stapel
         self.assertEqual({q["title"]: q["text"] for q in self.keep.msg()["quests"]}["Der Turm"], "Geh zum alten Turm im Norden")
+
+    async def test_one_unreadable_list_loses_no_text(self):
+        rows = [z(n, 0.05 + 0.09 * i, 0.02) for i, n in enumerate(["Der Turm", "Das Wrack", "Alte Schuld"])]
+        hud, page = [z("Goldbarren erhalten", 0.3, 0.02, 0.4)], {"page": [z("Der Turm", 0.1, 0.03), z("Geh zum alten Turm im Norden", 0.2, 0.02)]}
+        text = lambda: self.keep.msg()["quests"][0]["text"]
+        await self.scan(rows, hud, page, hud, rows)      # zweimal nicht erkannt: Das Tagebuch war zu
+        self.assertEqual(text(), "")
+        await self.scan(rows, hud, page, rows)
+        self.assertEqual(text(), "Geh zum alten Turm im Norden")
 
     async def test_tracker_after_closing_changes_no_text(self):
         names = ["Der Turm", "Das Wrack", "Alte Schuld"]

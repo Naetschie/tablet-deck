@@ -213,7 +213,9 @@ def grown(old, page):
         return new
     if misread(old, new):                        # derselbe Text: die sauberere Lesung
         gain = clean_score(new) - clean_score(old)
-        return new if gain > 0 or gain == 0 and key(old) == key(new) else old      # gleich gut: nur andere Leerzeichen übernehmen
+        # Gleich gut: nur andere Leerzeichen übernehmen („King's“ statt „King 's“), nie Satzzeichen oder Absätze verlieren
+        spaced = "".join(old.split()) == "".join(new.split()) and len(new.split()) <= len(old.split()) and new.count("\n") >= old.count("\n")
+        return new if gain > 0 or gain == 0 and spaced else old
     if page.get("beside"):                       # die Überschrift bleibt dort stehen, auch wenn der Text darunter gescrollt ist
         top = alike(old[:40], new[:40]) > 0.8
     text = extend(old, new, top)

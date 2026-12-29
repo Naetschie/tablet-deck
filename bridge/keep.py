@@ -654,7 +654,7 @@ class Keep:
 
     async def read_on(self, gid, trip):
         """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört oder das Tagebuch zu ist."""
-        job, strange = self.trip, 0
+        job, strange, held = self.trip, 0, []
         while strange < 3:
             await self.store_changed()
             await self.tell({"t": "keep_info", "why": "quests_run" if job["over"] and job["files"] else "quests_more", "n": len(trip["seen"])})
@@ -678,16 +678,18 @@ class Keep:
             d = self.load(gid)
             texts = []
             for lines, (_, page) in zip(pages, files):
-                if page:
-                    if not strange:                          # nur, solange das Tagebuch offen war, als das Bild entstand
-                        texts.append(lines or [])
+                if page:                                     # nur, solange das Tagebuch offen war, als das Bild entstand
+                    if strange < 2:                          # eine einzelne unlesbare Liste: warten, ob danach wieder eine passt
+                        (held if strange else texts).append(lines or [])
                     continue
                 found = quests.parse(lines or [])
                 if quests.belongs(d["quests"], found, trip):
                     quests.merge(d["quests"], found, int(time.time() * 1000), trip=trip)
-                    strange = 0
+                    texts, held, strange = texts + held, [], 0
                 else:
                     strange += 1
+                    if strange > 1:
+                        held = []
             for lines in texts:                              # erst nach den Listen: Daraus sind die Namen bekannt
                 opened = quests.detail(lines, d["quests"])
                 if opened:
