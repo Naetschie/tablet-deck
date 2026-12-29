@@ -3,7 +3,8 @@
 Ablauf:
 1. Die Karten-Kachel meldet eine geladene Map-Genie-Karte (map_ready). Fehlt für sie das Vergleichsbild, nimmt das
    Tablet sie einmal ohne Markierungen auf (map_scan -> map_shot ... map_scanned). Gespeichert werden nur Bildmerkmale
-   (SIFT) mit ihren Kartenkoordinaten, keine Bilder: mapfollow/<spiel>--<karte>.npz.
+   (SIFT) mit ihren Kartenkoordinaten, keine Bilder: mapfollow/<spiel>--<karte>.npz. Zart gezeichnete Karten (wenige
+   Merkmale, etwa nur Höhenlinien) nimmt es danach noch einmal näher auf; sie werden anders verglichen (Reference.vote).
 2. Ein Spiel mit Map-Genie-Karte läuft: Der Hub fragt den Zustand genau einer Taste ab, der Kartentaste.
    Beim Druck nimmt er sofort eine kurze Bilderserie des Spielfensters auf - nur, wenn es vorn ist -, und wertet sie
    aus, während oder nachdem die Karte offen war: Ein kurzer Blick genügt. Er sucht den Ausschnitt in den Merkmalen und
@@ -39,18 +40,27 @@ LIB = ROOT / "tools" / "mapfollow"
 RULES = ROOT / "mapfollow.json"
 STORE = ROOT / "mapfollow"
 VERSION = 1                     # Format der Vergleichsdaten; höher = neu einlesen
-MAX_SHOTS = 40
+MAX_SHOTS = 40, 120              # je Einlesen, grob und genau
 MAX_IMG = 900_000               # Zeichen Base64 je Aufnahme
 SHOT_FEATURES = 1500
 QUERY_FEATURES = 2500
 QUERY_H = 720                   # Höhe, auf die das Spielbild verkleinert wird
 MIN_INLIERS = 25
+FAINT = 600                     # weniger Merkmale je Aufnahme: zart gezeichnet, genauer einlesen
+FAINT_OLD = 5000                # dasselbe für Dateien von früher, in denen die Zahl der Aufnahmen fehlt
+FINE_SHOTS = 90                 # so viele Aufnahmen etwa beim genaueren Einlesen
+FINE_FEATURES = 5000
+FINE_H = 480, 360               # Höhen, in denen das Spielbild mit einer zarten Karte verglichen wird
+MIN_VOTES = 7                   # Bilder ohne Karte kommen auf höchstens 4
+PAIRS = 2000
+LOOK_FEATURES = 4000            # eine Karte hat höchstens gut 3000, die Spielwelt über 20000
+AGAIN_S = 1.5                   # Pause, bis das Tablet die nächste Aufnahme annimmt
 BURST_S = 1.6                   # so lange nach dem Tastendruck Bilder aufnehmen (die Karte blendet ein)
 OPEN_S = 0.6                    # war die Karte schon im ersten Bild da, muss sie jetzt noch offen sein
 FRAME_S = 0.07, 0.2             # Abstand der Bilder: bis OPEN_S dicht (kurzer Blick), danach sparsam
 FRAME_H = 1080                  # Höhe, in der die Bilder bis zur Auswertung im Speicher liegen
 MAX_FAILS = 2                   # so oft eine Karte je Hub-Start vergeblich einlesen
-QUEUE = 100                     # wartende Nachrichten je Tablet
+QUEUE = 150                     # wartende Nachrichten je Tablet
 EDGE = 0.05                     # Rand um den erkannten Kartenbereich, in dem das eigene Zeichen noch zählt
 LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
@@ -121,8 +131,22 @@ def y_of(lat):
 
 # ---------------------------------------------------------------- Bildteil (blockierend, im Hilfs-Thread)
 
-def shot_features(cv, np, msg):
-    """Aufnahme vom Tablet -> (Weltpunkte Nx2, Merkmale Nx128, Grad je Pixel). ValueError bei ungültigen Daten."""
+def upright(cv, np, g, limit=0):
+    """Graubild einer zarten Karte -> (Punkte, Größen, Merkmale). Örtlich mehr Kontrast; die Richtung der Merkmale steht fest,
+    denn Karten sind nie gedreht: An langen, dünnen Linien wäre sie sonst Zufall."""
+    h, w = g.shape
+    g = cv.createCLAHE(4, (max(1, w // 100), max(1, h // 100))).apply(g)
+    sift = cv.SIFT_create(0, contrastThreshold=0.015, edgeThreshold=20)
+    seen = {(round(p.pt[0], 1), round(p.pt[1], 1), round(p.size, 1)): p for p in sift.detect(g, None)}
+    k = sorted(seen.values(), key=lambda p: -p.response)[:limit or None]
+    k, d = sift.compute(g, [cv.KeyPoint(p.pt[0], p.pt[1], p.size, 0, p.response, p.octave) for p in k])
+    if d is None or not len(k):
+        return np.zeros((0, 2)), np.zeros(0), np.zeros((0, 128), np.uint8)
+    return np.array([p.pt for p in k]), np.array([p.size for p in k]), d.astype(np.uint8)
+
+
+def shot_features(cv, np, msg, fine=False):
+    """Aufnahme vom Tablet -> (Weltpunkte Nx2, Merkmale Nx128, Grad je Pixel, Größen oder None). ValueError bei ungültigen Daten."""
     img, box = msg.get("img"), [msg.get(k) for k in ("x0", "y0", "x1", "y1")]
     if not isinstance(img, str) or len(img) > MAX_IMG:
         raise ValueError("Bild fehlt oder zu groß")
@@ -149,19 +173,23 @@ def shot_features(cv, np, msg):
     if g is None or not (100 <= g.shape[1] <= 2000 and 100 <= g.shape[0] <= 2000):
         raise ValueError("Bild ungültig")
     h, w = g.shape
-    k, d = cv.SIFT_create(SHOT_FEATURES).detectAndCompute(g, None)
-    if d is None:
-        return np.zeros((0, 2)), np.zeros((0, 128), np.uint8), (x1 - x0) / w
-    p = np.array([q.pt for q in k])
+    size = None
+    if fine:
+        p, size, d = upright(cv, np, g, FINE_FEATURES)
+    else:
+        k, d = cv.SIFT_create(SHOT_FEATURES).detectAndCompute(g, None)
+        if d is None or not len(k):
+            return np.zeros((0, 2)), np.zeros((0, 128), np.uint8), (x1 - x0) / w, None
+        p = np.array([q.pt for q in k])
     pts = np.column_stack([x0 + p[:, 0] / w * (x1 - x0), y0 + p[:, 1] / h * (y1 - y0)])
-    return pts, d.astype(np.uint8), (x1 - x0) / w
+    return pts, d.astype(np.uint8), (x1 - x0) / w, size
 
 
 class Reference:
-    """Merkmale einer ganzen Karte. unit = Grad je Pixel der Aufnahme."""
+    """Merkmale einer ganzen Karte. unit = Grad je Pixel der Aufnahme, size = Größen der Merkmale (nur zarte Karten)."""
 
-    def __init__(self, cv, np, pts, desc, unit):
-        self.cv, self.np, self.pts, self.desc, self.unit = cv, np, pts, desc, float(unit)
+    def __init__(self, cv, np, pts, desc, unit, size=None):
+        self.cv, self.np, self.pts, self.desc, self.unit, self.size = cv, np, pts, desc, float(unit), size
         self.matcher = self._span = None
 
     @classmethod
@@ -172,14 +200,69 @@ class Reference:
             pts, desc = z["pts"], z["desc"]
             if pts.ndim != 2 or pts.shape[1] != 2 or desc.shape != (len(pts), 128) or len(pts) < 50:
                 raise ValueError("unvollständig")
-            return cls(cv, np, pts, desc, z["unit"])
+            size = z["size"] if "size" in z else None
+            if size is not None and size.shape != (len(pts),):
+                raise ValueError("unvollständig")
+            if "shots" not in z and len(pts) < FAINT_OLD:
+                raise ValueError("zu grob eingelesen")
+            return cls(cv, np, pts, desc, z["unit"], size)
 
-    def save(self, path):
+    def save(self, path, shots=0):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         with open(tmp, "wb") as f:
-            self.np.savez_compressed(f, version=VERSION, pts=self.pts, desc=self.desc, unit=self.unit)
+            self.np.savez_compressed(f, version=VERSION, pts=self.pts, desc=self.desc, unit=self.unit, shots=shots,
+                                     **({} if self.size is None else {"size": self.size}))
         os.replace(tmp, path)
+
+    def _match(self, desc, k):
+        if self.matcher is None:
+            self.matcher = self.cv.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 48})
+            self.matcher.add([self.desc.astype(self.np.float32)])
+            self.matcher.train()
+        return self.matcher.knnMatch(desc.astype(self.np.float32), k=k)
+
+    def vote(self, kp, size, desc, px):
+        """Wie locate() für zarte Karten: Nur wenige Paare stimmen, die aber genau. Je zwei Paare geben Maßstab und Lage vor (gedreht ist
+        nichts, und die Größe der Merkmale muss dazu passen); es gilt, womit die meisten übereinstimmen. px = Bildpunkte je Pixel, in
+        dem gesucht wurde."""
+        np = self.np
+        if len(desc) < MIN_VOTES:
+            return None
+        # Höhenlinien ähneln sich überall: Wie eindeutig ein Paar ist, entscheidet nur, welche bei zu vielen wegfallen
+        good = [m for m in self._match(desc, 3) if len(m) == 3]
+        good = [m[0] for m in sorted(good, key=lambda m: m[0].distance / max(m[2].distance, 1e-9))[:PAIRS]]
+        if len(good) < MIN_VOTES:
+            return None
+        q, t = kp[[m.queryIdx for m in good]], self.local(self.pts[[m.trainIdx for m in good]])
+        s = self.size[[m.trainIdx for m in good]] / size[[m.queryIdx for m in good]]
+        best = None
+        for i in range(len(q)):
+            dq, dt = q - q[i], t - t[i]
+            far = np.hypot(*dq.T)
+            use = np.nonzero((far > 40 * px) & (np.abs(np.log(s / s[i])) < 0.25))[0][:60]
+            if not len(use):
+                continue
+            e = (dq[use] * dt[use]).sum(1) / far[use] ** 2
+            e = e[(e > s[i] * 0.74) & (e < s[i] * 1.35)]
+            if not len(e):
+                continue
+            off = np.linalg.norm(dt[None] - e[:, None, None] * dq[None], axis=2)
+            n = (off < np.maximum(4, 1.5 * e * px)[:, None]).sum(1)
+            j = int(n.argmax())
+            if best is None or n[j] > best[0]:
+                best = int(n[j]), off[j] < max(4, 1.5 * e[j] * px)
+        if best is None:
+            return None
+        a, b = q[best[1]], t[best[1]]
+        # Dieselbe Stelle zählt einmal: Mehrere Größen an einem Punkt bestätigen sich nicht gegenseitig
+        n = min(len({(round(x / px / 4), round(y / px / 4)) for x, y in p}) for p in (a, b * px))
+        if n < MIN_VOTES:
+            return None
+        ca, cb = a.mean(0), b.mean(0)
+        e = float(((a - ca) * (b - cb)).sum() / ((a - ca) ** 2).sum())
+        M = np.array([[e, 0, cb[0] - e * ca[0]], [0, e, cb[1] - e * ca[1]]])
+        return M, n, None
 
     def locate(self, kp, desc):
         """Spielbild (Punkte, Merkmale) -> (Matrix 2x3 Bild -> Karte in Einheiten von unit ab origin, Treffer,
@@ -188,11 +271,7 @@ class Reference:
         cv, np = self.cv, self.np
         if desc is None or len(desc) < MIN_INLIERS:
             return None
-        if self.matcher is None:
-            self.matcher = cv.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 48})
-            self.matcher.add([self.desc.astype(np.float32)])
-            self.matcher.train()
-        good = [m[0] for m in self.matcher.knnMatch(desc.astype(np.float32), k=2)
+        good = [m[0] for m in self._match(desc, 2)
                 if len(m) == 2 and m[0].distance < 0.75 * m[1].distance]
         if len(good) < MIN_INLIERS:
             return None
@@ -268,10 +347,21 @@ def features(cv, np, img):
 
 def position(cv, np, img, refs, player):
     """Bild gegen alle Karten des Spiels -> {"map", "x", "y", "dir", "n"}; "map" ohne "x" = Karte erkannt, Figur nicht."""
-    kp, d = features(cv, np, img)
-    best = None
+    seen, best = {}, None
+
+    def look(ref, h):
+        """Merkmale des Spielbilds nur einmal rechnen; h = Höhe für zarte Karten, None = übliche."""
+        if h not in seen:
+            f = (h or 1) / img.shape[0]
+            seen[h] = features(cv, np, img) if h is None else upright(cv, np, cv.cvtColor(
+                cv.resize(img, None, fx=f, fy=f, interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY), LOOK_FEATURES) + (1 / f,)
+        if h is None:
+            return ref.locate(*seen[h])
+        p, size, d, px = seen[h]
+        return ref.vote(p * px, size * px, d, px)
+
     for name, ref in refs.items():
-        hit = ref.locate(kp, d)
+        hit = next((x for h in ((None,) if ref.size is None else FINE_H) if (x := look(ref, h))), None)
         if hit and (best is None or hit[1] > best[2]):
             best = (name, *hit)
     if not best:
@@ -649,9 +739,10 @@ class MapFollow:
         if not job or job["key"] != key:
             return
         job["at"] = time.monotonic()
-        if t == "map_shot" and len(job["parts"]) < MAX_SHOTS:
+        fine = job.get("fine", 0)
+        if t == "map_shot" and len(job["parts"]) < MAX_SHOTS[bool(fine)]:
             try:
-                job["parts"].append(await self.work(shot_features, *self.libs, msg))
+                job["parts"].append(await self.work(shot_features, *self.libs, msg, bool(fine)))
             except ValueError as e:
                 log.warning("Karte %s: Aufnahme verworfen (%s)", "/".join(key), e)
         elif t == "map_scanned":
@@ -662,7 +753,14 @@ class MapFollow:
             elif msg.get("n") != len(job["parts"]):      # Lücke (z. B. Verbindung kurz weg): keine Teilkarte behalten
                 log.warning("Karte %s: unvollständig eingelesen", "/".join(key))
             else:
-                ok = await self.work(self._finish, key, job["parts"])
+                ok = await self.work(self._finish, key, job["parts"], bool(fine))
+                if isinstance(ok, float):                # zart gezeichnet: gleich noch einmal, näher
+                    self.shots[ws] = again = {"key": key, "parts": [], "at": time.monotonic(), "fine": ok}
+                    self.watch(ws, again)
+                    await asyncio.sleep(AGAIN_S)
+                    if self.shots.get(ws) is again:
+                        await ws.send(json.dumps({"t": "map_scan", "url": msg["url"], "fine": ok}))
+                    return
                 if ok and msg.get("cut"):
                     log.warning("Karte %s: sehr groß, der Rand fehlt", "/".join(key))
             if not ok:
@@ -707,14 +805,21 @@ class MapFollow:
         await ws.send(json.dumps({"t": "map_open", "game": t.get("back", t["game"]) if last else t["game"], "url": u}))
         await self.tell()
 
-    def _finish(self, key, parts):
+    def _finish(self, key, parts, fine=False):
+        """Vergleichsdaten speichern -> geklappt, oder um wie viele Zoomstufen näher die Karte noch einmal aufzunehmen ist."""
         cv, np = self.libs
-        parts = [p for p in parts if len(p[0])]
+        shots, parts = len(parts), [p for p in parts if len(p[0])]
+        if not fine and shots and sum(len(p[0]) for p in parts) < FAINT * shots:
+            closer = round(min(2.0, math.log2(FINE_SHOTS / shots) / 2), 2)
+            if closer >= 0.5:
+                log.info("Karte %s: zart gezeichnet, wird genauer eingelesen", "/".join(key))
+                return closer
         if sum(len(p[0]) for p in parts) < 200:
             log.warning("Karte %s: zu wenig zu erkennen", "/".join(key))
             return False
-        ref = Reference(cv, np, np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]), parts[0][2])
-        ref.save(self.path(key))
+        ref = Reference(cv, np, np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts]), parts[0][2],
+                        np.concatenate([p[3] for p in parts]) if fine else None)
+        ref.save(self.path(key), shots)
         self.refs[key] = ref
         log.info("Karte %s eingelesen: %d Bilder, %d Merkmale", "/".join(key), len(parts), len(ref.pts))
         return True

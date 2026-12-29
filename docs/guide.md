@@ -377,9 +377,9 @@ Liegt die Karte im Panel, steht **Neu laden** unten links auf ihr: Tipp darauf, 
 das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
 
 - **Welche Spiele:** alle mit einer flachen Karte, die bei Map Genie gleich gezeichnet ist. Geprüft sind Tainted Grail:
-  The Fall of Avalon (Erkennung) und Gothic 1 Remake (im Spiel). Drehbare 3D-Karten und anders gezeichnete Karten erkennt der PC nicht.
+  The Fall of Avalon (Erkennung), Gothic 1 Remake (im Spiel) und Enshrouded (an Bildern aus dem Spiel). Drehbare 3D-Karten und anders gezeichnete Karten erkennt der PC nicht.
 - **Beim ersten Mal** liest das Tablet die Karten des laufenden Spiels einmal ein (je Karte etwa 10 bis 40 Sekunden, bei
-  mehr als acht Karten nur die geöffneten). Lass die Karte dabei offen; im Panel füllt sie so lange die ganze Ansicht. Neu einlesen, etwa nach einem großen
+  mehr als acht Karten nur die geöffneten; zart gezeichnete Karten wie die von Enshrouded liest es danach noch einmal genauer, das dauert ein paar Minuten). Lass die Karte dabei offen; im Panel füllt sie so lange die ganze Ansicht. Neu einlesen, etwa nach einem großen
   Karten-Update: die Datei des Spiels im Ordner `mapfollow` am PC löschen und den Hub neu starten.
 - **Fehlen Karten,** steht das in der Auswahl oben links: „1 von 4 Karten eingelesen“. **Fehlende jetzt einlesen** holt sie nach, auch ohne laufendes Spiel.
   Von selbst macht das Tablet weiter, sobald du die Karte im Spiel eine Minute nicht geöffnet hast.

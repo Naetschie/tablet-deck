@@ -109,15 +109,15 @@ class MapFollow {
         if (scanning) abort();
     }
 
-    /** Hub: Vergleichsbild dieser Karte aufnehmen. */
-    void scan(String url) {
+    /** Hub: Vergleichsbild dieser Karte aufnehmen; fine = um so viele Zoomstufen näher als sonst. */
+    void scan(String url, double fine) {
         WebView w = pane.browser.web;
         if (w == null || scanning || !pane.visible || readyUrl == null || !samePage(url, readyUrl)) return;
         int g = gen;
         setScanning(true);
         takes = 0;
         // Im Panel füllt die Karte dafür kurz die ganze Ansicht: kleine Ausschnitte erfassen große Karten nicht
-        a.ui.postDelayed(() -> startScan(w, g), pane.box != null ? 1000 : 0);
+        a.ui.postDelayed(() -> startScan(w, g, Math.max(0, Math.min(2, fine))), pane.box != null ? 1000 : 0);
     }
 
     /** Knopf im Kartenmenü: Der Hub lässt alle Karten des Spiels einlesen, die ihm fehlen. */
@@ -134,13 +134,13 @@ class MapFollow {
         pane.place();
     }
 
-    void startScan(WebView w, int g) {
+    void startScan(WebView w, int g, double fine) {
         if (g != gen || w != pane.browser.web) return;
         if (!pane.visible) {
             setScanning(false);
             return;
         }
-        w.evaluateJavascript("__tdMap.scan(" + JSONObject.quote(Txt.t("Karte wird einmalig eingelesen …")) + ")", r -> {
+        w.evaluateJavascript("__tdMap.scan(" + JSONObject.quote(Txt.t("Karte wird einmalig eingelesen …")) + "," + fine + ")", r -> {
             if ("true".equals(r)) take(w, g);
             else setScanning(false);
         });

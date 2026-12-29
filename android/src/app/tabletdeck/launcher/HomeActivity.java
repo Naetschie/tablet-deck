@@ -592,8 +592,8 @@ public class HomeActivity extends Activity {
         if (maps != null) maps.setState(json);
     }
 
-    void mapScan(String url) {
-        if (maps != null) maps.follow.scan(url);
+    void mapScan(String url, double fine) {
+        if (maps != null) maps.follow.scan(url, fine);
     }
 
     void setMaps(String json) {

@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import shutil
 import tempfile
 import threading
 import time
@@ -86,7 +87,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(f.pool.shutdown)
         self.addCleanup(f.eye.shutdown)
 
-        def finish(key, parts):
+        def finish(key, parts, fine=False):
             f.path(key).write_bytes(b"x")
             f.refs[key] = object()
             return True
@@ -181,7 +182,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
     async def test_scan_that_breaks_off_silently_ends(self):
         f, ws = self.make(("a", "b")), FakeWs()
         f.bridge.ctl_clients = {ws: None}
-        with mock.patch.object(m, "LOAD_S", 0.06), mock.patch.object(m, "shot_features", lambda *a: ([], [], 1)):
+        with mock.patch.object(m, "LOAD_S", 0.06), mock.patch.object(m, "shot_features", lambda *a: ([], [], 1, None)):
             await f.on_message(ws, {"t": "map_missing", "game": "spiel", "url": U + "a"})
             for _ in range(4):                                                     # langsam, aber es kommt noch etwas
                 await asyncio.sleep(0.03)
@@ -264,9 +265,22 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
         self.assertEqual((ws.sent[0]["t"], len(calls)), ("map_scan", 1))
 
+    async def test_faint_map_is_read_again_closer(self):
+        f, ws = self.make(), FakeWs()
+        done, seen = f._finish, []
+        f._finish = lambda key, parts, fine: done(key, parts) if fine else 1.5
+        with mock.patch.object(m, "AGAIN_S", 0), mock.patch.object(m, "shot_features", lambda cv, np, msg, fine: seen.append(fine) or ([], [], 1, [])):
+            await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+            for n in (1, 50):                            # grob, dann mehr Aufnahmen, als grob erlaubt sind
+                for _ in range(n):
+                    await f.on_message(ws, {"t": "map_shot", "url": U + "a"})
+                await f.on_message(ws, {"t": "map_scanned", "url": U + "a", "n": n, "err": ""})
+        self.assertEqual([x for x in ws.sent if x["t"] == "map_scan"], [{"t": "map_scan", "url": U + "a"}, {"t": "map_scan", "url": U + "a", "fine": 1.5}])
+        self.assertEqual((seen, f.shots, f.path(("spiel", "a")).exists()), ([False] + [True] * 50, {}, True))
+
     async def test_unreadable_maps_do_not_loop(self):
         f, ws = self.make(("a", "b", "c")), FakeWs()
-        f._finish = lambda key, parts: False
+        f._finish = lambda key, parts, fine: False
         name, loads = "a", 0
         while name and loads < 30:                       # Tablet: jede verlangte Karte laden und einlesen
             loads, n = loads + 1, len(ws.sent)
@@ -287,7 +301,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
     async def test_error_keeps_the_queue_alive(self):
         f, ws = self.make(("a", "b")), FakeWs()
 
-        def full(key, parts):
+        def full(key, parts, fine):
             raise OSError("Platte voll")
         f._finish = full
         with self.assertLogs("karte", "ERROR"):
@@ -486,6 +500,44 @@ class Vision(unittest.TestCase):
         self.assertNotIn("x", whole)                       # ganze Karte sichtbar: kein Ausschnitt
         noise = np.random.default_rng(1).integers(0, 255, view.shape, dtype=np.uint8)
         self.assertIsNone(m.position(cv, np, noise, refs, "center"))
+
+    def test_faint_map(self):
+        """Nur dünne Linien und weiche Flächen, das Spiel zeigt sie viel näher und deckt einen Teil zu."""
+        cv, np = LIBS
+        rng = np.random.default_rng(3)
+        soft = cv.GaussianBlur(rng.random((1000, 1600)).astype(np.float32), (0, 0), 14)
+        soft = (soft - soft.min()) / np.ptp(soft)
+        world = (120 + 20 * soft).astype(np.uint8)
+        for level in np.linspace(0.2, 0.8, 16):
+            cv.drawContours(world, cv.findContours((soft > level).astype(np.uint8), cv.RETR_LIST, cv.CHAIN_APPROX_NONE)[0], -1, 112, 1)
+        self.world = cv.cvtColor(world, cv.COLOR_GRAY2BGR)
+        f = m.MapFollow(FakeBridge(), store=Path(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, f.store)
+        self.addCleanup(f.pool.shutdown)
+        self.addCleanup(f.eye.shutdown)
+        f.libs, key = (cv, np), ("spiel", "a")
+        spots = [(x, y) for x in (0, 800) for y in (0, 500)]
+        with mock.patch.object(m, "FAINT", 10 ** 6):
+            self.assertEqual(f._finish(key, [m.shot_features(cv, np, self.shot(x, y)) for x, y in spots]), 2.0)
+        self.assertFalse(f.path(key).exists())
+        self.assertTrue(f._finish(key, [m.shot_features(cv, np, self.shot(x, y), True) for x, y in spots], True))
+        refs = {key: m.Reference.load(cv, np, f.path(key))}
+        view = cv.resize(self.world[300:660, 500:1140], None, fx=3, fy=3, interpolation=cv.INTER_CUBIC)
+        view[:, :300] = 40                                 # noch nicht aufgedeckt
+        r = m.position(cv, np, view, refs, "center")
+        self.assertAlmostEqual(r["x"], 0.82, delta=0.003)
+        self.assertAlmostEqual(r["y"], -0.48, delta=0.003)
+        noise = cv.GaussianBlur(np.random.default_rng(1).integers(0, 255, view.shape, dtype=np.uint8), (0, 0), 3)
+        self.assertIsNone(m.position(cv, np, noise, refs, "center"))
+        self.assertIsNone(m.position(cv, np, np.full_like(view, 90), refs, "center"))
+
+    def test_old_faint_file_is_read_again(self):
+        cv, np = LIBS
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.npz"
+            np.savez_compressed(p, version=m.VERSION, pts=np.zeros((900, 2)), desc=np.zeros((900, 128), np.uint8), unit=1)
+            with self.assertRaises(ValueError):
+                m.Reference.load(cv, np, p)
 
     def test_mark_with_direction(self):
         cv, np = LIBS

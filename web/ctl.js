@@ -51,7 +51,7 @@
       else if (m.t === "map_find" && Deck.mapFind) Deck.mapFind(JSON.stringify(m.find || null));
       else if (m.t === "map_go" && typeof m.url === "string" && Deck.mapGo) Deck.mapGo(JSON.stringify(m));
       else if (m.t === "map_open" && typeof m.game === "string" && typeof m.url === "string" && Deck.mapOpen) Deck.mapOpen(m.game, m.url);
-      else if (m.t === "map_scan" && typeof m.url === "string" && Deck.mapScan) Deck.mapScan(m.url);
+      else if (m.t === "map_scan" && typeof m.url === "string" && Deck.mapScan) Deck.mapScan(m.url, +m.fine || 0);
       else if (m.t === "wlan" && Array.isArray(m.hosts)) Deck.setWlan(JSON.stringify(m));
       else if (m.t === "power" && typeof m.action === "string") Deck.power(m.action);
       else if (m.t === "tablet_mode" && typeof m.mode === "string" && Deck.setTabletMode) Deck.setTabletMode(m.mode);

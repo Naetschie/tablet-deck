@@ -84,8 +84,8 @@ public class DeckJs {
 
     /** Karte einmalig für den Abgleich einlesen. */
     @JavascriptInterface
-    public void mapScan(String url) {
-        a.ui.post(() -> a.mapScan(url));
+    public void mapScan(String url, double fine) {
+        a.ui.post(() -> a.mapScan(url, fine));
     }
 
     @JavascriptInterface

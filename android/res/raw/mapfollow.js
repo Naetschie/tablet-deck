@@ -4,7 +4,7 @@
   "use strict";
   if (!/(^|[.])mapgenie[.]io$/.test(location.hostname) || window.__tdMap) return;
   var map = null, out = [], busy = false, stopped = false, dot = null, at = null;
-  var MAX_SHOTS = 40, W = 1152, H = 768;
+  var W = 1152, H = 768;
 
   // Das Kartenobjekt liegt unter wechselndem Namen an window: am Verhalten erkennen
   function find() {
@@ -35,8 +35,9 @@
     };
   }
 
-  // Ausschnitt W x H (CSS-Pixel) um die Bildmitte; im selben Takt wie das Zeichnen, sonst ist die Fläche leer
-  function shot(done) {
+  // Ausschnitt W x H (CSS-Pixel) um die Bildmitte; im selben Takt wie das Zeichnen, sonst ist die Fläche leer.
+  // fine: in voller Bildschirmauflösung
+  function shot(done, fine) {
     var over = false;
     function grab() {
       if (over) return;
@@ -44,11 +45,11 @@
       try {
         var c = map.getCanvas(), cw = c.clientWidth, ch = c.clientHeight, k = c.width / cw;
         var w = Math.min(W, cw), h = Math.min(H, ch), x = (cw - w) / 2, y = (ch - h) / 2;
-        var p = document.createElement("canvas");
-        p.width = w; p.height = h;
+        var p = document.createElement("canvas"), pw = Math.round(fine ? Math.min(w * k, 1900) : w), ph = Math.round(h * pw / w);
+        p.width = pw; p.height = ph;
         var g = p.getContext("2d");
-        g.drawImage(c, x * k, y * k, w * k, h * k, 0, 0, w, h);
-        var d = g.getImageData(0, 0, w, h).data, lit = 0, all = 0;
+        g.drawImage(c, x * k, y * k, w * k, h * k, 0, 0, pw, ph);
+        var d = g.getImageData(0, 0, pw, ph).data, lit = 0, all = 0;
         for (var i = 0; i < d.length; i += 4 * 97) { all++; if (d[i] + d[i + 1] + d[i + 2] > 60) lit++; }
         var a = map.unproject([x, y]), b = map.unproject([x + w, y + h]);
         done({ img: p.toDataURL("image/jpeg", 0.8).split(",")[1], lit: lit / all, w: w, h: h,
@@ -67,13 +68,14 @@
   }
 
   // Ganze Karte ohne Markierungen aufnehmen: von der Startansicht aus Feld für Feld, solange etwas zu sehen ist.
-  // Danach Ausschnitt und Ebenen wie vorher.
-  function scan(label) {
+  // Danach Ausschnitt und Ebenen wie vorher. fine: um so viele Zoomstufen näher (zart gezeichnete Karten)
+  function scan(label, fine) {
     if (busy || !find()) return false;
     busy = true;
     stopped = false;
     out = [];
     var was = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+    var max = fine ? 120 : 40;                 // wie MAX_SHOTS im Hub
     var hidden = [], s = start(), note = document.createElement("div");
     var cover = document.createElement("div");   // hält Finger fern: Drehen oder Schieben verfälscht die Koordinaten
     cover.style.cssText = "position:absolute;inset:0;z-index:98";
@@ -84,6 +86,7 @@
     map.getContainer().appendChild(note);
     if (dot) dot.style.display = "none";
     if (layer) layer.style.display = "none";
+    s.zoom += fine || 0;
     var todo = [[0, 0]], seen = { "0,0": 1 }, n = 0, size = null;
     function end(err) {
       hidden.forEach(function (x) { try { map.setLayoutProperty(x[0], "visibility", x[1] || "visible"); } catch (e) { /* Ebene weg */ } });
@@ -99,7 +102,7 @@
     function next() { try { step(); } catch (e) { end(String(e)); } }
     function step() {
       if (stopped) return end("abgebrochen");
-      if (!todo.length || n >= MAX_SHOTS) return end();
+      if (!todo.length || n >= max) return end();
       var f = todo.shift();
       map.jumpTo({ center: [s.lng, s.lat], zoom: s.zoom, bearing: 0, pitch: 0 });
       if (size) {
@@ -120,7 +123,7 @@
           if (!seen[k]) { seen[k] = 1; todo.push(g); }
         });
         next();
-      });
+      }, fine);
     }
     try {
       map.getStyle().layers.forEach(function (l) {
