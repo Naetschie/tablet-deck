@@ -183,8 +183,15 @@ class Parse(unittest.TestCase):
             self.assertEqual(quests.unmark("ACTIVE\n" + text), "ACTIVE\nGardener Eogan", text)
         for text in ("I Need", "A Crow", "À Paris", "3 Wölfe", "0/1 Carapace", "\"Zitat\" Text", "Zu Hause", "Er Ist", "— Nein", "… Dann", "E Poi"):
             self.assertEqual(quests.unmark(text), text)
-        page = quests.parse([z("DER TURM", 0.05, 0.05, w=0.3), z("Finde den alten Turm im Norden der Insel", 0.2, 0.03, w=0.7), z("Ü Berichte dem Wächter vor dem großen Tor", 0.25, 0.03, w=0.7)])
-        self.assertEqual(page["open"]["text"], "Finde den alten Turm im Norden der Insel\nBerichte dem Wächter vor dem großen Tor")
+        for second, text in (("Ü Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
+                             ("□ Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
+                             ("• Berichte dem Wächter vor dem großen Tor", "\nBerichte dem Wächter vor dem großen Tor"),
+                             ("— Nein, sagte der alte Wächter am Tor", " — Nein, sagte der alte Wächter am Tor"),
+                             ("… Dann ging er fort und kam nie wieder", " … Dann ging er fort und kam nie wieder"),
+                             ("— WAS DU NOCH ERLEDIGEN MUSST HEUTE", " WAS DU NOCH ERLEDIGEN MUSST HEUTE"),
+                             ("— Was du noch erledigen musst heute —", " Was du noch erledigen musst heute")):
+            page = quests.parse([z("DER TURM", 0.05, 0.05, w=0.3), z("Finde den alten Turm im Norden der Insel", 0.2, 0.03, w=0.7), z(second, 0.25, 0.03, w=0.7)])
+            self.assertEqual(page["open"]["text"], "Finde den alten Turm im Norden der Insel" + text)
         q = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "text": "Side\nÜ Gardener Eogan asked me to find pumpkin seeds.", "done": False}]
         quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": "Side\nGardener Eogan asked me to find pumpkin seeds."}}, 9)
         self.assertEqual(q[0]["text"], "Side\nGardener Eogan asked me to find pumpkin seeds.")

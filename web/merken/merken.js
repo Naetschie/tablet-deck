@@ -11,7 +11,7 @@
   var open = false, far = false, lit = null;  // Popup über der Karte offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
   var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
-  var found = null;                           // gesuchtes Material {name, n}
+  var found = null, craftAt = 0;              // gesuchtes Material {name, n, id: aus diesem Rezept}, Stelle im Reiter „Rezepte“
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -261,9 +261,9 @@
       say(T("Erledigt"), "ok", 6000, function () { Hub.send({ t: "keep_done", kind: "recipe", id: r.id, on: false }); });
     });
   }
-  function seek(p) {                                  // Karte zeigt nur die Fundorte dieses Materials, null = wieder alles
+  function seek(p, id) {                                  // Karte zeigt nur die Fundorte dieses Materials, null = wieder alles
     if (!p && !found) return;
-    found = p ? { name: p.name, n: null } : null;
+    found = p ? { name: p.name, n: null, id: id } : null;
     if (!state.map) return;
     Hub.send({ t: "keep_find", name: p ? p.name : null });
     var asked = found;                                // andere Karte offen oder App zu alt: nicht ewig suchen
@@ -271,7 +271,7 @@
   }
   // Reiter „Rezepte“: alle offenen nebeneinander, das zuletzt gelesene zuerst, Fehlendes oben
   function drawCraft() {
-    var box = $("craft"), at = box.scrollTop;
+    var box = $("craft"), at = box.firstChild ? box.scrollTop : craftAt;
     box.textContent = "";
     if (tab !== "craft") return;
     var check = button(T("Rezept prüfen"), function () { readRecipe(false); }, "act check");
@@ -292,15 +292,15 @@
       top.appendChild(words);
       top.appendChild(doneRecipe(r));
       card.appendChild(top);
-      miss.concat(rest).forEach(function (p) { card.appendChild(part(p)); });
+      miss.concat(rest).forEach(function (p) { card.appendChild(part(p, r.id)); });
       cards.appendChild(card);
     });
     box.appendChild(head);
     box.appendChild(cards);
     box.scrollTop = at;
   }
-  function part(p) {
-    var on = found && found.name === p.name, less = p.have < p.need, box = el("div", "part" + (on ? " on" : ""));
+  function part(p, id) {
+    var on = found && found.name === p.name && found.id === id, less = p.have < p.need, box = el("div", "part" + (on ? " on" : ""));
     var b = el("button", less ? "less" : ""), words = el("span", "words");
     words.appendChild(el("b", "", p.name));
     if (p.from) words.appendChild(el("small", "", p.from));
@@ -308,7 +308,7 @@
     b.appendChild(el("span", "count", p.have + "/" + p.need));
     b.addEventListener("click", function () {
       if (state.map && tab === "craft") show("main");  // die Fundorte stehen auf der Karte
-      seek(on ? null : p);
+      seek(on ? null : p, id);
       shut();
     });
     box.appendChild(b);
@@ -489,12 +489,12 @@
   function drawMain(list, done) {
     var all = entries(false), names = labels(), groups = [], box;
     if (found && state.map) {                          // aus „Rezepte“ angetippt: Die Karte zeigt nur dieses Material
-      var parts = [];
-      state.recipes.forEach(function (r) { parts = parts.concat(r.parts); });
-      var p = parts.filter(function (x) { return x.name === found.name; })[0];
-      if (p) {
+      var named = function (r) { return r.parts.filter(function (x) { return x.name === found.name; })[0]; };
+      var having = state.recipes.filter(named), r = having.filter(function (x) { return x.id === found.id; })[0] || having[0];
+      if (r) {
+        found.id = r.id;
         box = section(list, "found", T("Fundorte"), 3, T("Zum Rezept"), function () { show("craft"); draw(); });
-        box.appendChild(part(p));
+        box.appendChild(part(named(r), r.id));
       }
     }
     if (state.kind === "survival") { drawMarks(list, names); drawQuests(list, all, groups, done); }
@@ -646,8 +646,8 @@
       kinds.appendChild(b);
     });
     opts.push(el("h3", "", T("Rezept: Was fehlt, und wo gibt es das?")),
-      button(T("Rezept prüfen"), function () { closeSheet(); readRecipe(false); }, state.rframed ? "act two" : "act wide"));
-    if (state.recipes.length || state.rframed) opts.push(button(T("Neuer Rahmen"), function () { closeSheet(); readRecipe(true); }, state.rframed ? "act" : "act wide"));
+      button(T("Rezept prüfen"), function () { closeSheet(); readRecipe(false); }, state.rframed ? "act two" : "act wide"),
+      button(T("Neuer Rahmen"), function () { closeSheet(); readRecipe(true); }, state.rframed ? "act" : "act wide"));
     if (state.keys) opts.push(el("h3", "", T("Tasten für dieses Spiel")), button(T("Tasten öffnen"), openKeys, "act wide"));
     openSheet(state.name || T("Mehr"), "", opts, T("Schließen"), " three");
   }
@@ -655,6 +655,7 @@
   function show(name) {
     if (tab === "macros" && name !== "macros") Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
     if (name !== "main" && state.map) seek(null);
+    if (tab === "craft" && name !== "craft") craftAt = $("craft").scrollTop;
     if (name !== tab) old = open = false;
     tab = name;
     if (placing) place1(null); else closeSheet();
@@ -662,7 +663,7 @@
   function draw() {
     if (old && !entries(true).length) old = false;
     if (open && !current()) open = false;
-    if (!current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
+    if (tab !== "craft" && !current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
     if (tab === "craft" && !crafts()) tab = "main";
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current();
@@ -771,12 +772,12 @@
       fresh = null;
       state = m;
       show("craft");
-      $("craft").scrollTop = 0;
+      $("craft").scrollTop = craftAt = 0;
     }
     if (!same) {
       found = null;
       pick = lit = null;
-      page = 0;
+      page = craftAt = 0;
       old = open = far = false;
       if (placing) place1(null);
       say("");

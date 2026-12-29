@@ -33,6 +33,17 @@ def unmark(text):
     return MARK.sub("", text)
 
 
+def prose(raw):
+    """Eine Zeile Fließtext -> (Text, stand ein Kästchen davor?). Anders als bei Titeln bleiben Gedankenstrich und Auslassungspunkte am Anfang stehen,
+    außer bei Zierstrichen um eine Zwischenüberschrift."""
+    raw = raw.strip()
+    line = unmark(raw)
+    text, lead = clean(line), re.match(r"(?:[—–…]|\.{3}) ?(?=[\w\"„“'‚(])", line)
+    if lead and not text.isupper() and not re.search(r"[—–]$", line):
+        text = lead[0] + text
+    return text, line != raw
+
+
 def columns(lines):
     """Zeilen nach Spalten trennen: Zwischen zwei Spalten bleibt ein Streifen frei."""
     out, right = [], None
@@ -53,7 +64,7 @@ def columns(lines):
 def parse(lines):
     """-> {"list": [{"title", "by", "group"}], "open": {"title", "by", "text"} oder None, "seq": Übersicht von oben nach unten,
     je Zeile (Nummer der Quest oder Überschrift, folgt lückenlos auf die davor), "low": Unterkante der letzten Zeile, "step": Abstand}"""
-    rows = sorted((dict(z, t=t) for z in lines if letters(t := clean(z["t"])) >= 3), key=lambda z: z["y"])
+    rows = sorted((dict(z, t=t, raw=z["t"]) for z in lines if letters(t := clean(z["t"])) >= 3), key=lambda z: z["y"])
     cols = columns(rows)
     for n in (1, 2):                             # eine Überschrift über beiden Spalten verbindet sie sonst zu einer
         if len(cols) == 1 and len(rows) > n + 2 and all(letters(z["t"]) < LONG for z in rows[:n]):
@@ -169,8 +180,8 @@ def opened(lines):
     body, pitch = [], sorted(b["y"] - a["y"] for a, b in zip(lines[first:], lines[first + 1:]))
     step = pitch[(len(pitch) - 1) // 2] if pitch else 1
     for i, z in enumerate(lines[first:], first):
-        text = unmark(z["t"])
-        apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if text != z["t"] else " "      # jedes Kästchen beginnt eine Zeile
+        text, box = prose(z["raw"])
+        apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box else " "      # jedes Kästchen beginnt eine Zeile
         body.append(apart + text if body else text)
     return {"title": head[top]["t"][:MAX_TITLE * 2] if head else "",
             "by": " · ".join(z["t"] for z in head[top + 1:])[:MAX_TITLE] if head else "",
@@ -179,7 +190,7 @@ def opened(lines):
 
 def detail(lines, quests):
     """Neben der Liste zeigen viele Spiele die angewählte Quest: Überschrift wie in der Liste, darunter ihr Text -> wie "open" oder None"""
-    rows = sorted((dict(z, t=t) for z in (z["rest"] if z.get("box") else z for z in lines) if letters(t := clean(z["t"])) >= 3), key=lambda z: z["y"])
+    rows = sorted((dict(z, t=t, raw=z["t"]) for z in (z["rest"] if z.get("box") else z for z in lines) if letters(t := clean(z["t"])) >= 3), key=lambda z: z["y"])
     top = next((i for i, z in enumerate(rows) if any(same(q["title"], z["t"]) for q in quests)), None)
     if top is None:
         return None
@@ -187,7 +198,7 @@ def detail(lines, quests):
     body = [z for z in rows[top + 1:] if -0.03 < z["x"] - head["x"] < 0.2 and z["y"] > head["y"] + 0.5 * head["h"]]
     wide, out = max((z["x"] + z["w"] for z in body), default=0) - head["x"], ""
     for before, z in zip([None] + body, body):
-        text = unmark(z["t"])
+        text, _ = prose(z["raw"])
         if not before:                           # Zeile mit Angaben zur Quest: „Haupt | Ort | Kapitel“
             text = re.sub(r" [I|l/\\] ", " · ", text)
         gap = z["y"] - before["y"] if before else 0

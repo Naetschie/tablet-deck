@@ -93,7 +93,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #craft h2 { margin: 0; font: 700 var(--fs-lg)/1.25 var(--fb); overflow-wrap: anywhere; }
 #craft .check { flex: none; min-height: 56px; padding: 0 var(--sp-6); background: var(--ac); color: var(--acTx); font-size: var(--fs-lg); }
 #craft .empty .check { display: block; margin: var(--sp-5) auto 0; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; gap: var(--sp-4); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; gap: var(--sp-4); }
 .card { min-width: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--s2); }
 .card .words { flex: 1; min-width: 0; }
 .card small { color: var(--dim); font: 500 var(--fs-sm)/1.35 var(--fb); }
