@@ -427,7 +427,9 @@ def bold(np, pic):
 def named(plain, clear):
     """Name aus beiden Fassungen des Fensters. Farbige Schrift fehlt in der hellen, dann gilt die andere."""
     a, b = called(plain), called(clear)
-    return b if b and (not a or len(b) >= len(a) - 2 and SequenceMatcher(None, a, b, autojunk=False).ratio() > 0.6) else a
+    number = [re.findall(r" ([IVX]+)$", t) for t in (a, b)]
+    other = a.startswith(b) or number[0] != number[1] or SequenceMatcher(None, a, b, autojunk=False).ratio() < 0.8       # abgeschnitten oder eine andere Zeile
+    return b if b and not (a and other) else a
 
 
 def called(lines):
@@ -535,6 +537,4 @@ def read(cv, np, img, ocr, folder):
         n = out[at[0]]["cells"].get(at[1], (None, None))[1]
         if len(counts) != 1 or n is None or n == counts[0]:        # die Menge im Fenster muss zum Feld passen
             tip = (*at, name)
-            if n is None and len(counts) == 1 and at[1] in out[at[0]]["cells"]:        # am Feld mit dem Symbol verschmolzen
-                out[at[0]]["cells"][at[1]] = out[at[0]]["cells"][at[1]][0], counts[0]
     return {"panels": out, "tip": tip, "slots": slots, "over": over}

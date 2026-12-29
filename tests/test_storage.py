@@ -419,13 +419,16 @@ class Picture(unittest.TestCase):
             return hit and hit[1]
         self.assertEqual([at(g, (197, 105, 900, 700)) for g in (80, 70, 64)], [(1, 1), (1, 1), None])
         self.assertIsNone(at(70, (197, 135, 900, 700)))                            # schließt mit keinem Feld ab
+        with mock.patch.object(c, "looks", lambda cv, np, gray, x, y, side: ({(150, 150): 70, (150, 250): 60}.get((x, y), 50), 5)):
+            self.assertIsNone(c.pointed(None, None, None, [(197, 105, 900, 700)], [("", grid, False)]))        # daneben ist es fast so hell
 
     def test_name_with_the_picture_behind_it(self):
         def z(t):
             return [{"t": t, "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.1}]
         self.assertEqual(c.named(z("Prayer of the Flame Sc PII"), z("Prayer of the Flame Scroll")), "Prayer of the Flame Scroll")
         self.assertEqual(c.named(z("Drachenschwert"), []), "Drachenschwert")       # farbige Schrift
-        self.assertEqual(c.named(z("Drachenschwert"), z("Stufe")), "Drachenschwert")
+        for plain, clear in (("Drachenschwert", "Stufe"), ("Fireball III", "Fireball I"), ("Stones", "Ston"), ("Iron Sword", "Iron Ore")):
+            self.assertEqual(c.named(z(plain), z(clear)), plain)
         self.assertEqual(c.named([], z("Stein")), "Stein")
 
     def test_game_world_has_no_grid(self):
