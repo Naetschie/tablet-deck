@@ -395,7 +395,7 @@ class Grabber:
     """Bildschirmausschnitt wiederholt aufnehmen (GDI). Gleicher Speicher für alle Bilder: rund viermal so schnell wie
     Pillow. grab() liefert eine Ansicht darauf - vor dem nächsten Aufruf kopieren oder verkleinern."""
 
-    def __init__(self, np):
+    def __init__(self, np=None):                         # ohne numpy nur image()
         import ctypes
         from ctypes import wintypes as w
         self.np, self.c, self.size, self.bmp, self.view = np, ctypes, None, None, None
@@ -427,12 +427,18 @@ class Grabber:
             if not self.bmp:
                 raise OSError("CreateDIBSection")
             self.first = self.g.SelectObject(self.dc, self.bmp)
-            self.view = self.np.ctypeslib.as_array(c.cast(bits, c.POINTER(c.c_uint8)), (h, w, 4))
-            self.size = (w, h)
+            self.bits, self.size = bits, (w, h)
+            self.view = self.np and self.np.ctypeslib.as_array(c.cast(bits, c.POINTER(c.c_uint8)), (h, w, 4))
         if not self.g.BitBlt(self.dc, 0, 0, w, h, self.screen, x, y, 0x00CC0020):   # SRCCOPY
             raise OSError("BitBlt")
         self.g.GdiFlush()
         return self.view
+
+    def image(self, box):
+        """Wie grab(), als eigenes Pillow-Bild."""
+        from PIL import Image
+        self.grab(box)
+        return Image.frombuffer("RGB", self.size, self.c.string_at(self.bits, self.size[0] * self.size[1] * 4), "raw", "BGRX", 0, 1)
 
     def _free(self):
         self.view = None

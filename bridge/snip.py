@@ -18,13 +18,14 @@ from PIL import Image, ImageChops, ImageEnhance, ImageGrab, ImageTk
 
 from . import i18n, themes
 from .keep import MAX_TEXT, save_draft
-from .mapfollow import foreground
+from .mapfollow import Grabber, foreground
 
 MIN_PX = 24                     # kleinere Rahmen sind ein versehentlicher Klick
 POLL_MS = 15
-LOOK_MS = 350                   # Mitlesen beim Scrollen: so oft nachsehen,
+LOOK_MS = 60                    # Mitlesen beim Scrollen: Pause zwischen zwei Blicken,
 LOOK_IDLE, LOOK_MAX = 20, 180   # nach so vielen Sekunden ohne Änderung bzw. insgesamt aufhören,
-LOOK_PICS = 80                  # höchstens so viele Bilder
+LOOK_PICS = 160                 # höchstens so viele Bilder,
+LOOK_REST = {"list": 0.6, "page": 1.2}      # kommt ein Ausschnitt so viele Sekunden nicht zur Ruhe, trotzdem eines nehmen
 C = themes.colors(themes.DEFAULT)
 BG, FIELD, TEXT, MUTED, ACCENT = C["bg"], C["s2"], C["tx"], C["dim"], C["ac"]
 
@@ -53,9 +54,13 @@ def beside(box, size):
 
 
 def moved(a, b):
-    """Zeigen zwei Ausschnitte etwas anderes? Kleine Fassungen vergleichen, ein flackerndes Licht zählt nicht."""
-    a, b = (i.convert("L").resize((96, 96), Image.BOX) for i in (a, b))
-    return sum(ImageChops.difference(a, b).histogram()[10:]) >= 92          # 1 % der Fläche
+    """Zeigen zwei Ausschnitte etwas anderes? Kleine Fassungen vergleichen: Eine andere kurze Überschrift zählt, ein Mauszeiger nicht."""
+    a, b = (small(i) for i in (a, b))
+    return sum(ImageChops.difference(a, b).histogram()[16:]) >= 40
+
+
+def small(im):
+    return im if im.mode == "L" else im.resize((320, 200), Image.BOX, reducing_gap=1).convert("L")
 
 
 def user32():
@@ -130,7 +135,8 @@ class Snip:
         self.root.report_callback_exception = self.failed     # sonst verschwindet ein Fehler beim Speichern spurlos
         self.jobs = queue.Queue()
         self.toasts, self.field, self.store = [], None, None
-        self.looking = None                              # laufendes Mitlesen: {"ref", "store", "box", "last", "since", "until", "n"}
+        self.looking = None                              # laufendes Mitlesen: {"ref", "dir", "parts", "still", "rest", "since", "until", "n"}
+        self.grabs = {}                                  # dafür: Ausschnitt -> Grabber
         self.ref = None                                  # Kennung des Auftrags, geht mit jeder Meldung zurück
 
     def tell(self, ev, **more):
@@ -269,7 +275,7 @@ class Snip:
         self.toast(self.done)
         if self.watch and not self.place:
             now = time.monotonic()
-            self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, cut], "page": [beside(box, size), None]}, "still": None, "since": now, "until": now + LOOK_MAX, "n": 0}
+            self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, small(cut)], "page": [beside(box, size), None]}, "still": {}, "rest": {}, "since": now, "until": now + LOOK_MAX, "n": 0}
             self.root.after(LOOK_MS, self.look, self.looking)
 
     # -------- Mitlesen: neue Bilder der Liste und der Fläche daneben, solange der Spieler scrollt oder Quests anwählt
@@ -284,19 +290,23 @@ class Snip:
                 return self.looked()
             if not self.toasts:                          # eigene Meldung nicht mit aufnehmen
                 x, y = self.box[:2]
-                cuts = {k: ImageGrab.grab((x + p[0][0], y + p[0][1], x + p[0][2], y + p[0][3]), all_screens=True)
-                        for k, p in job["parts"].items() if p[0]}
+                cuts = {k: self.grab(k, (x + p[0][0], y + p[0][1], x + p[0][2], y + p[0][3])) for k, p in job["parts"].items() if p[0]}
                 if self.u.GetForegroundWindow() != self.game:        # gerade gewechselt: vielleicht schon das andere Fenster
                     return self.looked()
                 for part, cut in cuts.items():
-                    last = job["parts"][part][1]
-                    if part == "page":                   # erst, wenn sie stillsteht: Neben dem Tagebuch kann sich auch etwas bewegen
-                        before, job["still"] = job["still"], cut
-                        if not before or moved(cut, before):
+                    look, last = small(cut), job["parts"][part][1]
+                    before, job["still"][part] = job["still"].get(part), look
+                    # Erst, wenn es stillsteht: Beim Scrollen und Einblenden ist die Schrift nicht zu lesen
+                    if not before or moved(look, before):
+                        since, wait = job["rest"].setdefault(part, (now, LOOK_REST[part]))
+                        if now - since < wait:
                             continue
-                    if last and not moved(cut, last):
+                        job["rest"][part] = now, wait * 2            # bewegt sich dort immer etwas: immer seltener
+                    else:
+                        job["rest"].pop(part, None)
+                    if last and not moved(look, last):
                         continue
-                    job["parts"][part][1] = cut
+                    job["parts"][part][1] = look
                     job.update(since=now, n=job["n"] + 1)
                     path = job["dir"] / f"lesen-{time.time_ns()}.png"
                     cut.save(path, compress_level=1)
@@ -306,8 +316,16 @@ class Snip:
             raise
         self.root.after(LOOK_MS, self.look, job)
 
+    def grab(self, part, box):
+        """Ausschnitt des Bildschirms. Pillow nimmt dafür jedes Mal alle Bildschirme auf, das dauert zehnmal so lange."""
+        if part not in self.grabs:
+            self.grabs[part] = Grabber()
+        return self.grabs[part].image(box)
+
     def looked(self):
         job, self.looking = self.looking, None
+        while self.grabs:
+            self.grabs.popitem()[1].close()
         if job:
             self.say({"ev": "looked", "ref": job["ref"]})
 

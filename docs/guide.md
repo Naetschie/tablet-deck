@@ -120,10 +120,10 @@ Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht i
 
 1. Im Spiel das Tagebuch öffnen, am Tablet auf **Einlesen** tippen. Beim ersten Mal ziehst du am PC einen Rahmen um das Tagebuch,
    danach reicht der Tipp. **Neuer Rahmen** (drei Punkte) ändert ihn.
-2. Ist die Liste länger als der Bildschirm, scrollst du nach dem Tipp im Spiel langsam weiter: Der Hub liest mit, bis du am Tablet auf
+2. Ist die Liste länger als der Bildschirm, scrollst du nach dem Tipp im Spiel weiter, mit kurzen Pausen: Der Hub liest mit, bis du am Tablet auf
    **Fertig** tippst, 20 Sekunden nichts änderst, das Tagebuch schließt oder das Fenster wechselst, höchstens 3 Minuten. Zwischenüberschriften wie „Main“ und „Side“
    gliedern die Liste auch am Tablet. Bekanntes wird ergänzt, nicht verdoppelt.
-3. **Texte der Quests:** Während der Hub mitliest, wählst du die Quests im Spiel nacheinander an. Zeigt das Spiel die Einzelheiten neben
+3. **Texte der Quests:** Während der Hub mitliest, wählst du die Quests im Spiel nacheinander an, ein kurzer Halt je Quest genügt. Zeigt das Spiel die Einzelheiten neben
    der Liste, liest er sie von selbst mit, der Rahmen um die Liste genügt. Öffnet sich die Quest stattdessen an Stelle der Liste,
    tippst du dort noch einmal auf **Einlesen**. Lange Texte: weiterblättern und noch einmal einlesen.
    Überschneiden sich beide Seiten um ein paar Wörter, setzt der Hub sie zusammen.

@@ -556,22 +556,40 @@ class Frame(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         said, box, first, folder = [], (0, 0, 800, 600), page(0), Path(tmp.name)
         s = snip.Snip.__new__(snip.Snip)
-        s.say, s.toasts, s.game, s.box, s.root = said.append, [], 7, box, mock.Mock()
+        s.say, s.toasts, s.game, s.box, s.root, s.grabs = said.append, [], 7, box, mock.Mock(), {}
         s.u = mock.Mock(**{"GetForegroundWindow.return_value": 7})
-        now = time.monotonic()
-        s.looking = job = {"ref": {"gid": "spiel"}, "dir": folder, "parts": {"list": [(0, 0, 400, 300), first], "page": [None, None]}, "since": now, "until": now + 99, "n": 0}
-        with mock.patch.object(snip, "foreground", lambda: (1, box)), mock.patch.object(snip.ImageGrab, "grab") as grab:
-            for y in (0, 25, 25):
-                grab.return_value = page(y)
+        now, clock = time.monotonic(), mock.Mock()
+        s.looking = job = {"ref": {"gid": "spiel"}, "dir": folder, "parts": {"list": [(0, 0, 400, 300), snip.small(first)], "page": [None, None]},
+                           "still": {}, "rest": {}, "since": now, "until": now + 99, "n": 0}
+        with mock.patch.object(snip, "foreground", lambda: (1, box)), mock.patch.object(snip, "Grabber") as grabber, mock.patch.object(snip.time, "monotonic", clock):
+            grab = grabber.return_value.image
+            def look(y, at):
+                grab.return_value, clock.return_value = page(y), now + at
                 s.look(job)
-            self.assertEqual([m["ev"] for m in said], ["look"])           # nur das neue Bild
+                return len(said)
+            self.assertEqual([look(y, i / 10) for i, y in enumerate((0, 0, 10, 25, 25, 25))], [0, 0, 0, 0, 1, 1])     # erst, wenn es stillsteht
             self.assertTrue((folder / said[0]["file"]).exists())
+            seen = [look(5 + 9 * (i % 5), 1 + i / 10) for i in range(24)]         # bewegt sich dauernd: trotzdem ab und zu eines, immer seltener
+            self.assertEqual((seen[5], seen[7], seen[17], seen[20], seen[-1]), (1, 2, 2, 3, 3))
             s.u.GetForegroundWindow.return_value = 8                        # anderes Fenster vorn
             grab.reset_mock()
             s.look(job)
-            self.assertEqual((said[-1]["ev"], s.looking, grab.called), ("looked", None, False))
+            self.assertEqual((said[-1]["ev"], s.looking, grab.called, s.grabs), ("looked", None, False, {}))
+            grabber.return_value.close.assert_called_once_with()
             s.look(job)
-        self.assertEqual(len(said), 2)
+        self.assertEqual(len(said), 4)
+
+    def test_other_short_title_counts_as_change(self):
+        from PIL import Image, ImageDraw
+        def page(*bars):
+            im = Image.new("RGB", (3500, 1200), (12, 12, 14))
+            for x, y, w, h in bars:
+                for i in range(0, w, 14):
+                    ImageDraw.Draw(im).rectangle((x + i, y, x + i + 6, y + h), fill=(190, 190, 190))
+            return im
+        rest = [(60, 400, 900, 24)]
+        self.assertTrue(snip.moved(page((60, 280, 300, 26), *rest), page((60, 280, 420, 26), (500, 280, 150, 26), *rest)))
+        self.assertFalse(snip.moved(page(*rest), page((900, 900, 20, 30), *rest)))              # Mauszeiger
 
 
 if __name__ == "__main__":

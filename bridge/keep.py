@@ -152,6 +152,8 @@ class Keep:
              "qshare": d.get("qshare"), "qlow": d.get("qlow") or 0, "quests": list(d.get("quests", [])),
              "rshare": d.get("rshare"), "recipes": list(d.get("recipes", [])), "stock": list(d.get("stock", [])), "where": dict(d.get("where", {})),
              "english": dict(d.get("english", {}))}
+        for q in d["quests"]:                    # vor dem 29.12.2026 gelesen: Kästchen stehen als „Ü“ im Text
+            q["text"] = quests.unmark(q["text"])
         self.number(d)
         self.paint(d)
         return d
@@ -667,7 +669,7 @@ class Keep:
                     await asyncio.wait_for(job["wake"].wait(), READ_WAIT)
                 except asyncio.TimeoutError:                 # Fenster-Prozess weg
                     return
-            files, job["files"] = job["files"][:4], job["files"][4:]
+            files, job["files"] = job["files"][:8], job["files"][8:]
             try:
                 pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, [f for f, *_ in files])
             except (ocr.Failed, OSError) as e:               # das bisher Gelesene bleibt gültig
@@ -696,6 +698,7 @@ class Keep:
                         held = []
             for lines in texts:                              # erst nach den Listen: Daraus sind die Namen bekannt
                 opened = quests.detail(lines, d["quests"])
+                trip["texts"] = trip.get("texts", 0) + bool(opened)
                 if opened:
                     trip["changed"] += quests.merge(d["quests"], {"list": [], "open": opened}, int(time.time() * 1000))[1]
             self.save(gid, d)
@@ -730,8 +733,8 @@ class Keep:
         new, gone = quests.finish(d["quests"], trip)
         d["qlow"] = trip["low"]
         self.save(gid, d)
-        log.info("Quests eingelesen: %s, %d Bilder, %d gesehen, %d neu, %d geändert, %d nicht mehr da",
-                 gid, trip["pics"], len(trip["seen"]), new, trip["changed"], len(gone))
+        log.info("Quests eingelesen: %s, %d Bilder der Liste, %d Texte, %d gesehen, %d neu, %d geändert, %d nicht mehr da",
+                 gid, trip["pics"], trip.get("texts", 0), len(trip["seen"]), new, trip["changed"], len(gone))
         return {"new": new, "changed": trip["changed"], "gone": gone}
 
     def take_recipe(self, gid, found, share):

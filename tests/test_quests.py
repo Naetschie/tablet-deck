@@ -1,6 +1,7 @@
 """Questliste aus dem Tagebuch (bridge/quests.py), KI-Hinweise (bridge/ai_hints.py) und beides im Hub (bridge/keep.py)."""
 import asyncio
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -169,6 +170,23 @@ class Parse(unittest.TestCase):
         self.trip(q, self.view(n[:6]), quests.parse([z("r KUM", 0.0, 0.011, 0.05, 0.05)] + [z(x, 0.19 + 0.09 * i, 0.02, 0.1, 0.2) for i, x in enumerate(n[3:])]))
         self.assertEqual(([x["title"] for x in q], {x["group"] for x in q}), (n, {"HAUPT"}))
 
+    def test_cut_line_inside_the_picture_is_no_quest(self):          # der Rahmen beginnt über der Liste, Zeilen wie in Tainted Grail gelesen
+        n = self.NAMES
+        rows = [z(x, 0.19 + 0.09 * i, 0.02, 0.13, 0.2) for i, x in enumerate(n[1:7])]
+        for cut in ([z("UWVV UF A IViUKUEK", 0.09, 0.0118, 0.145)], [z("DHAL'OVV UF", 0.09, 0.012, 0.13, 0.08), z("ri0KN5", 0.091, 0.0115, 0.23, 0.05)]):
+            low = [dict(c, y=c["y"] + 0.64) for c in cut]
+            self.assertEqual([x["title"] for x in quests.parse(cut + rows + low)["list"]], n[1:7])
+        self.assertEqual(quests.parse([z("MAIN", 0.09, 0.015, 0.06, 0.05)] + rows)["list"][0]["group"], "MAIN")      # eine Überschrift bleibt
+
+    def test_checkbox_read_as_a_letter_goes(self):
+        for text in ("Ü Gardener Eogan", "C] Gardener Eogan", "[] Gardener Eogan", "• Gardener Eogan", "v Gardener Eogan"):
+            self.assertEqual(quests.unmark("ACTIVE\n" + text), "ACTIVE\nGardener Eogan", text)
+        for text in ("I Need", "A Crow", "À Paris", "3 Wölfe", "0/1 Carapace", "\"Zitat\" Text", "Zu Hause", "Er Ist"):
+            self.assertEqual(quests.unmark(text), text)
+        q = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "text": "Side\nÜ Gardener Eogan asked me to find pumpkin seeds.", "done": False}]
+        quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": "Side\nGardener Eogan asked me to find pumpkin seeds."}}, 9)
+        self.assertEqual(q[0]["text"], "Side\nGardener Eogan asked me to find pumpkin seeds.")
+
     def test_group_name_taken_for_a_quest_once_goes_again(self):
         n, q = self.NAMES, []
         self.trip(q, self.view(n))
@@ -264,6 +282,7 @@ class Parse(unittest.TestCase):
             self.assertEqual((read(worse), q[0]["text"]), ((0, 0), good), worse)
         for a, b in (("ist in der", "isti n der"), ("eins\nzwei drei", "eins zwei\ndrei")):
             self.assertEqual((quests.tidier(a, b), quests.tidier(b, a)), (False, False))
+        self.assertEqual((quests.tidier("eins\nzwei", "eins\n\nzwei"), quests.tidier("eins\n\nzwei", "eins\nzwei")), (True, False))
         self.assertEqual((quests.tidier("eins zwei", "eins\nzwei"), quests.tidier("eins\nzwei", "eins zwei")), (True, False))
 
     def test_scrolled_text_is_joined(self):
@@ -321,6 +340,37 @@ class Slanted(unittest.TestCase):
         b = [z("ACTTVE OBJECTTVES", 0.1, 0.03), z("I helped Vidar eliminate", 0.2, 0.03), z("U", 0.3, 0.03)]
         self.assertEqual([x["t"] for x in ocr.better(a, b, {0: 0, 1: 0.3, 2: 0.3}, 0.3)], ["ACTIVE OBJECTIVES", "I helped Vidar eliminate", "Unten"])
         self.assertEqual([x["t"] for x in ocr.better(a, b, {0: 0, 1: 0.3, 2: 0.3}, 0)], ["ACTTVE OBJECTTVES", "Ihelped Vidareliminate", "Unten"])
+
+
+class Thorough(unittest.TestCase):
+    def test_second_reading_only_where_text_is(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as t:
+            p, sizes, langs = Path(t) / "lesen-1.png", [], []
+            Image.new("RGB", (3000, 1000), 20).save(p)
+            first = [z("The gate guard told me that I should report to him", 0.2, 0.02, 0.1, 0.3), z("KÜRZE", 0.1, 0.02, 0.1, 0.1)]
+
+            def read(paths, lang=None):
+                if lang is None:
+                    return [first for _ in paths]
+                for f in paths:
+                    with Image.open(f) as im:
+                        sizes.append(im.size)
+                langs.extend(lang)
+                x, y, w, h = place = [0.07, 0.04, 0.38, 0.28]
+                return [[ocr.into(dict(first[0], t="The gate guard told me that I should report to him!"), place)] for _ in paths]
+            with mock.patch.object(ocr, "read", read):
+                got = ocr.read_text([p])[0]
+            self.assertEqual((sizes, langs), ([(2280, 560)] * 2, [None, "en"]))                  # doppelt so groß, aber nur die Fläche mit Schrift
+            self.assertEqual([x["t"] for x in got], ["KÜRZE", "The gate guard told me that I should report to him!"])
+            self.assertAlmostEqual(got[1]["x"], 0.1, delta=0.002)
+            self.assertAlmostEqual(got[1]["y"], 0.2, delta=0.002)
+            self.assertEqual([f.name for f in Path(t).iterdir()], ["lesen-1.png"])
+
+    def test_many_pictures_keep_their_order(self):
+        with mock.patch.object(ocr, "run", lambda paths, langs, timeout: [(p, lang) for p, lang in zip(paths, langs)]):
+            for n in (0, 1, 2, 3, 7, 8, 11):
+                self.assertEqual(ocr.read(list(range(n)), [str(i) for i in range(n)]), [(i, str(i)) for i in range(n)])
 
 
 class TwoSizes(unittest.TestCase):

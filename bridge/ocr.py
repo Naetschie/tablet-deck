@@ -7,12 +7,14 @@ import json
 import logging
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 log = logging.getLogger("merken")
 SCRIPT = Path(__file__).with_name("ocr.ps1")
 MAX_TITLE = 60
 MAX_SIDE = 9900                 # größere Bilder nimmt Windows nicht an (10000)
+AT_ONCE = 4                     # so viele Prozesse lesen höchstens nebeneinander, mit niedriger Priorität: Daneben läuft ein Spiel
 SLANTS = [i / 20 for i in range(11)]    # so schräg kann Kursivschrift stehen: Versatz je Zeilenhöhe
 SLANTED = 0.1                   # ab hier vor dem Lesen aufrichten
 LONG = 26                       # so viele Buchstaben hat eine Zeile Fließtext mindestens
@@ -31,11 +33,21 @@ class Failed(Exception):
 
 def read(paths, langs=None, timeout=30):
     """Bilder lesen (blockierend), langs: je Bild eine Sprache wie "en" oder "" -> je Bild eine Liste von Zeilen {"t": Text, "x", "y", "w", "h"} oder None, wenn es nicht ging."""
+    langs, n = langs or [None] * len(paths), min(AT_ONCE, (len(paths) + 1) // 2)        # der Start kostet so viel wie mehrere Bilder
+    if n < 2:
+        return run(paths, langs, timeout)
+    with ThreadPoolExecutor(n) as pool:
+        parts = list(pool.map(lambda i: run(paths[i::n], langs[i::n], timeout), range(n)))
+    return [parts[i % n][i // n] for i in range(len(paths))]
+
+
+def run(paths, langs, timeout):
     try:
         r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
-                            *(a for p, lang in zip(paths, langs or [None] * len(paths))
+                            *(a for p, lang in zip(paths, langs)
                               for a in (["lang:" + lang] if lang is not None else []) + [str(Path(p).resolve())])],
-                           capture_output=True, timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                           capture_output=True, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         out = [json.loads(line)["lines"] for line in r.stdout.decode("utf-8").splitlines() if line.strip()]
         out = [lines and [line(z["words"]) for z in lines] for lines in out]
     except FileNotFoundError as e:
@@ -68,30 +80,6 @@ def line(words):
     return dict(z, box=box, rest=line([["Text", *rest[0][1:]]] + rest[1:]) | {"t": text.split(" ", 1)[1]})
 
 
-def read_best(path):
-    return read_all([path])[0]
-
-
-def read_all(paths):
-    """Bilder in zwei Größen lesen und zusammenführen -> je Bild Zeilen oder None. Verzierte Überschriften klappen mal in der
-    einen, mal in der anderen Größe. Alle in einem Durchgang: Der Start von PowerShell dauert so lange wie mehrere Bilder."""
-    from PIL import Image
-    big = {p: Path(p).with_suffix(".gross.png") for p in paths}
-    try:
-        for p in paths:
-            with Image.open(p) as im:
-                f = min(2, MAX_SIDE / max(im.size))
-                if f < 1.3:
-                    big.pop(p)
-                else:
-                    im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS).save(big[p], compress_level=1)
-        got = iter(read([q for p in paths for q in (p, big.get(p)) if q]))
-        return [join(next(got), next(got)) if p in big else next(got) for p in paths]
-    finally:
-        for p in paths:
-            Path(p).with_suffix(".gross.png").unlink(missing_ok=True)
-
-
 def slant(im, z):
     """Wie schräg eine Zeile steht: Aufgerichtet liegen die Striche übereinander, Spalten sind dann ganz hell oder ganz dunkel."""
     from PIL import Image
@@ -115,24 +103,27 @@ def language(lines):
 
 
 def read_text(paths):
-    """Wie read_all, für Bilder mit Fließtext: Kursive Schrift liest Windows ohne Leerzeichen und englischen Text mit der
-    deutschen Erkennung schlechter. Beides zeigt die erste Lesung, dann folgt eine zweite, aufgerichtet und in der Sprache."""
+    """Bilder gründlich lesen -> je Bild Zeilen oder None. Die erste Lesung zeigt, wo etwas steht, die zweite liest nur diese Fläche, alles
+    in einem Durchgang: doppelt so groß (verzierte Überschriften klappen mal in der einen, mal in der anderen Größe), kursiven Fließtext
+    aufgerichtet (Windows liest ihn sonst ohne Leerzeichen) und in seiner Sprache."""
     from PIL import Image
-    pages, jobs = read_all(paths), []
+    pages, jobs, grays = read(paths), [], {}
     try:
         for n, (p, lines) in enumerate(zip(paths, pages)):
-            long = [z for z in lines or [] if letters(z["t"]) >= LONG]
-            if not long:
-                continue
             with Image.open(p) as im:
-                gray, lang = im.convert("L"), language(lines)
-            tilts = {i: slant(gray, z) for i, z in enumerate(lines) if letters(z["t"]) >= 3}
-            some = sorted(tilts[i] for i, z in enumerate(lines) if z in long and tilts[i] >= SLANTED)
-            f = min(2, MAX_SIDE / (max(gray.size) * 1.3))
-            for k in [some[len(some) // 2]] * bool(some) + [0] * bool(lang):
-                up = gray.transform((gray.width + int(k * gray.height), gray.height), Image.AFFINE, (1, -k, 0, 0, 1, 0), Image.BICUBIC, fillcolor=gray.getpixel((0, 0)))
+                box = area(lines, im.size)
+                cut = im.convert("RGB").crop(box)
+            long, size = [z for z in lines or [] if letters(z["t"]) >= LONG], im.size
+            grays[n] = gray = cut.convert("L")
+            place = [box[0] / size[0], box[1] / size[1], cut.width / size[0], cut.height / size[1]]
+            tilts = sorted(k for z in long if (k := slant(gray, into(z, place))) >= SLANTED)
+            lang = language(lines) if long else ""
+            f = min(2, MAX_SIDE / (max(cut.size) * (1.3 if long else 1)))
+            for k, lang in ([(0, None)] if f >= 1.3 else []) + [(k, lang) for k in tilts[len(tilts) // 2:][:1] + [0] * bool(lang)]:
                 file = Path(p).with_suffix(f".text{len(jobs)}.png")
-                jobs.append((file, lang, n, k, tilts, gray.size, up.width))
+                src = cut if lang is None else gray
+                up = src.transform((src.width + int(k * src.height), src.height), Image.AFFINE, (1, -k, 0, 0, 1, 0), Image.BICUBIC, fillcolor=src.getpixel((0, 0))) if k else src
+                jobs.append((file, lang, n, k, place, gray.size, up.width))
                 up.resize((round(up.width * f), round(up.height * f)), Image.LANCZOS).save(file, compress_level=1)
         if jobs:
             try:
@@ -140,12 +131,44 @@ def read_text(paths):
             except Failed as e:                  # die erste Lesung gilt weiter
                 log.warning("Zweite Lesung fehlt: %s", e)
                 return pages
-            for (_, _, n, k, tilts, size, width), lines in zip(jobs, again):
-                pages[n] = better(pages[n], [back(z, k, size, width) for z in lines or []], tilts, k)
+            tilts = {}
+            for (_, lang, n, k, place, size, width), lines in zip(jobs, again):
+                lines = [out_of(back(z, k, size, width), place) for z in lines or []]
+                if lang is None:
+                    pages[n] = join(pages[n], lines)
+                    continue
+                if n not in tilts:
+                    tilts[n] = {i: slant(grays[n], into(z, place)) for i, z in enumerate(pages[n]) if letters(z["t"]) >= 3}
+                pages[n] = better(pages[n], lines, tilts[n], k)
         return pages
     finally:
         for j in jobs:
             j[0].unlink(missing_ok=True)
+
+
+def area(lines, size):
+    """Fläche mit Schrift samt Rand in Pixeln, ohne erste Lesung das ganze Bild. Daneben ist oft viel leer, Vergrößern und Lesen dauert dort genauso lang."""
+    if not lines:
+        return 0, 0, *size
+    high = max(z["h"] for z in lines)
+    l, t, r, b = min(z["x"] for z in lines) - 0.03, min(z["y"] for z in lines) - max(3 * high, 0.05), \
+        max(z["x"] + z["w"] for z in lines) + 0.05, max(z["y"] + z["h"] for z in lines) + max(4 * high, 0.1)
+    return int(max(l, 0) * size[0]), int(max(t, 0) * size[1]), round(min(r, 1) * size[0]), round(min(b, 1) * size[1])
+
+
+def into(z, place):
+    """Lage im ganzen Bild -> Lage im Ausschnitt place (x, y, Breite, Höhe)."""
+    x, y, w, h = place
+    return dict(z, x=(z["x"] - x) / w, y=(z["y"] - y) / h, w=z["w"] / w, h=z["h"] / h)
+
+
+def out_of(z, place):
+    """Lage im Ausschnitt -> Lage im ganzen Bild."""
+    x, y, w, h = place
+    out = dict(z, x=x + z["x"] * w, y=y + z["y"] * h, w=z["w"] * w, h=z["h"] * h)
+    if "rest" in z:
+        out["rest"] = out_of(z["rest"], place)
+    return out
 
 
 def back(z, k, size, width):

@@ -24,6 +24,14 @@ def clean(text):
     return " ".join(re.sub(r"^[^\w\"„“'‚(]+|[\s—–_|•·<>@*#=~-]+$", "", text).split())
 
 
+# Kästchen zum Abhaken und Aufzählungszeichen, als Buchstabe oder Klammer gelesen („Ü Ich soll“, „C] Ich soll“). A, I, O, À, É, Y sind auch Wörter
+MARK = re.compile(r"^(?:(?![AIOÀÉY] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
+
+
+def unmark(text):
+    return MARK.sub("", text)
+
+
 def columns(lines):
     """Zeilen nach Spalten trennen: Zwischen zwei Spalten bleibt ein Streifen frei."""
     out, right = [], None
@@ -82,6 +90,7 @@ def overview(lines):
     usual = sorted(size(z) for z in lines)[len(lines) // 2] if lines else 0
     if len(lines) > 3 and lines[0]["y"] < 0.01 and size(lines[0]) < 0.75 * usual:      # oben angeschnitten
         lines = lines[1:]
+    lines = uncut(uncut(lines, 1), -1)
     kinds = roles(lines)
     out, seq, marks, group = [], [], [], ""
     for i, (z, kind) in enumerate(zip(lines, kinds)):
@@ -100,6 +109,23 @@ def overview(lines):
     return {"list": out, "seq": [(s, i > 0 and m - marks[i - 1] <= 1.5 * step) for i, (s, m) in enumerate(zip(seq, marks))],
             "low": marks[-1] if marks else 0, "step": step,
             "left": sorted(z["x"] for z, k in zip(lines, kinds) if k == "quest")[len(out) // 2] if out else 0}
+
+
+def uncut(lines, step):
+    """Beim Scrollen schneidet das Spiel die erste und letzte Zeile ab, auch mitten im Bild. Sie ist dann niedriger als alle anderen und nicht zu
+    lesen, manchmal in mehreren Stücken nebeneinander. step: 1 = oben, -1 = unten."""
+    def level(edge):
+        return [z for z in lines if min(z["y"] + z["h"], edge["y"] + edge["h"]) - max(z["y"], edge["y"]) > 0.5 * min(z["h"], edge["h"])]
+    if not lines:
+        return lines
+    edge, far = level(lines[0]), level(lines[-1])
+    if step == -1:
+        edge, far = far, edge
+    whole = [z for z in lines if z not in edge and z not in far]                # die am anderen Ende kann auch angeschnitten sein
+    if len(whole) < 2 or min(z["x"] for z in edge) < min(z["x"] for z in whole) - 0.008:       # eine Überschrift über eingerückten Quests
+        return lines
+    low = [min(z["h"] for z in whole), min(map(size, whole))]      # beides: „Ring“ in Kapitälchen hat keine Unterlänge und wirkt dadurch kleiner
+    return lines if any(z["h"] >= 0.85 * low[0] or size(z) >= 0.85 * low[1] for z in edge) else [z for z in lines if z not in edge]
 
 
 def roles(lines):
@@ -158,7 +184,7 @@ def detail(lines, quests):
     body = [z for z in rows[top + 1:] if -0.03 < z["x"] - head["x"] < 0.2 and z["y"] > head["y"] + 0.5 * head["h"]]
     wide, out = max((z["x"] + z["w"] for z in body), default=0) - head["x"], ""
     for before, z in zip([None] + body, body):
-        text = re.sub(r"^[B-HJ-NP-Zb-z] (?=[A-ZÄÖÜ])", "", z["t"])               # Kästchen zum Abhaken, als Buchstabe gelesen
+        text = unmark(z["t"])
         if not before:                           # Zeile mit Angaben zur Quest: „Haupt | Ort | Kapitel“
             text = re.sub(r" [I|l/\\] ", " · ", text)
         gap = z["y"] - before["y"] if before else 0
@@ -208,20 +234,20 @@ def clean_score(text):
 
 def tidier(old, new):
     """Gleich gut gelesen: nur überzählige Leerzeichen weg („King 's“) oder Umbrüche dazu. So kippt der Text nie hin und her."""
-    def gaps(text):                              # {Zeichen davor: Umbruch?}
+    def gaps(text):                              # {Zeichen davor: Zahl der Umbrüche}
         out, n = {}, 0
         for part in re.split(r"(\s+)", text.strip()):
             if part.isspace():
-                out[n] = "\n" in part
+                out[n] = part.count("\n")
             n += len("".join(part.split()))
         return out
     a, b = gaps(old), gaps(new)
-    return "".join(old.split()) == "".join(new.split()) and set(b) <= set(a) and all(b.get(n) for n, line in a.items() if line)
+    return "".join(old.split()) == "".join(new.split()) and set(b) <= set(a) and all(b.get(n, 0) >= breaks for n, breaks in a.items() if breaks)
 
 
 def grown(old, page):
     """Text einer Quest nach einer weiteren Lesung."""
-    new, top = page["text"], bool(page["title"])
+    old, new, top = unmark(old), page["text"], bool(page["title"])
     if not old:
         return new
     if misread(old, new):                        # derselbe Text: die sauberere Lesung
