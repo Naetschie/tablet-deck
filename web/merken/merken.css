@@ -155,7 +155,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 .thing .pic b { position: absolute; right: 0; bottom: 0; min-width: 26px; padding: 2px 6px; border-radius: var(--r) 0 0 0; background: var(--bg); color: var(--tx);
   font: 700 var(--fs-lg)/1.2 var(--fb); font-variant-numeric: tabular-nums; }
 .thing span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: var(--sp-1); overflow-wrap: anywhere;
-  font: 600 var(--fs-md)/1.25 var(--fb); }
+  font: 600 var(--fs-sm)/1.25 var(--fb); }
 .thing .none { color: var(--dim); font-weight: 500; }
 /* Übersicht: Bereiche untereinander, jeder scrollt für sich. Die Höhen verteilt fit() in merken.js */
 #list.split { padding-bottom: 0; }

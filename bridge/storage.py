@@ -28,7 +28,7 @@ GATE_H = 360                    # so klein ist das Bild, in dem nach einem Raste
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
 RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird trotzdem gelesen
 SAME_BOX = 0.8                  # gleiche Überschrift: so gut muss der Inhalt passen (0,5 = dieselben Dinge, aber andere Mengen)
-JUST_S = 120                    # so lange nach dem Schließen gilt eine Kiste als eben noch offen
+JUST_S = 30                     # so lange nach dem Schließen gilt eine Kiste als eben noch offen
 DOUBTS = 3                      # so oft wird je Öffnen wegen einer neuen Überschrift noch einmal gelesen
 FRAMES = 6
 PAUSE_S = 2                     # nach einem Fehler beim Lesen, je Fehler länger
@@ -62,12 +62,13 @@ def which(boxes, title, cells, hidden=(), last=None):
     best = max(named, key=fits, default=None)
     if best and fits(best) >= SAME_BOX:
         return best
-    if len(named) == 1 and best.get("fixed"):              # eigener Name: Der Inhalt darf ganz anders sein
+    if len(named) == 1 and best.get("fixed") and fits(best) > 0:       # eigener Name: Der Inhalt darf deutlich anders sein
         return best
     # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
-    # Wenige Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.
+    # Wenige verschiedene Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.
+    # Waren es doch zwei, bekommt die andere beim nächsten Öffnen wieder ihren eigenen Eintrag.
     return next((b for b in boxes if b not in named and shape(title) not in b.get("was", []) and fits(b) >= 0.99
-                 and (len(cells) >= 3 or b["id"] == last)), None)
+                 and (len({c[2] for c in cells}) >= 3 or b["id"] == last)), None)
 
 
 class Storage:
@@ -85,7 +86,8 @@ class Storage:
         self.cam = None                          # nur im Thread „kistenblick“
         self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)]): alle Plätze, sobald einmal gelesen ist
         self.hints = []                          # (Spiel, Symbol, Name): Namen aus überholten Bildern
-        self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "last": ids vom vorigen Öffnen, "doubts": wie oft unsicher, "at": Zeit}
+        self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "last": ids vom vorigen Öffnen, "doubts": wie oft unsicher, "at": Zeit,
+                                                 # "loose": Fenster, deren Kiste nur an einem Teil des Inhalts erkannt ist}
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
@@ -243,7 +245,7 @@ class Storage:
         was = json.dumps(d)
         if not self.open or self.open["visit"] != (gid, visit):
             just = self.open and self.open["visit"][0] == gid and now - self.open["at"] < 1000 * JUST_S
-            self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0}
+            self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set()}
         self.open["at"], doubt = now, False
         for n, p in enumerate(panels):
             if p["hidden"] is True:              # nicht zu sagen, was darin liegt
@@ -255,6 +257,13 @@ class Storage:
             elif box and max(similar(shape(p["title"]), shape(t)) for t in (box["title"], box.get("maybe", ""))) < 0.6 and alike(cells, box["cells"], p["hidden"]) < 0.99:
                 self.open["ids"].pop(n)          # Name (nicht nur verlesen) und Inhalt auf einmal anders: eine andere Kiste, das Schließen ging unter
                 box = None
+            elif box and n in self.open["loose"] and not p["hidden"] and alike(cells, box["cells"]) < SAME_BOX:
+                self.open["ids"].pop(n)          # jetzt ist alles zu sehen, und es passt nicht
+                box = None
+            if not p["hidden"]:
+                self.open["loose"].discard(n)
+            elif not box and not p["own"]:
+                self.open["loose"].add(n)
             if not box and not cells and p["hidden"]:
                 continue                         # alles, was etwas verraten könnte, ist verdeckt
             if not box and not p["own"]:
@@ -274,9 +283,10 @@ class Storage:
             else:
                 past = box.get("was", [])
                 # Ein ähnlicher Name war vielleicht nur verlesen, dann heißt so womöglich jede neue Kiste
-                box["fixed"] = not p["own"] and new not in past and similar(before, new) < 0.6 and not any(
+                box["fixed"] = not p["own"] and new not in past and similar(before, new) < 0.6 and len({c[2] for c in cells}) >= 3 and not any(
                     new in (shape(b["title"]), *b.get("was", [])) for b in d["boxes"] if b is not box)
-                box["was"] = [t for t in past if t not in (before, new)][-9:] + [before]
+                if before not in new and new not in before:          # sonst war die Überschrift nur abgeschnitten
+                    box["was"] = [t for t in past if t not in (before, new)][-9:] + [before]
                 box["title"] = p["title"]
                 box.pop("maybe")
             old = {(c[0], c[1]): c for c in box["cells"]}

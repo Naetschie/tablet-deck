@@ -116,8 +116,11 @@ def window(cv, np, gray, grids):
     x0, y0 = max(0, int(min(g["x"] for g in top) - 3 * step)), max(0, int(min(g["y"] for g in top) - 1.5 * step))
     cut = gray[y0:int(y0 + 11 * step), x0:int(max(g["x"] + max(c for c, _ in g["cells"]) * step for g in top) + 7 * step)]
     around, best = float(np.median(cut)), None
+    spots = [(g["x"] + c * step - x0, g["y"] + r * step - y0) for g in top for c, r in g["cells"]]
     for c in cv.findContours(cv.dilate(cv.Canny(cut, 30, 90), np.ones((3, 3), np.uint8)), cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE)[0]:
         x, y, w, h = cv.boundingRect(c)
+        if sum(x < a < x + w and y < b < y + h for a, b in spots) > 1:       # Felder sind darin zu sehen: Es ist die Kiste selbst
+            continue
         if min(w, h) > 2.5 * step and cv.contourArea(c) > 0.8 * w * h and (not best or w * h > best[2] * best[3]) \
                 and abs(float(np.median(cut[y + 8:y + h - 8, x + 8:x + w - 8])) - around) > 22:       # gemessen: Fenster ab 31, die Felder selbst bis 18
             best = x, y, w, h

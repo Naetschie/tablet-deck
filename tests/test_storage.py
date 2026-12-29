@@ -74,9 +74,10 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Schmiede", inside), close=False)
         self.see(bag, panel("Schmiede", inside))
         self.assertEqual(self.boxes(), [("Rucksack", 1), ("Schmiede", 71)])
-        self.see(bag, panel("Schmiede", [(5, 5)]))                                 # eigener Name: auch mit ganz anderem Inhalt dieselbe
+        self.see(bag, panel("Schmiede", [(1, 2), (5, 3)]))                         # eigener Name: auch mit deutlich anderem Inhalt dieselbe
+        self.see(bag, panel("Schmiede", [(8, 4)]))                                 # gar nichts gleich: eine zweite
         self.see(bag, panel("Kiste", [(6, 2)]))
-        self.assertEqual(self.boxes(), [("Rucksack", 1), ("Kiste", 2), ("Schmiede", 5)])
+        self.assertEqual(self.boxes(), [("Rucksack", 1), ("Kiste", 2), ("Schmiede", 5), ("Schmiede", 4)])
 
     def test_renamed_while_the_game_closes_the_chest(self):
         """Manche Spiele schließen die Kiste für den Dialog: neue Überschrift beim nächsten Öffnen. Dann wird gleich noch einmal gelesen."""
@@ -147,6 +148,9 @@ class Chests(unittest.TestCase):
         self.assertEqual(self.boxes()[1:], [("Kiste", 30), ("Kiste", 5)])
         self.see(bag, panel("Kiste", [], hidden=True))                             # nicht zu bestimmen: nichts geändert
         self.assertEqual(self.boxes()[1:], [("Kiste", 30), ("Kiste", 5)])
+        self.see(bag, panel("Kiste", [(1, 5), (2, 5), (3, 5)], hidden={(3, 0), (4, 0), (5, 0)}), close=False)
+        self.see(bag, panel("Kiste", [(1, 5), (2, 5), (3, 5), (7, 1), (8, 1), (9, 1)]))                      # war doch eine andere
+        self.assertEqual(self.boxes()[1:], [("Kiste", 30), ("Kiste", 5), ("Kiste", 18)])
 
     def test_change_of_chest_without_a_look_in_between(self):
         bag = panel("Rucksack", [(9, 1)], own=True)

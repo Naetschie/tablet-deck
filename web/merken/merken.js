@@ -13,7 +13,7 @@
   var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
   var found = null, craftAt = 0;              // gesuchtes Material {name, n, id: aus diesem Rezept}, Stelle im Reiter „Rezepte“
   var chest = 0, wanted = "", chestAt = 0;     // gezeigte Kiste (0 = alle zusammen), Suchwort, Stelle im Reiter „Kisten“
-  var asked = null;                           // angetipptes Ding (key): Popup „In welcher Kiste?“
+  var asked = null;                           // angetipptes Ding: Popup „In welcher Kiste?“
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -363,9 +363,11 @@
   $("asked").addEventListener("click", function (e) { if (e.target === $("asked")) { asked = null; drawAsked(); } });      // daneben getippt
   function amount(i) { return (i.n || (i.more ? "?" : 0)) + (i.more && i.n ? "+" : ""); }         // + = eine Menge war nicht zu lesen
   function drawAsked() {                              // Popup: in welchen Kisten liegt das Ding, und wie viel?
-    var pop = $("asked"), all = state.chests && state.chests.all.filter(function (i) { return i.key === asked; })[0];
+    var pop = $("asked"), old = pop.querySelector(".places"), at = old ? old.scrollTop : 0, all = asked && state.chests && state.chests.all.filter(function (i) {
+      return i.key === asked.key || i.img === asked.img; })[0];             // das Bild: Eben noch ohne Namen, jetzt hat es einen
     pop.hidden = tab !== "chest" || !all;
     if (tab !== "chest" || !all) { asked = null; return; }
+    asked = all;
     pop.textContent = "";
     var card = el("div", "box"), head = el("div", "head"), im = el("img"), words = el("div", "words");
     card.setAttribute("role", "dialog");
@@ -382,7 +384,7 @@
     head.appendChild(close);
     card.appendChild(head);
     var rows = el("div", "places");
-    state.chests.boxes.map(function (b) { return { b: b, i: b.items.filter(function (i) { return i.key === asked; })[0] }; })
+    state.chests.boxes.map(function (b) { return { b: b, i: b.items.filter(function (i) { return i.key === all.key; })[0] }; })
       .filter(function (x) { return x.i; }).sort(function (a, b) { return b.i.n - a.i.n; }).forEach(function (x) {
         var r = el("button", "row");
         r.appendChild(el("b", "", boxName(x.b)));
@@ -392,6 +394,7 @@
       });
     card.appendChild(rows);
     pop.appendChild(card);
+    rows.scrollTop = at;
   }
   function boxed() { return state.chests && state.chests.boxes.filter(function (b) { return b.id === chest; })[0]; }
   function drawChest() {
@@ -431,7 +434,7 @@
       pic.appendChild(el("b", "", amount(i)));
       cell.appendChild(pic);
       cell.appendChild(el("span", i.name ? "" : "none", i.name || T("Ohne Namen")));
-      cell.addEventListener("click", function () { asked = i.key; drawAsked(); });
+      cell.addEventListener("click", function () { asked = i; drawAsked(); });
       grid.appendChild(cell);
     });
     if (!grid.firstChild) grid.appendChild(el("p", "hint", word ? T("Nichts gefunden.") : T("Leer.")));
