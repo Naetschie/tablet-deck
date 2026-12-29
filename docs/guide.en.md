@@ -353,9 +353,11 @@ viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
 
 - **Which games:** all with a flat map that is drawn the same way on Map Genie. Tested with Tainted Grail: The Fall of
   Avalon (recognition) and Gothic 1 Remake (in the game). Rotating 3D maps and maps drawn differently are not recognized.
-- **The first time**, the tablet reads the maps of the running game once (about 10 to 30 seconds per map; with more than
+- **The first time**, the tablet reads the maps of the running game once (about 10 to 40 seconds per map; with more than
   eight maps only the ones you open). Keep the map open while it does; in the panel it fills the whole view for that time. To read a map again, for example after a
   major map update: delete the file of the game in the `mapfollow` folder on the PC and restart the hub.
+- **Missing maps** are shown in the selection at the top left: "1 of 4 maps read". **Read missing maps now** catches up, even if the game is not
+  running. The tablet also continues by itself once you have not opened the map in the game for a minute.
 - **Map key and your character** are set in `mapfollow.json`: the default is **M**. For games without their own entry, the
   map jumps to the visible section, without a dot.
 - **A quick look is enough:** right after the key press the PC takes a short series of pictures and still evaluates them

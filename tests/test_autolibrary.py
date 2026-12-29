@@ -201,6 +201,9 @@ class FakeBridge:
     def maps_msg(self):
         return {"t": "maps", "games": [g["id"] for g in self.profiles.map_games()]}
 
+    async def send_maps(self):
+        await self.ctl_send(self.maps_msg())
+
     async def ctl_send(self, msg):
         self.sent.append(msg)
 

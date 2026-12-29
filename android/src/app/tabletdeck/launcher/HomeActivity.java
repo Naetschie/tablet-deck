@@ -585,6 +585,13 @@ public class HomeActivity extends Activity {
         if (maps != null) maps.follow(game, url);
     }
 
+    String mapState = "{}";
+
+    void mapState(String json) {
+        mapState = json;
+        if (maps != null) maps.setState(json);
+    }
+
     void mapScan(String url) {
         if (maps != null) maps.follow.scan(url);
     }

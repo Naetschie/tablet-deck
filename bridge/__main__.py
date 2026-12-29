@@ -897,6 +897,7 @@ class Bridge:
             if self.tiles:
                 await ws.send(json.dumps({"t": "tiles", "tiles": self.tiles_for(dev)}))
             await ws.send(json.dumps(self.maps_msg()))
+            await ws.send(json.dumps(self.mapfollow.state(ws)))
             if is_loopback(ws.remote_address):
                 await ws.send(json.dumps(self.keep.pins()))
                 if dev in self.keep.maps_at:             # die Seite war schneller verbunden als der Launcher
@@ -944,7 +945,7 @@ class Bridge:
                         await ws.send(json.dumps(self.light_msg(dev)))
                 elif msg.get("t") == "camera":
                     self.head.submit(ws, msg, self.camera_allowed(ws, dev))
-                elif msg.get("t") in ("map_ready", "map_shot", "map_scanned"):
+                elif msg.get("t") in ("map_ready", "map_shot", "map_scanned", "map_missing"):
                     self.mapfollow.submit(ws, msg)
                 elif msg.get("t") == "map_pick":
                     await self.keep.picked(dev, msg)
@@ -1036,6 +1037,10 @@ class Bridge:
         return {"t": "maps", "current": self.game,
                 "games": [{"id": g["id"], "name": g["name"], "maps": g["maps"]} for g in self.profiles.map_games()]}
 
+    async def send_maps(self):
+        await self.ctl_send(self.maps_msg())
+        await self.mapfollow.tell()              # andere Karten, anderer Stand beim Einlesen
+
     def maps_list(self):
         """Editor, Reiter „Karten“: alle Spiele mit aktueller und Standard-Kartenliste."""
         p = self.profiles
@@ -1063,7 +1068,7 @@ class Bridge:
             self.user_maps.set(gid, msg["maps"] if t == "maps_save" else None)
             self.profiles.user_maps = self.user_maps.maps
             log.info("Editor: Karten für %s %s", gid, "gespeichert" if t == "maps_save" else "zurückgesetzt")
-            await self.ctl_send(self.maps_msg())
+            await self.send_maps()
             return dict(self.maps_list(), saved=gid)
         if t == "maps_lookup":
             try:
@@ -1103,7 +1108,7 @@ class Bridge:
             games_changed = True
         changed = self.profiles.scan()
         if games_changed:
-            await self.ctl_send(self.maps_msg())
+            await self.send_maps()
         if not changed and not games_changed:
             return
         await self.broadcast({"t": "profiles", "changed": changed,

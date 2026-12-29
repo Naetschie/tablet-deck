@@ -110,7 +110,7 @@ class MapFinder:
             try:
                 if maps and p.set_extra_maps(gid, maps):
                     log.info("Map Genie für %s: %d Karte(n)", gid, len(maps))
-                    await self.bridge.ctl_send(self.bridge.maps_msg())
+                    await self.bridge.send_maps()
             except Exception as e:  # noqa: BLE001 - die übrigen Spiele trotzdem nachschlagen
                 log.error("Map Genie (%s): %s", gid, e)
             if self.queue:
@@ -140,7 +140,7 @@ async def watch_games(bridge, cfg, interval=3):
                 await bridge.broadcast({"t": "profiles", "changed": [],
                                         "game": bridge.profiles.summary(gid) if gid else None})
             if changed or maps_changed:
-                await bridge.ctl_send(bridge.maps_msg())
+                await bridge.send_maps()
             finder.forget(unknown)   # Zwischenspeicher abgelaufen: bei einem lange laufenden Hub neu prüfen
             for gid in unknown:
                 finder.want(gid)
@@ -169,7 +169,7 @@ async def watch_games(bridge, cfg, interval=3):
                     bridge.keep.played(gid)
                 await bridge.game_changed()                # Gehaltenes (eingerastetes VoIP) loslassen
                 await bridge.broadcast({"t": "game", "game": info})
-                await bridge.ctl_send(bridge.maps_msg())   # Karten-Kachel: Karte des Spiels
+                await bridge.send_maps()   # Karten-Kachel: Karte des Spiels
                 bridge.sc_keys.set_game(was, gid)
                 bridge.sticks.set_game(was, gid)           # fehlt ein Joystick?
                 bridge.gamelog.set_game(was, gid)

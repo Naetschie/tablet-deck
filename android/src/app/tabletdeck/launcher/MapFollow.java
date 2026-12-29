@@ -120,6 +120,14 @@ class MapFollow {
         a.ui.postDelayed(() -> startScan(w, g), pane.box != null ? 1000 : 0);
     }
 
+    /** Knopf im Kartenmenü: Der Hub lässt alle Karten des Spiels einlesen, die ihm fehlen. */
+    void missing(String gid) {
+        try {
+            a.reportMap(new JSONObject().put("t", "map_missing").put("game", gid).put("url", readyUrl));
+        } catch (JSONException ignored) {
+        }
+    }
+
     void setScanning(boolean on) {
         if (scanning == on) return;
         scanning = on;

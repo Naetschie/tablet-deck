@@ -31,6 +31,9 @@ class FakeProfiles:
     def game(self, gid):
         return {"id": gid, "maps": self.maps}
 
+    def map_games(self):
+        return [self.game("spiel")]
+
     def detect(self, procs):
         return "spiel" if "spiel.exe" in procs else None
 
@@ -41,7 +44,7 @@ class FakeProfiles:
 class FakeBridge:
     def __init__(self, names=("a",)):
         self.game, self.profiles, self.sent = "spiel", FakeProfiles(names), []
-        self.keep = mock.MagicMock(moved=mock.AsyncMock())
+        self.keep, self.ctl_clients = mock.MagicMock(moved=mock.AsyncMock()), {}
 
     async def ctl_send(self, msg):
         self.sent.append(msg)
@@ -93,7 +96,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
     async def scan(self, f, ws, name):
         n = len(ws.sent)
         await f.on_message(ws, {"t": "map_ready", "url": U + name})
-        self.assertEqual(ws.sent[n:], [{"t": "map_scan", "url": U + name}])
+        self.assertEqual([x for x in ws.sent[n:] if x["t"] != "map_state"], [{"t": "map_scan", "url": U + name}])
         await f.on_message(ws, {"t": "map_scanned", "url": U + name, "n": 0, "err": ""})
 
     async def test_tour_reads_all_maps_and_returns(self):
@@ -139,6 +142,41 @@ class Flow(unittest.IsolatedAsyncioTestCase):
             await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
             await asyncio.sleep(0.08)
         self.assertEqual((ws.sent[n:], f.later), ([], {}))
+
+    async def test_missing_maps_on_request(self):
+        """Knopf „Fehlende jetzt einlesen“: auch ohne laufendes Spiel, auch was schon aufgegeben war."""
+        f, ws = self.make(("a", "b", "c")), FakeWs()
+        f.bridge.ctl_clients, f.bridge.game = {ws: None}, None
+        await self.scan(f, ws, "a")
+        f.fails[("spiel", "b")], f.hand = m.MAX_FAILS, {"spiel"}
+        self.assertEqual(f.state(ws)["games"], {"spiel": {"have": 1, "all": 3, "now": None}})
+        n = len(ws.sent)
+        await f.on_message(ws, {"t": "map_missing", "game": "spiel", "url": U + "a"})
+        self.assertEqual(ws.sent[-1]["games"]["spiel"], {"have": 1, "all": 3, "now": "b"})
+        await self.scan(f, ws, "b")
+        self.assertEqual(ws.sent[-1]["games"]["spiel"], {"have": 2, "all": 3, "now": "c"})
+        await self.scan(f, ws, "c")
+        self.assertEqual((ws.sent[-1]["games"], f.tours), ({}, {}))
+        self.assertEqual([x["url"][-1] for x in ws.sent[n:] if x["t"] == "map_open"], ["b", "c", "a"])
+        n = len(ws.sent)
+        for bad in ({"game": "gibtesnicht"}, {"game": 5}, {}, {"game": "spiel", "url": "https://evil.example/x"}):
+            await f.on_message(ws, {"t": "map_missing", **bad})
+        self.assertEqual({x["t"] for x in ws.sent[n:]}, {"map_state"})
+
+    async def test_missing_starts_with_the_map_on_screen(self):
+        f, ws = self.make(("a", "b")), FakeWs()
+        await f.on_message(ws, {"t": "map_missing", "game": "spiel", "url": U + "b"})
+        self.assertEqual([(x["t"], x["url"][-1]) for x in ws.sent], [("map_scan", "b")])      # nicht erst neu laden
+        self.assertEqual(f.state(ws)["games"]["spiel"]["now"], "b")
+
+    async def test_map_that_does_not_load_ends_the_tour(self):
+        f, ws = self.make(("a", "b")), FakeWs()
+        f.bridge.ctl_clients = {ws: None}
+        with mock.patch.object(m, "LOAD_S", 0.03):
+            await f.on_message(ws, {"t": "map_missing", "game": "spiel", "url": None})
+            self.assertEqual(ws.sent[-1]["games"]["spiel"]["now"], "a")
+            await asyncio.sleep(0.1)
+        self.assertEqual((ws.sent[-1]["games"]["spiel"]["now"], f.tours), (None, {}))
 
     async def test_map_that_never_loads_is_given_up(self):
         f, ws = self.make(("a", "b")), FakeWs()

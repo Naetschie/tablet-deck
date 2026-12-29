@@ -61,6 +61,11 @@ final class Txt {
         EN.put("Keine Verbindung zum PC – die App schließt sich in {0} s", "No connection to the PC – the app closes in {0} s");
         EN.put("Neu laden", "Reload");
         EN.put("Karte wird einmalig eingelesen …", "Reading the map once …");
+        EN.put("{0}: {1} von {2} Karten eingelesen", "{0}: {1} of {2} maps read");
+        EN.put("Liest {0} … {1} von {2}", "Reading {0} … {1} of {2}");
+        EN.put("Fehlende jetzt einlesen", "Read missing maps now");
+        EN.put("Die Karte blättert dabei von selbst. Lass sie so lange offen.", "The map switches by itself. Keep it open until it is done.");
+        EN.put("Nur eingelesene Karten springen mit, wenn du im Spiel das Gebiet wechselst.", "Only maps that have been read follow you when you change areas in the game.");
         EN.put("Vollbild", "Full screen");
         EN.put("Große Karte", "Large map");
         EN.put("Die Karte bremst dieses Gerät.", "The map slows down this device.");

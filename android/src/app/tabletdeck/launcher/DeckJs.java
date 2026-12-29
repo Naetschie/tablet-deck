@@ -76,6 +76,12 @@ public class DeckJs {
         a.ui.post(() -> a.mapGo(json));
     }
 
+    /** Welchen Spielen Karten für den Abgleich fehlen: {spiel: {have, all, now}}. */
+    @JavascriptInterface
+    public void mapState(String json) {
+        a.ui.post(() -> a.mapState(json));
+    }
+
     /** Karte einmalig für den Abgleich einlesen. */
     @JavascriptInterface
     public void mapScan(String url) {

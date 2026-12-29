@@ -48,6 +48,7 @@ public class MapPane extends FrameLayout {
     final LinearLayout drawerBox;
     final SharedPreferences prefs;
     List<Game> games = new ArrayList<>();
+    JSONObject state = new JSONObject();   // fehlende Karten, siehe setState
     String current;          // laufendes Spiel laut Hub
     String gameId, mapUrl;   // angezeigt
     String pickGame;         // im Menü gewähltes Spiel
@@ -188,6 +189,7 @@ public class MapPane extends FrameLayout {
 
         light = a.light;
         browser.setLowDpr(light);
+        setState(a.mapState);
         render();
     }
 
@@ -222,6 +224,54 @@ public class MapPane extends FrameLayout {
         } catch (Exception e) {
             android.util.Log.w(HomeActivity.TAG, "Karten-Daten ungültig: " + e);
         }
+    }
+
+    /** Fehlende Karten je Spiel laut Hub: {spiel: {have, all, now: Name der Karte, die gerade eingelesen wird}} */
+    void setState(String json) {
+        try {
+            state = new JSONObject(json);
+        } catch (org.json.JSONException e) {
+            android.util.Log.w(HomeActivity.TAG, "Kartenstand ungültig: " + e);
+            return;
+        }
+        if (drawer.getVisibility() == VISIBLE) renderMenu();
+    }
+
+    /** „1 von 4 Karten eingelesen“ mit Knopf. Nur, wenn dem Spiel etwas fehlt. */
+    void missingRow(Game g) {
+        JSONObject s = state.optJSONObject(g.id);
+        if (s == null) return;
+        int have = s.optInt("have"), all = s.optInt("all");
+        String now = s.isNull("now") ? null : s.optString("now", null);
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
+        box.setBackground(box(HomeActivity.BG, true));
+        TextView t = text(14, HomeActivity.TEXT, true);
+        t.setSingleLine(false);
+        t.setText(now != null ? Txt.t("Liest {0} … {1} von {2}", now, Math.min(have + 1, all), all)
+                : Txt.t("{0}: {1} von {2} Karten eingelesen", g.name, have, all));
+        box.addView(t);
+        TextView u = text(12, HomeActivity.DIM, false);
+        u.setSingleLine(false);
+        u.setPadding(0, a.dp(2), 0, 0);
+        u.setText(Txt.t(now != null ? "Die Karte blättert dabei von selbst. Lass sie so lange offen."
+                : "Nur eingelesene Karten springen mit, wenn du im Spiel das Gebiet wechselst."));
+        box.addView(u);
+        if (now == null) {
+            TextView b = text(14, HomeActivity.ACCENT, true);
+            b.setText(Txt.t("Fehlende jetzt einlesen"));
+            b.setGravity(Gravity.CENTER);
+            b.setBackground(box(HomeActivity.S2, false));
+            b.setOnClickListener(v -> {
+                follow.missing(g.id);
+                closeMenu();
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, a.dp(48));
+            p.topMargin = a.dp(10);
+            box.addView(b, p);
+        }
+        drawerBox.addView(box, gap(new LinearLayout.LayoutParams(-1, -2)));
     }
 
     Game find(String id) {
@@ -321,6 +371,7 @@ public class MapPane extends FrameLayout {
         head.addView(h, new LinearLayout.LayoutParams(0, -2, 1f));
         head.addView(iconButton(R.drawable.ic_close, Txt.t("Schließen"), v -> closeMenu()));
         drawerBox.addView(head);
+        if (find(pickGame) != null) missingRow(find(pickGame));   // ganz oben, unter der Liste sähe es niemand
         for (Game g : games) {
             if (g.maps.isEmpty()) continue;   // z. B. Strategiespiele: keine Karten, nicht anbieten
             boolean on = g.id.equals(pickGame);

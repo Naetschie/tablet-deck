@@ -2,6 +2,7 @@ import asyncio
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from bridge.profiles import Profiles, validate_maps
@@ -132,6 +133,8 @@ class FakeEditBridge:
         self.maps_list = Bridge.maps_list.__get__(self)
         self.maps_edit = Bridge.maps_edit.__get__(self)
         self.maps_msg = Bridge.maps_msg.__get__(self)
+        self.send_maps = Bridge.send_maps.__get__(self)
+        self.mapfollow = mock.Mock(tell=mock.AsyncMock())
 
     async def ctl_send(self, msg):
         self.sent.append(msg)

@@ -54,6 +54,7 @@ QUEUE = 100                     # wartende Nachrichten je Tablet
 EDGE = 0.05                     # Rand um den erkannten Kartenbereich, in dem das eigene Zeichen noch zählt
 LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
+LOAD_S = 90                     # lädt eine Karte so lange nicht, ist das Einlesen der übrigen zu Ende
 QUIET_S = 60                    # so lange die Karte im Spiel nicht geöffnet: Dann holt das Tablet fehlende Karten nach
 NEAR_S = 3600                   # danach gilt die eigene Position nicht mehr für „In der Nähe“
 KEEP_S = 6 * 3600               # so lange bekommt eine neu geladene Karte die letzte Position
@@ -537,9 +538,67 @@ class MapFollow:
                 self.fails[key] = MAX_FAILS
 
     async def on_message(self, ws, msg):
-        key = parse_url(msg.get("url"))
-        if not key or not self.installed():
+        if not self.installed():
             return
+        if msg["t"] == "map_missing":
+            return await self.missing(ws, msg)
+        key = parse_url(msg.get("url"))
+        if key:
+            try:
+                await self.handle(ws, key, msg)
+            finally:
+                if msg["t"] != "map_shot":
+                    await self.tell()
+
+    # -------- Kartenmenü: „1 von 4 eingelesen“
+    def state(self, ws):
+        """Spiele, denen Karten fehlen, und was dieses Tablet gerade einliest."""
+        games, now = {}, (self.shots.get(ws) or {}).get("key") or (self.tours.get(ws) or {}).get("next")
+        for g in self.bridge.profiles.map_games() if self.installed() else ():
+            maps = {k: m["name"] for m in g["maps"] if (k := parse_url(m["url"]))}
+            have = sum(self.path(k).exists() for k in maps)
+            if have < len(maps) and (len(maps) > 1 or any(self.fails.get(k) for k in maps)):
+                games[g["id"]] = {"have": have, "all": len(maps), "now": maps.get(now)}
+        return {"t": "map_state", "games": games}
+
+    async def tell(self):
+        for ws in list(self.bridge.ctl_clients):
+            try:
+                await ws.send(json.dumps(self.state(ws)))
+            except ConnectionClosed:
+                pass
+
+    async def missing(self, ws, msg):
+        """Knopf am Tablet: alle fehlenden Karten eines Spiels einlesen, auch die, bei denen es schon aufgegeben hat. Läuft das Spiel nicht, geht es auch."""
+        gid = msg.get("game")
+        g = self.bridge.profiles.game(gid) if isinstance(gid, str) else None
+        maps = {k: m["url"] for m in (g or {}).get("maps", []) if (k := parse_url(m["url"]))}
+        todo = [k for k in maps if not self.path(k).exists()]
+        if not todo or ws in self.shots:
+            return await self.tell()
+        self.hand.discard(gid)
+        for k in todo:
+            self.fails.pop(k, None)
+            self.opened.pop(k, None)
+        shown = parse_url(msg.get("url"))
+        home = shown if shown in maps else next(iter(maps))
+        todo.sort(key=lambda k: k != shown)              # die gezeigte zuerst, sie steht schon
+        self.tours[ws] = {"game": gid, "home": (home, maps[home]), "todo": [(k, maps[k]) for k in todo], "next": None}
+        if todo[0] == shown:
+            self.tours[ws].update(next=shown, todo=self.tours[ws]["todo"][1:])
+            await self.handle(ws, shown, {"t": "map_ready", "url": maps[shown]})
+        else:
+            await self.tour(ws, home, maps[home])
+        await self.tell()
+
+    async def stuck(self, ws, t, key):
+        """Die Karte lädt nicht (Internet weg, Kachel zu): nicht ewig „Liest …“ anzeigen."""
+        if self.tours.get(ws) is t and t["next"] == key and ws not in self.shots:
+            log.warning("Karte %s: lädt am Tablet nicht, Einlesen beendet", "/".join(key))
+            del self.tours[ws]
+            await self.tell()
+
+    async def handle(self, ws, key, msg):
         t = msg["t"]
         if t == "map_ready":
             self.shots.pop(ws, None)
@@ -613,13 +672,16 @@ class MapFollow:
             if not t["todo"]:
                 return
             self.tours[ws] = t
-        k, u = t["todo"].pop(0) if t["todo"] else t["home"]
+        last = not t["todo"]
+        k, u = t["home"] if last else t["todo"].pop(0)
         t["next"] = k
-        if k == t["home"][0]:
+        if last:
             del self.tours[ws]
         else:
+            asyncio.get_running_loop().call_later(LOAD_S, lambda: asyncio.ensure_future(self.stuck(ws, t, k)))
             self.opened[k] = self.opened.get(k, 0) + 1       # lädt sie nie, nicht ewig versuchen
         await ws.send(json.dumps({"t": "map_open", "game": t["game"], "url": u}))
+        await self.tell()
 
     def _finish(self, key, parts):
         cv, np = self.libs
