@@ -54,6 +54,13 @@ def shape(title):
     return key(title).translate(str.maketrans("1l0", "iio"))
 
 
+def cut(a, b):
+    """Ist eine der Überschriften nur ein abgeschnittener Teil der anderen („rage Chest“)? Ganze Wörter dazu heißt umbenannt („Kiste Holz“)."""
+    x, y = shape(a), shape(b)
+    v, w = ({shape(t) for t in s.split()} for s in (a, b))
+    return (x in y or y in x) and not (v <= w or w <= v)
+
+
 def which(boxes, title, cells, hidden=(), last=None):
     """Bekannte Kiste zu diesem Inhalt oder None. last: Nummer der Kiste, die gerade eben noch offen war."""
     def fits(b):
@@ -62,7 +69,7 @@ def which(boxes, title, cells, hidden=(), last=None):
     best = max(named, key=fits, default=None)
     if best and fits(best) >= SAME_BOX:
         return best
-    if len(named) == 1 and best.get("fixed") and fits(best) > 0:       # eigener Name: Der Inhalt darf deutlich anders sein
+    if len(named) == 1 and best.get("fixed") and (not cells or fits(best) > 0):       # eigener Name: Der Inhalt darf deutlich anders sein
         return best
     # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
     # Wenige verschiedene Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.
@@ -262,13 +269,13 @@ class Storage:
                 box = None
             if not p["hidden"]:
                 self.open["loose"].discard(n)
-            elif not box and not p["own"]:
-                self.open["loose"].add(n)
             if not box and not cells and p["hidden"]:
                 continue                         # alles, was etwas verraten könnte, ist verdeckt
             if not box and not p["own"]:
                 taken = set(self.open["ids"].values())
                 box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], p["title"], cells, p["hidden"], self.open["last"].get(n))
+                if box and p["hidden"]:
+                    self.open["loose"].add(n)
             if not box:
                 if len(d["boxes"]) >= MAX_BOXES:
                     continue
@@ -285,7 +292,7 @@ class Storage:
                 # Ein ähnlicher Name war vielleicht nur verlesen, dann heißt so womöglich jede neue Kiste
                 box["fixed"] = not p["own"] and new not in past and similar(before, new) < 0.6 and len({c[2] for c in cells}) >= 3 and not any(
                     new in (shape(b["title"]), *b.get("was", [])) for b in d["boxes"] if b is not box)
-                if before not in new and new not in before:          # sonst war die Überschrift nur abgeschnitten
+                if not cut(box["title"], p["title"]):
                     box["was"] = [t for t in past if t not in (before, new)][-9:] + [before]
                 box["title"] = p["title"]
                 box.pop("maybe")

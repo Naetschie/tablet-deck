@@ -53,7 +53,9 @@ FINE_FEATURES = 5000
 FINE_H = 480, 360               # Höhen, in denen das Spielbild mit einer zarten Karte verglichen wird
 MIN_VOTES = 7                   # Bilder ohne Karte kommen auf höchstens 4
 PAIRS = 2000
+AXES = 32                       # so viele Zahlen je Merkmal statt 128: ein Drittel des Speichers, Treffer kaum weniger
 LOOK_FEATURES = 4000            # eine Karte hat höchstens gut 3000, die Spielwelt über 20000
+HINT = 3                        # ab so vielen lohnt der zweite Versuch in anderer Größe
 AGAIN_S = 1.5                   # Pause, bis das Tablet die nächste Aufnahme annimmt
 BURST_S = 1.6                   # so lange nach dem Tastendruck Bilder aufnehmen (die Karte blendet ein)
 OPEN_S = 0.6                    # war die Karte schon im ersten Bild da, muss sie jetzt noch offen sein
@@ -185,18 +187,22 @@ def shot_features(cv, np, msg, fine=False):
     return pts, d.astype(np.uint8), (x1 - x0) / w, size
 
 
+class TooOld(ValueError):
+    """Vergleichsdaten von früher, die neu eingelesen werden müssen."""
+
+
 class Reference:
     """Merkmale einer ganzen Karte. unit = Grad je Pixel der Aufnahme, size = Größen der Merkmale (nur zarte Karten)."""
 
     def __init__(self, cv, np, pts, desc, unit, size=None):
         self.cv, self.np, self.pts, self.desc, self.unit, self.size = cv, np, pts, desc, float(unit), size
-        self.matcher = self._span = None
+        self.matcher = self._span = self.small = None
 
     @classmethod
     def load(cls, cv, np, path):
         with np.load(path, allow_pickle=False) as z:
             if int(z["version"]) != VERSION:
-                raise ValueError("altes Format")
+                raise TooOld("altes Format")
             pts, desc = z["pts"], z["desc"]
             if pts.ndim != 2 or pts.shape[1] != 2 or desc.shape != (len(pts), 128) or len(pts) < 50:
                 raise ValueError("unvollständig")
@@ -204,7 +210,7 @@ class Reference:
             if size is not None and size.shape != (len(pts),):
                 raise ValueError("unvollständig")
             if "shots" not in z and len(pts) < FAINT_OLD:
-                raise ValueError("zu grob eingelesen")
+                raise TooOld("zu grob eingelesen")
             return cls(cv, np, pts, desc, z["unit"], size)
 
     def save(self, path, shots=0):
@@ -216,16 +222,28 @@ class Reference:
         os.replace(tmp, path)
 
     def _match(self, desc, k):
+        np, small = self.np, self.size is not None
+        if self.matcher is None and small:               # auf die Achsen verdichten, in denen sich die Merkmale am meisten unterscheiden
+            d = self.desc
+            mean = d.mean(0, dtype=np.float32)
+            some = d[::max(1, len(d) // 20000)].astype(np.float32) - mean
+            axes = np.linalg.eigh(some.T @ some)[1][:, ::-1][:, :AXES].astype(np.float32)
+            self.small = lambda x: (x.astype(np.float32) - mean) @ axes
+            data = np.concatenate([self.small(d[i:i + 20000]) for i in range(0, len(d), 20000)])
+            self.desc = None                             # wird nicht mehr gebraucht, _ref() lädt es nach free() neu
+        elif self.matcher is None:
+            data = self.desc.astype(np.float32)
         if self.matcher is None:
-            self.matcher = self.cv.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 48})
-            self.matcher.add([self.desc.astype(self.np.float32)])
-            self.matcher.train()
-        return self.matcher.knnMatch(desc.astype(self.np.float32), k=k)
+            matcher = self.cv.FlannBasedMatcher({"algorithm": 1, "trees": 2 if small else 4}, {"checks": 128 if small else 48})
+            matcher.add([data])
+            matcher.train()
+            self.matcher = matcher
+        return self.matcher.knnMatch(self.small(desc) if small else desc.astype(np.float32), k=k)
 
     def vote(self, kp, size, desc, px):
         """Wie locate() für zarte Karten: Nur wenige Paare stimmen, die aber genau. Je zwei Paare geben Maßstab und Lage vor (gedreht ist
         nichts, und die Größe der Merkmale muss dazu passen); es gilt, womit die meisten übereinstimmen. px = Bildpunkte je Pixel, in
-        dem gesucht wurde."""
+        dem gesucht wurde. Erkannt ist die Karte erst ab MIN_VOTES."""
         np = self.np
         if len(desc) < MIN_VOTES:
             return None
@@ -257,7 +275,7 @@ class Reference:
         a, b = q[best[1]], t[best[1]]
         # Dieselbe Stelle zählt einmal: Mehrere Größen an einem Punkt bestätigen sich nicht gegenseitig
         n = min(len({(round(x / px / 4), round(y / px / 4)) for x, y in p}) for p in (a, b * px))
-        if n < MIN_VOTES:
+        if n < 2:
             return None
         ca, cb = a.mean(0), b.mean(0)
         e = float(((a - ca) * (b - cb)).sum() / ((a - ca) ** 2).sum())
@@ -361,7 +379,13 @@ def position(cv, np, img, refs, player):
         return ref.vote(p * px, size * px, d, px)
 
     for name, ref in refs.items():
-        hit = next((x for h in ((None,) if ref.size is None else FINE_H) if (x := look(ref, h))), None)
+        hit = None
+        for h in (None,) if ref.size is None else FINE_H:
+            hit = look(ref, h)
+            if h is None or hit is None or not HINT <= hit[1] < MIN_VOTES:       # sicher erkannt oder keine Spur einer Karte
+                break
+        if hit and ref.size is not None and hit[1] < MIN_VOTES:
+            hit = None
         if hit and (best is None or hit[1] > best[2]):
             best = (name, *hit)
     if not best:
@@ -595,12 +619,23 @@ class MapFollow:
     def path(self, key):
         return self.store / f"{key[0]}--{key[1]}.npz"
 
+    def free(self):
+        """Kein Spiel läuft: Die großen Karten belegen über 100 MB, geladen sind sie in gut einer Sekunde."""
+        for key, ref in list(self.refs.items()):
+            if getattr(ref, "size", None) is not None and ref.matcher is not None:
+                self.refs[key] = Reference(ref.cv, ref.np, ref.pts, None, ref.unit, ref.size)
+
     def _ref(self, key):
+        r = self.refs.get(key)
+        if isinstance(r, Reference) and r.desc is None and r.matcher is None:
+            del self.refs[key]                           # nach free()
         if key not in self.refs and self.path(key).exists() and self._libs():
             try:
                 self.refs[key] = Reference.load(*self.libs, self.path(key))
             except Exception as e:  # noqa: BLE001 - kaputt oder alt: neu einlesen
                 log.info("Vergleichsdaten %s unbrauchbar (%s)", "/".join(key), e)
+                if isinstance(e, TooOld):                # sonst gilt die Karte im Menü als eingelesen
+                    self.path(key).unlink(missing_ok=True)
         return self.refs.get(key)
 
     # -------- Nachrichten der Karten-Kachel
@@ -937,6 +972,8 @@ class MapFollow:
                         act, checked = None, now + 600
                 if not act:
                     was = True
+                    if not job or job.done():
+                        self.free()
                     await asyncio.sleep(1)
                     continue
                 down = key_down(VK[act[1]["key"]])

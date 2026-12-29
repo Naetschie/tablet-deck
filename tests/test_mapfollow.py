@@ -530,6 +530,12 @@ class Vision(unittest.TestCase):
         noise = cv.GaussianBlur(np.random.default_rng(1).integers(0, 255, view.shape, dtype=np.uint8), (0, 0), 3)
         self.assertIsNone(m.position(cv, np, noise, refs, "center"))
         self.assertIsNone(m.position(cv, np, np.full_like(view, 90), refs, "center"))
+        self.assertIsNone(refs[key].desc)                  # nur noch verdichtet im Speicher
+        f.refs = dict(refs)
+        f.free()                                           # Spiel zu Ende
+        self.assertIsNone(f.refs[key].matcher)
+        self.assertGreater(f.refs[key].span(), 0)          # „In der Nähe“ geht weiter
+        self.assertAlmostEqual(m.position(cv, np, view, {key: f._ref(key)}, "center")["x"], 0.82, delta=0.003)
 
     def test_old_faint_file_is_read_again(self):
         cv, np = LIBS

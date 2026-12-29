@@ -52,7 +52,9 @@
         var d = g.getImageData(0, 0, pw, ph).data, lit = 0, all = 0;
         for (var i = 0; i < d.length; i += 4 * 97) { all++; if (d[i] + d[i + 1] + d[i + 2] > 60) lit++; }
         var a = map.unproject([x, y]), b = map.unproject([x + w, y + h]);
-        done({ img: p.toDataURL("image/jpeg", 0.8).split(",")[1], lit: lit / all, w: w, h: h,
+        var q = 0.8, img;
+        do { img = p.toDataURL("image/jpeg", q).split(",")[1]; q -= 0.2; } while (img.length > 9e5 && q > 0.1);   // MAX_IMG im Hub
+        done({ img: img, lit: lit / all, w: w, h: h,
                x0: a.lng, y0: mercator(a.lat), x1: b.lng, y1: mercator(b.lat) });
       } catch (e) { done({ err: String(e) }); }
     }

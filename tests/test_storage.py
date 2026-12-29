@@ -121,6 +121,29 @@ class Chests(unittest.TestCase):
                 self.see(bag, panel(t, same))
         self.assertEqual(self.boxes()[1:], [("Stein A", 2997), ("Stein B", 2997)])
 
+    def test_new_box_half_hidden_at_first(self):
+        bag, all8 = panel("Rucksack", [(9, 1)], own=True), [(n, 5) for n in range(1, 9)]
+        self.see(bag, panel("Kiste", all8[:4], hidden={(n, 0) for n in range(4, 8)}), close=False)
+        self.see(bag, panel("Kiste", all8))
+        self.assertEqual(self.boxes()[1:], [("Kiste", 40)])
+
+    def test_own_name_emptied(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.see(bag, panel("Kiste", [(1, 5), (2, 5), (3, 5)]))
+        for _ in range(2):
+            self.see(bag, panel("Schmiede", [(1, 5), (2, 5), (3, 5)]))
+        self.see(bag, panel("Schmiede", []))
+        self.assertEqual(self.boxes()[1:], [("Schmiede", 0)])
+
+    def test_word_added_to_the_name(self):
+        bag, same = panel("Rucksack", [(9, 1)], own=True), [(1, 5), (2, 5), (3, 5)]
+        self.see(bag, panel("Kiste", same))
+        for _ in range(2):
+            self.see(bag, panel("Kiste Holz", same))
+        for _ in range(2):
+            self.see(bag, panel("Kiste", same))                                    # eine andere, gleich gefüllt
+        self.assertEqual(self.boxes()[1:], [("Kiste", 15), ("Kiste Holz", 15)])
+
     def test_title_cut_off_at_first(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
         self.see(bag, panel("rage Chest", []), close=False)
