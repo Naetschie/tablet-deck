@@ -227,7 +227,9 @@ FINISHED = re.compile(r"(?:completed|finished|closed|abgeschlossene?|erledigte?|
 
 
 # Zwischenüberschrift dem Wort nach, auch wenn sie aussieht wie eine Quest
-SECTION = re.compile(r"(?:.* )?(?:quests?|missions?|tasks|aufträge|aufgaben|missionen|nebenquests?|hauptquests?)|main|side|active|aktiv", re.I)
+SECTION = re.compile(r"(?:(?:main|side|optional|active|daily|weekly|story|world|faction|aktive|offene|tägliche|optionale) )?"
+                     r"(?:quests|missions|tasks|(?:haupt|neben)?(?:quests|aufträge|aufgaben|missionen))|(?:main|side) (?:quest|mission)|"
+                     r"(?:haupt|neben)(?:quest|mission)|main|side|active|aktiv", re.I)
 
 
 def like_title(z, titles):
@@ -528,7 +530,7 @@ def extend(old, new, top, cut=3):
     total, span = sum(h.size for h in hits), max(n.a + n.size - m.a, n.b + n.size - m.b)
     if total < 6 or total < 0.6 * span or min(m.a, m.b) > (cut if m.a > m.b else 3) or min(len(a) - n.a - n.size, len(b) - n.b - n.size) > 3:
         return None
-    if m.b > 3 and re.fullmatch(r"[„\"»]?[A-ZÄÖÜ].*[.!?…][“\"«]?\s*", new[:b[m.b].start()], re.S):       # ein ganzer Satz ist keine angeschnittene Zeile
+    if m.a > 3 and m.b > 3 and re.fullmatch(r"[„\"»]?[A-ZÄÖÜ].*[.!?…][“\"«]?\s*", new[:b[m.b].start()], re.S):       # ein ganzer Satz ist keine angeschnittene Zeile
         return None
     head = old[:a[m.a].start()] if not top and m.b <= cut and m.a > m.b else new[:b[m.b].start()]
     i, j = n.a + n.size, n.b + n.size
@@ -547,7 +549,7 @@ def home(quests, page, picked=None):
 
 def start():
     """Ein Einlesen aus mehreren Bildern: was dabei schon zu sehen war."""
-    return {"pics": 0, "seen": {}, "names": {}, "new": set(), "views": [], "missing": set(), "changed": 0, "low": 0, "form": None, "heads": {}}
+    return {"pics": 0, "seen": {}, "names": {}, "new": set(), "views": [], "missing": set(), "changed": 0, "low": 0, "form": None, "heads": {}, "open": set()}
 
 
 def belongs(quests, found, trip):
@@ -615,7 +617,7 @@ def merge(quests, found, now, picked=None, trip=None):
     rows = []
     for f in found["list"]:
         q, closed = find(f["title"]), bool(FINISHED.fullmatch(f["group"]))
-        if q and closed and q["id"] in used:     # wiederholbar: weiter oben steht sie noch offen
+        if q and closed and q["id"] in trip["open"]:       # wiederholbar: Sie steht auch noch offen im Tagebuch
             rows.append(q)
             continue
         if not q:                                # an die Stelle, an der sie im Tagebuch steht
@@ -633,6 +635,8 @@ def merge(quests, found, now, picked=None, trip=None):
             q.pop("closed", None)
             if q.pop("gone", None):              # doch noch da
                 q["done"] = False
+        if f["group"] and not closed:
+            trip["open"].add(q["id"])
         rows.append(q)
         used.append(q["id"])
         trip["seen"][q["id"]] = trip["seen"].get(q["id"], 0) + 1
@@ -685,7 +689,7 @@ def missing(quests, rows, found, low, groups):
         if s >= len(rows):
             break
         q = rows[s]
-        if FINISHED.fullmatch(q["group"]):       # was unter „Abgeschlossen“ fehlt, ist einfach noch offen
+        if FINISHED.fullmatch(found["list"][s]["group"] or q["group"]):       # was unter „Abgeschlossen“ fehlt, ist einfach noch offen
             last = head = None
             continue
         if last:

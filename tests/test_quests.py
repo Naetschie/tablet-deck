@@ -224,11 +224,21 @@ class Parse(unittest.TestCase):
         quests.merge(liste, found, 5, trip=trip)
         quests.finish(liste, trip)
         self.assertEqual([(q["title"], q["done"]) for q in liste], [("Daily Patrol", False), ("Old Well", False)])
+        names = [("Wolf Hunt", "Anna"), ("Old Well", "Bram"), ("Lost Helm", "Cora")]        # erst nach dem Scrollen zu sehen
+        liste, trip = [], quests.start()
+        for found in (quests.parse(self.rows("ACTIVE", *names)), quests.parse(self.rows("COMPLETED", names[0], names[2], ("The Mill", "Dora")))):
+            quests.merge(liste, found, 5, trip=trip)
+        quests.finish(liste, trip)
+        self.assertEqual([(q["title"], q["done"], q["group"]) for q in liste], [(t, False, "ACTIVE") for t, _ in names])
 
     def test_headings_like_titles_below_a_page_title(self):
         page = self.rows("JOURNAL", ("Main Quests", ""), ("Wolf Hunt", "Anna"), ("Old Well", "Bram"), ("Side Quests", ""), ("Lost Helm", "Cora"))
         self.assertEqual([(q["title"], q["group"]) for q in quests.parse(page)["list"]],
                          [("Wolf Hunt", "Main Quests"), ("Old Well", "Main Quests"), ("Lost Helm", "Side Quests")])
+
+    def test_titles_that_sound_like_headings(self):
+        names = [("Wolf Hunt", "Anna"), ("The Last Quest", ""), ("Old Well", "Bram"), ("Suicide Mission", ""), ("Lost Helm", "Cora")]
+        self.assertEqual([(q["title"], q["by"]) for q in quests.parse(self.rows("JOURNAL", *names))["list"]], names)
 
     def test_mark_beside_a_title_is_not_part_of_it(self):
         page = self.rows("", ("Wolf Hunt", ""), ("Old Well", "")) + [z("Lost Helm in the Forest", 0.47, 0.022, 0.25, 0.5)]
@@ -241,6 +251,13 @@ class Parse(unittest.TestCase):
         for goal in ("Anna hat die Felle, jetzt sprich mit Bram.", "Sprich jetzt mit Bram in der Taverne am See!"):
             new = f"{lead}\n\n{goal} {story}"
             self.assertEqual(quests.grown(old, {"title": "WÖLFE", "by": "", "text": new}), new)
+
+    def test_scrolling_back_up_keeps_the_end(self):
+        """Der untere Teil wurde zuerst gelesen, die neue Lesung beginnt mit einem ganzen Satz darüber."""
+        a, b, c = ("Ich soll die Wölfe im Tal vertreiben, bevor der Winter kommt.", "Anna wohnt am Rand des Dorfes und hat schon viele Jäger losgeschickt.",
+                   "Keiner von ihnen ist bisher zurückgekommen, sagt der Wirt.")
+        for title in ("", "WÖLFE"):
+            self.assertEqual(quests.grown(f"{b} {c}", {"title": title, "by": "", "text": f"{a} {b}"}), f"{a} {b} {c}")
 
     def test_row_read_in_pieces(self):
         page = [z(t, 0.2 + 0.1 * i, 0.022, 0.25, 0.3) for i, t in enumerate(("DER GEWÄHLTE PFAD", "ULBERTS LAGERSCHUPPEN", "DAS BANDITENLAGER"))]

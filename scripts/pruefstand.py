@@ -447,15 +447,27 @@ def record(kind, seconds):
     slug = next((u[0] for g in (p.game(gid)["maps"] or []) if (u := m.parse_url(g["url"]))), None)
     rules = m.validate_rules(json.loads((ROOT / "mapfollow.json").read_text(encoding="utf-8")))
     vk = m.VK[rules.get(slug, rules[None])["key"]]
-    cam, before, presses, was, size, jobs, gone, lost, end = m.Grabber(np), None, [], True, [0], [], [], None, 0
+    cam, before, presses, size, jobs, gone, lost, end = m.Grabber(np), None, [], [0], [], [], None, 0
 
     def save(ms, img):
         ok, data = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 95, cv.IMWRITE_JPEG_SAMPLING_FACTOR, cv.IMWRITE_JPEG_SAMPLING_FACTOR_444])
         (folder / f"{ms}.jpg").write_bytes(data.tobytes())
         size[0] += len(data)
+
+    def watch():
+        """Eigener Thread: Während ein großes Bild aufgenommen wird, ginge sonst ein kurzer Druck verloren."""
+        was = True
+        while not over.wait(0.01):
+            down = m.key_down(vk)
+            if down and not was and lost is None:
+                presses.append(round(1000 * (time.monotonic() - t0)))
+            was = down
+    over = threading.Event()
     winsound.Beep(880, 120)
     print(f"Aufnahme läuft: {folder.name}", flush=True)
     t0 = time.monotonic()
+    keys = threading.Thread(target=watch, daemon=True)
+    keys.start()
     try:
         with ThreadPoolExecutor(3) as pool:
             while (now := time.monotonic() - t0) < seconds and size[0] < MAX_MB * 1e6:
@@ -478,17 +490,14 @@ def record(kind, seconds):
                     if len(jobs) < 12:                   # Platte zu langsam: später noch einmal, statt den Speicher zu füllen
                         before = small
                         jobs.append(pool.submit(save, round(now * 1000), cv.cvtColor(view, cv.COLOR_BGRA2BGR)))
-                while time.monotonic() - t0 < now + PAUSE:       # die Taste öfter ansehen als das Bild
-                    down = m.key_down(vk)
-                    if down and not was:
-                        presses.append(round(1000 * (time.monotonic() - t0)))
-                    was = down
-                    time.sleep(0.01)
+                time.sleep(max(0.0, now + PAUSE - (time.monotonic() - t0)))
         for j in jobs:
             j.result()
     except KeyboardInterrupt:
         print("abgebrochen, bis hierher ist es eine gültige Aufnahme")
     finally:                                             # auch nach einem Fehler: Ohne meta.json fiele der Ordner nie wieder auf
+        over.set()
+        keys.join()
         cam.close()
         share = None
         with contextlib.suppress(OSError, ValueError, KeyError):
