@@ -206,6 +206,19 @@ def clean_score(text):
     return score(re.sub(r" (?=['’]\w)", "", text))
 
 
+def tidier(old, new):
+    """Gleich gut gelesen: nur überzählige Leerzeichen weg („King 's“) oder Umbrüche dazu. So kippt der Text nie hin und her."""
+    def gaps(text):                              # {Zeichen davor: Umbruch?}
+        out, n = {}, 0
+        for part in re.split(r"(\s+)", text.strip()):
+            if part.isspace():
+                out[n] = "\n" in part
+            n += len("".join(part.split()))
+        return out
+    a, b = gaps(old), gaps(new)
+    return "".join(old.split()) == "".join(new.split()) and set(b) <= set(a) and all(b.get(n) for n, line in a.items() if line)
+
+
 def grown(old, page):
     """Text einer Quest nach einer weiteren Lesung."""
     new, top = page["text"], bool(page["title"])
@@ -213,9 +226,7 @@ def grown(old, page):
         return new
     if misread(old, new):                        # derselbe Text: die sauberere Lesung
         gain = clean_score(new) - clean_score(old)
-        # Gleich gut: nur andere Leerzeichen übernehmen („King's“ statt „King 's“), nie Satzzeichen oder Absätze verlieren
-        spaced = "".join(old.split()) == "".join(new.split()) and len(new.split()) <= len(old.split()) and new.count("\n") >= old.count("\n")
-        return new if gain > 0 or gain == 0 and spaced else old
+        return new if gain > 0 or gain == 0 and tidier(old, new) else old
     if page.get("beside"):                       # die Überschrift bleibt dort stehen, auch wenn der Text darunter gescrollt ist
         top = alike(old[:40], new[:40]) > 0.8
     text = extend(old, new, top)

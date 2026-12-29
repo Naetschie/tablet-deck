@@ -41,6 +41,7 @@ FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
 PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
 TIMER_MAX = 600                 # Minuten
 FILE = re.compile(r"\d{8}-\d{6}(-\d+)?\.jpg")
+HOLD = 3                        # so viele Sekunden nach einer unlesbaren Liste muss wieder eine passen, sonst war das Tagebuch zu
 READ_WAIT = 30                  # so viele Sekunden ohne Lebenszeichen vom Fenster-Prozess beim Mitlesen
 KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests", "recipe": "recipes"}
 MAX_LABEL = 40
@@ -554,7 +555,7 @@ class Keep:
         elif kind in ("look", "looked"):
             mine = self.trip and self.trip["ref"] == ref and not self.trip["over"]
             if mine and kind == "look":
-                self.trip["files"].append((self.store / ref["gid"] / ev["file"], ev.get("part") == "page"))
+                self.trip["files"].append((self.store / ref["gid"] / ev["file"], ev.get("part") == "page", time.monotonic()))
             elif kind == "look":
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
             elif mine:
@@ -668,24 +669,27 @@ class Keep:
                     return
             files, job["files"] = job["files"][:4], job["files"][4:]
             try:
-                pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, [f for f, _ in files])
+                pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, [f for f, *_ in files])
             except (ocr.Failed, OSError) as e:               # das bisher Gelesene bleibt gültig
                 log.warning("Beim Mitlesen übersprungen: %d Bilder (%s)", len(files), e.__class__.__name__)
                 continue
             finally:
-                for f, _ in files:
+                for f, *_ in files:
                     f.unlink(missing_ok=True)
             d = self.load(gid)
             texts = []
-            for lines, (_, page) in zip(pages, files):
+            for lines, (_, page, at) in zip(pages, files):
                 if page:                                     # nur, solange das Tagebuch offen war, als das Bild entstand
-                    if strange < 2:                          # eine einzelne unlesbare Liste: warten, ob danach wieder eine passt
-                        (held if strange else texts).append(lines or [])
+                    if not strange:
+                        texts.append(lines or [])
+                    elif strange == 1:                       # eine einzelne unlesbare Liste: warten, ob gleich wieder eine passt
+                        held.append((lines or [], at))
                     continue
                 found = quests.parse(lines or [])
                 if quests.belongs(d["quests"], found, trip):
                     quests.merge(d["quests"], found, int(time.time() * 1000), trip=trip)
-                    texts, held, strange = texts + held, [], 0
+                    texts += [x for x, t in held if at - t <= HOLD]
+                    held, strange = [], 0
                 else:
                     strange += 1
                     if strange > 1:
@@ -699,7 +703,7 @@ class Keep:
     async def stop_trip(self):
         job, self.trip = self.trip, None
         if job:
-            for f, _ in job["files"]:
+            for f, *_ in job["files"]:
                 f.unlink(missing_ok=True)
             if not job["over"]:
                 await self.order({"cmd": "stop"})

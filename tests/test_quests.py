@@ -262,6 +262,9 @@ class Parse(unittest.TestCase):
         self.assertEqual((read(good), q[0]["text"]), ((0, 1), good))
         for worse in (good.replace("'", " '"), good.replace(",", "").replace(".", ""), good.replace("\n", " "), good.replace("OFFENE", "Offene")):
             self.assertEqual((read(worse), q[0]["text"]), ((0, 0), good), worse)
+        for a, b in (("ist in der", "isti n der"), ("eins\nzwei drei", "eins zwei\ndrei")):
+            self.assertEqual((quests.tidier(a, b), quests.tidier(b, a)), (False, False))
+        self.assertEqual((quests.tidier("eins zwei", "eins\nzwei"), quests.tidier("eins\nzwei", "eins zwei")), (True, False))
 
     def test_scrolled_text_is_joined(self):
         a, b = "eins zwei drei vier fünf sechs sieben acht", "drei vier fünf sechs sieben acht\n\nneun zehn elf zwölf dreizehn"
@@ -309,7 +312,9 @@ class Slanted(unittest.TestCase):
     def test_second_reading_corrects_digits_inside_words(self):
         a, b = [z("He1p the guard", 0.1, 0.03)], [z("Help the guard", 0.1, 0.03)]
         self.assertEqual(ocr.better(a, b, {0: 0.3}, 0.3)[0]["t"], "Help the guard")
-        self.assertEqual([ocr.numbers(t) for t in ("He1p", "8/3", "3kg Erz 12", "Lv5")], [[], ["8", "3"], ["3", "12"], ["5"]])
+        for old, new, ok in (("Bringe12Felle zum Gerber", "Bringe 12 Felle zum Gerber", True), ("Bringe12Felle zum Gerber", "Bringe Felle zum Gerber", False),
+                             ("bring5pelts", "bring pelts", False), ("I helped", "I he1ped", False), ("Eisen 8/3", "Eisen 813", False), ("3kg Erz", "kg Erz", False)):
+            self.assertEqual(ocr.same_numbers(old, new), ok, (old, new))
 
     def test_second_reading_replaces_only_its_lines(self):
         a = [z("ACTIVE OBJECTIVES", 0.1, 0.03), z("Ihelped Vidareliminate", 0.2, 0.03), z("Unten", 0.3, 0.03)]
@@ -463,7 +468,10 @@ class Hub(Base):
         text = lambda: self.keep.msg()["quests"][0]["text"]
         await self.scan(rows, hud, page, hud, rows)      # zweimal nicht erkannt: Das Tagebuch war zu
         self.assertEqual(text(), "")
-        await self.scan(rows, hud, page, rows)
+        with mock.patch.object(keep, "HOLD", -1):        # erst viel später wieder offen: Das war die Quest-Anzeige im Spiel
+            await self.scan(rows, hud, page, rows)
+        self.assertEqual(text(), "")
+        await self.scan(rows, rows, rows, rows, hud, page, rows)      # über die Grenze eines Stapels (4 Bilder)
         self.assertEqual(text(), "Geh zum alten Turm im Norden")
 
     async def test_tracker_after_closing_changes_no_text(self):
