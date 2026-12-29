@@ -18,6 +18,16 @@ laufen ohne Root im [Begleit-Modus](docs/install.md#begleit-modus-ohne-root). Ei
 | ![Web-Kachel](docs/bilder/tablet-web.png) **Web** | ![Karten-Kachel mit einer Karte von Map Genie](docs/bilder/tablet-karten.png) **Karten** (hier: Map Genie) |
 | ![PC-Werte](docs/bilder/tablet-pc-werte.png) **PC-Werte** | ![Panel für DayZ](docs/bilder/panel-dayz.png) **Panels für andere Spiele** (hier: DayZ) |
 
+Läuft ein Spiel, zeigt das Panel die Karte und was du dir dazu gemerkt hast: Orte, Quests aus dem Tagebuch, Bilder, Notizen,
+Timer und Makros, bei Survival-Spielen auch Rezepte und den Inhalt deiner Kisten. Der Hub liest dafür nur den Bildschirm.
+In unterstützten Spielen springt die Karte an deine Position. Einzelheiten im [Guide](docs/guide.md#bilder-notizen-und-timer).
+
+![Spiel-Ansicht: links die Karte mit eigener Position, rechts Markierungen und Quests (erfundenes Spiel)](docs/bilder/spiel-uebersicht.png)
+
+| | |
+|---|---|
+| ![Rezepte mit vorhandenem und fehlendem Material (erfundenes Spiel)](docs/bilder/spiel-rezepte.png) **Rezepte:** was da ist und was fehlt | ![Kisten mit Popup, wo ein Ding liegt (erfundenes Spiel)](docs/bilder/spiel-kisten.png) **Kisten:** was in welcher Kiste liegt |
+
 Für Star Citizen gibt es Cockpit Live mit Live-Daten aus dem Spiel:
 
 ![Rundgang durch die Seiten von Cockpit Live (Beispieldaten)](docs/bilder/rundgang.gif)

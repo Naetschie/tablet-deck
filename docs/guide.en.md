@@ -61,6 +61,8 @@ The start page shows bookmarks, pages sent from the PC and the history. A tap on
 While a game is running, the **Panel** tile shows the map and what you kept for it; without a running game, the last one
 played counts. Star Citizen keeps its cockpit (see below).
 
+![Game view, Overview tab: map with your own position, numbers and marks (made-up game)](bilder/en/spiel-uebersicht.png)
+
 The map always stays on the left. It is the same one as in the **Maps** tile, and it [follows the game](#the-map-follows-the-game) here too.
 The button at the bottom left opens it large, the funnel at the top opens and closes the filters of Map Genie. A tap on an entry opens it
 as a popup on top of the map; the **X** or a second tap closes it. If the game has no Map Genie map, the entry fills the left side.
@@ -149,6 +151,8 @@ material, for example 3/10. Checked with pictures of the workbench in Enshrouded
 Survival games such as Enshrouded, ARK or Project Zomboid have the **Recipes** tab from the start. In others it appears with the first recipe, or you
 set **three dots** → **Kind of game** to **Survival**.
 
+![Recipes tab: the open recipes on the left, the stock on the right (made-up game)](bilder/en/spiel-rezepte.png)
+
 1. Open the recipe in the game, on the tablet tap **Check recipe** in the **Recipes** tab (or under the **three dots**). You only
    need a frame if the hub reads something wrong (**three dots** → **New frame**).
 2. On the left are all open recipes with what is missing, on the right the stock. Tapping a material switches to the map, hides everything else there and jumps to the nearest place if none is in view.
@@ -166,6 +170,8 @@ the provider.
 #### Chests
 What do I have, and which chest is it in? Open a chest in the game, that is all: the hub recognises it, reads the contents and keeps up when you move
 things around. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
+
+![Chests tab: a tap on a thing shows where it is (made-up game)](bilder/en/spiel-kisten.png)
 
 - **Everything** adds up the same things from all chests, in alphabetical order and with a search field. Below it is each chest on its own.
 - **Tap a thing:** a popup shows which chests hold it and how much. Tapping a chest there opens it.

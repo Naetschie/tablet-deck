@@ -23,6 +23,16 @@ Guides: [user guide with pictures](docs/guide.en.md), [Star Citizen](docs/star-c
 | ![Web tile](docs/bilder/en/tablet-web.png) **Web** | ![Maps tile with a map from Map Genie](docs/bilder/en/tablet-karten.png) **Maps** (here: Map Genie) |
 | ![PC stats](docs/bilder/en/tablet-pc-werte.png) **PC stats** | ![Panel for DayZ](docs/bilder/en/panel-dayz.png) **Panels for other games** (here: DayZ) |
 
+While a game is running, the panel shows the map and what you kept for it: places, quests from the journal, pictures, notes,
+a timer and macros, for survival games also recipes and the contents of your chests. The hub only reads the screen for this.
+In supported games the map jumps to your position. Details in the [guide](docs/guide.en.md#pictures-notes-and-timer).
+
+![Game view: the map with your own position on the left, marks and quests on the right (made-up game)](docs/bilder/en/spiel-uebersicht.png)
+
+| | |
+|---|---|
+| ![Recipes with available and missing material (made-up game)](docs/bilder/en/spiel-rezepte.png) **Recipes:** what you have and what is missing | ![Chests with a popup showing where a thing is (made-up game)](docs/bilder/en/spiel-kisten.png) **Chests:** what is in which chest |
+
 For Star Citizen there is Cockpit Live with live data from the game:
 
 ![Tour of the Cockpit Live pages (sample data)](docs/bilder/en/rundgang.gif)

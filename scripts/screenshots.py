@@ -6,7 +6,7 @@ Braucht Chrome oder Edge (unsichtbar, eigenes Profil), aber keinen laufenden Hub
 Temp-Ordner auf Port 8799 (ohne Tablet, ohne eigene Panels und Einstellungen). Name „tablet“: nur tablet-*.png (nicht für Deutsch). Die Editor-Bilder
 zeigen die Tasten aus der Star-Citizen-Installation dieses PCs, falls vorhanden.
 
-Das Hologramm ist ein hier berechnetes, frei erfundenes Schiff: Modelle aus dem Spiel gehören nie ins Repo. Die
+Das Hologramm ist ein hier berechnetes, frei erfundenes Schiff: Modelle aus dem Spiel gehören nie ins Repo. Auch das Spiel in spiel-*.png ist erfunden (demo_game.py). Die
 Herstellerfarben kommen aus der eigenen Einrichtung (tools/sc/makers.json, nie im Repo), ohne sie gelten Ersatzfarben.
 docs/bilder/tablet-*.png (Deutsch) entstehen von Hand: Bildschirmfotos vom Tablet, Inhalt durch Beispiele ersetzt. Für andere
 Sprachen nimmt tablets() daraus nur die Leiste und die Karte und setzt Beschriftung und Seiteninhalt neu ein.
@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from bridge import __main__ as hub, i18n, starcitizen, themes  # noqa: E402
 from bridge.generate import draft  # noqa: E402
+import demo_game  # noqa: E402
 
 OUT = ROOT / "docs" / "bilder"
 HUB_PORT, PORT = 8799, 9333
@@ -53,9 +54,17 @@ SHOTS = {
     "panel-dayz-fahrzeug": ("/", TABLET, "dayz", 2),
     "panel-stalker2": ("/", TABLET, "stalker2", 0),
 }
+GAME_SIZE = (866, 602, 1.3303)      # Pixeldichte des Tablets
+# Spiel-Ansicht mit erfundenem Spiel (demo_game.py): was vor dem Bild angetippt wird
+GAME_VIEWS = {
+    "spiel-uebersicht": "0",
+    "spiel-rezepte": "document.querySelector('[data-tab=craft]').click()",
+    "spiel-kisten": "document.querySelector('[data-tab=chest]').click(); document.querySelectorAll('#list .row')[0].click(); setTimeout(() => [...document.querySelectorAll('.thing')].find(x => /Holz|Wood/.test(x.textContent)).click(), 200)",
+}
+SHOTS.update({name: ("/merken/", GAME_SIZE) for name in GAME_VIEWS})
 # Seiteninhalt für tablets(), landet nur im Temp-Ordner
 PARTS = {"start": ("/start/", (1152, 737, 1)), "stats": ("/stats/", TABLET), 
-         "touchpad": ("/touchpad/", (866, 602, 1.3303)), "ton": ("/ton/", (359, 540, 1.33))}     # Pixeldichte des Tablets
+         "touchpad": ("/touchpad/", GAME_SIZE), "ton": ("/ton/", (359, 540, 1.33))}
 NOW = int(time.time())
 
 
@@ -265,12 +274,15 @@ AUTO = "document.getElementById('genPanel').click()"
 async def shoot(shots, lang, out_dir, bridge):
     model = ship()
     msgs = messages(lang)
+    pictures = {f"/gemerkt/{demo_game.GAME}/{k}": v for k, v in demo_game.files(lang, font).items()}
     if not starcitizen.load_makers(ROOT):
         print("Hinweis: keine Herstellerfarben aus dem Spiel, es gelten Ersatzfarben")
 
     def serve(path):
         if path.startswith("/holo/"):
             return "application/octet-stream", model
+        if path in pictures:
+            return "image/jpeg", pictures[path]
         if path == "/api/web":
             return "application/json", json.dumps(web(lang)).encode()
         if path.startswith("/profiles/star-citizen/"):     # Beispiel ohne Lücken, welche Tasten hier auch belegt sind
@@ -287,10 +299,10 @@ async def shoot(shots, lang, out_dir, bridge):
         req = urllib.request.Request(f"http://127.0.0.1:{PORT}/json/new?about:blank", method="PUT")
         tab = json.load(urllib.request.urlopen(req, timeout=5))
         async with websockets.connect(tab["webSocketDebuggerUrl"], max_size=None) as ws:
-            page = Page(ws, serve if path.startswith(("/sc/", "/start/", "/stats/")) else lambda path: NO_COVER if path.endswith("/cover") else None)
+            page = Page(ws, serve if path.startswith(("/sc/", "/start/", "/stats/", "/merken/")) else lambda path: NO_COVER if path.endswith("/cover") else None)
             await page("Page.enable")
             await page("Fetch.enable", patterns=[{"urlPattern": "*/holo/*"}, {"urlPattern": "*/api/web"}, {"urlPattern": "*/lib/theme.css*"}, {"urlPattern": "*/profiles/star-citizen/*"},
-                                                {"urlPattern": "*/games/*/cover"}])
+                                                {"urlPattern": "*/games/*/cover"}, {"urlPattern": "*/gemerkt/*"}])
             await page("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=scale, mobile=False)
             if path == "/touchpad/":       # wie die Launcher-App, sonst zeigt die Seite den Ton-Knopf für ältere Fassungen
                 await page("Emulation.setUserAgentOverride", userAgent="Mozilla/5.0 Android TabletDeck/9.0")
@@ -299,7 +311,7 @@ async def shoot(shots, lang, out_dir, bridge):
                 await page("Page.addScriptToEvaluateOnNewDocument", source=INJECT % (
                     "hersteller=1&" + path.split("&")[-1] if name.startswith("hersteller/") else "", json.dumps(dict(MAKERS, KRIG="Kruger Intergalactic") if lang == "en" else MAKERS),
                     "Beispielschiff" if lang == "de" else "Sample ship",
-                    json.dumps(msgs if path in ("/stats/", "/ton/") else []), json.dumps(game[0] if game else None)))
+                    json.dumps(msgs if path in ("/stats/", "/ton/") else [demo_game.state(lang)] if name in GAME_VIEWS else []), json.dumps(game[0] if game else None)))
             await page.send("Page.navigate", url=HUB + path + (f"#k={bridge.editor_token}" if edit else ""))
             await page.wait(2.5)
             if name == "editor":
@@ -310,6 +322,11 @@ async def shoot(shots, lang, out_dir, bridge):
                 for kind in ("mousePressed", "mouseReleased"):
                     await page("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
                 await page.wait(.6)
+            if name in GAME_VIEWS:             # die Karte zeichnet am Tablet der Launcher hinter die Seite
+                await page("Runtime.evaluate", expression=GAME_VIEWS[name] + f""";
+                    document.getElementById("mapbox").textContent = "";
+                    document.getElementById("mapbox").style.background = "url(/gemerkt/{demo_game.GAME}/karte.jpg) left top / cover";""")
+                await page.wait(1)
             if name == "editor-automatisch":
                 await page("Runtime.evaluate", expression=AUTO)
                 await page.wait(2)
@@ -321,8 +338,10 @@ async def shoot(shots, lang, out_dir, bridge):
             png = await page("Page.captureScreenshot", format="png")
             out = out_dir / f"{name}.png"
             out.parent.mkdir(parents=True, exist_ok=True)
-            Image.open(io.BytesIO(base64.b64decode(png["data"]))).convert("RGB").quantize(256, dither=Image.Dither.NONE).save(
-                out, optimize=True)
+            im = Image.open(io.BytesIO(base64.b64decode(png["data"]))).convert("RGB")
+            if name != "spiel-uebersicht":         # die Karte braucht mehr Farben
+                im = im.quantize(256, dither=Image.Dither.NONE)
+            im.save(out, optimize=True)
         urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/close/{tab['id']}", timeout=5).read()
         print(lang, name)
 

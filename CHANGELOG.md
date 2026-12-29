@@ -2,6 +2,38 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## 6.0 – 29.12.2026
+
+Läuft ein Spiel, wird die Panel-Kachel zum Begleiter: Karte, Quests, Rezepte, Kisten, Bilder und Notizen an einer Stelle. Der Hub
+liest dafür nur den Bildschirm, er greift nicht ins Spiel ein.
+
+Geprüft in Tainted Grail: The Fall of Avalon, Gothic 1 Remake und Enshrouded. Andere Spiele zeichnen Tagebuch, Karte und
+Kisten anders, Rückmeldungen gern als Issue. Die Spiel-Ansicht gibt es nur per USB, im WLAN bleiben die Tasten-Panels.
+
+### Karte springt mit
+- **Position:** Öffnest du im Spiel die Karte, springt Map Genie am Tablet zur selben Stelle, mit deiner Position und
+  Blickrichtung, wo das Spiel es hergibt. Einmal einrichten mit `.\install.ps1 -MapFollow` (lädt rund 180 MB nach `tools`).
+- **Karten einlesen:** Beim ersten Mal liest das Tablet die Karten des Spiels ein. Fehlende zeigt das Kartenmenü und holt sie auf Knopfdruck nach.
+- **Karten-Kachel:** Die Seitenleisten von Map Genie starten eingeklappt. **Neu laden** hilft auch, wenn eine Karte an der Zertifikatsprüfung scheitert.
+
+### Spiel-Ansicht im Panel
+- **Übersicht:** die Karte mit Nummern für Gemerktes und eigenen Markierungen, daneben die Quests.
+- **Quests:** aus dem Tagebuch eingelesen, mit Texten und Zwischenüberschriften. Offene Aufgaben haben ein Kästchen, erledigte
+  ein Häkchen, gescheiterte ein Kreuz, auch wenn das Spiel sie durchstreicht. Mit KI-Schlüssel gibt es Hinweise in drei Stufen.
+- **Rezepte:** Was ist da, was fehlt? Ein Tipp auf ein Material zeigt nur dessen Fundorte auf der Karte.
+- **Kisten** (Survival-Spiele, braucht ebenfalls `-MapFollow`): Der Hub liest geöffnete Kisten und den Rucksack von selbst mit. Alles
+  zusammen oder je Kiste, mit Suche. Ein Tipp auf ein Ding zeigt, in welchen Kisten es liegt.
+- **Gemerkt:** Bücher und Rätsel mit einem Tipp vom Bildschirm festhalten, dazu Notizen und ein Timer.
+- **Makros:** Tastenfolgen auf einen Tipp, je Spiel oder für alle Spiele, angelegt im Editor.
+- **Backup vom Spielstand:** eine Kopie auf Knopfdruck, vorerst für Gothic 1 Remake und Tainted Grail.
+
+Alles Gelesene bleibt auf deinem PC im Ordner `gemerkt`. Nur die Hinweise und die Suche nach Fundorten fragen die KI, und nur, wenn du
+darauf tippst. Bedienung mit Bildern: [Guide](docs/guide.md#bilder-notizen-und-timer).
+
+### Aktualisieren
+- Projektordner aktualisieren (`git pull` oder neues Zip), dann `.\install.ps1` mit dem Tablet am USB-Kabel: Die
+  Launcher-App ist neu. Für Kartenposition und Kisten `.\install.ps1 -MapFollow`.
+
 ## 5.9 – 28.12.2026
 
 Die Helligkeit des Tablets lässt sich jetzt direkt in der Leiste verstellen.

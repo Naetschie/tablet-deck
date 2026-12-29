@@ -4,6 +4,38 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## 6.0 – December 29, 2026
+
+While a game is running, the panel tile becomes a companion: map, quests, recipes, chests, pictures and notes in one place. The
+hub only reads the screen for this, it does not interfere with the game.
+
+Checked in Tainted Grail: The Fall of Avalon, Gothic 1 Remake and Enshrouded. Other games draw their journal, map and chests
+differently, feedback is welcome as an issue. The game view is only available over USB, over Wi-Fi the key panels stay.
+
+### The map follows the game
+- **Position:** when you open the map in the game, Map Genie on the tablet jumps to the same place, with your position and
+  viewing direction where the game shows them. Set it up once with `.\install.ps1 -MapFollow` (downloads about 180 MB to `tools`).
+- **Reading maps:** the first time, the tablet reads the maps of the game. The map menu shows missing ones and fetches them at the tap of a button.
+- **Maps tile:** the side bars of Map Genie start collapsed. **Reload** also helps when a map fails the certificate check.
+
+### Game view in the panel
+- **Overview:** the map with numbers for what you kept and your own marks, next to it the quests.
+- **Quests:** read from the journal, with texts and subheadings. Open tasks have a box, completed ones a check mark, failed ones
+  a cross, even if the game strikes them through. With an AI key there are hints in three steps.
+- **Recipes:** what is there, what is missing? A tap on a material shows only the places on the map where you find it.
+- **Chests** (survival games, also needs `-MapFollow`): the hub reads opened chests and the backpack by itself. Everything together
+  or per chest, with a search. A tap on a thing shows which chests it is in.
+- **Kept:** save books and puzzles from the screen with one tap, plus notes and a timer.
+- **Macros:** key sequences with one tap, per game or for all games, created in the editor.
+- **Savegame backup:** a copy at the tap of a button, for now for Gothic 1 Remake and Tainted Grail.
+
+Everything that is read stays on your PC in the `gemerkt` folder. Only the hints and the search for places ask the AI, and only when
+you tap them. How to use it, with pictures: [guide](docs/guide.en.md#pictures-notes-and-timer).
+
+### Updating
+- Update the project folder (`git pull` or a new zip), then run `.\install.ps1` with the tablet on the USB cable: the
+  launcher app is new. For the map position and chests, `.\install.ps1 -MapFollow`.
+
 ## 5.9 – December 28, 2026
 
 The brightness of the tablet can now be changed directly in the bar.

@@ -61,6 +61,8 @@ Lesezeichen, **Alles löschen** leert den Verlauf nach 1 Sekunde Halten. Oben l�
 Läuft ein Spiel, zeigt die Kachel **Panel** die Karte und das, was du dir dazu gemerkt hast; ohne laufendes Spiel gilt das
 zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten).
 
+![Spiel-Ansicht, Reiter Übersicht: Karte mit eigener Position, Nummern und Markierungen (erfundenes Spiel)](bilder/spiel-uebersicht.png)
+
 Links steht immer die Karte, dieselbe wie in der Kachel **Karten**, und sie [springt auch hier mit](#karte-springt-mit). Der Knopf
 unten links öffnet sie groß, der Trichter oben öffnet und schließt die Filter von Map Genie. Ein Tipp auf einen Eintrag öffnet ihn als
 Popup über der Karte, das **X** oder ein zweiter Tipp schließt es. Hat das Spiel keine Map-Genie-Karte, steht der Eintrag groß links.
@@ -150,6 +152,8 @@ Für Spiele, in denen du Material sammelst: Was fehlt mir, und wo gibt es das? V
 Survival-Spiele wie Enshrouded, ARK oder Project Zomboid haben dafür von Anfang an den Reiter **Rezepte**. Bei anderen kommt er mit dem ersten Rezept,
 oder du stellst unter **drei Punkte** → **Art des Spiels** auf **Survival**.
 
+![Reiter Rezepte: links die offenen Rezepte, rechts der Bestand (erfundenes Spiel)](bilder/spiel-rezepte.png)
+
 1. Rezept im Spiel öffnen, am Tablet im Reiter **Rezepte** (oder unter **drei Punkte**) auf **Rezept prüfen** tippen. Einen Rahmen brauchst du
    nur, wenn der Hub etwas Falsches liest (**drei Punkte** → **Neuer Rahmen**).
 2. Links stehen alle offenen Rezepte mit dem, was fehlt, rechts der Bestand. Ein Tipp auf ein Material wechselt zur Karte, blendet dort alles andere aus und springt zur nächsten Stelle, falls keine
@@ -167,6 +171,8 @@ ihrer Herkunft und die Kategorien der Karte.
 #### Kisten
 Was habe ich, und in welcher Kiste liegt es? Öffne im Spiel eine Kiste, mehr ist nicht zu tun: Der Hub erkennt sie, liest den Inhalt und schreibt mit,
 wenn du etwas umräumst. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
+
+![Reiter Kisten: Ein Tipp auf ein Ding zeigt, wo es liegt (erfundenes Spiel)](bilder/spiel-kisten.png)
 
 - **Alles zusammen** zählt gleiche Dinge aus allen Kisten zusammen, nach dem Alphabet und mit Suchfeld. Darunter steht jede Kiste einzeln.
 - **Tipp auf ein Ding:** Ein Popup zeigt, in welchen Kisten es liegt und wie viel. Ein Tipp auf die Kiste darin öffnet sie.
