@@ -526,8 +526,8 @@ def named(plain, clear):
         # größer geschrieben am selben Rand. Sonst ist es vielleicht Zeichensalat vom Bild: lieber kein Name als ein falscher
         name, up, low, lines = (a, one, two, plain) if one["y"] < two["y"] else (b, two, one, clear)
         known = any(SequenceMatcher(None, z["t"], low["t"], autojunk=False).ratio() > 0.6 for z in lines)
-        big = max(up["h"] / low["h"], size(up) / size(low)) > 1.15       # je nach Buchstaben stimmt das eine oder das andere
-        return name if known and big and abs(up["x"] - low["x"]) < 0.03 else ""
+        more = sorted((up["h"] / low["h"], size(up) / size(low)))        # je nach Buchstaben stimmt das eine oder das andere besser
+        return name if known and more[0] > 1.02 and more[1] > 1.15 and abs(up["x"] - low["x"]) < 0.03 else ""
     if a[:-1] == b[:-1] and {a[-1:], b[-1:]} == {"1", "I"}:     # eine einzelne römische Eins, von einer Fassung richtig gelesen
         return a[:-1] + "I"
     number = [re.findall(r" ([IVX]+)$", t) for t in (a, b)]

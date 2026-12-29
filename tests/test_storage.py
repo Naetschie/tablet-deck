@@ -713,6 +713,9 @@ class Picture(unittest.TestCase):
         a, b = page(("Weapon", 0.3)), page(("Flint Axe", 0.05), ("Weapon", 0.3))
         a[0]["h"], b[0]["h"], b[1]["h"] = 0.04, 0.042, 0.04                        # Schrift 1,35-mal so groß, aber ohne Unterlänge
         self.assertEqual(c.named(a, b), "Flint Axe")
+        a, b = page(("Iron Bow", 0.3)), page(("Equipped", 0.05), ("Iron Bow", 0.3))
+        a[0]["h"], b[0]["h"], b[1]["h"] = 0.039, 0.05, 0.039                       # gleich große Schrift, nur mit Unterlänge
+        self.assertEqual(c.named(a, b), "")
         good, bad = page(("Stone Block", 0.12), ("Common", 0.3)), page(("Wer", 0.02), ("Stone Black", 0.12))
         bad[0].update(x=0.6, h=0.08)             # groß, aber mitten im Bild des Dings
         self.assertEqual((c.named(good, bad), c.named(bad, good)), ("", ""))
