@@ -45,7 +45,7 @@ def run(paths, langs, timeout):
     try:
         r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
                             *(a for p, lang in zip(paths, langs)
-                              for a in (["lang:" + lang] if lang is not None else []) + [str(Path(p).resolve())])],
+                              for a in ("lang:" + (lang or ""), str(Path(p).resolve())))],
                            capture_output=True, timeout=timeout,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         out = [json.loads(line)["lines"] for line in r.stdout.decode("utf-8").splitlines() if line.strip()]
@@ -147,13 +147,13 @@ def read_text(paths):
 
 
 def area(lines, size):
-    """Fläche mit Schrift samt Rand in Pixeln, ohne erste Lesung das ganze Bild. Daneben ist oft viel leer, Vergrößern und Lesen dauert dort genauso lang."""
+    """Fläche mit Schrift samt Rand in Pixeln, oben immer bis zum Bildrand (eine verzierte Überschrift fehlt in der ersten Lesung manchmal), ohne erste Lesung das ganze Bild. Daneben ist oft viel leer, Vergrößern und Lesen dauert dort genauso lang."""
     if not lines:
         return 0, 0, *size
     high = max(z["h"] for z in lines)
-    l, t, r, b = min(z["x"] for z in lines) - 0.03, min(z["y"] for z in lines) - max(3 * high, 0.05), \
+    l, r, b = min(z["x"] for z in lines) - 0.03, \
         max(z["x"] + z["w"] for z in lines) + 0.05, max(z["y"] + z["h"] for z in lines) + max(4 * high, 0.1)
-    return int(max(l, 0) * size[0]), int(max(t, 0) * size[1]), round(min(r, 1) * size[0]), round(min(b, 1) * size[1])
+    return int(max(l, 0) * size[0]), 0, round(min(r, 1) * size[0]), round(min(b, 1) * size[1])
 
 
 def into(z, place):

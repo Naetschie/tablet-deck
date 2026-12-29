@@ -571,13 +571,15 @@ class Frame(unittest.TestCase):
             self.assertTrue((folder / said[0]["file"]).exists())
             seen = [look(5 + 9 * (i % 5), 1 + i / 10) for i in range(24)]         # bewegt sich dauernd: trotzdem ab und zu eines, immer seltener
             self.assertEqual((seen[5], seen[7], seen[17], seen[20], seen[-1]), (1, 2, 2, 3, 3))
+            seen = [look(5 + 6 * (i % 7), 4 + i / 2) for i in range(40)]            # hört auch nach langer Bewegung nicht auf
+            self.assertEqual((s.looking, seen[-1] >= 9), (job, True))
             s.u.GetForegroundWindow.return_value = 8                        # anderes Fenster vorn
             grab.reset_mock()
             s.look(job)
             self.assertEqual((said[-1]["ev"], s.looking, grab.called, s.grabs), ("looked", None, False, {}))
             grabber.return_value.close.assert_called_once_with()
             s.look(job)
-        self.assertEqual(len(said), 4)
+        self.assertEqual(said[-1]["ev"], "looked")
 
     def test_other_short_title_counts_as_change(self):
         from PIL import Image, ImageDraw

@@ -181,8 +181,10 @@ class Parse(unittest.TestCase):
     def test_checkbox_read_as_a_letter_goes(self):
         for text in ("Ü Gardener Eogan", "C] Gardener Eogan", "[] Gardener Eogan", "• Gardener Eogan", "v Gardener Eogan"):
             self.assertEqual(quests.unmark("ACTIVE\n" + text), "ACTIVE\nGardener Eogan", text)
-        for text in ("I Need", "A Crow", "À Paris", "3 Wölfe", "0/1 Carapace", "\"Zitat\" Text", "Zu Hause", "Er Ist"):
+        for text in ("I Need", "A Crow", "À Paris", "3 Wölfe", "0/1 Carapace", "\"Zitat\" Text", "Zu Hause", "Er Ist", "— Nein", "… Dann", "E Poi"):
             self.assertEqual(quests.unmark(text), text)
+        page = quests.parse([z("DER TURM", 0.05, 0.05, w=0.3), z("Finde den alten Turm im Norden der Insel", 0.2, 0.03, w=0.7), z("Ü Berichte dem Wächter vor dem großen Tor", 0.25, 0.03, w=0.7)])
+        self.assertEqual(page["open"]["text"], "Finde den alten Turm im Norden der Insel\nBerichte dem Wächter vor dem großen Tor")
         q = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "text": "Side\nÜ Gardener Eogan asked me to find pumpkin seeds.", "done": False}]
         quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": "Side\nGardener Eogan asked me to find pumpkin seeds."}}, 9)
         self.assertEqual(q[0]["text"], "Side\nGardener Eogan asked me to find pumpkin seeds.")
@@ -357,11 +359,11 @@ class Thorough(unittest.TestCase):
                     with Image.open(f) as im:
                         sizes.append(im.size)
                 langs.extend(lang)
-                x, y, w, h = place = [0.07, 0.04, 0.38, 0.28]
+                place = [0.07, 0, 0.38, 0.32]
                 return [[ocr.into(dict(first[0], t="The gate guard told me that I should report to him!"), place)] for _ in paths]
             with mock.patch.object(ocr, "read", read):
                 got = ocr.read_text([p])[0]
-            self.assertEqual((sizes, langs), ([(2280, 560)] * 2, [None, "en"]))                  # doppelt so groß, aber nur die Fläche mit Schrift
+            self.assertEqual((sizes, langs), ([(2280, 640)] * 2, [None, "en"]))                  # doppelt so groß, aber nur die Fläche mit Schrift
             self.assertEqual([x["t"] for x in got], ["KÜRZE", "The gate guard told me that I should report to him!"])
             self.assertAlmostEqual(got[1]["x"], 0.1, delta=0.002)
             self.assertAlmostEqual(got[1]["y"], 0.2, delta=0.002)

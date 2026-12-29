@@ -24,8 +24,9 @@ def clean(text):
     return " ".join(re.sub(r"^[^\w\"„“'‚(]+|[\s—–_|•·<>@*#=~-]+$", "", text).split())
 
 
-# Kästchen zum Abhaken und Aufzählungszeichen, als Buchstabe oder Klammer gelesen („Ü Ich soll“, „C] Ich soll“). A, I, O, À, É, Y sind auch Wörter
-MARK = re.compile(r"^(?:(?![AIOÀÉY] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
+# Kästchen zum Abhaken und Aufzählungszeichen, als Buchstabe oder Klammer gelesen („Ü Ich soll“, „C] Ich soll“). A, I, O, E, Y sind auch Wörter,
+# ein Gedankenstrich beginnt wörtliche Rede
+MARK = re.compile(r"^(?:(?![AIOEYÀÈÉ] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»–—…]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
 
 
 def unmark(text):
@@ -168,7 +169,9 @@ def opened(lines):
     body, pitch = [], sorted(b["y"] - a["y"] for a, b in zip(lines[first:], lines[first + 1:]))
     step = pitch[(len(pitch) - 1) // 2] if pitch else 1
     for i, z in enumerate(lines[first:], first):
-        body.append(z["t"] if not body else ("\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else " ") + z["t"])
+        text = unmark(z["t"])
+        apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if text != z["t"] else " "      # jedes Kästchen beginnt eine Zeile
+        body.append(apart + text if body else text)
     return {"title": head[top]["t"][:MAX_TITLE * 2] if head else "",
             "by": " · ".join(z["t"] for z in head[top + 1:])[:MAX_TITLE] if head else "",
             "text": "".join(body)[:MAX_BODY]}

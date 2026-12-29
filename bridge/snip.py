@@ -301,7 +301,7 @@ class Snip:
                         since, wait = job["rest"].setdefault(part, (now, LOOK_REST[part]))
                         if now - since < wait:
                             continue
-                        job["rest"][part] = now, wait * 2            # bewegt sich dort immer etwas: immer seltener
+                        job["rest"][part] = now, min(wait * 2, 2.4)  # bewegt sich dort immer etwas: seltener
                     else:
                         job["rest"].pop(part, None)
                     if last and not moved(look, last):
