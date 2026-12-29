@@ -285,7 +285,16 @@ class Parse(unittest.TestCase):
         self.assertEqual(quests.parse(rows)["open"]["text"].replace("\n\n", "\n"), want)
         quests.merge(q, {"list": [], "open": found}, 9)
         self.assertEqual(q[0]["text"], "Der Händler am Hafen hat vom Turm erzählt.\n☑ Frage in der Taverne nach dem Weg zum Turm.\nBetritt den Turm um Mitternacht.")
-        self.assertEqual(quests.rescued("Hole 3 rote Pilze", "☑ Hole 5 rote Pilze"), "☑ Hole 5 rote Pilze")
+        self.assertEqual(quests.rescued("Des Besitzers Turm finden", "☑ Doe Boeitzore Turm findon"), "☑ Des Besitzers Turm finden")
+        for old, new in (("Hole 3 rote Pilze", "Hole 5 rote Pilze"), ("Prüfung I bestehen", "Prüfung II bestehen"), ("Finde Lord Aldric im Lager", "Finde Lady Aldric im Lager"),
+                         ("Durchsuche die Kisten im westlichen Lager", "Durchsuche die Kisten im östlichen Lager")):
+            self.assertEqual(quests.rescued(old, "☑ " + new), "☑ " + new)
+        two = [f"Light the {side} beacon of the old fortress" for side in ("northern", "southern")]
+        for marks in ("☑☐", "☐☑", "☑☑"):
+            q, text = [{"id": 1, "title": "Der Turm", "by": "", "group": "", "done": False, "text": "\n".join(two)}], "\n".join(f"{m} {t}" for m, t in zip(marks, two))
+            for _ in range(2):
+                quests.merge(q, {"list": [], "open": {"title": "Der Turm", "by": "", "beside": True, "text": text}}, 9)
+                self.assertEqual(q[0]["text"], text)
 
     def test_heading_tells_the_state(self):
         for text, want in (("COMPLETED OBJECTIVES\n• Find the tower.", "COMPLETED OBJECTIVES\n☑ Find the tower."),

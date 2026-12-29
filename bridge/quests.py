@@ -348,16 +348,17 @@ def grown(old, page):
 
 
 def rescued(old, new):
-    """Durchgestrichen fehlt dem „e“ der Querbalken („dom Wächtor“): Stand die Aufgabe vorher schon da, gelten ihre alten Wörter."""
-    fold = lambda t: key(t).translate(str.maketrans("co", "ee"))
-    before, out = bare(unmark(old)).split("\n"), []
-    for line in new.split("\n"):
-        if line[:2] == DONE + " ":
-            text = bare(line)
-            line = DONE + " " + next((o for o in before if key(o) != key(text) and re.findall(r"\d+", o) == re.findall(r"\d+", text)
-                                      and len(key(o)) >= 8 and alike(fold(o), fold(text)) >= 0.93), text)
-        out.append(line)
-    return "\n".join(out)
+    """Durchgestrichen fehlt dem „e“ der Querbalken („dom Wächtor“): Stand die Aufgabe vorher schon da, gelten ihre alten Wörter. Nur, wenn sonst
+    jeder Buchstabe gleich ist: „northern beacon“ darf nie zu „southern beacon“ werden."""
+    fold = lambda t: key(t).translate(str.maketrans("cosg", "eeee"))
+    before, lines = {key(z): z for z in bare(unmark(old)).split("\n")}, new.split("\n")
+    here = {key(bare(z)) for z in lines}
+    for i, line in enumerate(lines):
+        if line[:2] == DONE + " " and key(bare(line)) not in before:
+            like = [z for k, z in before.items() if k not in here and fold(z) == fold(line)]
+            if len(like) == 1:
+                lines[i] = f"{DONE} {like[0]}"
+    return "\n".join(lines)
 
 
 def longer(old, page):
