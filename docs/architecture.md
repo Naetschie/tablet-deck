@@ -19,6 +19,23 @@ Einen Überblick gibt das Bild in der [README](../README.de.md). Hier folgt eine
 5. Bricht die Verbindung ab, lässt der Hub alles los, was dieses Tablet hält. Beim Wechsel der Ansicht lässt er alles
    Gehaltene los, beim Ende des Spiels die Tasten der Panels.
 
+## Was der Hub vom Bildschirm liest
+
+Außer bei Star Citizen gibt es keine Schnittstelle zum Spiel. Der Hub liest deshalb vom Bildschirm ab. Von selbst nimmt er nur das
+Fenster des Spiels auf, und nur, wenn es vorn ist. Nach einem Tipp am Tablet holt er das Spiel dafür nach vorn; läuft kein erkanntes
+Spiel, nimmt er das vordere Fenster. Er liest dabei nicht im Speicher des Spiels und ändert nichts daran.
+
+| Was | Wann | Wie |
+|---|---|---|
+| Kartenposition | beim Druck auf die Kartentaste | Bildvergleich (OpenCV) mit der eingelesenen Karte von Map Genie |
+| Kisten (braucht OpenCV) | von selbst, bei Survival-Spielen | Raster, Symbole und Mengen im Bild, Namen über die Texterkennung |
+| Quests, Rezepte, gemerkte Bilder | nach einem Tipp am Tablet | Texterkennung von Windows, ohne Internet |
+
+Bilder fürs Lesen werden danach verworfen. Auf Dauer bleiben im Ordner `gemerkt` die Texte und Listen, die Bilder, die du selbst
+merkst, und die Symbole der Dinge. Die Position kommt auch über WLAN ans Tablet, alles andere nur über USB. Ins Internet geht davon nur etwas, wenn
+du die KI fragst (Hinweise, Fundorte): dann der Name des Spiels, der Text der Quest
+oder die Materialien des Rezepts und die Kategorien der Karte, nie ein Bild.
+
 ## Ports
 
 Tablet Deck öffnet außer 8767 nur Ports auf 127.0.0.1, also nur für den PC selbst. Über das

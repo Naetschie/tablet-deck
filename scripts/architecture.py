@@ -96,7 +96,7 @@ class Svg:
 
 def draw(lang):
     s = Svg(lang)
-    bottom = y(6) + ROW + 20
+    bottom = y(7) + ROW + 20
     height = bottom + 20
     # Rahmen: Tablet; PC mit Aussparung oben rechts (Internet liegt außerhalb)
     s.rect(14, 20, 296, bottom, FRAME, r=14)
@@ -107,32 +107,34 @@ def draw(lang):
     s.text(456, 50, ("Windows-PC", "Windows PC"), 18, 700, TX, room=250)
     s.text(366, 44, "USB: adb reverse", 13, 600, TX, "middle", 134)
     s.text(366, 63, ("WLAN: TLS, 8767", "Wi-Fi: TLS, 8767"), 13, 400, DIM, "middle", 134)
-    # Hub = ein Prozess, fünf Aufgaben
-    s.rect(446, 60, 710, y(4) + ROW + 10, HUB, AC, r=12)
+    # Hub = ein Prozess, sechs Aufgaben
+    s.rect(446, 60, 710, y(5) + ROW + 10, HUB, AC, r=12)
     s.text(456, 86, ("Hub (python -m bridge)", "Hub (python -m bridge)"), 14, 600, AC, room=244)
 
     s.box(TAB, y(0), y(0) + ROW, ("Web und Karten", "Web and maps"), ("fremde Webseiten,", "third-party websites,"), ("getrennt vom Hub", "kept apart from the hub"))
-    s.box(TAB, y(1), y(3) + ROW, ("Seiten vom Hub", "Pages from the hub"), ("Panels für Spiele", "Panels for games"), "Cockpit Live (Star Citizen)", "Touchpad",
+    s.box(TAB, y(1), y(4) + ROW, ("Seiten vom Hub", "Pages from the hub"), ("Spiel-Ansicht: Karte, Quests,", "Game view: map, quests,"),
+          ("Rezepte, Kisten, Notizen", "recipes, chests, notes"), ("Tasten-Panels für Spiele", "Key panels for games"), "Cockpit Live (Star Citizen)", "Touchpad",
           ("PC-Werte", "PC stats"), ("Ton: Lautstärke, Mixer", "Sound: volume, mixer"))
-    s.box(TAB, y(4), y(4) + ROW, ("Leiste mit Kacheln", "Bar with tiles"), ("wechselt die Ansicht,", "switches the view,"), ("wählt USB oder WLAN", "picks USB or Wi-Fi"))
-    s.box(TAB, y(5), y(5) + ROW, ("Kamera", "Camera"), ("optional, nur nach Tipp", "optional, only after a tap"), dash=True)
-    s.box(TAB, y(6), y(6) + ROW, "spacedesk", ("optional, eigene App", "optional, separate app"), dash=True)
+    s.box(TAB, y(5), y(5) + ROW, ("Leiste mit Kacheln", "Bar with tiles"), ("wechselt die Ansicht,", "switches the view,"), ("wählt USB oder WLAN", "picks USB or Wi-Fi"))
+    s.box(TAB, y(6), y(6) + ROW, ("Kamera", "Camera"), ("optional, nur nach Tipp", "optional, only after a tap"), dash=True)
+    s.box(TAB, y(7), y(7) + ROW, "spacedesk", ("optional, eigene App", "optional, separate app"), dash=True)
 
     s.box(HUBX, y(0), y(0) + ROW, ("Web-Proxy", "Web proxy"), ("Internet über das Kabel,", "internet over the cable,"), ("Heimnetz gesperrt", "home network blocked"))
     s.box(HUBX, y(1), y(1) + ROW, ("Eingaben", "Input"), ("prüft Taste und Panel,", "checks button and panel,"), ("drückt und lässt los", "presses and releases"))
     s.box(HUBX, y(2), y(2) + ROW, ("Live-Daten", "Live data"), ("verdichtet, höchstens", "condensed, at most"), ("5-mal pro Sekunde", "5 times per second"))
-    s.box(HUBX, y(3), y(3) + ROW, ("PC-Werte und Ton", "PC stats and sound"), ("Last, Temperatur, FPS,", "load, temperature, FPS,"), ("Lautstärke je Programm", "volume per program"))
-    s.box(HUBX, y(4), y(4) + ROW, ("Steuerung", "Control"), ("Spielerkennung, Editor,", "game detection, editor,"), ("Taskleisten-Symbol", "tray icon"))
-    s.box(HUBX, y(5), y(5) + ROW, ("Headtracking", "Head tracking"), ("optional, eigener Prozess", "optional, own process"), dash=True)
-    s.box(HUBX, y(6), y(6) + ROW, ("spacedesk-Treiber", "spacedesk driver"), ("nicht über den Hub", "not through the hub"), dash=True)
+    s.box(HUBX, y(3), y(3) + ROW, ("Bildschirm lesen", "Screen reading"), ("Kartenposition, Quests,", "map position, quests,"), ("Rezepte, Kisten", "recipes, chests"))
+    s.box(HUBX, y(4), y(4) + ROW, ("PC-Werte und Ton", "PC stats and sound"), ("Last, Temperatur, FPS,", "load, temperature, FPS,"), ("Lautstärke je Programm", "volume per program"))
+    s.box(HUBX, y(5), y(5) + ROW, ("Steuerung", "Control"), ("Spielerkennung, Editor,", "game detection, editor,"), ("Taskleisten-Symbol", "tray icon"))
+    s.box(HUBX, y(6), y(6) + ROW, ("Headtracking", "Head tracking"), ("optional, eigener Prozess", "optional, own process"), dash=True)
+    s.box(HUBX, y(7), y(7) + ROW, ("spacedesk-Treiber", "spacedesk driver"), ("nicht über den Hub", "not through the hub"), dash=True)
 
     s.box(RIGHT, y(0) - 10, y(0) + ROW - 24, "Internet", dash=False)
-    s.box(RIGHT, y(1), y(2) + ROW, ("Spiel", "Game"), ("bekommt Tasten wie von", "gets keys as if from a"), ("einer echten Tastatur;", "real keyboard;"),
-          ("Star Citizen meldet", "Star Citizen reports"), ("seinen Zustand zurück", "its state back"))
-    s.box(RIGHT, y(3), y(3) + 37, ("Sensor-Helfer", "Sensor helper"))
-    s.box(RIGHT, y(3) + 43, y(3) + ROW, ("Windows-Ton", "Windows sound"))
-    s.box(RIGHT, y(4), y(4) + ROW, ("Dateien am PC", "Files on the PC"), ("Panels, Einstellungen,", "panels, settings,"), ("Tasten der Spiele", "key bindings of games"))
-    s.box(RIGHT, y(5), y(5) + ROW, "opentrack", ("gibt den Blick ans Spiel", "passes the view on"), dash=True)
+    s.box(RIGHT, y(1), y(3) + ROW, ("Spiel", "Game"), ("bekommt Tasten wie von", "gets keys as if from a"), ("einer echten Tastatur;", "real keyboard;"),
+          ("Star Citizen meldet", "Star Citizen reports"), ("seinen Zustand zurück,", "its state back, other"), ("andere Spiele liest der", "games are read by the"), ("Hub vom Bildschirm ab", "hub from the screen"))
+    s.box(RIGHT, y(4), y(4) + 37, ("Sensor-Helfer", "Sensor helper"))
+    s.box(RIGHT, y(4) + 43, y(4) + ROW, ("Windows-Ton", "Windows sound"))
+    s.box(RIGHT, y(5), y(5) + ROW, ("Dateien am PC", "Files on the PC"), ("Panels, Einstellungen,", "panels, settings,"), ("Belegungen, Gemerktes", "key bindings, notes"))
+    s.box(RIGHT, y(6), y(6) + ROW, "opentrack", ("gibt den Blick ans Spiel", "passes the view on"), dash=True)
 
     def left(row, *a, back=False, **k):
         x = (TAB[1], HUBX[0])
@@ -145,20 +147,22 @@ def draw(lang):
     left(0, ("Webseiten", "Websites"), ("nur über USB", "USB only"))
     left(1, ("Tasten, Maus, Text", "Keys, mouse, text"), "WebSocket", main=True)
     left(2, ("Spielzustand", "Game state"), back=True)
-    left(3, ("Werte, Lautstärke", "Values, volume"), both=True)
-    left(4, ("Modus, Kacheln", "Mode, tiles"), ("Steuerkanal", "control channel"), both=True)
-    left(5, ("Kamerabild", "Camera image"), ("nur über USB", "USB only"))
-    left(6, ("Zweitbildschirm", "Second screen"), back=True)
+    left(3, ("Position, Listen", "Position, lists"), ("Listen nur über USB", "lists: USB only"), back=True)
+    left(4, ("Werte, Lautstärke", "Values, volume"), both=True)
+    left(5, ("Modus, Kacheln", "Mode, tiles"), ("Steuerkanal", "control channel"), both=True)
+    left(6, ("Kamerabild", "Camera image"), ("nur über USB", "USB only"))
+    left(7, ("Zweitbildschirm", "Second screen"), back=True)
     right(y(0) + 23, ("öffentliche Seiten", "public pages"))
     right(y(1) + ROW / 2, "SendInput", main=True)
     right(y(2) + ROW / 2, ("Telemetrie", "Telemetry"), ("lokal, gRPC", "local, gRPC"), both=True)
-    right(y(3) + 18, ("Messwerte", "Readings"), back=True)
-    right(y(3) + 62, ("Lautstärke", "Volume"), both=True)
-    right(y(4) + ROW / 2, ("liest, speichert", "reads, saves"), both=True)
-    right(y(5) + ROW / 2, ("Blickrichtung", "View direction"))
+    right(y(3) + ROW / 2, ("Bild vom Fenster", "Window image"), ("nur lesen", "read only"), back=True)
+    right(y(4) + 18, ("Messwerte", "Readings"), back=True)
+    right(y(4) + 62, ("Lautstärke", "Volume"), both=True)
+    right(y(5) + ROW / 2, ("liest, speichert", "reads, saves"), both=True)
+    right(y(6) + ROW / 2, ("Blickrichtung", "View direction"))
 
-    return s.done(W, height, ("Architektur von Tablet Deck: Tastendrücke gehen vom Tablet über den Hub am PC an das Spiel, Live-Daten und PC-Werte zurück",
-                              "Architecture of Tablet Deck: key presses go from the tablet through the hub on the PC to the game, live data and PC stats come back"))
+    return s.done(W, height, ("Architektur von Tablet Deck: Tastendrücke gehen vom Tablet über den Hub am PC an das Spiel, Live-Daten, Gelesenes vom Bildschirm und PC-Werte zurück",
+                              "Architecture of Tablet Deck: key presses go from the tablet through the hub on the PC to the game, live data, what is read from the screen and PC stats come back"))
 
 
 def detail(lang):
@@ -177,8 +181,8 @@ def detail(lang):
     s.rect(10, 14, 1190, 232, FRAME, r=14)
     s.text(22, 42, ("Tablet oder Handy: Launcher-App „Tablet Deck“", "Tablet or phone: launcher app “Tablet Deck”"), 17, 700, TX, room=600)
     top = [(("Web und Karten", "Web and maps"), "BrowserPane, MapPane", ("fremde Seiten, ohne", "third-party pages, no"), ("Zugriff auf den Hub", "access to the hub")),
-           (("Seiten vom Hub", "Pages from the hub"), "/ /sc/ /touchpad/", ("je Kachel eine WebView,", "one WebView per tile,"), ("bleibt im Speicher", "stays in memory")),
-           (("Steuerseite", "Control page"), "/ctl.html, DeckJs", ("unsichtbar, schaltet", "invisible, switches"), ("Ansicht und Kacheln", "view and tiles")),
+           (("Seiten vom Hub", "Pages from the hub"), "/ /merken/ /sc/ …", ("je Kachel eine WebView,", "one WebView per tile,"), ("bleibt im Speicher", "stays in memory")),
+           (("Steuerseite", "Control page"), "/ctl.html, DeckJs", ("unsichtbar: Ansicht,", "invisible: view, tiles,"), ("Kacheln, Kartenposition", "map position")),
            (("Kopplung", "Pairing"), "PairingReceiver", ("nimmt nur Befehle der", "only takes commands"), ("ADB-Shell an", "from the ADB shell")),
            (("Kamera", "Camera"), "HeadCam", ("640 × 480, 30 Bilder/s,", "640 × 480, 30 fps,"), ("speichert nichts", "stores nothing"))]
     for (x0, x1), t in zip(c, top):
@@ -189,10 +193,10 @@ def detail(lang):
     s.text(c[1][0] + 12, 209, ("USB zuerst; nach etwa 9 s ohne: WLAN mit Zertifikat", "USB first; about 9 s without it: Wi-Fi, verified cert"), 13, room=390)
 
     # PC mit Aussparung unten rechts (Internet und Legende liegen außerhalb)
-    end, notch = row(5) + h + 44, row(3) + h + 12
+    end, notch = row(7) + h + 44, row(5) + h + 12
     s.out.append(f'<path d="M24 340H1176a14 14 0 0 1 14 14V{notch - 14}a14 14 0 0 1 -14 14H674a14 14 0 0 0 -14 14V{end - 14}a14 14 0 0 1 -14 14H24'
                  f'a14 14 0 0 1 -14 -14V354a14 14 0 0 1 14 -14Z" fill="{FRAME}" stroke="{LINE}"/>')
-    s.rect(14, 350, 644, row(4) + h + 10, HUB, AC, r=12)
+    s.rect(14, 350, 644, row(6) + h + 10, HUB, AC, r=12)
     s.text(26, 374, ("Hub", "Hub"), 17, 700, TX)
     s.mono(66, 374, "python -m bridge", 200)
     s.text(26, 396, ("ein Prozess; supervise.py (geplante Aufgabe) startet ihn und nach einem Absturz neu",
@@ -223,22 +227,30 @@ def detail(lang):
     part(0, 2, ("Spielerkennung", "Game detection"), "games.py, library.py", ("Prozessliste und", "process list and"), ("installierte Spiele", "installed games"))
     part(1, 2, ("Panels, Belegung", "Panels, bindings"), "profiles.py, bindings/", ("setzt die Tasten aus der", "takes the keys from the"), ("Belegung des Spielers", "player's own bindings"))
     part(2, 2, ("Telemetrie", "Telemetry"), "sctelemetry/, holo/", ("nur Star Citizen,", "Star Citizen only,"), ("höchstens 5-mal/s weiter", "sent on at most 5 times/s"))
-    part(0, 3, ("Geräte, Aussehen", "Devices, look"), "devices.py, themes.py", ("je Tablet Betriebsart,", "mode, colors and tiles"), ("Farben, Kacheln", "per tablet"))
-    part(1, 3, ("Taskleiste, Sitzung", "Tray, session"), "tray.py, session.py", ("Tablet schläft und wacht", "tablet sleeps and wakes"), ("mit dem PC", "with the PC"))
-    part(2, 3, ("PC-Werte", "PC stats"), "stats.py, dashboard.py", ("jede Sekunde; ordnet sie", "every second; arranged"), ("in Dashboards an", "in dashboards"))
-    part(0, 4, "Editor", "layout.py, generate.py", ("baut Panels, auch", "builds panels, also"), ("aus Vorlagen", "from templates"))
-    part(1, 4, ("Web-Startseite", "Web start page"), "webhome.py", ("Lesezeichen, Verlauf,", "bookmarks, history,"), ("vom PC Gesendetes", "pages sent by the PC"))
-    part(2, 4, ("Karten und KI", "Maps and AI"), "mapgenie.py, ai_*.py", ("sucht Karten; KI nur", "finds maps; AI only"), ("mit eigenem Schlüssel", "with your own key"))
+    part(0, 3, ("Spiel-Ansicht", "Game view"), "keep.py, macros.py", ("Notizen, Bilder, Timer,", "notes, pictures, timer,"), ("Makros; nur über USB", "macros; USB only"))
+    part(1, 3, ("Kisten", "Chests"), "storage.py, chests.py", ("liest offene Kisten, führt", "reads open chests, lists"), ("Buch, wo was liegt", "what is where"))
+    part(2, 3, ("Karte springt mit", "Map follows"), "mapfollow.py", ("vergleicht das Kartenbild", "compares the map image"), ("(OpenCV, optional)", "(OpenCV, optional)"))
+    part(0, 4, ("Spielstand-Backup", "Saved game backup"), "saves.py", ("kopiert auf Knopfdruck,", "copies at a tap,"), ("ändert nichts am Spiel", "leaves the game alone"))
+    part(1, 4, ("Ansagen, Spiel-Log", "Callouts, game log"), "voice.py, gamelog.py", ("nur Star Citizen,", "Star Citizen only,"), ("Ansagen ab Werk aus", "callouts off by default"))
+    part(2, 4, ("Quests, Rezepte", "Quests, recipes"), "quests.py, recipes.py", ("macht aus gelesenem", "turns the text it reads"), ("Text Listen", "into lists"))
+    part(0, 5, ("Geräte, Aussehen", "Devices, look"), "devices.py, themes.py", ("je Tablet Betriebsart,", "mode, colors and tiles"), ("Farben, Kacheln", "per tablet"))
+    part(1, 5, ("Taskleiste, Sitzung", "Tray, session"), "tray.py, session.py", ("Tablet schläft und wacht", "tablet sleeps and wakes"), ("mit dem PC", "with the PC"))
+    part(2, 5, ("PC-Werte", "PC stats"), "stats.py, dashboard.py", ("jede Sekunde; ordnet sie", "every second; arranged"), ("in Dashboards an", "in dashboards"))
+    part(0, 6, "Editor", "layout.py, generate.py", ("baut Panels, auch", "builds panels, also"), ("aus Vorlagen", "from templates"))
+    part(1, 6, ("Web-Startseite", "Web start page"), "webhome.py", ("Lesezeichen, Verlauf,", "bookmarks, history,"), ("vom PC Gesendetes", "pages sent by the PC"))
+    part(2, 6, ("Karten und KI", "Maps and AI"), "mapgenie.py, ai_*.py", ("sucht Karten; KI nur", "finds maps; AI only"), ("mit eigenem Schlüssel", "with your own key"))
     s.line(c[2][0] + 98, row(0) + h + 1, c[2][0] + 98, row(1) - 2, main=True)
 
     # andere Prozesse
     part(3, 0, ("adb-Server", "adb server"), "adb.exe", ("USB-Tunnel und Befehle", "USB tunnel, commands"), ("ans Tablet", "to the tablet"))
     part(4, 0, ("Headtracking", "Head tracking"), "headtrack/worker.py", ("MediaPipe: Bild wird", "MediaPipe: image to"), ("Kopfhaltung", "head pose"), dash=True)
     part(3, 1, ("Spiel, Programme", "Game, programs"), None, ("Das aktive Fenster", "The active window"), ("bekommt die Tasten.", "gets the keys."), "",
-         ("Star Citizen bietet dazu", "Star Citizen also offers"), ("seine Telemetrie an,", "its telemetry, on"), "127.0.0.1:2942.", rows=2)
+         ("Star Citizen bietet dazu", "Star Citizen also offers"), ("seine Telemetrie an,", "its telemetry, on"), "127.0.0.1:2942.", "", ("Andere Spiele liest der", "Other games are read"), ("Hub vom Bildschirm ab.", "from the screen."), rows=3)
+    part(3, 4, ("Helfer für die Spiel-Ansicht", "Helpers for the game view"), "ocr.ps1, snip.py", ("Texterkennung von Windows, ohne Internet;", "Windows text recognition, without internet;"),
+         ("Rahmen ziehen, Notizen schreiben, Tagebuch aufnehmen", "drawing frames, writing notes, capturing the journal"), to=4)
     part(4, 1, "opentrack", None, ("gibt den Blick als", "passes the view on"), ("TrackIR ans Spiel", "to the game as TrackIR"), dash=True)
-    part(3, 3, ("Sensor-Helfer", "Sensor helper"), "bridge/sensors", ("geplante Aufgabe mit", "scheduled task with"), ("Adminrechten, Token", "admin rights, token"), dash=True)
-    part(4, 3, ("Messquellen", "Sources"), None, "LibreHardwareMonitor,", "NVIDIA NVML,", ("PresentMon (FPS)", "PresentMon (FPS)"), dash=True)
+    part(3, 5, ("Sensor-Helfer", "Sensor helper"), "bridge/sensors", ("geplante Aufgabe mit", "scheduled task with"), ("Adminrechten, Token", "admin rights, token"), dash=True)
+    part(4, 5, ("Messquellen", "Sources"), None, "LibreHardwareMonitor,", "NVIDIA NVML,", ("PresentMon (FPS)", "PresentMon (FPS)"), dash=True)
 
     def out(n, over, under=None, dy=0, **k):
         pts = (644, c[3][0]) if not k.pop("back", False) else (c[3][0], 644)
@@ -247,17 +259,19 @@ def detail(lang):
     out(0, ("alle 3 s", "every 3 s"), ("prüfen", "check"))
     out(1, "SendInput", main=True)
     out(2, "gRPC", ("lokal", "local"), both=True)
-    out(3, "HTTP 8768", ("lokal", "local"), back=True)
+    out(3, ("Bild", "Image"), ("nur lesen", "read only"), back=True)
+    out(4, ("Bild, Text", "Image, text"), ("lokal", "local"), both=True)
+    out(5, "HTTP 8768", ("lokal", "local"), back=True)
     s.arrow(c[4][0], c[3][1], row(1) + h / 2, ("Blick", "View"))
-    s.arrow(c[4][0], c[3][1], row(3) + h / 2, ("Werte", "Data"))
+    s.arrow(c[4][0], c[3][1], row(5) + h / 2, ("Werte", "Data"))
     s.line(c[4][0] + 20, row(0) + h + 2, c[4][0] + 20, row(1) - 3)
     s.text(c[4][0] + 34, row(1) - 7, "UDP 4242", 13, 500, TX)
 
     # Internet und Legende
-    s.part(c[3][0], row(4) + 14, c[4][1], row(4) + h - 4, "Internet", None, ("Webseiten, Map Genie, KI-Anbieter (optional);", "websites, Map Genie, AI provider (optional);"),
+    s.part(c[3][0], row(6) + 14, c[4][1], row(6) + h - 4, "Internet", None, ("Webseiten, Map Genie, KI-Anbieter (optional);", "websites, Map Genie, AI provider (optional);"),
            ("Tablet Deck betreibt keinen eigenen Cloud-Dienst", "Tablet Deck runs no cloud service of its own"))
-    s.arrow(644, c[3][0], row(4) + 54, "HTTP(S)")
-    ly = row(5) + 40
+    s.arrow(644, c[3][0], row(6) + 54, "HTTP(S)")
+    ly = row(7) + 40
     s.line(740, ly, 790, ly, main=True)
     s.text(804, ly + 5, ("Weg eines Tastendrucks", "path of a key press"), 13)
     s.rect(740, ly + 18, 790, ly + 38, dash=True, r=5)
@@ -266,13 +280,13 @@ def detail(lang):
     s.text(804, ly + 63, ("Quelltext: bridge/, am Tablet android/ und web/", "source: bridge/, on the tablet android/ and web/"), 13)
 
     # Unter dem Hub: wer ihn am PC bedient, was er liest und speichert
-    f = row(5) + 32
+    f = row(7) + 32
     s.part(c[0][0], f, c[0][1], f + h, ("Browser am PC", "Browser on the PC"), "/edit, /send", ("Editor mit Token,", "editor with token,"), ("„An Tablet senden“", "“Send to tablet”"))
-    s.part(c[1][0], f, c[1][1], f + h, ("Eigene Dateien", "Your files"), "*.json, profiles/", ("Einstellungen, Kacheln,", "settings, tiles, maps,"), ("Karten, Geräte, Panels", "devices, panels"))
+    s.part(c[1][0], f, c[1][1], f + h, ("Eigene Dateien", "Your files"), "profiles/, gemerkt/", ("Panels, Einstellungen,", "panels, settings, notes,"), ("Notizen, Kisten, Quests", "chests, quests"))
     s.part(c[2][0], f, c[2][1], f + h, ("Geheimnisse", "Secrets"), "secret.key, tls/", ("nie im Git und nie", "never in Git, never"), ("im Log", "in the log"))
     for i, both in ((0, True), (1, True), (2, False)):
         x = c[i][0] + 98
-        s.line(x, f - 2 if i != 1 else row(4) + h + 12, x, row(4) + h + 12 if i != 1 else f - 2, both=both)
+        s.line(x, f - 2 if i != 1 else row(6) + h + 12, x, row(6) + h + 12 if i != 1 else f - 2, both=both)
     return s.done(1200, end + 14, ("Aufbau von Tablet Deck im Detail: Teile der Launcher-App, Kanäle mit Ports, Module des Hubs, weitere Prozesse und Dateien am PC",
                                    "Tablet Deck in detail: parts of the launcher app, channels with ports, modules of the hub, other processes and files on the PC"))
 

@@ -18,6 +18,23 @@ ports they talk over and which file does what.
 5. If the connection drops, the hub releases everything this tablet holds. When the view changes it releases everything
    that is held, when the game ends the keys of the panels.
 
+## What the hub reads from the screen
+
+Except for Star Citizen there is no interface to the game. The hub therefore reads from the screen. By itself it only captures
+the window of the game, and only while it is in front. After a tap on the tablet it brings the game to the front for this; if no known game
+is running, it takes the window in front. It does not read the memory of the game and changes nothing in it.
+
+| What | When | How |
+|---|---|---|
+| Map position | when you press the map key | image comparison (OpenCV) with the Map Genie map read earlier |
+| Chests (needs OpenCV) | by itself, for survival games | grid, icons and amounts in the image, names through text recognition |
+| Quests, recipes, kept pictures | after a tap on the tablet | Windows text recognition, without internet |
+
+Images taken for reading are discarded afterwards. What stays in the `gemerkt` folder are the texts and lists, the pictures you keep
+yourself and the icons of the things. The position also reaches the tablet over Wi-Fi, everything else only over USB. Something only goes to the
+internet when you ask the AI (hints, places): then the name of the game, the text of the quest or
+the materials of the recipe and the categories of the map, never an image.
+
 ## Ports
 
 Apart from 8767, Tablet Deck only opens ports on 127.0.0.1, so only for the PC itself. Over the
