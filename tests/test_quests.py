@@ -342,6 +342,42 @@ class Parse(unittest.TestCase):
             self.assertEqual([(q["title"], q["group"]) for q in quests.parse(page)["list"]],
                              [("WOLF HUNT", "MAIN QUESTS"), ("OLD WELL", "MAIN QUESTS"), ("LOST HELM", name)])
 
+    COUNTED = [z("TRACKED QUEST", 0.025, 0.018, 0.077, 0.09), z("Find the baker", 0.061, 0.026, 0.117, 0.16),
+               z("V ! MAIN QUESTS", 0.136, 0.02, 0.04, 0.132), z("— 2 (Inactive)", 0.135, 0.02, 0.177, 0.07), z("Wolf Hunt", 0.187, 0.02, 0.12, 0.2), z("Old Mill by the river", 0.244, 0.025, 0.12, 0.13),
+               z("V ! SIDE QUESTS", 0.422, 0.02, 0.04, 0.127), z("— o (Inactive)", 0.421, 0.02, 0.172, 0.07), z("You currently don't have any unfinished Side Quests", 0.461, 0.019, 0.08, 0.285),
+               z("V C!) MISSED QUESTS", 0.502, 0.033, 0.04, 0.146), z("— 1 (Active)", 0.508, 0.02, 0.192, 0.062), z("Find the baker", 0.559, 0.026, 0.113, 0.16),
+               z("V COMPLETED", 0.624, 0.02, 0.065, 0.097), z("— 10", 0.627, 0.014, 0.167, 0.023)]
+
+    def test_headings_with_count_and_state(self):
+        f = quests.parse(self.COUNTED)
+        self.assertEqual([(q["title"], q["group"]) for q in f["list"]],
+                         [("Find the baker", "TRACKED QUEST"), ("Wolf Hunt", "MAIN QUESTS"), ("Old Mill by the river", "MAIN QUESTS"), ("Find the baker", "MISSED QUESTS")])
+        kept = []
+        quests.merge(kept, f, 1)
+        self.assertEqual([(q["title"], q["group"]) for q in kept], [("Find the baker", "MISSED QUESTS"), ("Wolf Hunt", "MAIN QUESTS"), ("Old Mill by the river", "MAIN QUESTS")])
+
+    def test_counted(self):
+        for t, name, n in (("V ! MAIN QUESTS 4 (Inactive)", "MAIN QUESTS", 4), ("V C!) MISSED QUESTS I (Active)", "MISSED QUESTS", 1), ("SIDE QUESTS o (Inactive)", "SIDE QUESTS", 0),
+                           ("COMPLETED — 10", "COMPLETED", 10), ("Nebenquests (3)", "Nebenquests", 3), ("Aktive Quests: 12", "Aktive Quests", 12)):
+            self.assertEqual(quests.counted(t), (name, n), t)
+        for t in ("MAIN QUESTS", "Main Quest 1", "Main Quest I", "Side Quests II", "Wolf Hunt 3", "The Last Quest 2", "Collect 5 (optional)", "Chapter 4 (Active)"):
+            self.assertIsNone(quests.counted(t), t)
+
+    def test_nothing_to_do_in_other_words(self):
+        for t in ("Derzeit keine Nebenquests vorhanden", "No active quests", "You don't have any quests"):
+            page = [z("Main Quests", 0.05, 0.03), z("Wolf Hunt", 0.1, 0.03), z("Old Mill", 0.15, 0.03), z("Side Quests", 0.2, 0.03), z(t, 0.25, 0.03)]
+            self.assertEqual([q["title"] for q in quests.parse(page)["list"] if q["title"] not in ("Main Quests", "Side Quests")], ["Wolf Hunt", "Old Mill"], t)
+        for t in ("No Quest for the Wicked", "Keine Aufgabe für Feiglinge", "No Quests Barred"):
+            self.assertIn(t, [q["title"] for q in quests.parse([z("Wolf Hunt", 0.1, 0.03), z("Old Mill", 0.15, 0.03), z(t, 0.2, 0.03)])["list"]])
+
+    def test_short_page_beside_the_list(self):
+        page = [z("Find the baker", 0.06, 0.038, 0.6, 0.24), z("OBJECTIVE", 0.33, 0.018, 0.687, 0.062), z("Talk to the baker", 0.354, 0.02, 0.639, 0.16), z("Difficulty: Easy", 0.397, 0.025, 0.665, 0.1),
+                z("New adventures await!", 0.492, 0.021, 0.498, 0.164), z("World Quest - Has already been completed by another character in this world.", 0.87, 0.019, 0.506, 0.424),
+                z("Stop Tracking", 0.924, 0.026, 0.686, 0.1)]
+        f = quests.parse(self.COUNTED + page)
+        self.assertEqual((f["open"]["title"], f["open"]["text"].split("\n")[:3], len(f["list"])), ("Find the baker", ["OBJECTIVE", "Talk to the baker", "Difficulty: Easy"], 4))
+        self.assertIn("New adventures await!", f["open"]["text"])
+
     def test_titles_that_sound_like_headings(self):
         names = [("Wolf Hunt", "Anna"), ("The Last Quest", ""), ("Old Well", "Bram"), ("Suicide Mission", ""), ("Lost Helm", "Cora")]
         self.assertEqual([(q["title"], q["by"]) for q in quests.parse(self.rows("JOURNAL", *names))["list"]], names)

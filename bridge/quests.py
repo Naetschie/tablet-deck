@@ -186,7 +186,7 @@ def parse(lines):
         if len(cols) == 1 and len(rows) > n + 2 and all(letters(z["t"]) < LONG for z in rows[:n]):
             split = columns(rows[n:])
             cols = split if len(split) > 1 else cols
-    text = [c for c in cols if sum(letters(z["t"]) >= LONG for z in c) >= 2]
+    text = [c for c in cols if (n := sum(letters(z["t"]) >= LONG for z in c)) >= 2 or n and any(label(z["t"]) for z in c)]      # kurz, aber mit „OBJECTIVE“
     rest = [c for c in cols if c not in text]
     page = max(text, key=lambda c: sum(letters(z["t"]) for z in c), default=None)
     names = max(rest, key=len, default=[])
@@ -236,10 +236,48 @@ FINISHED = re.compile(r"(?:completed|finished|closed|abgeschlossene?|erledigte?|
 # Zwischenüberschrift dem Wort nach, auch wenn sie aussieht wie eine Quest
 SECTION = re.compile(r"(?:(?:main|side|optional|active|current|available|completed|finished|failed|daily|weekly|story|world|faction|guild|companion|misc|"
                      r"miscellaneous|aktive|aktuelle|offene|verfügbare|abgeschlossene|erledigte|fehlgeschlagene|gescheiterte|tägliche|optionale|sonstige|"
-                     r"tracked|primary|secondary|inactive|verfolgte|laufende|inaktive|beendete) )?"
+                     r"tracked|missed|verpasste|primary|secondary|inactive|verfolgte|laufende|inaktive|beendete) )?"
                      r"(?:quests|missions|tasks|(?:haupt|neben)?(?:quests|aufträge|aufgaben|missionen))|(?:main|side) (?:quest|mission)|"
                      r"(?:haupt|neben)(?:quest|mission)|main|side|active|aktiv|"
                      r"(?:new|other|neue|weitere) quests", re.I)        # „Neue Aufgaben“ kann auch eine Quest sein
+
+
+# Überschrift mit der Zahl ihrer Quests, vielleicht auch ihrem Stand: „MAIN QUESTS — 4 (Inactive)“. Eine Null liest Windows oft als o
+COUNT = re.compile(r"(.*?[^\W\d_]{2})(?:\W*\((\d{1,3})\)|:? ?[—–-]? ?(?:(\d{1,3})|([\doOIl]{1,3}) ?\([^()]{3,20}\)))")
+TRACKED = re.compile(r"(?:tracked|verfolgte) (?:quest|mission|aufgabe)", re.I)
+# Hinweis in einer leeren Gruppe
+NONE = re.compile(r"(?:you )?(?:currently )?(?:don.?t|do not) have any .*(?:quests|missions|tasks)\W*|no (?:(?:active|current|open|available|unfinished|completed|side|main) )*(?:quests|missions|tasks)"
+                  r"(?: available| found| yet)?\W*|(?:(?:du hast|es gibt|aktuell|derzeit|zurzeit|momentan|gerade) )*keine (?:\w+ )?(?:(?:haupt|neben)?(?:quests|aufgaben|missionen|aufträge))"
+                  r"(?: vorhanden| verfügbar)?\W*", re.I)
+
+
+def counted(text):
+    """(Überschrift ohne Symbole davor, Zahl ihrer Quests) oder None. Zahl und bekanntes Wort zusammen: Das ist keine Quest."""
+    m = COUNT.fullmatch(text)
+    words = m[1].split() if m else []
+    for n in range(min(4, len(words))):          # davor stehen Pfeil und Symbol, als kurze Wörter gelesen
+        name = " ".join(words[n:])
+        if (SECTION.fullmatch(name) or FINISHED.fullmatch(name)) and not re.search(r"(?:quest|mission)$", name, re.I):
+            return name, int((m[2] or m[3] or m[4]).translate(str.maketrans("oOIl", "0011")))
+        if letters(words[n]) > 2:
+            return None
+    return None
+
+
+def rows_of(lines):
+    """Wie roles(), aber mit sicheren Überschriften: Trägt eine die Zahl ihrer Quests, gelten daneben auch die übrigen bekannten Wörter."""
+    sure = [counted(z["t"]) for z in lines]
+    if not any(sure):
+        kinds = roles(lines)
+        return givers(lines, lone(lines, ["" if NONE.fullmatch(z["t"]) else k for z, k in zip(lines, kinds)]))
+    heads = [s or (section(z) or TRACKED.fullmatch(heading(z["t"]))) and (heading(z["t"]), None) for s, z in zip(sure, lines)]
+    empty, kinds = False, []
+    for z, head in zip(lines, heads):
+        empty = head[1] == 0 if head else empty
+        kinds.append("head" if head else "" if empty or NONE.fullmatch(z["t"]) else None)
+    rest = [z for z, k in zip(lines, kinds) if k is None]
+    found = iter(givers(rest, roles(rest)))
+    return [next(found) if k is None else k for k in kinds]
 
 
 def like_title(z, titles):
@@ -271,6 +309,11 @@ def givers(lines, kinds):
     pitch = gaps[len(gaps) // 2]                 # von Titel zu Titel
     return kinds[:1] + ["by" if k == n == "quest" and b["y"] - a["y"] < 0.5 * pitch and size(b) < 0.9 * size(a) else n
                         for a, b, k, n in zip(lines, lines[1:], kinds, kinds[1:])]
+
+
+def named(text):
+    """Name einer Gruppe ohne Symbole, Zahl und Stand."""
+    return (counted(text) or (heading(text),))[0]
 
 
 def section(z):
@@ -315,11 +358,11 @@ def overview(lines, title=""):
         lines = lines[1:]
     lines = uncut(uncut(lines, 1), -1)
     even = centred(lines, title)
-    kinds = ["head" if section(z) else "quest" for z in lines] if even else givers(lines, lone(lines, roles(lines)))
+    kinds = ["head" if section(z) else "quest" for z in lines] if even else rows_of(lines)
     out, seq, marks, group = [], [], [], ""
     for i, (z, kind) in enumerate(zip(lines, kinds)):
         if kind == "head":
-            group = heading(z["t"])[:MAX_TITLE]
+            group = named(z["t"])[:MAX_TITLE]
         elif kind == "quest":
             by = lines[i + 1]["t"] if kinds[i + 1:i + 2] == ["by"] else ""
             out.append({"title": z["t"][:MAX_TITLE * 2], "by": by[:MAX_TITLE], "group": group})
@@ -331,7 +374,7 @@ def overview(lines, title=""):
     steps = sorted(b - a for a, b, s, t in zip(marks, marks[1:], seq, seq[1:]) if isinstance(s, int) and isinstance(t, int))
     step = steps[(len(steps) - 1) // 2] if len(steps) > 1 else 0
     titles = [z for z, k in zip(lines, kinds) if k == "quest"]
-    return {"list": out, "inks": [(same(z["t"], title), z.get("ink") or 0) for z in titles] if even else [], "unsure": {heading(z["t"])[:MAX_TITLE] for z, k in zip(lines, kinds) if k == "head" and titles and like_title(z, titles)},
+    return {"list": out, "inks": [(same(z["t"], title), z.get("ink") or 0) for z in titles] if even else [], "unsure": {named(z["t"])[:MAX_TITLE] for z, k in zip(lines, kinds) if k == "head" and titles and like_title(z, titles)},
             "seq": [(s, i > 0 and m - marks[i - 1] <= 1.5 * step) for i, (s, m) in enumerate(zip(seq, marks))],
             "low": marks[-1] if marks else 0, "step": step,
             "left": sorted(z["x"] + z["w"] * even for z, k in zip(lines, kinds) if k == "quest")[len(out) // 2] if out else 0}
