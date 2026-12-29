@@ -339,6 +339,7 @@ Eigene Panels sind JSON-Dateien in `profiles/<spiel>/`. Wer eins beisteuern möc
 
 Die Kachel **Karten** zeigt Ingame-Karten fremder Anbieter. Oben links wählst du Spiel und Karte, oben rechts
 geht es zu Neu laden und Vollbild (eine Berührung der Karte blendet beides ein). Läuft ein Spiel, springt die Kachel auf dessen Karte.
+Liegt die Karte im Panel, steht **Neu laden** unten links auf ihr: Tipp darauf, wenn sie hängt oder noch die Karte des vorigen Spiels zeigt.
 
 - **Woher die Karten kommen:** mitgelieferte Spiele aus `games.json`; für alle anderen installierten Spiele
   (Steam, Epic, GOG …) sucht der Hub im Hintergrund bei Map Genie und bietet jede Karte direkt an.

@@ -39,6 +39,7 @@ public class MapPane extends FrameLayout {
     final MapFollow follow;
     final LinearLayout left, right;
     final View grow;         // nur im Panel: zur großen Karten-Kachel
+    final View again;        // nur im Panel: neu laden, falls die Karte hängt oder die falsche steht
     android.graphics.Rect box;   // Platz im Panel; null = Karten-Kachel, füllt alles
     android.graphics.Rect hole;  // Fläche des Popups der Panel-Seite, in Koordinaten von content; null = keins
     final TextView pillTitle, pillSub, pillCover;
@@ -125,6 +126,11 @@ public class MapPane extends FrameLayout {
         gp.setMargins(a.dp(8), 0, 0, a.dp(8));
         grow.setVisibility(GONE);
         addView(grow, gp);
+        again = iconButton(R.drawable.ic_refresh, Txt.t("Neu laden"), v -> browser.reload(mapUrl));
+        LayoutParams ap = new LayoutParams(a.dp(48), a.dp(48), Gravity.BOTTOM | Gravity.START);
+        ap.setMargins(a.dp(64), 0, 0, a.dp(8));
+        again.setVisibility(GONE);
+        addView(again, ap);
 
         // Auswahl-Menü (Overlay)
         scrim = new View(a);
@@ -415,6 +421,7 @@ public class MapPane extends FrameLayout {
         p.topMargin = r == null ? 0 : r.top;
         setLayoutParams(p);
         grow.setVisibility(r != null && a.mapsTile() != null ? VISIBLE : GONE);
+        again.setVisibility(r != null ? VISIBLE : GONE);
     }
 
     /** Karte dieses Spiels zeigen, wenn gerade ein anderes gezeigt wird. */
@@ -476,7 +483,7 @@ public class MapPane extends FrameLayout {
 
     /** Ausgeblendet = INVISIBLE (nicht nur durchsichtig): dann nehmen die Knöpfe keine Berührungen an. */
     void setControls(boolean on) {
-        if (box != null) {            // im Panel nur der Knopf zur großen Karte
+        if (box != null) {            // im Panel nur die Knöpfe unten links
             shown = false;
             for (View v : new View[]{left, right}) {
                 v.animate().cancel();

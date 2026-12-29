@@ -73,6 +73,13 @@ public class BrowserPane extends LinearLayout {
      *  ERR_PROXY_CONNECTION_FAILED, ohne ihn zu fragen) - die Versuche reichen deshalb knapp 6 min. */
     static final int[] NET_RETRY_S = {3, 6, 12, 30, 60, 60, 60, 60, 60};
 
+    /** Mit load() verlangte Seite, solange sie nicht angekommen ist. Scheitert die Zertifikatsprüfung, zeigt die WebView
+     *  keine Fehlerseite, sondern still die alte Seite weiter. Nach einer Pause trifft das am Tablet manchmal nur die erste
+     *  neue Verbindung: neu versuchen, das Zertifikat aber nie übergehen. */
+    String wanted;
+    int certRetries;
+    static final int[] CERT_RETRY_S = {1, 3, 10};
+
     BrowserPane(HomeActivity a) {
         this(a, true);
     }
@@ -215,15 +222,25 @@ public class BrowserPane extends LinearLayout {
         address.setText(url);
         cancelNetRetry();
         netRetries = 0;
+        certRetries = 0;
+        wanted = url;
         if (web == null) createWeb();
         if (home != null) home.setVisibility(GONE);
         web.setVisibility(VISIBLE);
         web.loadUrl(url);
     }
 
+    /** Verlangte Seite noch einmal holen, wenn sie nicht angekommen ist und noch die alte steht. */
+    boolean loadMissed() {
+        if (web == null || wanted == null || wanted.equals(web.getUrl())) return false;
+        load(wanted);
+        return true;
+    }
+
     /** Neu laden; nach einem Renderer-Absturz ist die WebView leer - dann fallback laden. */
     void reload(String fallback) {
         cancelNetRetry();
+        if (loadMissed()) return;
         if (web != null && web.getUrl() != null && !web.getUrl().equals("about:blank")) web.reload();
         else if (fallback != null && !fallback.isEmpty()) load(fallback);
     }
@@ -257,6 +274,7 @@ public class BrowserPane extends LinearLayout {
 
     void clear() {
         cancelNetRetry();
+        wanted = null;
         netRetries = 0;
         if (web != null) {
             web.loadUrl("about:blank");
@@ -336,6 +354,7 @@ public class BrowserPane extends LinearLayout {
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
+                if (view == web && !"about:blank".equals(url)) wanted = null;
                 pageScripts(view);
             }
 
@@ -368,7 +387,27 @@ public class BrowserPane extends LinearLayout {
             }
 
             @Override
+            public void onReceivedSslError(WebView view, android.webkit.SslErrorHandler handler, android.net.http.SslError err) {
+                handler.cancel();
+                String target = wanted;
+                if (view != web || target == null || !target.equals(err.getUrl())) return;
+                if (certRetries >= CERT_RETRY_S.length) {
+                    Log.w(TAG, "Web: Zertifikat abgelehnt (" + err.getPrimaryError() + "), keine weiteren Versuche");
+                    return;
+                }
+                int delay = CERT_RETRY_S[certRetries++];
+                cancelNetRetry();
+                netRetry = () -> {
+                    netRetry = null;
+                    if (view == web && target.equals(wanted)) view.loadUrl(target);
+                };
+                a.ui.postDelayed(netRetry, delay * 1000L);
+                Log.i(TAG, "Web: Zertifikat abgelehnt (" + err.getPrimaryError() + "), Versuch " + certRetries + " in " + delay + " s");
+            }
+
+            @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (view == web && url != null && !url.equals(wanted)) wanted = null;   // inzwischen woanders
                 // so früh wie möglich (die Karte liest die Dichte beim Aufbau); später erneut, falls zu früh
                 pageScripts(view);
                 if (follow != null) follow.pageStarted();

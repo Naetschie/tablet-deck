@@ -333,6 +333,7 @@ Your own panels are JSON files in `profiles/<game>/`. If you want to contribute 
 
 The **Maps** tile shows in-game maps from other providers. Choose game and map at the top left; reload and full screen are
 at the top right (touching the map hides both). When a game is running, the tile jumps to its map.
+When the map lies in the panel, **Reload** is at its bottom left: tap it if the map hangs or still shows the previous game.
 
 - **Where the maps come from:** bundled games from `games.json`; for all other installed games (Steam, Epic, GOG …) the
   hub searches Map Genie in the background and offers every map directly.
