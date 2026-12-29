@@ -129,6 +129,7 @@ Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht i
    **Fertig** tippst, 20 Sekunden nichts änderst, das Tagebuch schließt oder das Fenster wechselst, höchstens 3 Minuten. Zwischenüberschriften wie „Main“ und „Side“
    gliedern die Liste auch am Tablet. Bekanntes wird ergänzt, nicht verdoppelt.
    Hat das Tagebuch mehrere Reiter, wechselst du dabei einfach. Schon Abgeschlossenes kommt nicht in die Liste, eine bekannte Quest wird dadurch abgehakt.
+   Graut das Spiel Erledigtes nur aus (Skyrim), wähle es beim Einlesen kurz an, dann erkennt der Hub es.
 3. **Texte der Quests:** Während der Hub mitliest, wählst du die Quests im Spiel nacheinander an, ein kurzer Halt je Quest genügt. Zeigt das Spiel die Einzelheiten neben
    der Liste, liest er sie von selbst mit, der Rahmen um die Liste genügt. Öffnet sich die Quest stattdessen an Stelle der Liste,
    tippst du dort noch einmal auf **Einlesen**. Lange Texte: weiterblättern und noch einmal einlesen.
@@ -385,7 +386,7 @@ Liegt die Karte im Panel, steht **Neu laden** unten links auf ihr: Tipp darauf, 
 das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
 
 - **Welche Spiele:** alle mit einer flachen Karte, die bei Map Genie gleich gezeichnet ist. Geprüft sind Tainted Grail:
-  The Fall of Avalon (Erkennung), Gothic 1 Remake (im Spiel) und Enshrouded (an Bildern aus dem Spiel). Drehbare 3D-Karten und anders gezeichnete Karten erkennt der PC nicht.
+  The Fall of Avalon (Erkennung), Gothic 1 Remake (im Spiel) und Enshrouded (an Bildern aus dem Spiel). Drehbare und schräge 3D-Karten (Skyrim) und anders gezeichnete Karten erkennt der PC nicht.
 - **Beim ersten Mal** liest das Tablet die Karten des laufenden Spiels einmal ein (je Karte etwa 10 bis 40 Sekunden, bei
   mehr als acht Karten nur die geöffneten; zart gezeichnete Karten wie die von Enshrouded liest es danach noch einmal genauer, das dauert ein paar Minuten). Lass die Karte dabei offen; im Panel füllt sie so lange die ganze Ansicht. Neu einlesen, etwa nach einem großen
   Karten-Update: die Datei des Spiels im Ordner `mapfollow` am PC löschen und den Hub neu starten.

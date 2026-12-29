@@ -184,6 +184,71 @@ class Parse(unittest.TestCase):
             out += [z(t, y + 0.1 * i, 0.022, 0.25, 0.3)] + ([z(by, y + 0.031 + 0.1 * i, 0.016, 0.25, 0.1)] if by else [])
         return out
 
+    @staticmethod
+    def centred(page, *names, big=0):
+        """Rechtsbündige Liste, in der die Quest in der Mitte größer steht, daneben die angewählte. names: (Titel, Helligkeit)"""
+        out = [z("QUESTS", 0.08, 0.034, 0.2, 0.06), z("GENERAL STATS", 0.08, 0.032, 0.45, 0.11), z("SYSTEM", 0.08, 0.032, 0.75, 0.06)]
+        for i, (t, ink) in enumerate(names):
+            w = 0.0055 * len(t) * (1.7 if i == big else 1)
+            out.append(dict(z(t, 0.3 + 0.09 * i, 0.037 if i == big else 0.021, 0.281 - w, w), ink=ink))
+        return out + [z(page, 0.2, 0.032, 0.58, 0.16), z("Der Text zu " + page.title() + " ist lang genug für eine Zeile", 0.27, 0.043, 0.356, 0.59),
+                      z("und eine zweite, damit es Fließtext ist, wie im Spiel.", 0.32, 0.043, 0.356, 0.56)]
+
+    def test_selected_quest_is_larger(self):
+        """Nur die Quest in der Mitte ist groß: Die kleine darunter ist trotzdem eine eigene Quest, nicht ihr Auftraggeber."""
+        names = [("LIVE ANOTHER LIFE", 160), ("UNBOUND", 160), ("THE GOLDEN CLAW", 160)]
+        for n in (2, 3):
+            for big in range(n):
+                for page in range(n):
+                    found = quests.parse(self.centred(names[page][0], *names[:n], big=big))
+                    self.assertEqual([(q["title"], q["by"], q["group"]) for q in found["list"]], [(t, "", "") for t, _ in names[:n]], (n, big, page))
+                    self.assertFalse([q for q in found["list"] if q.get("dim")])
+        found = quests.parse([z("DAS LAGER", 0.3, 0.037, 0.1, 0.18), z("Lee", 0.36, 0.021, 0.1, 0.18)] + self.centred("DAS LAGER")[3:])
+        self.assertEqual([(q["title"], q["by"]) for q in found["list"]], [("DAS LAGER", "Lee")])         # linksbündig: der Auftraggeber
+
+    def test_greyed_out_quests_are_finished(self):
+        """Erledigte stehen dunkler unten in derselben Liste. Die angewählte ist immer heller als sonst und sagt nichts über die anderen."""
+        a, b, c = "LIVE ANOTHER LIFE", "UNBOUND", "A SECOND CHANCE"
+
+        def read(*views):
+            liste, trip = [], quests.start()
+            for v in views:
+                quests.merge(liste, quests.parse(self.centred(v[0], *v[1:])), 5, trip=trip)
+            quests.finish(liste, trip)
+            return [(q["title"], q["done"]) for q in liste]
+        one, two = (a, (a, 253), (c, 64)), (c, (a, 157), (c, 98))
+        self.assertEqual(read(one), [(a, False), (c, False)])            # hier ist nur die angewählte heller, das heißt nichts
+        for views in ((one, two), (two, one), (two, one, one)):
+            self.assertEqual(read(*views), [(a, False)], views)
+        self.assertEqual(read((a, (a, 253), (b, 157), (c, 64))), [(a, False), (b, False)])
+        self.assertEqual(read((b, (a, 157), (b, 253), (c, 157))), [(a, False), (b, False), (c, False)])
+        self.assertEqual(read((b, (a, 64), (b, 253), (c, 157))), [(a, False), (b, False), (c, False)])   # dunkel über hell: etwas anderes
+
+    def test_known_quest_becomes_greyed_out(self):
+        a, c = "LIVE ANOTHER LIFE", "A SECOND CHANCE"
+        liste = [{"id": 1, "title": a, "by": c, "group": "", "text": "", "done": False, "listed": True},
+                 {"id": 2, "title": c, "by": "", "group": "", "text": "", "done": False}]
+        for bright in (98, 98, 253):
+            trip = quests.start()
+            quests.merge(liste, quests.parse(self.centred(c, (a, 157), (c, bright))), 5, trip=trip)
+            quests.finish(liste, trip)
+            self.assertEqual([(q["title"], q["by"], q["done"]) for q in liste], [(a, "", False), (c, "", True)])
+            self.assertNotIn("dim", liste[1])
+        trip = quests.start()                    # wieder offen, eine andere ist jetzt erledigt
+        quests.merge(liste, quests.parse(self.centred(a, (a, 253), (c, 157), ("UNBOUND", 64))), 5, trip=trip)
+        quests.finish(liste, trip)
+        self.assertEqual([(q["title"], q["done"]) for q in liste], [(a, False), (c, False)])
+
+    def test_capitals_that_look_like_small_letters(self):
+        for read, want in (("anything USefUI anymore", "anything useful anymore"), ("Jail WOUId do. WOUId you", "Jail would do. Would you"), ("I' ve seen, they' ll", "I've seen, they'll"),
+                           ("die UFOs und VIPs", "die UFOs und VIPs"), ("XVIII", "XVIII"), ("SOS", "SOS"), ("CDs", "CDs"), ("McDONALD", "McDONALD"), ("LIVE ANOTHER LIFE", "LIVE ANOTHER LIFE"),
+                           ("COUSCOUS", "COUSCOUS"), ("iVIVOX", "iVIVOX")):
+            self.assertEqual(quests.clean(read), want)
+
+    def test_spaced_label(self):
+        page = [*self.centred("UNBOUND")[3:], z("OBJ ECTIVES", 0.46, 0.032, 0.61, 0.1), z("Make your way to the keep", 0.58, 0.043, 0.378, 0.3)]
+        self.assertIn("\nOBJECTIVES\n", quests.parse(page)["open"]["text"])
+
     def test_quest_named_like_heading(self):
         """„Neue Aufgaben“ kann eine Quest sein, „Neue Quests“ nicht."""
         for name, quest in (("NEUE AUFGABEN", True), ("WEITERE AUFGABEN", True), ("OTHER TASKS", True), ("NEW MISSIONS", True), ("NEUE QUESTS", False)):

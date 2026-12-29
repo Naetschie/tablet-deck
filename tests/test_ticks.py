@@ -64,6 +64,18 @@ class Ticks(unittest.TestCase):
                             got = ticks.look(im, [dict(line)], lambda t: t[:2] == "U ")[0].get("mark", "")
                             self.assertEqual(got, want, (name, size, paper, x))
 
+    def test_diamond_read_as_letter(self):
+        """„◇ Begin“ liest Windows als „O Begin“. Ein echtes O ist rund und bleibt."""
+        for size in (18, 32, 80):
+            for name, want in (("Raute", ("Begin your life", ticks.OPEN)), ("volle Raute", ("Begin your life", ticks.POINT)), ("Kreis", ("O Begin your life", ""))):
+                im = Image.new("L", (size * 16, size * 4), 20)
+                d = ImageDraw.Draw(im)
+                SHAPES[name][1](d, 2 * size, 1.6 * size, 0.7 * size, 150, max(1, size // 14))
+                for i in range(12):
+                    d.rectangle((size * (3.4 + i), 1.6 * size, size * (3.6 + i), 2.4 * size), fill=150)
+                z = ticks.look(im, [{"t": "O Begin your life", "x": 2 / 16, "y": 0.375, "w": 13.6 / 16, "h": 0.25}], lambda t: False)[0]
+                self.assertEqual((z["t"], z.get("mark", "")), want, (name, size))
+
     def test_nothing_readable(self):
         im = Image.new("L", (40, 20), 9)
         self.assertIsNone(ticks.look(im, None, bool))

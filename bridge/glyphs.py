@@ -1,4 +1,4 @@
-"""Am Bild nachsehen, ob ein gelesenes U ein H ist.
+"""Am Bild nachsehen, was der Text allein nicht sagt: wie kräftig eine Zeile gedruckt ist („ink“) und ob ein gelesenes U ein H ist.
 
 In mancher Zierschrift sitzt der Querstrich des H so tief, dass Windows jedes H als U liest („KRIEGEREURE“). Das U ist unten in der Mitte
 geschlossen, das H offen. Geprüft wird nur, wo jeder Buchstabe eines großgeschriebenen Wortes für sich steht; im Zweifel bleibt das U.
@@ -11,6 +11,7 @@ TALL = 14                                        # Pixel, darunter ist die Form 
 def look(gray, lines):
     """gray: Bild in Graustufen, lines: gelesene Zeilen mit Lage in Anteilen -> dieselben Zeilen, verbessert"""
     for z in lines or []:
+        z["ink"] = strength(gray, z)
         if z.get("struck") or not any(suspect(w) for w in z["t"].split()):
             continue
         new = mend(gray, z)
@@ -19,6 +20,18 @@ def look(gray, lines):
                 rest["t"] = new[len(new) - len(rest["t"]):]
             z["t"] = new
     return lines
+
+
+def strength(gray, z):
+    """Abstand zwischen Schrift und Hintergrund, 0 bis 255: Ausgegrautes hat weniger."""
+    w, h = gray.size
+    x, y = max(0, int(z["x"] * w)), max(0, int(z["y"] * h))
+    box = (x, y, min(w, int((z["x"] + z["w"]) * w)), min(h, int((z["y"] + z["h"]) * h)))
+    if box[2] <= x or box[3] <= y:
+        return 0
+    tones = sorted(gray.crop(box).tobytes())
+    paper = tones[len(tones) // 2]               # Schrift bedeckt weniger als die Hälfte
+    return max(tones[-1 - len(tones) // 50] - paper, paper - tones[len(tones) // 50])
 
 
 def suspect(word):

@@ -9,15 +9,17 @@ SIDE = 64                       # höher muss eine Zeile dafür nicht aufgelöst
 def look(gray, lines, marked):
     """Jeder Zeile (Lage in Anteilen von gray) ihr Zeichen als "mark" geben. marked(Text): Hat die Texterkennung das Zeichen mitgelesen?"""
     for z in lines or []:
-        if sum(c.isalpha() for c in z["t"]) >= 3 and (m := (z.get("box") or marked(z["t"])) and symbol(gray, z, True) or symbol(gray, z, False)):
+        if z["t"][:2] in ("O ", "0 ", "Q ") and (m := symbol(gray, z, True, True)):        # Raute, als Buchstabe gelesen
+            z["t"], z["mark"] = z["t"][2:], m
+        elif sum(c.isalpha() for c in z["t"]) >= 3 and (m := (z.get("box") or marked(z["t"])) and symbol(gray, z, True) or symbol(gray, z, False)):
             z["mark"] = m
             if "rest" in z:
                 z["rest"]["mark"] = m
     return lines
 
 
-def symbol(gray, z, inside):
-    """Zeichen vor der Zeile -> OPEN, DONE, POINT oder "". inside: Die Zeile beginnt mit dem Zeichen, sonst steht es links davon."""
+def symbol(gray, z, inside, pointed=False):
+    """Zeichen vor der Zeile -> OPEN, DONE, POINT oder "". inside: Die Zeile beginnt mit dem Zeichen, sonst steht es links davon. pointed: nur Rauten"""
     high, mid, left = z["h"] * gray.height, (z["y"] + z["h"] / 2) * gray.height, z["x"] * gray.width
     if high < 8:
         return ""
@@ -54,7 +56,10 @@ def symbol(gray, z, inside):
         return ""
     if inside and (not rest or min(p[0] for p in rest) - c < 0.25 * high) or not inside and (len(rest) > 2 or w - c < 0.15 * high):
         return ""                                # Buchstabe im Text, oder links stehen noch mehr Wörter
-    return shape([[(i, j) in cells for i in range(a, c)] for cells in [set().union(*(p[4] for p in group))] for j in range(b, d)])
+    rows = [[(i, j) in cells for i in range(a, c)] for cells in [set().union(*(p[4] for p in group))] for j in range(b, d)]
+    if pointed and sum(len(r) - r[::-1].index(True) - r.index(True) for r in rows if any(r)) > 0.68 * wide * tall:       # Raute 0,5, Kreis 0,79
+        return ""
+    return shape(rows)
 
 
 def blobs(dark, w, h, corners=True):

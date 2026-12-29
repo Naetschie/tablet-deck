@@ -129,6 +129,7 @@ The **Quests** area gets your tasks from the journal of the game. It works in ev
    along until you tap **Done** on the tablet, change nothing for 20 seconds, close the journal or switch windows, 3 minutes at most. Headings such as “Main” and “Side”
    structure the list on the tablet too. Known quests are completed, not doubled.
    If the journal has several tabs, just switch between them meanwhile. Quests already finished do not enter the list; a known one gets checked off.
+   If the game only greys out finished quests (Skyrim), select them briefly while the hub reads, then it recognizes them.
 3. **Quest texts:** while the hub reads along, select the quests in the game one after another, a brief stop at each is enough. If the game shows the details beside the
    list, the hub picks them up by itself, the frame around the list is enough. If the quest opens in place of the list, tap **Read** again
    there. Long texts: scroll on and read again. If both pages overlap by a few words, the
@@ -378,7 +379,7 @@ When you open the map in the game, the maps tile jumps to the same place on Map 
 viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
 
 - **Which games:** all with a flat map that is drawn the same way on Map Genie. Tested with Tainted Grail: The Fall of
-  Avalon (recognition), Gothic 1 Remake (in the game) and Enshrouded (on pictures from the game). Rotating 3D maps and maps drawn differently are not recognized.
+  Avalon (recognition), Gothic 1 Remake (in the game) and Enshrouded (on pictures from the game). Rotating and tilted 3D maps (Skyrim) and maps drawn differently are not recognized.
 - **The first time**, the tablet reads the maps of the running game once (about 10 to 40 seconds per map; with more than
   eight maps only the ones you open; faintly drawn maps like the one of Enshrouded are then read once more in finer detail, which takes a few minutes). Keep the map open while it does; in the panel it fills the whole view for that time. To read a map again, for example after a
   major map update: delete the file of the game in the `mapfollow` folder on the PC and restart the hub.
