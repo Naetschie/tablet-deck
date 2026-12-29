@@ -72,6 +72,8 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
     def fits(b):
         return alike(cells, b["cells"], hidden)
     named = [b for b in boxes if shape(b["title"]) == shape(title)]
+    if mark and not cells:                       # leer passt zu jeder leeren, das beweist nichts
+        named = [b for b in named if not b.get("loot")] or named
     best = max(named, key=lambda b: (fits(b) >= SAME_BOX, mark and not b.get("loot"), fits(b), not b.get("loot")), default=None)
     if best and fits(best) >= SAME_BOX:
         return best
@@ -357,6 +359,7 @@ class Storage:
                 if box.get("loot"):
                     self.open["fresh"][box["id"]] = now
                     doubt = doubt or any(b.get("mark") and shape(b["title"]) == shape(box["title"]) for b in d["boxes"])      # das # übersehen?
+            seen = json.dumps(box)
             if mark:
                 box["mark"] = True
                 box.pop("loot", None)
@@ -385,7 +388,7 @@ class Storage:
                 cells += [c for at, c in old.items() if at not in p["cells"] and at in p["hidden"]]
             if cells != box["cells"]:
                 box["cells"] = cells
-            if json.dumps(d) != was:
+            if json.dumps(box) != seen:
                 box["ts"] = now
         loot = sorted((b for b in d["boxes"] if b.get("loot") and b["id"] not in self.open["ids"].values()), key=lambda b: (b["ts"], b["id"]))
         extra = {b["id"] for b in loot[:max(0, len(loot) + len({b["id"] for b in d["boxes"] if b.get("loot")} & set(self.open["ids"].values())) - MAX_LOOT)]}

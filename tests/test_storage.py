@@ -150,6 +150,21 @@ class Chests(unittest.TestCase):
             self.see(bag, panel("Holz", other))
             self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 71), ("Holz", 12)], []), close)
 
+    def test_emptied_chest_beside_empty_loot(self):
+        bag = self.own_name()
+        self.see(bag, panel("Holz", [], mark=""))
+        self.see(bag, panel("Holz", [(1, 60), (2, 10), (3, 1)]), close=False)
+        self.s.take("spiel", [bag, panel("Holz", [])], None, self.now + 1, 1)       # gleich danach wieder geöffnet, inzwischen leer
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 0)], [("Holz", [], None)]))
+
+    def test_time_belongs_to_the_chest_that_changed(self):
+        bag = self.own_name()
+        self.see(bag, panel("Holz", [(1, 20), (4, 5), (5, 5)], mark=""))
+        was = self.s.load("spiel")["boxes"][1]["ts"]
+        self.see(panel("Rucksack", [(9, 2)], own=True), panel("Holz", [(1, 60), (2, 10), (3, 1)]))      # nur der Rucksack ist anders
+        self.assertEqual(self.s.load("spiel")["boxes"][1]["ts"], was)
+        self.assertEqual(self.loot()[0][2], "Holz")
+
     def test_outdated_loot_is_not_offered(self):
         bag = self.own_name()
         self.see(bag, panel("Holz", [(1, 20), (4, 5), (5, 5)], mark=""))
