@@ -113,6 +113,22 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         await f.on_message(ws, {"t": "map_ready", "url": U + "c"})     # statt "b"
         self.assertEqual(f.tours, {})
 
+    async def test_interrupted_tour_goes_on_when_it_is_quiet(self):
+        f, ws = self.make(("a", "b", "c")), FakeWs()
+        await self.scan(f, ws, "a")
+        with mock.patch.object(m, "QUIET_S", 0.05):
+            f.last = (time.monotonic(), {"t": "map_pos", "url": U + "a"})        # Karte im Spiel geöffnet: Das Tablet springt zurück
+            await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
+            n = len(ws.sent)
+            self.assertEqual(f.tours, {})
+            f.last = (time.monotonic() + 0.1, f.last[1])                         # und gleich noch einmal: weiter warten
+            await asyncio.sleep(0.08)
+            self.assertEqual(len(ws.sent), n)
+            await asyncio.sleep(0.2)
+            self.assertEqual([(x["t"], x["url"][-1]) for x in ws.sent[n:]], [("map_open", "b")])
+            f.gone(ws)
+            self.assertEqual((f.tours, f.later), ({}, {}))
+
     async def test_no_tour_with_many_maps_or_other_game(self):
         f, ws = self.make([chr(97 + i) for i in range(m.TOUR_MAX + 1)]), FakeWs()
         await self.scan(f, ws, "a")

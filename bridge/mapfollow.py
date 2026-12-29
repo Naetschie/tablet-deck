@@ -54,6 +54,7 @@ QUEUE = 100                     # wartende Nachrichten je Tablet
 EDGE = 0.05                     # Rand um den erkannten Kartenbereich, in dem das eigene Zeichen noch zählt
 LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
+QUIET_S = 60                    # so lange die Karte im Spiel nicht geöffnet: Dann holt das Tablet fehlende Karten nach
 NEAR_S = 3600                   # danach gilt die eigene Position nicht mehr für „In der Nähe“
 KEEP_S = 6 * 3600               # so lange bekommt eine neu geladene Karte die letzte Position
 VK = {**{chr(c): c for c in range(0x30, 0x3A)}, **{chr(c): c for c in range(0x41, 0x5B)},
@@ -476,6 +477,7 @@ class MapFollow:
         self.shots = {}         # ws -> {"key", "parts"}: laufende Aufnahme
         self.fails = {}         # (slug, karte) -> vergebliche Versuche seit dem Start
         self.tours = {}         # ws -> {"game", "home", "next", "todo"}: übrige Karten des Spiels einlesen
+        self.later = {}         # ws -> Task: unterbrochenes Einlesen fortsetzen, wenn Ruhe ist
         self.queues = {}        # ws -> (Warteschlange, Task): der Steuerkanal selbst wartet nie auf Bilder
         self.last = None        # (Zeitpunkt, map_pos-Nachricht)
         try:
@@ -548,7 +550,12 @@ class MapFollow:
                 if self.fails.get(key, 0) < MAX_FAILS:
                     self.shots[ws] = {"key": key, "parts": []}
                     await ws.send(json.dumps({"t": "map_scan", "url": msg["url"]}))
-            elif self.last and time.monotonic() - self.last[0] < KEEP_S and parse_url(self.last[1]["url"]) == key:
+                return
+            if ws not in self.tours:
+                if ws in self.later:
+                    self.later.pop(ws).cancel()
+                self.later[ws] = asyncio.ensure_future(self.resume(ws, key, msg["url"]))
+            if self.last and time.monotonic() - self.last[0] < KEEP_S and parse_url(self.last[1]["url"]) == key:
                 await ws.send(json.dumps(dict(self.last[1], old=True)))
             return
         job = self.shots.get(ws)
@@ -573,6 +580,18 @@ class MapFollow:
             if not ok:
                 self.fails[key] = self.fails.get(key, 0) + 1
             await self.tour(ws, key, msg["url"])
+
+    async def resume(self, ws, key, url):
+        """Wer beim Einlesen der übrigen Karten im Spiel die Karte öffnet, unterbricht es. Später weitermachen, sonst fehlen sie für immer."""
+        wait = QUIET_S
+        while wait > 0:
+            await asyncio.sleep(wait)
+            wait = self.last[0] + QUIET_S - time.monotonic() if self.last else 0
+        if ws not in self.shots and ws not in self.tours:
+            try:
+                await self.tour(ws, key, url)
+            except ConnectionClosed:
+                pass
 
     async def tour(self, ws, key, url):
         """Eine Karte ist eingelesen: die übrigen des laufenden Spiels laden, am Ende zurück zur ersten."""
@@ -609,6 +628,8 @@ class MapFollow:
             self.queues.pop(ws)[1].cancel()
         self.shots.pop(ws, None)
         self.tours.pop(ws, None)
+        if ws in self.later:
+            self.later.pop(ws).cancel()
 
     # -------- Spiel
     def active(self):
