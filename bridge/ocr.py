@@ -3,18 +3,22 @@
 Sie liest die Sprachen, die in Windows eingerichtet sind. Verzierte Schriften gehen nicht immer fehlerfrei, deshalb
 bleibt das Bild das Original und der Text nur eine Hilfe.
 """
+import atexit
 import json
 import logging
 import re
 import subprocess
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 log = logging.getLogger("merken")
-SCRIPT = Path(__file__).with_name("ocr.ps1")
+COMMAND = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(Path(__file__).with_name("ocr.ps1"))]
 MAX_TITLE = 60
 MAX_SIDE = 9900                 # größere Bilder nimmt Windows nicht an (10000)
 AT_ONCE = 4                     # so viele Prozesse lesen höchstens nebeneinander, mit niedriger Priorität: Daneben läuft ein Spiel
+KEEP, IDLE = 2, 300             # so viele Prozesse warten höchstens auf das nächste Bild und so viele Sekunden, jeder belegt rund 85 MB
+waiting, lock = [], threading.Lock()
 SLANTS = [i / 20 for i in range(11)]    # so schräg kann Kursivschrift stehen: Versatz je Zeilenhöhe
 SLANTED = 0.1                   # ab hier vor dem Lesen aufrichten
 LONG = 26                       # so viele Buchstaben hat eine Zeile Fließtext mindestens
@@ -33,7 +37,7 @@ class Failed(Exception):
 
 def read(paths, langs=None, timeout=30):
     """Bilder lesen (blockierend), langs: je Bild eine Sprache wie "en" oder "" -> je Bild eine Liste von Zeilen {"t": Text, "x", "y", "w", "h"} oder None, wenn es nicht ging."""
-    langs, n = langs or [None] * len(paths), min(AT_ONCE, (len(paths) + 1) // 2)        # der Start kostet so viel wie mehrere Bilder
+    langs, n = langs or [None] * len(paths), min(AT_ONCE, (len(paths) + 1) // 2)        # ein weiterer Prozess lohnt sich erst ab zwei Bildern
     if n < 2:
         return run(paths, langs, timeout)
     with ThreadPoolExecutor(n) as pool:
@@ -41,24 +45,113 @@ def read(paths, langs=None, timeout=30):
     return [parts[i % n][i // n] for i in range(len(paths))]
 
 
+class Reader:
+    """Ein laufendes ocr.ps1. Es bleibt nach dem Lesen offen, denn der Start dauert rund 0,3 s, ein kleiner Ausschnitt danach nur wenige ms."""
+
+    def __init__(self):
+        try:
+            self.p = subprocess.Popen(COMMAND, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+        except FileNotFoundError as e:
+            raise Unavailable("powershell.exe fehlt") from e
+        except OSError as e:
+            raise Failed(e.__class__.__name__) from e
+        self.timer = None
+
+    def ask(self, order, n, timeout):
+        """Auftrag schicken -> n Antwortzeilen. Dauert es zu lange, wird der Prozess beendet, dann fehlen Zeilen."""
+        late = threading.Timer(timeout, self.p.kill)
+        late.daemon = True
+        late.start()
+        try:
+            self.p.stdin.write(json.dumps(order).encode() + b"\n")      # nur ASCII: Umlaute im Pfad stehen als \u00fc da
+            self.p.stdin.flush()
+            out = [self.p.stdout.readline() for _ in range(n)]
+        except OSError:                          # schon beendet, der Rückgabewert sagt, warum
+            out = []
+        finally:
+            late.cancel()
+        if len(out) == n and all(out):
+            return out
+        self.close()
+        if self.p.returncode == 3:               # keine Sprache mit Texterkennung eingerichtet
+            raise Unavailable("keine Sprache")
+        raise Failed(f"Rückgabe {self.p.returncode}")
+
+    def close(self):
+        """Ohne stdin endet das Skript von selbst."""
+        for f in (self.p.stdin, self.p.stdout):
+            try:
+                f.close()
+            except OSError:
+                pass
+        try:
+            self.p.wait(2)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait()
+
+
 def run(paths, langs, timeout):
+    """Bilder in einem Prozess lesen: in einem wartenden, wenn es einen gibt."""
+    if not paths:
+        return []
+    reader = None
+    while not reader:
+        with lock:
+            reader = waiting.pop() if waiting else None
+        if not reader:
+            reader = Reader()
+        else:
+            reader.timer.cancel()
+            if reader.p.poll() is not None:      # von außen beendet
+                reader.close()
+                reader = None
+    out = reader.ask([a for p, lang in zip(paths, langs) for a in ("lang:" + (lang or ""), str(Path(p).resolve()))], len(paths), timeout)
     try:
-        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
-                            *(a for p, lang in zip(paths, langs)
-                              for a in ("lang:" + (lang or ""), str(Path(p).resolve())))],
-                           capture_output=True, timeout=timeout,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
-        out = [json.loads(line)["lines"] for line in r.stdout.decode("utf-8").splitlines() if line.strip()]
-        out = [lines and [line(z["words"]) for z in lines] for lines in out]
-    except FileNotFoundError as e:
-        raise Unavailable("powershell.exe fehlt") from e
-    except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.TimeoutExpired) as e:
+        out = [json.loads(z)["lines"] for z in out]
+        lines = [z and [line(x["words"]) for x in z] for z in out]
+    except (ValueError, KeyError, TypeError, IndexError) as e:
+        reader.close()
         raise Failed(e.__class__.__name__) from e
-    if r.returncode == 3:                        # keine Sprache mit Texterkennung eingerichtet
-        raise Unavailable("keine Sprache")
-    if r.returncode or len(out) != len(paths):
-        raise Failed(f"Rückgabe {r.returncode}")
-    return out
+    if None in out:                              # hängt Windows an einem Bild, soll das nächste nicht darunter leiden
+        reader.close()
+    else:
+        put_back(reader)
+    return lines
+
+
+def put_back(reader):
+    """Prozess für das nächste Bild bereithalten, nach IDLE Sekunden ohne Arbeit endet er."""
+    reader.timer = threading.Timer(IDLE, retire, [reader])
+    reader.timer.daemon = True
+    with lock:
+        keep = len(waiting) < KEEP
+        if keep:
+            waiting.append(reader)
+            reader.timer.start()
+    if not keep:
+        reader.close()
+
+
+def retire(reader):
+    with lock:
+        if reader not in waiting:                # liest gerade wieder
+            return
+        waiting.remove(reader)
+    reader.close()
+
+
+@atexit.register
+def close():
+    """Alle wartenden Prozesse beenden."""
+    while True:
+        with lock:
+            if not waiting:
+                return
+            reader = waiting.pop()
+        reader.timer.cancel()
+        reader.close()
 
 
 def line(words):

@@ -1,7 +1,7 @@
-# Texterkennung von Windows (offline) fuer bridge/ocr.py. "lang:en" liest die folgenden Bilder in dieser Sprache, falls
-# eingerichtet. Je Bilddatei eine Zeile JSON: {"lines": [{"t", "words": [[Text, x, y, w, h]]}]}
+# Texterkennung von Windows (offline) fuer bridge/ocr.py. Laeuft weiter, bis stdin zu ist: Der Start dauert laenger als das Lesen.
+# Auftrag: eine Zeile JSON mit einer Liste von Bilddateien, "lang:en" liest die folgenden Bilder in dieser Sprache, falls
+# eingerichtet. Antwort je Bilddatei eine Zeile JSON: {"lines": [{"t", "words": [[Text, x, y, w, h]]}]}
 # mit y und h als Anteil der Bildhoehe, x und w als Anteil der Breite, bei einem Fehler {"lines": null}. Braucht Windows PowerShell 5.1 (powershell.exe).
-param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Files)
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -18,8 +18,10 @@ function Wait-Result($op, $type) {
 }
 $usual = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
 if (-not $usual) { exit 3 }
+$orders = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
+while ($null -ne ($order = $orders.ReadLine())) {
 $engine = $usual
-foreach ($file in $Files) {
+foreach ($file in (ConvertFrom-Json $order)) {
     if ($file -like "lang:*") {
         $code = $file.Substring(5)
         $lang = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -like "$code-*" -or $_.LanguageTag -eq $code } | Select-Object -First 1
@@ -27,7 +29,7 @@ foreach ($file in $Files) {
         if (-not $engine) { $engine = $usual }
         continue
     }
-    $stream = $null
+    $stream = $null; $bitmap = $null; $answer = '{"lines":null}'
     try {
         $sf = Wait-Result ([Windows.Storage.StorageFile]::GetFileFromPathAsync($file)) ([Windows.Storage.StorageFile])
         $stream = Wait-Result ($sf.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
@@ -46,10 +48,12 @@ foreach ($file in $Files) {
             })
             @{ t = $_.Text; words = $words }
         })
-        ConvertTo-Json -Compress -Depth 6 @{ lines = $lines }
+        $answer = ConvertTo-Json -Compress -Depth 6 @{ lines = $lines }
     } catch {
-        '{"lines":null}'
-    } finally {
+    } finally {                                  # sonst bleibt die Bilddatei gesperrt und der Speicher belegt
+        if ($bitmap) { $bitmap.Dispose() }
         if ($stream) { $stream.Dispose() }
     }
+    [Console]::Out.WriteLine($answer)
+}
 }

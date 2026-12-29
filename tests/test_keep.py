@@ -200,7 +200,7 @@ class Titles(Base):
     def test_answers_of_the_reader(self):
         for code, out, want in ((0, '{"lines":null}\n{"lines":[]}\n', [None, []]), (0, '{"lines":[]}\n', k.ocr.Failed),
                                 (1, "", k.ocr.Failed), (3, "", k.ocr.Unavailable), (0, "x\ny\n", k.ocr.Failed)):
-            with mock.patch.object(k.ocr.subprocess, "run", return_value=SimpleNamespace(returncode=code, stdout=out.encode())):
+            with self.subTest(code=code, out=out), mock.patch.object(k.ocr, "COMMAND", [sys.executable, "-c", f"print(end={out!r}); raise SystemExit({code})"]):
                 if isinstance(want, list):
                     self.assertEqual(k.ocr.read(["a", "b"]), want)
                 else:
@@ -218,7 +218,7 @@ class Titles(Base):
         self.assertTrue(long.endswith("…") and len(long) <= k.ocr.MAX_TITLE)
 
     def test_missing_program_is_reported(self):
-        with mock.patch.object(k.ocr.subprocess, "run", side_effect=FileNotFoundError), self.assertRaises(k.ocr.Unavailable):
+        with mock.patch.object(k.ocr, "COMMAND", ["gibt-es-nicht.exe"]), self.assertRaises(k.ocr.Unavailable):
             k.ocr.read([self.dir / "a.jpg"])
 
 
