@@ -38,6 +38,7 @@ MAX_THINGS = 600
 MAX_BOXES = 200
 MAX_LOOT = 12                   # so viele nur geöffnete Kisten bleiben stehen
 LOOT_S = 12 * 3600              # und nach einem Neustart des Hubs höchstens so lange
+MISREAD_S = 5                   # so lange danach gilt ein # als vorhin übersehen, nicht als neu
 MARK = re.compile(r"\s*[#＃]+\s*")      # im Namen einer Kiste: Das ist meine
 ICON = re.compile(r"kiste-\d{1,6}\.jpg")
 
@@ -71,13 +72,13 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
     def fits(b):
         return alike(cells, b["cells"], hidden)
     named = [b for b in boxes if shape(b["title"]) == shape(title)]
-    for some in ([b for b in named if not b.get("loot")], named) if mark else (named,):      # mit # zuerst unter den eigenen suchen
-        best = max(some, key=lambda b: (fits(b), not b.get("loot")), default=None)
-        if best and fits(best) >= SAME_BOX:
-            return best
-        if len(some) == 1 and best.get("fixed") and (mark or not best.get("mark")) and (fits(best) > 0 or not cells and best["id"] == last):
-            # eigener Name: Der Inhalt darf deutlich anders sein. Eine leere Kiste passt nur, wenn sie eben noch offen war.
-            return best
+    best = max(named, key=lambda b: (fits(b) >= SAME_BOX, mark and not b.get("loot"), fits(b), not b.get("loot")), default=None)
+    if best and fits(best) >= SAME_BOX:
+        return best
+    some = mark and [b for b in named if not b.get("loot")] or named               # mit #: Eine fremde gleichen Namens stört nicht
+    if len(some) == 1 and some[0].get("fixed") and (mark or not some[0].get("mark")) and (fits(some[0]) > 0 or not cells and some[0]["id"] == last):
+        # eigener Name: Der Inhalt darf deutlich anders sein. Eine leere Kiste passt nur, wenn sie eben noch offen war.
+        return some[0]
     # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
     # Wenige verschiedene Dinge beweisen nichts, außer die Kiste war eben noch offen: Zum Umbenennen schließen manche Spiele sie kurz.
     # Waren es doch zwei, bekommt die andere beim nächsten Öffnen wieder ihren eigenen Eintrag.
@@ -91,7 +92,7 @@ def relative(loot, boxes):
     for b in boxes:
         his = {c[2] for c in b["cells"]}
         both = len(mine & his)
-        if both and not b.get("own") and not b.get("loot") and (
+        if both and not b.get("own") and not b.get("loot") and b["ts"] <= loot["ts"] and (
                 shape(b["title"]) == shape(loot["title"]) or not b.get("mark") and both >= 3 and both >= 0.5 * len(mine | his)):
             best = max(best, (both / len(mine | his), b), key=lambda e: e[0])
     return best[1]
@@ -113,7 +114,7 @@ class Storage:
         self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)]): alle Plätze, sobald einmal gelesen ist
         self.hints = []                          # (Spiel, Symbol, Name): Namen aus überholten Bildern
         self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "last": ids vom vorigen Öffnen, "doubts": wie oft unsicher, "at": Zeit,
-                                                 # "loose": Fenster, deren Kiste nur an einem Teil des Inhalts erkannt ist}
+                                                 # "loose": Fenster, deren Kiste nur an einem Teil des Inhalts erkannt ist, "fresh": {neue Kiste ohne #: seit wann}}
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
@@ -242,7 +243,9 @@ class Storage:
             left = [b for b in d["boxes"] if not b.get("loot")]
             if len(left) == len(d["boxes"]):
                 return False
-            d["boxes"], self.open, self.last, self.base = left, None, None, None
+            d["boxes"] = left
+            if self.open and self.open["visit"][0] == gid:       # sonst läuft schon das nächste Spiel
+                self.open = self.last = self.base = None
             self.prune(gid)
             self.save(gid)
             return True
@@ -313,7 +316,7 @@ class Storage:
         was = json.dumps(d)
         if not self.open or self.open["visit"] != (gid, visit):
             just = self.open and self.open["visit"][0] == gid and now - self.open["at"] < 1000 * JUST_S
-            self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set()}
+            self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set(), "fresh": {}}
         self.open["at"], doubt = now, False
         for n, p in enumerate(panels):
             if p["hidden"] is True:              # nicht zu sagen, was darin liegt
@@ -333,8 +336,8 @@ class Storage:
                 box = None
             if not p["hidden"]:
                 self.open["loose"].discard(n)
-            if box and mark and box.get("loot") and shape(box["title"]) == shape(p["title"]):
-                # das # wurde vorhin übersehen: vielleicht ist es eine bekannte
+            if box and mark and box.get("loot") and now - self.open["fresh"].get(box["id"], float("-inf")) < 1000 * MISREAD_S and shape(box["title"]) == shape(p["title"]):
+                # Das # wurde eben übersehen, so schnell benennt niemand um: vielleicht ist es eine bekannte
                 mine = [b for b in d["boxes"] if not b.get("own") and not b.get("loot") and b["id"] not in self.open["ids"].values()]
                 if known := which([b for b in mine if shape(b["title"]) == shape(p["title"])], p["title"], cells, p["hidden"], self.open["last"].get(n), True):
                     d["boxes"].remove(box)
@@ -351,6 +354,9 @@ class Storage:
                     continue
                 box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": [], **({} if p["own"] or mark else {"loot": True})}
                 d["boxes"].append(box)
+                if box.get("loot"):
+                    self.open["fresh"][box["id"]] = now
+                    doubt = doubt or any(b.get("mark") and shape(b["title"]) == shape(box["title"]) for b in d["boxes"])      # das # übersehen?
             if mark:
                 box["mark"] = True
                 box.pop("loot", None)

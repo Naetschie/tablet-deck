@@ -122,7 +122,9 @@ class Chests(unittest.TestCase):
 
     def test_mark_missed_at_first(self):
         bag, new = self.own_name(), [(1, 20), (4, 5), (5, 5)]
+        self.s.last = "Bild"
         self.see(bag, panel("Holz", new, mark=""), close=False)
+        self.assertIsNone(self.s.last)                                             # gleich noch einmal lesen
         self.see(bag, panel("Holz", new), close=False)
         self.see(bag, panel("Holz", new))
         self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 30)], []))
@@ -131,8 +133,38 @@ class Chests(unittest.TestCase):
         bag, new = self.own_name(), [(1, 20), (4, 5), (5, 5)]
         self.see(bag, panel("Holz", new, mark=""))
         self.assertEqual((self.boxes()[1:], self.loot()), ([("Holz", 71)], [("Holz", [20, 5, 5], "Holz")]))
+        self.assertTrue(self.s.adopt("spiel", self.s.view("spiel")["loot"][0]["id"], 2))
         self.see(bag, panel("Holz", new))
-        self.assertEqual(self.boxes(), [("Rucksack", 1), ("Holz", 30)])
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 30)], []))
+
+    def test_second_chest_gets_the_same_marked_name(self):
+        """Lieber zwei Einträge als eine überschriebene Kiste."""
+        other = [(1, 7), (7, 3), (8, 2)]
+        for close in (False, True):                                                # offen umbenannt, oder das Spiel schließt sie dafür
+            self.s.load("spiel")["boxes"].clear()
+            self.s.open = None
+            bag = self.own_name()
+            self.see(bag, panel("Holz", other, mark=""), close=close)
+            self.now += 10_000
+            self.see(bag, panel("Holz", other), close=False)
+            self.see(bag, panel("Holz", other))
+            self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Holz", 71), ("Holz", 12)], []), close)
+
+    def test_outdated_loot_is_not_offered(self):
+        bag = self.own_name()
+        self.see(bag, panel("Holz", [(1, 20), (4, 5), (5, 5)], mark=""))
+        self.assertEqual(self.loot()[0][2], "Holz")
+        self.see(bag, panel("Holz", [(1, 60), (2, 10), (3, 2)]))                   # die eigene ist neuer
+        self.assertIsNone(self.loot()[0][2])
+
+    def test_forgetting_leaves_the_next_game_alone(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.see(bag, panel("Truhe", [(1, 1)], mark=""))
+        self.s.data["anderes"] = {"things": [], "boxes": [], "next": 1}
+        self.s.take("anderes", [bag, panel("Kiste", [(1, 1)])], None, 99)
+        was = self.s.open
+        self.assertTrue(self.s.forget("spiel"))
+        self.assertIs(self.s.open, was)
 
     def test_loot_with_the_same_name_does_not_split_a_chest(self):
         bag = self.own_name()
