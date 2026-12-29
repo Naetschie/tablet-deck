@@ -482,7 +482,7 @@
     state.chests.boxes.forEach(function (b) { pickBox(b.id, boxName(b), b.twice ? T("Name doppelt vergeben") : b.items.length ? T("{0} verschiedene Dinge", b.items.length) : T("Leer.")); });
     var b = boxed(), loot = looted();
     if (b && loot.indexOf(b) < 0) {
-      if (b.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", boxName(b))));
+      if (b.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", calm(b.title))));
       list.appendChild(el("p", "hint", T("Zuletzt geändert: {0}", when(b.ts))));
       if (!b.own) {
         var del = button(T("Aus der Liste nehmen"), function () {

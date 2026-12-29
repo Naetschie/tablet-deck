@@ -302,6 +302,28 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Waffen 7", two))
         self.assertEqual(self.boxes()[1:], [("Waffen 1", 15), ("Waffen 7", 18)])
 
+    def test_contents_moved_to_another_chest(self):
+        """Der Inhalt von 1 liegt jetzt in 2, und jemand schaut immer nur kurz hinein: Keine Kiste bekommt den Namen der anderen."""
+        bag, one, two = panel("Rucksack", [(9, 1)], own=True), [(1, 5), (2, 5), (3, 5)], [(4, 6), (5, 6), (6, 6)]
+        self.see(bag, panel("Waffen 1", one))
+        self.see(bag, panel("Waffen 2", two))
+        for _ in range(3):
+            self.s.last = "Bild"
+            self.see(bag, panel("Waffen 2", one))
+            self.assertIsNone(self.s.last)
+        self.assertEqual(self.boxes()[1:], [("Waffen 1", 15), ("Waffen 2", 18)])
+        self.see(bag, panel("Waffen 2", one), close=False)                         # lange genug offen
+        self.see(bag, panel("Waffen 2", one))
+        self.see(bag, panel("Waffen 1", []))
+        self.assertEqual(self.boxes()[1:], [("Waffen 1", 0), ("Waffen 2", 15)])
+
+    def test_title_misread_while_open(self):
+        bag, one = panel("Rucksack", [(9, 1)], own=True), [(1, 5), (2, 5), (3, 5)]
+        self.see(bag, panel("Waffen 7", [(4, 6), (5, 6), (6, 6)]))
+        for t in ("Waffen 1", "Waffen 7", "Waffen 1", "Waffen 7", "Waffen 1"):     # nie zweimal nacheinander verlesen
+            self.see(bag, panel(t, one), close=False)
+        self.assertEqual(self.boxes()[1:], [("Waffen 1", 15), ("Waffen 7", 18)])
+
     def test_two_chests_share_a_marked_name(self):
         """Der Hub kann sie nicht trennen, aber er merkt es: Der alte Inhalt ist wieder da."""
         bag, one, two = panel("Rucksack", [(9, 1)], own=True), [(1, 5), (2, 5), (3, 5)], [(4, 6), (5, 6), (6, 6)]
@@ -558,6 +580,13 @@ class Chests(unittest.TestCase):
         self.see(bag, panel("Lager", full))
         self.see(bag, panel("Lager", full))
         self.assertEqual(sorted(n for t, n in self.boxes() if t == "Lager"), [780])
+        for bad in (5, [5], [[0, 0, 1]]):
+            self.s.save("spiel")
+            d = self.s.data.pop("spiel")
+            d["boxes"][1]["prev"] = bad
+            (self.dir / "spiel/kisten.json").write_text(json.dumps(d), encoding="utf-8")
+            self.see(bag, panel("Lager", [(20, 1), (21, 1), (22, 1)]))
+            self.see(bag, panel("Lager", full))
 
     def test_drop_save_and_broken_file(self):
         self.see(panel("Rucksack", [(1, 7)], own=True), panel("Kiste", [(2, 3)]))

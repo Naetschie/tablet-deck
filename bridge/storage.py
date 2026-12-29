@@ -92,14 +92,12 @@ def which(boxes, title, cells, hidden=(), last=None, mark=False):
 
 
 def called(boxes, title, cells, hidden=()):
-    """Eigene Kiste mit # und diesem Namen oder None. Was darin liegt, ist gleich, außer genau dieser Inhalt steht unter einem anderen Namen: Dann
-    ist der Name vielleicht verlesen, und es gilt vorerst die andere."""
+    """Eigene Kiste mit # und diesem Namen oder None, und ob genau dieser Inhalt unter einem anderen Namen steht: Dann ist der Name vielleicht verlesen."""
     mine = [b for b in boxes if b.get("mark") and not b.get("loot")]
     named = [b for b in mine if shape(b["title"]) == shape(title)]
     best = max(named, key=lambda b: (alike(cells, b["cells"], hidden), b["ts"]), default=None)      # mehrere nur aus alten Listen
-    if best and alike(cells, best["cells"], hidden) < SAME_BOX and len({c[2] for c in cells}) >= 3:
-        return next((b for b in mine if b not in named and alike(cells, b["cells"], hidden) >= 0.99), best)
-    return best
+    return best, bool(best) and alike(cells, best["cells"], hidden) < SAME_BOX and len({c[2] for c in cells}) >= 3 and any(
+        alike(cells, b["cells"], hidden) >= 0.99 for b in mine if b not in named)
 
 
 def twin(other, box):
@@ -145,7 +143,8 @@ class Storage:
         self.slots = None                        # (Spiel, visit, Höhe des Bildes, [(x, y, Schritt)], [(x, y)]): alles, was sich ändern kann, und nur die Plätze, sobald einmal gelesen ist
         self.hints = []                          # (Spiel, Symbol, Name): Namen aus überholten Bildern
         self.open = None                         # {"visit", "ids": {Nr. des Fensters: Kiste}, "last": ids vom vorigen Öffnen, "doubts": wie oft unsicher, "at": Zeit,
-                                                 # "loose": Fenster, deren Kiste nur an einem Teil des Inhalts erkannt ist, "fresh": {neue Kiste ohne #: seit wann}}
+                                                 # "loose": Fenster, deren Kiste nur an einem Teil des Inhalts erkannt ist, "fresh": {neue Kiste: seit wann},
+                                                 # "heard": {Fenster: Name einer anderen bekannten Kiste, erst einmal gelesen}}
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
@@ -167,6 +166,8 @@ class Storage:
             for b in d["boxes"]:                 # nur ein Hinweis fürs Zusammenlegen: Ein anderes Format darf die Liste nicht kosten
                 if not isinstance(b.get("half"), list) or not all(isinstance(q, list) for q in b["half"]):
                     b.pop("half", None)
+                if not isinstance(b.get("prev"), list) or not all(isinstance(q, list) and len(q) == 4 for q in b["prev"]):
+                    b.pop("prev", None)
         except FileNotFoundError:
             d = {}
         except (ValueError, TypeError, KeyError, AttributeError) as e:      # OSError nicht: Gesperrt ist nicht kaputt
@@ -361,7 +362,7 @@ class Storage:
             return False
         if not self.open or self.open["visit"] != (gid, visit):
             just = self.open and self.open["visit"][0] == gid and now - self.open["at"] < 1000 * JUST_S
-            self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set(), "fresh": {}}
+            self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set(), "fresh": {}, "heard": {}}
         self.open["at"], doubt = now, False
         for n, p in enumerate(panels):
             if p["hidden"] is True:              # nicht zu sagen, was darin liegt
@@ -371,6 +372,7 @@ class Storage:
                 p = {**p, "title": MARK.sub(" ", p["title"]).strip()}
             cells = [[c, r, t, a] for (c, r), (t, a) in sorted(p["cells"].items(), key=lambda e: (e[0][1], e[0][0])) if t is not None]
             box = next((b for b in d["boxes"] if b["id"] == self.open["ids"].get(n)), None)
+            heard = self.open["heard"].pop(n, None) == shape(p["title"])           # zweimal nacheinander so gelesen
             if p["own"]:
                 box = box or next((b for b in d["boxes"] if b.get("own")), None)
             elif box and mark and box.get("mark") and shape(box["title"]) != shape(p["title"]):
@@ -378,9 +380,10 @@ class Storage:
                 if alike(cells, box["cells"], p["hidden"]) < SAME_BOX and (other or not cut(box["title"], p["title"])):
                     self.open["ids"].pop(n)      # Name und Inhalt anders: das Schließen ging unter
                     box = None
-                elif other and shape(box.get("maybe", "")) == shape(p["title"]):
-                    # Zweimal so gelesen: Sie ist es, und die eben erst angelegte hatte nur einen verlesenen Namen
-                    box.pop("maybe")
+                elif other and not heard:        # so heißt schon eine andere: verlesen?
+                    self.open["heard"][n], doubt = shape(p["title"]), True
+                    continue
+                elif other:                      # sie ist es, und eine eben erst angelegte hatte nur einen verlesenen Namen
                     if now - self.open["fresh"].get(box["id"], float("-inf")) < 1000 * MISREAD_S:
                         d["boxes"].remove(box)
                     self.open["ids"][n], box = other["id"], other
@@ -401,7 +404,11 @@ class Storage:
             if not box and not p["own"]:
                 taken = set(self.open["ids"].values())
                 free = [b for b in d["boxes"] if not b.get("own") and b["id"] not in taken]
-                box = mark and called(free, p["title"], cells, p["hidden"]) or which(free, p["title"], cells, p["hidden"], self.open["last"].get(n), mark)
+                box, elsewhere = called(free, p["title"], cells, p["hidden"]) if mark else (None, False)
+                if elsewhere and not heard:      # erst noch einmal lesen, sonst überschreibt ein verlesener Name eine andere Kiste
+                    self.open["heard"][n], doubt = shape(p["title"]), True
+                    continue
+                box = box or which(free, p["title"], cells, p["hidden"], self.open["last"].get(n), mark)
                 if box and mark and box.get("mark") and shape(box["title"]) == shape(p["title"]) and not p["hidden"] and len({c[2] for c in cells}) >= 3 and (
                         alike(cells, box["cells"]) < 0.5):
                     if alike(cells, box.get("prev", [])) >= SAME_BOX:
