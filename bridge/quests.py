@@ -30,6 +30,10 @@ def clean(text):
 MARK = re.compile(r"^(?:(?![AIOEYÀÈÉ] )[^\W\d_]|[^\w\s\"„“”'‚‘’(«»–—…☐☑☒•]|\w?[\[\](){}|]\W?) +(?=[\"„“'‚(«]?[A-ZÄÖÜÀ-Þ])", re.M)
 
 
+# Irgendeine Zwischenüberschrift über Aufgaben, auch ohne Aussage zum Stand: „Optional Objectives“
+HEADING = re.compile(r"\W*(?:[^\W\d_]+ ){0,2}(?:objectives|tasks|goals|aufgaben|ziele)\W*", re.I)
+
+
 def unmark(text):
     return MARK.sub("", text)
 
@@ -122,10 +126,32 @@ def columns(lines):
     return [sorted(c, key=lambda z: z["y"]) for c in out]
 
 
+def level(a, b):
+    """Stehen zwei Zeilen auf gleicher Höhe nebeneinander?"""
+    return min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) > 0.5 * min(a["h"], b["h"])
+
+
+def untabbed(lines):
+    """Ohne die Reiter des Menüs („INVENTAR  QUESTS  GLOSSAR“): Ganz oben stehen drei oder mehr Wörter mit Abstand nebeneinander, darunter nirgends."""
+    def pieces(z):
+        row = sorted((o for o in words if level(o, z)), key=lambda o: o["x"])
+        return 1 + sum(b["x"] - a["x"] - a["w"] > 0.04 for a, b in zip(row, row[1:]))
+    words = [z for z in lines if letters(z["t"]) >= 2]
+    first = min(words, key=lambda z: z["y"], default=None)
+    if not first or pieces(first) < 3 or any(pieces(z) > 2 for z in words if not level(z, first)):
+        return lines
+    return [z for z in lines if not level(z, first) and z["y"] > first["y"]]
+
+
+def garbled(text):
+    """Halb verdeckte Zeile am Rand: „et.a.ncl..-aahv achen..—.E.r“"""
+    return len(re.findall(r"[^\W\d_][.—–-]+(?=[^\W\d_])", text)) >= 5
+
+
 def parse(lines):
     """-> {"list": [{"title", "by", "group"}], "open": {"title", "by", "text"} oder None, "seq": Übersicht von oben nach unten,
     je Zeile (Nummer der Quest oder Überschrift, folgt lückenlos auf die davor), "low": Unterkante der letzten Zeile, "step": Abstand}"""
-    rows = sorted((dict(z, t=t, raw=z["t"]) for z in lines if letters(t := clean(z["t"])) >= 3), key=lambda z: z["y"])
+    rows = sorted((dict(z, t=t, raw=z["t"]) for z in untabbed(lines) if letters(t := clean(z["t"])) >= 3 and not garbled(t)), key=lambda z: z["y"])
     cols = columns(rows)
     for n in (1, 2):                             # eine Überschrift über beiden Spalten verbindet sie sonst zu einer
         if len(cols) == 1 and len(rows) > n + 2 and all(letters(z["t"]) < LONG for z in rows[:n]):
@@ -267,7 +293,8 @@ def opened(lines):
 
 def detail(lines, quests):
     """Neben der Liste zeigen viele Spiele die angewählte Quest: Überschrift wie in der Liste, darunter ihr Text -> wie "open" oder None"""
-    rows = sorted((dict(z, t=t, raw=z["t"]) for z in (z["rest"] if z.get("box") else z for z in lines) if letters(t := clean(z["t"])) >= 3), key=lambda z: z["y"])
+    rows = sorted((dict(z, t=t, raw=z["t"]) for z in (z["rest"] if z.get("box") else z for z in lines)
+                   if letters(t := clean(z["t"])) >= 3 and not garbled(t)), key=lambda z: z["y"])
     top = next((i for i, z in enumerate(rows) if any(same(q["title"], z["t"]) for q in quests)), None)
     if top is None:
         return None
@@ -283,7 +310,7 @@ def detail(lines, quests):
         if not before:                           # Zeile mit Angaben zur Quest: „Haupt | Ort | Kapitel“
             text = re.sub(r" [I|l/\\] ", " · ", text)
         gap = z["y"] - before["y"] if before else 0
-        goes_on = before and not box and gap <= 1.8 * max(size(before), size(z)) and before["x"] + before["w"] - head["x"] >= 0.6 * wide
+        goes_on = before and not box and not HEADING.fullmatch(text) and gap <= 1.8 * max(size(before), size(z)) and before["x"] + before["w"] - head["x"] >= 0.6 * wide
         out += (" " if goes_on else "\n" if out else "") + text
     return {"title": head["t"][:MAX_TITLE * 2], "by": "", "text": states(out)[:MAX_BODY], "beside": True} if letters(out) >= 8 else None
 
@@ -503,7 +530,8 @@ def merge(quests, found, now, picked=None, trip=None):
             text = grown(q["text"], page)
             changed += q["text"] != text
             q["text"], q["by"] = text, q["by"] or page["by"]
-            q["title"] = page["title"] or q["title"]       # groß und frei stehend: besser zu lesen als in der Liste
+            if not q.get("hints") or not same(q["title"], page["title"]):      # mit den Tipps kam die richtige Schreibweise
+                q["title"] = page["title"] or q["title"]       # groß und frei stehend: besser zu lesen als in der Liste
         elif page["title"]:
             add(**page)
     trip["changed"] += changed
@@ -556,7 +584,7 @@ def finish(quests, trip):
         names = trip["names"].get(q["id"], [])
         best = max(names, key=names.count, default="")
         whole = max((n for n in names if cut_front(n, q["title"]) and not re.match(r"\W|\d", n)), key=len, default="")
-        if q["text"]:                            # über dem Text stand der Titel frei, das ist die beste Lesung
+        if q["text"] or q.get("hints"):          # über dem Text stand der Titel frei, das ist die beste Lesung
             continue
         if names.count(best) > max(1, names.count(q["title"])):
             q["title"] = best

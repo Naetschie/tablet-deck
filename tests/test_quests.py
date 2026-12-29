@@ -48,10 +48,36 @@ class Parse(unittest.TestCase):
         f = quests.parse(left + [dict(r, x=r["x"] * 0.6 + 0.35, w=r["w"] * 0.6) for r in PAGE])
         self.assertEqual(([q["title"] for q in f["list"]], f["open"]["title"]), (["Der erste Auftrag", "Der zweite Auftrag"], "DAS BANDITENLAGER"))
 
+    def test_spelling_from_the_hints_stays(self):
+        q = [{"id": 1, "title": "Der Krauthändler", "by": "", "group": "", "text": "", "done": False, "hints": ["Tipp"]}]
+        quests.merge(q, {"list": [], "open": {"title": "DER KRAUTUÄNDLER", "by": "", "text": "Baal Isidro hat Kraut."}}, 9)
+        self.assertEqual((len(q), q[0]["title"], q[0]["text"]), (1, "Der Krauthändler", "Baal Isidro hat Kraut."))
+
+    def test_heading_ends_the_section_before(self):
+        rows = [z("A Crow", 0.1, 0.04), z("FAILED OBJECTIVES", 0.2, 0.03), dict(z("Find the old tower in the woods.", 0.25, 0.03, 0.1, 0.6), mark="☐"),
+                z("Optional Objectives", 0.29, 0.03), dict(z("Ask the guard.", 0.33, 0.03), mark="☐")]
+        self.assertEqual(quests.detail(rows, [{"title": "A Crow"}])["text"],
+                         "FAILED OBJECTIVES\n☒ Find the old tower in the woods.\nOptional Objectives\n☐ Ask the guard.")
+
     def test_heading_across_both_columns(self):
         rows = [z("TAGEBUCH DER AUFGABEN", 0.02, 0.05, 0.1, 0.8), z("Der erste Auftrag", 0.1, 0.03, 0.02, 0.2), z("Der zweite Auftrag", 0.2, 0.03, 0.02, 0.2)]
         f = quests.parse(rows + [dict(r, x=r["x"] * 0.6 + 0.35, w=r["w"] * 0.6) for r in PAGE])
         self.assertEqual(([q["title"] for q in f["list"]], f["open"]["title"]), (["Der erste Auftrag", "Der zweite Auftrag"], "DAS BANDITENLAGER"))
+
+    def test_menu_tabs_above_the_list(self):
+        """Gothic 1 Remake, wie am 29.12.2026 gelesen: Die Reiter des Menüs liegen mit im Rahmen."""
+        tabs = [z("GLO", 0.069, 0.02, 0.568, 0.038), z("INVE TAR", 0.069, 0.02, 0.193, 0.12), z("STS", 0.069, 0.02, 0.439, 0.037)]
+        rows = [z("NEUES LAGER", 0.141, 0.033, 0.4, 0.252), z("DAS BANDITENLAGER", 0.274, 0.022, 0.255, 0.273), z("Lee", 0.306, 0.016, 0.255, 0.044),
+                z("STIMMT ETWAS NICHT?", 0.372, 0.022, 0.255, 0.301), z("Lares", 0.404, 0.016, 0.255, 0.07), z("DER KRAUTUÄNDLER", 0.464, 0.028, 0.255, 0.268),
+                z("Baal Isidro", 0.501, 0.017, 0.255, 0.139), z("EIN STÜCK VOM KUCHEN", 0.563, 0.027, 0.255, 0.312), z("Lares", 0.6, 0.016, 0.255, 0.07)]
+        want = [("DAS BANDITENLAGER", "Lee", "NEUES LAGER"), ("STIMMT ETWAS NICHT?", "Lares", "NEUES LAGER"), ("DER KRAUTUÄNDLER", "Baal Isidro", "NEUES LAGER"),
+                ("EIN STÜCK VOM KUCHEN", "Lares", "NEUES LAGER")]
+        for more in ([], tabs, [z("wi TE", 0.059, 0.03, 0.759, 0.082)] + tabs):
+            self.assertEqual([(f["title"], f["by"], f["group"]) for f in quests.parse(more + rows)["list"]], want)
+        page = quests.parse(tabs + [dict(r, y=r["y"] + 0.1) for r in PAGE] + [z("IALi.Har.et.a.ncl..-aahv.achen..—.E.r.....iGt...-iQ", 0.62, 0.015, 0.1, 0.7)])["open"]
+        self.assertEqual((page["title"], page["text"]), ("DAS BANDITENLAGER", quests.parse(PAGE)["open"]["text"]))
+        table = [z(t + str(i), 0.1 + i / 10, 0.03, x, 0.15) for i in range(3) for t, x in (("Auftrag", 0.1), ("Ort", 0.4), ("Lohn", 0.7))]
+        self.assertEqual(quests.untabbed(table), table)                                       # eine Tabelle hat keine Reiter
 
     def test_nothing_readable(self):
         for lines in ([], [z("12", 0, 0.1), z("?!", 0.2, 0.1)]):
