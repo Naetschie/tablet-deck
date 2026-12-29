@@ -312,6 +312,7 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 - Taskleisten-Symbol: Modus am Tablet wählen, Panel-Editor öffnen, beenden.
 - Hub neu starten (nach Änderungen an `config.json` oder am Code in `bridge/`): `python -m bridge.restart` im Projektordner. Das Tablet ist
   nach wenigen Sekunden wieder verbunden. Geht nur mit Autostart, sonst beenden und neu starten.
+  Während einer KI-Anfrage lehnt der Hub ab, dann nach der Antwort noch einmal aufrufen.
   Nach einem Update auch die geplante Aufgabe „Tablet Deck Bridge“ einmal beenden und starten, damit der Wächter neu lädt.
 - Logs: `bridge.log`, `supervise.log` im Projektordner.
 - Autostart entfernen: `scripts\install-autostart.ps1 -Remove`.

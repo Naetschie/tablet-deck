@@ -5,6 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -24,6 +25,19 @@ class Pause(unittest.TestCase):
             got.append(now)
         self.assertEqual(got, [5, 10, 20, 40, 80, 160, 300, 300])
         self.assertEqual(supervise.pause(1, supervise.STABLE_S, wait), (5, 10))
+
+
+class Accept(unittest.TestCase):
+    def test_not_during_an_ai_request(self):
+        for busy, asking, want in ((True, {}, False), (False, {("spiel", 1): "Frage"}, False), (False, {}, True)):
+            shut, out = mock.Mock(), mock.Mock(closing=False)
+            bridge = SimpleNamespace(ai_busy=busy, keep=SimpleNamespace(asking=asking), out=out)
+            with self.subTest(busy=busy, asking=asking), mock.patch.object(restart, "end_late") as late, self.assertLogs("bridge", "INFO"):
+                self.assertIs(restart.accept(bridge, shut), want)
+                self.assertEqual((shut.call_count, late.call_count), (want, want))
+        out.release_all.side_effect = lambda: self.assertTrue(out.closing)
+        late.call_args.args[0]()                         # hängt es, erst sperren, dann loslassen
+        out.release_all.assert_called_once()
 
 
 class EndLate(unittest.TestCase):

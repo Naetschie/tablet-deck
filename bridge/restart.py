@@ -58,6 +58,22 @@ def end_late(release, after=END_S, leave=os._exit):
     timer.start()
 
 
+def accept(bridge, shut):
+    """Neustart verlangt (Hilfs-Thread): shut() leitet das Herunterfahren ein -> angenommen? Geprüft wird bewusst nicht in der
+    Schleife des Hubs, sonst käme man aus einer blockierten nicht mehr heraus."""
+    if bridge.ai_busy or bridge.keep.asking:
+        log.info("Neustart abgelehnt: Eine KI-Anfrage läuft noch")
+        return False
+    log.info("Neustart verlangt")
+
+    def release():
+        bridge.out.closing = True                    # keine neuen Tastendrücke mehr annehmen
+        bridge.out.release_all()
+    end_late(release)
+    shut()
+    return True
+
+
 def _open(k32, name):
     return k32.OpenEventW(0x0002, False, name)       # EVENT_MODIFY_STATE
 

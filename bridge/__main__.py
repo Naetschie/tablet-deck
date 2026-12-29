@@ -2235,17 +2235,11 @@ async def main():
     if os.environ.get("TABLETDECK_SUPERVISED") == "1":       # ohne Wächter käme der Hub nicht wieder
         loop = asyncio.get_running_loop()
 
-        def restart_asked():
-            if bridge.ai_busy or bridge.keep.asking:
-                log.info("Neustart abgelehnt: Eine KI-Anfrage läuft noch")
-                return False
-            log.info("Neustart verlangt")
+        def shut():
             again.append(True)
-            restart.end_late(bridge.out.release_all)
             loop.call_soon_threadsafe(stop.set)
-            return True
         try:
-            restart.listen(restart_asked)
+            restart.listen(lambda: restart.accept(bridge, shut))
         except OSError as e:
             log.warning("Neustart-Befehl nicht verfügbar: %s", e)
     tray = Tray(bridge, asyncio.get_running_loop(), stop) if cfg.get("tray", True) else None
