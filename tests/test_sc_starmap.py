@@ -100,7 +100,7 @@ class Loaded:
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.path, self.on, self.calls, self.t = Path(tmp.name) / "sc_map.json", True, 0, time.time()
+        self.path, self.on, self.calls, self.t = Path(tmp.name) / "sc_map.json", True, 0, time.time() + 5   # build() stempelt mit der echten Uhr, das darf nie danach liegen
         self.fail = False
 
         def make():
