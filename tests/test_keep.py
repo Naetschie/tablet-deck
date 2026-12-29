@@ -697,6 +697,32 @@ class Frame(unittest.TestCase):
         self.assertLessEqual(set(range(1, 21)), seen)
         self.assertLessEqual(len(said), 45)
 
+    def test_done_while_the_page_turns(self):
+        """„Fertig“: mitten im Umblättern vor stillem Hintergrund nichts aufnehmen, bei viel Bewegung im Hintergrund schon."""
+        import random
+        from PIL import Image, ImageDraw
+        rnd, box = random.Random(5), (0, 0, 800, 600)
+        def page(shift, wind):
+            im = Image.new("RGB", (640, 400), (12, 12, 14))
+            ImageDraw.Draw(im).rectangle((120 + shift, 40, 300 + shift, 360), fill=(200, 200, 200))
+            for _ in range(wind):
+                x, y = rnd.randint(0, 636), rnd.randint(0, 396)
+                ImageDraw.Draw(im).rectangle((x, y, x + 9, y + 9), fill=(rnd.randint(60, 255),) * 3)
+            return im
+        for calm, wind, shift, want in (([True] * 16 + [False] * 4, 0, 90, []), ([False] * 20, 220, 0, ["page"])):
+            said, s = [], snip.Snip.__new__(snip.Snip)
+            s.toasts, s.game, s.box = [], 7, box
+            s.u = mock.Mock(**{"GetForegroundWindow.return_value": 7})
+            s.seen = lambda job, part, cut: said.append(part)
+            s.looking = {"parts": {"page": [(0, 0, 640, 400), snip.small(page(200, 0))]}, "flow": {"page": {"seen": [12000] * 10, "calm": calm}}}
+            shots = [page(0, wind), page(shift, wind)]
+            n = sum(snip.change(*map(snip.small, shots)).histogram()[1:])
+            self.assertGreater(n, 3000)
+            s.grab = lambda part, spot: shots.pop(0)
+            with mock.patch.object(snip, "foreground", lambda: (1, box)):
+                s.final()
+            self.assertEqual(said, want)
+
     def test_background_that_starts_late(self):
         """Erst steht alles still, dann weht Wind: Kurz geöffnete Seiten kommen trotzdem an."""
         import random

@@ -535,7 +535,9 @@ class MapFollow:
                 key = parse_url(msg.get("url"))
                 log.error("Karte %s: %s: %s", "/".join(key or ("?",)), e.__class__.__name__, e)
                 self.shots.pop(ws, None)
+                self.tours.pop(ws, None)         # sonst stünde für immer „Liest …“ da
                 self.fails[key] = MAX_FAILS
+                await self.tell()
 
     async def on_message(self, ws, msg):
         if not self.installed():
@@ -606,7 +608,7 @@ class MapFollow:
             self.tours.pop(ws, None)
             self.fails[job["key"]] = self.fails.get(job["key"], 0) + 1
             await self.tell()
-        asyncio.get_running_loop().call_later(LOAD_S, lambda: asyncio.ensure_future(look()))
+        asyncio.get_running_loop().call_later(max(0.01, job["at"] + LOAD_S - time.monotonic()), lambda: asyncio.ensure_future(look()))
 
     async def stuck(self, ws, t, key):
         """Die Karte lädt nicht (Internet weg, Kachel zu): nicht ewig „Liest …“ anzeigen."""
@@ -628,6 +630,7 @@ class MapFollow:
                 if not (self.last and parse_url(self.last[1]["url"]) == key):      # von Hand gewechselt: nicht dazwischenfunken
                     self.hand.add(tour["game"])
             if not await self.work(self._libs):
+                self.tours.pop(ws, None)
                 return
             if await self.work(self._ref, key) is None:
                 if self.fails.get(key, 0) < MAX_FAILS:

@@ -191,6 +191,17 @@ class Flow(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.2)
         self.assertEqual((ws.sent[-1]["games"]["spiel"], f.shots, f.tours), ({"have": 0, "all": 2, "now": None, "busy": False}, {}, {}))
 
+    async def test_error_while_reading_ends_the_tour(self):
+        """Platte voll beim Speichern: „Liest …“ verschwindet, der Knopf kommt wieder."""
+        f, ws = self.make(("a", "b")), FakeWs()
+        f.bridge.ctl_clients = {ws: None}
+        f._finish = mock.Mock(side_effect=OSError(28, "voll"))
+        f.submit(ws, {"t": "map_missing", "game": "spiel", "url": U + "a"})
+        f.submit(ws, {"t": "map_scanned", "url": U + "a", "n": 0})
+        await asyncio.sleep(0.1)
+        self.assertEqual((ws.sent[-1]["games"]["spiel"], f.tours), ({"have": 0, "all": 2, "now": None, "busy": False}, {}))
+        f.queues[ws][1].cancel()
+
     async def test_map_read_by_another_tablet_meanwhile(self):
         f, ws = self.make(("a", "b", "c")), FakeWs()
         await self.scan(f, ws, "a")

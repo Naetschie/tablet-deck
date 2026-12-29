@@ -362,10 +362,12 @@ class Snip:
                     look, last = small(cut), job["parts"][part][1]
                     before, job["still"][part] = job["still"].get(part), look
                     still = before and not moved(look, before)
-                    flow = job.setdefault("flow", {}).setdefault(part, {"seen": [], "moves": [], "twice": [], "tiles": None, "then": None})
+                    flow = job.setdefault("flow", {}).setdefault(part, {"seen": [], "moves": [], "twice": [], "tiles": None, "then": None, "calm": []})
                     diff = change(look, before) if before else None
                     n = sum(diff.histogram()[1:]) if before else 0
                     rests = steady(flow["seen"], n)
+                    if before:
+                        flow["calm"] = flow["calm"][-19:] + [still]
                     if before and not still:
                         flow["seen"] = flow["seen"][-79:] + [n]
                     tiles, flow["tiles"] = flow["tiles"], fields(diff) if before else None
@@ -409,8 +411,10 @@ class Snip:
                 before = small(self.grab(part, spot))
                 time.sleep(0.06)
                 cut = self.grab(part, spot)
-                n, seen = sum(change(small(cut), before).histogram()[1:]), job.get("flow", {}).get(part, {}).get("seen", [])
-                if self.u.GetForegroundWindow() == self.game and (n < 40 or n <= 3000 and steady(seen, n)) and (not last or moved(cut, last)):   # nicht mitten im Umblättern
+                n, flow = sum(change(small(cut), before).histogram()[1:]), job.get("flow", {}).get(part, {"seen": [], "calm": []})
+                # Steht der Hintergrund meist still, stammt die gewohnte Bewegung vom Umblättern selbst
+                rests = steady(flow["seen"], n) and (n <= 3000 or 2 * sum(flow["calm"]) < len(flow["calm"]))
+                if self.u.GetForegroundWindow() == self.game and (n < 40 or rests) and (not last or moved(cut, last)):   # nicht mitten im Umblättern
                     self.seen(job, part, cut)
 
     def grab(self, part, box):
