@@ -41,7 +41,8 @@ def mend(gray, z):
         if suspect(word) and len(glyphs) == len(word):       # sonst berühren sich Buchstaben: Dann ist unklar, welcher welcher ist
             spans = [ink.span(*g) for g in glyphs]
             tall = sorted(b - a for a, b in spans)[len(spans) // 2]
-            word = "".join("H" if c == "U" and 0.9 * tall <= s[1] - s[0] <= 1.1 * tall and ink.open(*g, *s) else c for c, g, s in zip(word, glyphs, spans))
+            word = "".join("H" if c == "U" and 0.9 * tall <= s[1] - s[0] <= (1.1 if i else 1.4) * tall and ink.open(*g, *s) else c       # vorn: Kapitälchen
+                           for i, (c, g, s) in enumerate(zip(word, glyphs, spans)))
         out.append(word)
     return " ".join(out) if " ".join(words) == z["t"] else z["t"]
 

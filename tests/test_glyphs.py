@@ -33,6 +33,18 @@ class Glyphs(unittest.TestCase):
             self.assertEqual(self.read("NEHEN HUNE", "NEUEN UUNE", **colors), "NEHEN HUNE")
             self.assertEqual(self.read("NEUE HUNNEN", "NEUE UUNNEN", **colors), "NEUE HUNNEN")
 
+    def test_small_caps(self):
+        """Kapitälchen: Der erste Buchstabe ist größer als die anderen."""
+        small, _ = draw("INE", "INE")
+        big, z = draw("H", "U")
+        big, small = big.resize((big.width * 5 // 4, big.height * 5 // 4)), small.crop((18, 0, small.width - 20, small.height))
+        im = Image.new("L", (big.width + small.width, big.height), 20)
+        im.paste(big, (0, 0))
+        foot = (12 + H) * 5 // 4
+        im.paste(small, (20 * 5 // 4 + W * 5 // 4 + 4, foot - 12 - H))
+        z = {"t": "UINE", "x": 20 / im.width, "y": 12 / im.height, "w": 90 / im.width, "h": 40 / im.height}
+        self.assertEqual(glyphs.look(im, [z])[0]["t"], "HINE")
+
     def test_in_doubt_nothing_changes(self):
         self.assertEqual(self.read("NEHEN", "NEUEN", touch=True), "NEUEN")       # Buchstaben berühren sich
         self.assertEqual(self.read("NEHEN", "Neuen"), "Neuen")                   # Fließtext

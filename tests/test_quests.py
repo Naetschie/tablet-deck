@@ -245,6 +245,9 @@ class Parse(unittest.TestCase):
     def test_titles_that_sound_like_headings(self):
         names = [("Wolf Hunt", "Anna"), ("The Last Quest", ""), ("Old Well", "Bram"), ("Suicide Mission", ""), ("Lost Helm", "Cora")]
         self.assertEqual([(q["title"], q["by"]) for q in quests.parse(self.rows("JOURNAL", *names))["list"]], names)
+        for name in ("ALTE AUFGABEN", "UNFINISHED TASKS"):
+            names = [("DER SUMPF", "Lee"), ("DIE LISTE", "Lares"), (name, ""), ("DER TURM", "Ulf")]
+            self.assertEqual([(q["title"], q["by"]) for q in quests.parse(self.rows("NEUES LAGER", *names))["list"]], names)
 
     def test_mark_beside_a_title_is_not_part_of_it(self):
         page = self.rows("", ("Wolf Hunt", ""), ("Old Well", "")) + [z("Lost Helm in the Forest", 0.47, 0.022, 0.25, 0.5)]
