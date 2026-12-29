@@ -556,6 +556,14 @@ class Vision(unittest.TestCase):
         self.assertAlmostEqual(r["y"], -0.48, delta=0.003)
         near = cv.resize(self.world[400:625, 600:1000], (1920, 1080), interpolation=cv.INTER_CUBIC)      # erst die zweite Höhe erkennt sie
         self.assertAlmostEqual(m.position(cv, np, near, refs, "center")["x"], 0.8, delta=0.003)
+        fog = np.random.default_rng(4).integers(48, 60, (68, 120), dtype=np.uint8)                        # weit herausgezoomt, ringsum Nebel
+        fog = cv.cvtColor(cv.resize(fog, (1920, 1080), interpolation=cv.INTER_CUBIC), cv.COLOR_GRAY2BGR)
+        fog[200:300, 300:433] = cv.resize(self.world[200:700, 500:1167], (133, 100), interpolation=cv.INTER_AREA)
+        with mock.patch.object(m, "FINE_H", (480, 360)):
+            self.assertIsNone(m.position(cv, np, fog, refs, "center"))
+        r = m.position(cv, np, fog, refs, "center")
+        self.assertAlmostEqual(r["x"], 0.5 + (960 - 300) * 0.667 / 133, delta=0.02)
+        self.assertAlmostEqual(r["y"], -0.2 - (540 - 200) * 0.5 / 100, delta=0.02)
         noise = cv.GaussianBlur(np.random.default_rng(1).integers(0, 255, view.shape, dtype=np.uint8), (0, 0), 3)
         self.assertIsNone(m.position(cv, np, noise, refs, "center"))
         self.assertIsNone(m.position(cv, np, np.full_like(view, 90), refs, "center"))
@@ -593,6 +601,20 @@ class Vision(unittest.TestCase):
         (x, y), _ = m.find_mark(cv, np, img, rule, (600, 100, 1900, 1300))  # das zweite liegt neben der Karte
         self.assertTrue(abs(x - 900) <= 3 and abs(y - 700) <= 3, (x, y))
         self.assertIsNone(m.find_mark(cv, np, img, rule, (320, 100, 1900, 1300)))  # knapp am Rand: nicht eindeutig
+
+    def test_arrow_between_orange_markers(self):
+        """Enshrouded: Die Quest-Rauten sind fast so rot wie der Pfeil (Farbton 10 und 5, gemessen)."""
+        cv, np = LIBS
+        rule = m.validate_rules(json.loads(m.RULES.read_text(encoding="utf-8")))["enshrouded"]["player"]
+        def color(hue, sat, val):
+            return [int(v) for v in cv.cvtColor(np.uint8([[[hue, sat, val]]]), cv.COLOR_HSV2BGR)[0, 0]]
+        img = np.full((1080, 3840, 3), 130, np.uint8)
+        cv.fillPoly(img, [np.array([(1000, 500), (1015, 538), (1000, 530), (985, 538)])], color(5, 189, 245))
+        for x in (400, 1800):
+            cv.fillPoly(img, [np.array([(x, 300), (x + 16, 316), (x, 332), (x - 16, 316)])], color(10, 199, 214))
+        (x, y), turn = m.find_mark(cv, np, img, rule)
+        self.assertLess(max(abs(x - 1000), abs(y - 522)), 10)
+        self.assertLess(min(turn, 360 - turn), 10)
 
     def test_mark_pinned_to_the_edge(self):
         """Steht die Figur außerhalb des Ausschnitts, heftet das Spiel ihr Zeichen in einer Plakette an den Rand: Das ist nicht ihre Position."""

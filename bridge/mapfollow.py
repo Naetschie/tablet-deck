@@ -51,7 +51,7 @@ FAINT = 600                     # weniger Merkmale je Aufnahme: zart gezeichnet,
 FAINT_OLD = 5000                # dasselbe für Dateien von früher, in denen die Zahl der Aufnahmen fehlt
 FINE_SHOTS = 90                 # so viele Aufnahmen etwa beim genaueren Einlesen
 FINE_FEATURES = 5000
-FINE_H = 480, 360               # Höhen, in denen das Spielbild mit einer zarten Karte verglichen wird
+FINE_H = 480, 800, 360          # Höhen, in denen das Spielbild mit einer zarten Karte verglichen wird. Weit herausgezoomt hilft nur die große
 MIN_VOTES = 7                   # Bilder ohne Karte kommen auf höchstens 4
 PAIRS = 2000
 AXES = 32                       # so viele Zahlen je Merkmal statt 128: ein Drittel des Speichers, Treffer kaum weniger
@@ -403,6 +403,8 @@ def position(cv, np, img, refs, player):
     for name, ref in refs.items():
         hit = None
         for h in (None,) if ref.size is None else FINE_H:
+            if h and h > FINE_H[0] and not len(seen[FINE_H[0]][2]):
+                continue                         # Spielwelt, keine Karte: nicht auch noch groß rechnen
             hit = look(ref, h)
             if hit and hit[1] >= MIN_VOTES:      # sonst die andere Höhe: Sie erkennt auch Karten, von denen die erste keine Spur sieht
                 break
