@@ -253,7 +253,7 @@ def play_chests(film, tmp):
             if s.frames:
                 s.digest()
         view = s.view(gid)
-    return [{"kiste": b["title"], "dinge": [[i["name"] or "?", f"{i['n']}+" if i["more"] else i["n"]] for i in b["items"]]} for b in view["boxes"]]
+    return [{"kiste": b["title"], "dinge": [[i["name"] or "?", f"{i['n']}+" if i["more"] else i["n"]] for i in b["items"]]} for b in view["boxes"] + view["loot"]]
 
 
 def bursts(film):

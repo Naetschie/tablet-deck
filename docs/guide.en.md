@@ -172,11 +172,14 @@ the provider.
 
 #### Chests
 What do I have, and which chest is it in? Open a chest in the game, that is all: the hub recognises it, reads the contents and keeps up when you move
-things around. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
+things around. **Put a `#` in the name of your chests in the game**, such as `# Wood`: that is how the hub knows they are yours. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
 
 ![Chests tab: a tap on a thing shows where it is (made-up game)](bilder/en/spiel-kisten.png)
 
-- **Everything** adds up the same things from all chests, in alphabetical order and with a search field. Below it is each chest on its own.
+- **Recently opened:** chests without a `#`, such as looted ones, only appear here. They count neither under **Everything** nor for recipes and
+  disappear when the game ends. **Keep** makes one of them yours, also in games that have no names for chests. If it resembles one of your chests, the
+  tablet asks whether it is that one. Chests that were in the list before stay, even without a `#`.
+- **Everything** adds up the same things from all your chests, in alphabetical order and with a search field. Below it is each chest on its own.
 - **Tap a thing:** a popup shows which chests hold it and how much. Tapping a chest there opens it.
 - **Names** are only shown by the game in its hint window. Point at a thing briefly until the window is there, then the hub knows its name for all chests. Until then
   you only see the picture.

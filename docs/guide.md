@@ -173,11 +173,14 @@ ihrer Herkunft und die Kategorien der Karte.
 
 #### Kisten
 Was habe ich, und in welcher Kiste liegt es? Öffne im Spiel eine Kiste, mehr ist nicht zu tun: Der Hub erkennt sie, liest den Inhalt und schreibt mit,
-wenn du etwas umräumst. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
+wenn du etwas umräumst. **Schreib im Spiel ein `#` in den Namen deiner Kisten**, etwa `# Holz`: Daran erkennt der Hub, dass sie dir gehören. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
 
 ![Reiter Kisten: Ein Tipp auf ein Ding zeigt, wo es liegt (erfundenes Spiel)](bilder/spiel-kisten.png)
 
-- **Alles zusammen** zählt gleiche Dinge aus allen Kisten zusammen, nach dem Alphabet und mit Suchfeld. Darunter steht jede Kiste einzeln.
+- **Zuletzt geöffnet:** Kisten ohne `#`, etwa geplünderte Truhen, stehen nur hier. Sie zählen weder unter **Alles zusammen** noch bei den Rezepten mit und
+  verschwinden, wenn das Spiel endet. **Behalten** macht eine davon zu deiner, auch in Spielen ohne eigene Kistennamen. Ähnelt sie einer deiner Kisten, fragt das
+  Tablet, ob sie es ist. Kisten, die schon vorher in der Liste standen, bleiben auch ohne `#`.
+- **Alles zusammen** zählt gleiche Dinge aus allen eigenen Kisten zusammen, nach dem Alphabet und mit Suchfeld. Darunter steht jede Kiste einzeln.
 - **Tipp auf ein Ding:** Ein Popup zeigt, in welchen Kisten es liegt und wie viel. Ein Tipp auf die Kiste darin öffnet sie.
 - **Namen** zeigt das Spiel nur im Hinweisfenster. Zeig kurz mit der Maus auf ein Ding, bis das Fenster steht, dann kennt der Hub den Namen für alle
   Kisten. Bis dahin steht dort nur das Bild.

@@ -14,8 +14,8 @@ from bridge import mapfollow, storage
 LIBS = mapfollow.libs()
 
 
-def panel(title, cells, own=False, hidden=()):
-    return {"title": title, "own": own, "hidden": hidden, "cells": {(i % 8, i // 8): v for i, v in enumerate(cells) if v}}
+def panel(title, cells, own=False, hidden=(), mark="# "):
+    return {"title": title if own else mark + title, "own": own, "hidden": hidden, "cells": {(i % 8, i // 8): v for i, v in enumerate(cells) if v}}
 
 
 class Chests(unittest.TestCase):
@@ -49,6 +49,85 @@ class Chests(unittest.TestCase):
         self.assertEqual([(i["name"], i["n"]) for i in v["all"]], [("Holz", 15), ("Stein", 60)])
         self.assertEqual([b["own"] for b in v["boxes"]], [True, False])
         self.assertEqual(self.s.stored("spiel"), {"stein": "60", "holz": "10"})   # ohne Rucksack
+
+    def loot(self):
+        return [(b["title"], [i["n"] for i in b["items"]], b["like"] and b["like"]["title"]) for b in self.s.view("spiel")["loot"]]
+
+    def test_chest_without_mark_is_only_loot(self):
+        """Ohne # im Namen zählt sie nirgends mit, bis der Spieler sie behält."""
+        self.named(Stein=1, Holz=2)
+        bag = panel("Rucksack", [(2, 5)], own=True)
+        self.see(bag, panel("Holzlager", [(1, 60)]))
+        self.see(bag, panel("Truhe", [(1, 7), (2, 3)], mark=""))
+        self.see(bag, panel("Truhe", [(1, 7), (2, 3)], mark=""))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 5), ("Holzlager", 60)], [("Truhe", [3, 7], None)]))
+        self.assertEqual([(i["name"], i["n"]) for i in self.s.view("spiel")["all"]], [("Holz", 5), ("Stein", 60)])
+        self.assertEqual(self.s.stored("spiel"), {"stein": "60"})
+        box = self.s.view("spiel")["loot"][0]["id"]
+        self.assertTrue(self.s.adopt("spiel", box))
+        self.assertFalse(self.s.adopt("spiel", box))
+        self.see(bag, panel("Truhe", [(1, 7), (2, 3)], mark=""), close=False)
+        self.see(bag, panel("Truhe", [(1, 7), (2, 2)], mark=""))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 5), ("Holzlager", 60), ("Truhe", 9)], []))
+
+    def test_mark_can_be_anywhere_and_comes_later(self):
+        bag, inside = panel("Rucksack", [(9, 1)], own=True), [(1, 60), (2, 10), (3, 1)]
+        for title in ("#Erz", "# Erz", "Erz #", "Erz#", "E # rz"):
+            self.s.load("spiel")["boxes"].clear()
+            self.see(bag, panel(title, inside, mark=""))
+            self.assertEqual((self.boxes()[1][0].replace(" ", ""), self.loot()), ("Erz", []), title)
+        self.s.load("spiel")["boxes"].clear()
+        self.see(bag, panel("Kiste", inside, mark=""), close=False)                # im Spiel umbenannt, solange sie offen ist
+        self.assertEqual(len(self.loot()), 1)
+        self.see(bag, panel("Erz", inside), close=False)
+        self.see(bag, panel("Erz", inside))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Erz", 71)], []))
+
+    def test_chests_from_before_stay(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.s.load("spiel")["boxes"].append({"id": 1, "title": "Dinge", "own": False, "ts": 0, "cells": [[0, 0, 1, 60], [1, 0, 2, 10], [2, 0, 3, 4]]})
+        self.see(bag, panel("Dinge", [(1, 55), (2, 10), (3, 4)], mark=""))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Dinge", 69)], []))
+        self.see(bag, panel("Dinge", [(1, 5), (4, 10), (3, 9)], mark=""))          # stark verändert: nachfragen
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Dinge", 69)], [("Dinge", [5, 9, 10], "Dinge")]))
+        box = self.s.view("spiel")["loot"][0]
+        self.assertFalse(self.s.adopt("spiel", box["id"], 99))
+        self.assertTrue(self.s.adopt("spiel", box["id"], box["like"]["id"]))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Dinge", 24)], []))
+
+    def test_adopted_while_still_open(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        self.s.load("spiel")["boxes"].append({"id": 1, "title": "Dinge", "own": False, "ts": 0, "cells": [[0, 0, 1, 60], [1, 0, 2, 10]]})
+        self.see(bag, panel("Dinge", [(1, 5), (4, 10)], mark=""), close=False)
+        self.assertTrue(self.s.adopt("spiel", self.s.view("spiel")["loot"][0]["id"], 1))
+        self.see(bag, panel("Dinge", [(8, 8)], mark=""))                           # weiter umgeräumt
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Dinge", 8)], []))
+
+    def test_loot_never_overwrites_a_marked_chest(self):
+        bag, inside = panel("Rucksack", [(9, 1)], own=True), [(1, 60), (2, 10), (3, 1)]
+        self.see(bag, panel("Kiste", inside), close=False)
+        self.see(bag, panel("Schatz", inside), close=False)
+        self.see(bag, panel("Schatz", inside))
+        self.see(bag, panel("Schatz", [(1, 2)], mark=""))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Schatz", 71)], [("Schatz", [2], None)]))
+
+    def test_loot_is_forgotten(self):
+        bag = panel("Rucksack", [(9, 1)], own=True)
+        for i in range(storage.MAX_LOOT + 3):
+            self.see(bag, panel(f"Truhe {chr(65 + i)}", [(20 + i, 1)], mark=""))
+        self.assertEqual([t for t, _, _ in self.loot()], [f"Truhe {chr(65 + i)}" for i in range(storage.MAX_LOOT + 2, 2, -1)])        # die neuesten, neueste zuerst
+        self.see(bag, panel("Erz", [(1, 1)]))
+        self.assertTrue(self.s.forget("spiel"))
+        self.assertFalse(self.s.forget("spiel"))
+        self.assertEqual((self.boxes(), self.loot()), ([("Rucksack", 1), ("Erz", 1)], []))
+        again = storage.Storage(self.keep)                 # so steht es auch in der Datei
+        self.assertEqual([b["title"] for b in again.load("spiel")["boxes"]], ["Rucksack", "Erz"])
+
+    def test_old_loot_is_gone_after_a_restart(self):
+        now = int(storage.time.time() * 1000)
+        self.s.load("spiel")["boxes"] += [{"id": i, "title": t, "own": False, "loot": True, "ts": ts, "cells": []} for i, t, ts in ((1, "Alt", now - 13 * 3600_000), (2, "Neu", now - 1000))]
+        self.s.save("spiel")
+        self.assertEqual([b["title"] for b in storage.Storage(self.keep).load("spiel")["boxes"]], ["Neu"])
 
     def test_two_chests_with_the_same_name(self):
         bag = panel("Rucksack", [(9, 1)], own=True)
@@ -220,7 +299,7 @@ class Chests(unittest.TestCase):
         self.s.save("spiel")
         again = storage.Storage(self.keep)
         with mock.patch.object(Path, "read_text", side_effect=PermissionError), self.assertLogs("kisten", "WARNING"):
-            self.assertEqual(again.view("spiel"), {"all": [], "boxes": []})
+            self.assertEqual(again.view("spiel"), {"all": [], "boxes": [], "loot": []})
         self.assertEqual(len(again.view("spiel")["boxes"]), 1)
 
     def test_covered_slots_keep_what_was_there(self):
@@ -253,7 +332,7 @@ class Chests(unittest.TestCase):
         for bad in ("{", "[]", json.dumps({"things": [], "boxes": [{"id": 1}]})):
             (self.dir / "spiel/kisten.json").write_text(bad, encoding="utf-8")
             with self.assertLogs("kisten", "ERROR"):
-                self.assertEqual(storage.Storage(self.keep).view("spiel"), {"all": [], "boxes": []})
+                self.assertEqual(storage.Storage(self.keep).view("spiel"), {"all": [], "boxes": [], "loot": []})
             for f in self.dir.glob("spiel/kisten-kaputt-*"):
                 f.unlink()
 
@@ -450,7 +529,7 @@ class Picture(unittest.TestCase):
             def ocr(files):                                   # Überschriften über den beiden Rastern, Mengen liest hier niemand
                 reads.append([f.name for f in files])
                 self.assertTrue(all(f.is_file() for f in files))
-                return [[{"t": t, "x": x / 2560, "y": 0.4, "w": 0.08, "h": 0.15} for t, x in (("Rucksack", 560), ("Kiste", 1560))]] + [[]] * (len(files) - 1)
+                return [[{"t": t, "x": x / 2560, "y": 0.4, "w": 0.08, "h": 0.15} for t, x in (("Rucksack", 560), ("# Kiste", 1560))]] + [[]] * (len(files) - 1)
             s.read = ocr
 
             def look(img):

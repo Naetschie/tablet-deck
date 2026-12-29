@@ -186,5 +186,6 @@ def state(lang):
             "marks": [{"id": i, "label": label, "color": color} for i, (label, color) in enumerate(
                 [("Erz" if de else "Ore", "#ff9f43")] * 2 + [("Lager" if de else "Camp", "#4fc3f7")])],
             "stock": sorted(({"name": names[i], "n": THINGS[i][3], "ts": NOW} for i in (0, 2, 4, 5, 7, 8)), key=lambda s: s["name"].casefold()),
-            "chests": {"all": items((3, 4, 5)), "boxes": [{"id": i, "title": b[0 if de else 1], "own": not i, "ts": NOW, "items": items((3 + i,))} for i, b in enumerate(box)]},
+            "chests": {"all": items((3, 4, 5)), "boxes": [{"id": i + 1, "title": b[0 if de else 1], "own": not i, "ts": NOW, "items": items((3 + i,))} for i, b in enumerate(box)],
+                       "loot": [{"id": 9, "title": "Alte Truhe" if de else "Old chest", "own": False, "ts": NOW - 240000, "items": items((3,))[2:5], "like": None}]},
             "macros": {"game": [], "all": []}, "save": None}

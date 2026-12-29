@@ -398,20 +398,24 @@
     pop.appendChild(card);
     rows.scrollTop = at;
   }
-  function boxed() { return state.chests && state.chests.boxes.filter(function (b) { return b.id === chest; })[0]; }
+  function looted() { return state.chests && state.chests.loot || []; }       // unterwegs geöffnet, gehört niemandem
+  function boxed() { return state.chests && state.chests.boxes.concat(looted()).filter(function (b) { return b.id === chest; })[0]; }
   function drawChest() {
     var page = $("chest"), at = page.firstChild ? page.scrollTop : chestAt, typing = document.activeElement && document.activeElement.id === "wanted";
     if (tab !== "chest") { page.textContent = ""; return; }
     var b = boxed(), items = b ? b.items : state.chests.all, find = $("wanted"), head;
-    if (!state.chests.boxes.length) {
+    if (!state.chests.boxes.length && !looted().length) {
       page.textContent = "";
-      page.appendChild(el("div", "empty", T("Öffne im Spiel eine Kiste. Ihr Inhalt steht dann von selbst hier.")));
+      page.appendChild(el("div", "empty", T("Öffne im Spiel eine Kiste. Steht ein # in ihrem Namen, etwa „# Holz“, bleibt ihr Inhalt von selbst hier.")));
       return;
     }
     if (!find) {                                      // bleibt stehen: Neues aus dem Spiel darf das Tippen nicht unterbrechen
       page.textContent = "";
       head = el("div", "head");
-      head.appendChild(el("h1", ""));
+      var words = el("div", "words");
+      words.appendChild(el("h1", ""));
+      words.appendChild(el("p", "sub", ""));
+      head.appendChild(words);
       find = el("input");
       find.id = "wanted";
       find.type = "search";
@@ -424,6 +428,7 @@
       page.appendChild(el("div", "stuff"));
     }
     page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
+    page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Schreib # in ihren Namen") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
     var grid = page.lastChild, word = wanted.trim().toLowerCase(), nameless = 0;
     grid.textContent = "";
     items.forEach(function (i) {
@@ -444,27 +449,52 @@
     if (typing) find.focus();
     page.scrollTop = at;
   }
+  function keepBox(x) {                               // eine nur geöffnete Kiste: behalten, oder ist es eine bekannte mit neuem Inhalt?
+    var acts = el("div", "keep"), send = function (same) { return function () {
+      Hub.send({ t: "keep_chest_own", id: x.id, same: same });
+      chest = same || x.id;
+    }; };
+    if (x.like) {
+      acts.appendChild(el("p", "hint", T("Ist das deine Kiste „{0}“ mit neuem Inhalt?", calm(x.like.title))));
+      acts.appendChild(button(T("Ja, ersetzen"), send(x.like.id), "act go"));
+    }
+    acts.appendChild(button(x.like ? T("Nein, neue Kiste") : T("Behalten"), send(null), x.like ? "act" : "act go"));
+    return acts;
+  }
   function drawBoxes(list) {
-    if (!state.chests.boxes.length) return;
-    var pickBox = function (id, name, note) {
+    if (!state.chests.boxes.length && !looted().length) return;
+    var pickBox = function (id, name, note, items) {
       var r = el("button", "row" + (chest === id ? " on" : "")), words = el("span", "words");
       words.appendChild(el("b", "", name));
       words.appendChild(el("small", "", note));
       r.appendChild(words);
+      (items || []).slice(0, 3).forEach(function (i) {
+        var im = el("img", "mini");
+        im.src = src(i.img);
+        im.alt = "";
+        r.appendChild(im);
+      });
       r.addEventListener("click", function () { chest = id; chestAt = $("chest").scrollTop = 0; sure = null; draw(); });
       list.appendChild(r);
     };
     if (chest && !boxed()) chest = 0;
     pickBox(0, T("Alles zusammen"), T("{0} verschiedene Dinge", state.chests.all.length));
     state.chests.boxes.forEach(function (b) { pickBox(b.id, boxName(b), b.items.length ? T("{0} verschiedene Dinge", b.items.length) : T("Leer.")); });
-    var b = boxed();
-    if (!b) return;
-    list.appendChild(el("p", "hint", T("Zuletzt geändert: {0}", when(b.ts))));
-    if (b.own) return;
-    var del = button(T("Aus der Liste nehmen"), function () {
-      twice("k" + b.id, del, function () { Hub.send({ t: "keep_chest", id: b.id }); chest = 0; });
-    }, "act wide");
-    list.appendChild(del);
+    var b = boxed(), loot = looted();
+    if (b && loot.indexOf(b) < 0) {
+      list.appendChild(el("p", "hint", T("Zuletzt geändert: {0}", when(b.ts))));
+      if (!b.own) {
+        var del = button(T("Aus der Liste nehmen"), function () {
+          twice("k" + b.id, del, function () { Hub.send({ t: "keep_chest", id: b.id }); chest = 0; });
+        }, "act wide");
+        list.appendChild(del);
+      }
+    }
+    if (loot.length) list.appendChild(el("h2", "", T("Zuletzt geöffnet")));
+    loot.forEach(function (x) {
+      pickBox(x.id, calm(x.title), when(x.ts), x.items);
+      if (x === b) list.appendChild(keepBox(x));
+    });
   }
   function placeButtons(to, kind, x) {
     if (!state.map) return;

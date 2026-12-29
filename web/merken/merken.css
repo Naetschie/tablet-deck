@@ -132,7 +132,10 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #chest { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--s1);
   overflow: hidden auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
 #chest .head { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
-#chest h1 { flex: 1; min-width: 0; margin: 0; font: 700 var(--fs-xl)/1.25 var(--fb); overflow-wrap: anywhere; }
+#chest .words { flex: 1; min-width: 0; }
+#chest .sub { margin: 2px 0 0; color: var(--dim); font: 500 var(--fs-sm)/1.35 var(--fb); }
+#chest .sub:empty { display: none; }
+#chest h1 { margin: 0; font: 700 var(--fs-xl)/1.25 var(--fb); overflow-wrap: anywhere; }
 #wanted { flex: none; width: 240px; min-height: 48px; padding: 0 var(--sp-4); border: 1px solid var(--line); border-radius: var(--r); background: var(--s2);
   color: var(--tx); font: 500 var(--fs-lg) var(--fb); }
 .stuff { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: var(--sp-3) var(--sp-2); }
@@ -157,6 +160,10 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 .thing span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: var(--sp-1); overflow-wrap: anywhere;
   font: 600 var(--fs-sm)/1.25 var(--fb); }
 .thing .none { color: var(--dim); font-weight: 500; }
+.row .mini { flex: none; width: 28px; height: 28px; border-radius: var(--r-sm); object-fit: cover; background: var(--s2); }
+.keep { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) 0 var(--sp-3); }
+.keep .act { flex: 1 1 auto; padding: 0 var(--sp-3); }
+.keep .hint { flex: 1 0 100%; }
 /* Übersicht: Bereiche untereinander, jeder scrollt für sich. Die Höhen verteilt fit() in merken.js */
 #list.split { padding-bottom: 0; }
 .sec { flex: none; display: flex; flex-direction: column; overflow: hidden; margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2) var(--sp-2); }

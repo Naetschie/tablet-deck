@@ -3,6 +3,8 @@ je Spiel eine Liste: gemerkt/<spiel>/kisten.json, die Symbole daneben als kiste-
 
 {"things": [{"id", "name", "alt"}], "boxes": [{"id", "title", "own": Rucksack, "ts", "cells": [[Spalte, Zeile, Ding, Menge oder None]]}],
  "next": nächste Nummer für ein Ding}
+Eigen ist eine Kiste mit # im Namen ("mark"), oder die der Spieler am Tablet behalten hat. Alle anderen sind nur "loot", irgendwo geöffnet:
+Sie zählen nirgends mit und werden am Ende des Spiels vergessen. Kisten von früher haben kein "loot" und bleiben.
 Eine umbenannte Kiste hat dazu "was" (frühere Überschriften) und "fixed" (der Nutzer gab ihr diesen Namen); "maybe" ist eine erst einmal gelesene neue.
 
 Ein Spiel verrät nicht, welche Kiste offen ist. Wiedererkannt wird sie am Inhalt, denn der ändert sich nur, während sie offen ist. Der
@@ -34,6 +36,9 @@ FRAMES = 6
 PAUSE_S = 2                     # nach einem Fehler beim Lesen, je Fehler länger
 MAX_THINGS = 600
 MAX_BOXES = 200
+MAX_LOOT = 12                   # so viele nur geöffnete Kisten bleiben stehen
+LOOT_S = 12 * 3600              # und nach einem Neustart des Hubs höchstens so lange
+MARK = re.compile(r"\s*[#＃]+\s*")      # im Namen einer Kiste: Das ist meine
 ICON = re.compile(r"kiste-\d{1,6}\.jpg")
 
 
@@ -61,15 +66,15 @@ def cut(a, b):
     return (x in y or y in x) and not (v <= w or w <= v)
 
 
-def which(boxes, title, cells, hidden=(), last=None):
-    """Bekannte Kiste zu diesem Inhalt oder None. last: Nummer der Kiste, die gerade eben noch offen war."""
+def which(boxes, title, cells, hidden=(), last=None, mark=False):
+    """Bekannte Kiste zu diesem Inhalt oder None. last: Nummer der Kiste, die gerade eben noch offen war. mark: Steht ein # im Namen?"""
     def fits(b):
         return alike(cells, b["cells"], hidden)
     named = [b for b in boxes if shape(b["title"]) == shape(title)]
     best = max(named, key=fits, default=None)
     if best and fits(best) >= SAME_BOX:
         return best
-    if len(named) == 1 and best.get("fixed") and (fits(best) > 0 or not cells and best["id"] == last):
+    if len(named) == 1 and best.get("fixed") and (mark or not best.get("mark")) and (fits(best) > 0 or not cells and best["id"] == last):
         # eigener Name: Der Inhalt darf deutlich anders sein. Eine leere Kiste passt nur, wenn sie eben noch offen war.
         return best
     # Umbenannt? Der Inhalt muss genau stimmen. Hieß die Kiste früher schon so, gibt es zwei, und die andere trug den Namen zuerst.
@@ -77,6 +82,18 @@ def which(boxes, title, cells, hidden=(), last=None):
     # Waren es doch zwei, bekommt die andere beim nächsten Öffnen wieder ihren eigenen Eintrag.
     return next((b for b in boxes if b not in named and shape(title) not in b.get("was", []) and fits(b) >= 0.99
                  and (len({c[2] for c in cells}) >= 3 or b["id"] == last)), None)
+
+
+def relative(loot, boxes):
+    """Eigene Kiste, die das nach größerem Umräumen sein könnte, oder None. Eine mit # wäre am Namen zu erkennen."""
+    mine, best = {c[2] for c in loot["cells"]}, (0, None)
+    for b in boxes:
+        his = {c[2] for c in b["cells"]}
+        both = len(mine & his)
+        if both and not b.get("own") and not b.get("mark") and not b.get("loot") and (
+                shape(b["title"]) == shape(loot["title"]) or both >= 3 and both >= 0.5 * len(mine | his)):
+            best = max(best, (both / len(mine | his), b), key=lambda e: e[0])
+    return best[1]
 
 
 class Storage:
@@ -122,7 +139,8 @@ class Storage:
             log.error("Kisten von %s nicht lesbar (%s), beiseitegelegt: %s", gid, e.__class__.__name__, bad.name)
             d = {}
         icons = [int(f.stem[6:]) for f in self.folder(gid).glob("kiste-*.jpg") if ICON.fullmatch(f.name)]        # auch die einer kaputten Liste
-        self.data[gid] = {"things": d.get("things", []), "boxes": d.get("boxes", []),
+        new = 1000 * (time.time() - LOOT_S)
+        self.data[gid] = {"things": d.get("things", []), "boxes": [b for b in d.get("boxes", []) if not b.get("loot") or b["ts"] > new],
                           "next": max([d.get("next", 1)] + [i + 1 for i in icons + [t["id"] for t in d.get("things", [])]])}
         return self.data[gid]
 
@@ -145,7 +163,7 @@ class Storage:
             return {"things": [], "boxes": [], "next": 1}
 
     def view(self, gid):
-        """Fürs Tablet: {"all": alles zusammengezählt, "boxes": je Kiste}. Gleiche Namen zählen zusammen, Unbenanntes steht hinten."""
+        """Fürs Tablet: {"all": alles zusammengezählt, "boxes": je Kiste, "loot": nur geöffnete, neueste zuerst}. Gleiche Namen zählen zusammen, Unbenanntes steht hinten."""
         with self.lock:
             d = json.loads(json.dumps(self.calm(gid)))
         names = {t["id"]: t["name"] for t in d["things"]}
@@ -158,9 +176,15 @@ class Storage:
                 i["n"] += n or 0
                 i["more"] = i["more"] or n is None       # eine Menge war nicht zu lesen
             return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
-        boxes = sorted(d["boxes"], key=lambda b: (not b.get("own"), b["title"].casefold(), b["id"]))
+
+
+        def shown(b):
+            return {"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"])}
+        loot = sorted((b for b in d["boxes"] if b.get("loot")), key=lambda b: (-b["ts"], -b["id"]))
+        boxes = sorted((b for b in d["boxes"] if not b.get("loot")), key=lambda b: (not b.get("own"), b["title"].casefold(), b["id"]))
         return {"all": items([c for b in boxes for c in b["cells"]]),
-                "boxes": [{"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"])} for b in boxes]}
+                "boxes": [shown(b) for b in boxes],
+                "loot": [{**shown(b), "like": (o := relative(b, boxes)) and {"id": o["id"], "title": o["title"]}} for b in loot]}
 
     def stored(self, gid):
         """{Name eines Materials ohne Leer- und Sonderzeichen: Menge in allen Kisten als Text, "5+" = mindestens}, ohne den Rucksack: Den zählen
@@ -170,7 +194,7 @@ class Storage:
             d = self.calm(gid)
             names = {t["id"]: key(t["name"]) for t in d["things"] if t["name"]}
             for b in d["boxes"]:
-                for _, _, t, n in b["cells"] if not b.get("own") else ():
+                for _, _, t, n in b["cells"] if not b.get("own") and not b.get("loot") else ():
                     if t in names:
                         was, more = out.get(names[t], (0, False))
                         out[names[t]] = was + (n or 0), more or n is None
@@ -184,6 +208,36 @@ class Storage:
             if len(left) == len(d["boxes"]):
                 return False
             d["boxes"], self.open, self.last, self.base = left, None, None, None
+            self.save(gid)
+            return True
+
+    def adopt(self, gid, box, same=None):
+        """Eine nur geöffnete Kiste behalten. same: Sie ist diese eigene, nur mit neuem Inhalt."""
+        with self.lock:
+            d = self.calm(gid)
+            b = next((b for b in d["boxes"] if b["id"] == box and b.get("loot")), None)
+            mine = next((b for b in d["boxes"] if b["id"] == same and not b.get("loot") and not b.get("own")), None)
+            if not b or same is not None and not mine:
+                return False
+            if mine:
+                mine["cells"], mine["ts"] = b["cells"], b["ts"]
+                d["boxes"].remove(b)
+                if self.open:                    # steht vielleicht noch offen
+                    self.open["ids"] = {n: same if i == box else i for n, i in self.open["ids"].items()}
+            else:
+                del b["loot"]
+            self.save(gid)
+            return True
+
+    def forget(self, gid):
+        """Das Spiel ist aus: Was nur unterwegs offen war, interessiert nicht mehr."""
+        with self.lock:
+            d = self.calm(gid)
+            left = [b for b in d["boxes"] if not b.get("loot")]
+            if len(left) == len(d["boxes"]):
+                return False
+            d["boxes"], self.open, self.last, self.base = left, None, None, None
+            self.prune(gid)
             self.save(gid)
             return True
 
@@ -258,6 +312,9 @@ class Storage:
         for n, p in enumerate(panels):
             if p["hidden"] is True:              # nicht zu sagen, was darin liegt
                 continue
+            mark = not p["own"] and bool(MARK.search(p["title"]))
+            if mark:
+                p = {**p, "title": MARK.sub(" ", p["title"]).strip()}
             cells = [[c, r, t, a] for (c, r), (t, a) in sorted(p["cells"].items(), key=lambda e: (e[0][1], e[0][0])) if t is not None]
             box = next((b for b in d["boxes"] if b["id"] == self.open["ids"].get(n)), None)
             if p["own"]:
@@ -274,15 +331,18 @@ class Storage:
                 continue                         # alles, was etwas verraten könnte, ist verdeckt
             if not box and not p["own"]:
                 taken = set(self.open["ids"].values())
-                box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], p["title"], cells, p["hidden"], self.open["last"].get(n))
+                box = which([b for b in d["boxes"] if not b.get("own") and b["id"] not in taken], p["title"], cells, p["hidden"], self.open["last"].get(n), mark)
                 if box and p["hidden"]:
                     self.open["loose"].add(n)
             if not box:
                 if len(d["boxes"]) >= MAX_BOXES:
                     continue
-                box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": []}
+                box = {"id": max((b["id"] for b in d["boxes"]), default=0) + 1, "title": p["title"], "own": p["own"], "ts": now, "cells": [], **({} if p["own"] or mark else {"loot": True})}
                 d["boxes"].append(box)
             self.open["ids"][n] = box["id"]
+            if mark:
+                box["mark"] = True
+                box.pop("loot", None)
             before, new = shape(box["title"]), shape(p["title"])
             if before == new:
                 box.pop("maybe", None)
@@ -307,6 +367,9 @@ class Storage:
                 box["cells"] = cells
             if json.dumps(d) != was:
                 box["ts"] = now
+        loot = sorted((b for b in d["boxes"] if b.get("loot") and b["id"] not in self.open["ids"].values()), key=lambda b: (b["ts"], b["id"]))
+        extra = {b["id"] for b in loot[:max(0, len(loot) + len({b["id"] for b in d["boxes"] if b.get("loot")} & set(self.open["ids"].values())) - MAX_LOOT)]}
+        d["boxes"][:] = [b for b in d["boxes"] if b["id"] not in extra]
         if doubt and self.open["doubts"] < DOUBTS:       # gleich noch einmal lesen
             self.open["doubts"] += 1
             self.last = self.base = None
@@ -529,6 +592,8 @@ class Storage:
                     was, gid, checked = gid, self.active(), time.monotonic()
                     if was and was != gid:
                         await loop.run_in_executor(self.eye, self.rest)
+                        if self.bridge.game != was and await loop.run_in_executor(self.pool, self.forget, was):
+                            await self.tell()
                 if gid and not self.bridge.mapfollow.libs and not await self.bridge.mapfollow.work(self.bridge.mapfollow._libs):
                     gid = None
                 if gid and gid == self.bridge.game:

@@ -388,6 +388,9 @@ class Keep:
         elif t == "keep_chest" and isinstance(nid, int):       # Kiste gibt es im Spiel nicht mehr
             if self.chests.drop(gid, nid):
                 await self.store_changed()
+        elif t == "keep_chest_own" and isinstance(nid, int):   # nur geöffnete Kiste behalten, eigener Typ: Ein älterer Hub würde sie sonst löschen
+            self.chests.adopt(gid, nid, msg.get("same"))
+            await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet
         elif t == "keep_find":
             await self.find(self.bridge.device_of(ws), gid, msg.get("name"))
         elif t == "keep_where":

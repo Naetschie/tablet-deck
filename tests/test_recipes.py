@@ -125,6 +125,16 @@ class Hub(Base):
         self.assertFalse(Path(job["out"]).exists())
         return self.ws.sent[-1]["why"]
 
+    async def test_opened_chest_is_kept(self):
+        d = self.keep.chests.load("spiel")
+        d["boxes"] += [{"id": 1, "title": "Dinge", "own": False, "ts": 1, "cells": []}, *({"id": i, "title": "Truhe", "own": False, "ts": i, "loot": True, "cells": [[0, 0, i, 5]]} for i in (2, 3))]
+        await self.send("keep_chest_own", id=2, same=None)
+        self.assertEqual([b["id"] for b in d["boxes"] if not b.get("loot")], [1, 2])
+        await self.send("keep_chest_own", id=3, same="unsinn")
+        self.assertTrue(d["boxes"][2]["loot"])                     # falsche Angabe: nichts ändern
+        await self.send("keep_chest_own", id=3, same=1)
+        self.assertEqual([(b["id"], b["cells"]) for b in d["boxes"]], [(1, [[0, 0, 3, 5]]), (2, [[0, 0, 2, 5]])])
+
     async def test_read_find_and_ask(self):
         self.assertEqual(await self.read([]), "recipe_none")
         self.assertEqual(await self.read(SCREEN), "recipe")
