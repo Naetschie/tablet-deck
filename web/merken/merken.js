@@ -14,6 +14,8 @@
   var found = null, craftAt = 0;              // gesuchtes Material {name, n, id: aus diesem Rezept}, Stelle im Reiter „Rezepte“
   var chest = 0, wanted = "", chestAt = 0;     // gezeigte Kiste (0 = alle zusammen), Suchwort, Stelle im Reiter „Kisten“
   var asked = null;                           // angetipptes Ding: Popup „In welcher Kiste?“
+  var shutSecs = {};                          // zugeklappte Bereiche der Übersicht, je Spiel am Tablet gemerkt: {"spiel/quests": 1}
+  try { shutSecs = JSON.parse(localStorage.getItem("shut")) || {}; } catch (e) {}
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -602,11 +604,26 @@
     doneFold(list, done);
   }
   // Übersicht: Quests und Markierungen (nur mit Karte), bei Survival umgekehrt, darüber das gesuchte Material. share: Anteil, wenn der Platz nicht reicht
-  function section(list, name, title, share, act, fn) {
+  // n: Zahl hinter dem Titel, dann klappt ein Tipp auf den Titel den Bereich zu und die anderen bekommen den Platz
+  function section(list, name, title, share, act, fn, n) {
     var s = el("section", "sec"), head = el("div", "head"), body = el("div", "body");
     s.dataset.share = share;
     body.dataset.sec = name;
-    head.appendChild(el("h2", "", title));
+    var h = el("h2", "", n == null ? title : ""), slot = state.game + "/" + name;
+    if (n != null) {
+      var b = button("", function () {
+        if (shutSecs[slot]) delete shutSecs[slot]; else shutSecs[slot] = 1;
+        try { localStorage.setItem("shut", JSON.stringify(shutSecs)); } catch (e) {}
+        draw();
+      }, "flip");
+      b.appendChild(icon("chevron-down"));
+      b.appendChild(el("span", "", title));
+      if (n) b.appendChild(el("small", "", n));
+      b.setAttribute("aria-expanded", String(!shutSecs[slot]));
+      h.appendChild(b);
+      body.hidden = !!shutSecs[slot];
+    }
+    head.appendChild(h);
     if (typeof act === "string") head.appendChild(button(act, fn));
     else { act.addEventListener("click", fn); head.appendChild(act); }
     s.appendChild(head);
@@ -639,7 +656,7 @@
       Hub.send({ t: "keep_quests", stop: true });
       draw();
       say(T("Liest noch den Rest …"));
-    });
+    }, all.length);
     if (!state.quests.length) box.appendChild(el("p", "hint", T("Öffne im Spiel das Tagebuch und tipp auf Einlesen. Beim ersten Mal ziehst du am PC einen Rahmen darum.")));
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
     groups.forEach(function (g) { rows(box, calm(g), all.filter(function (e) { return e.x.group === g; })); });
@@ -650,7 +667,7 @@
     var add = button("", null);
     add.setAttribute("aria-label", T("Markierung setzen"));
     add.appendChild(icon("plus"));
-    var box = section(list, "marks", T("Markierungen"), 2, add, function () { shut(); askMark(); });
+    var box = section(list, "marks", T("Markierungen"), 2, add, function () { shut(); askMark(); }, state.marks.length);
     if (!names.length) return;
     var chips = el("div", "marks");
     names.forEach(function (n) {

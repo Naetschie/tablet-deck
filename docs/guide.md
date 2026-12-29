@@ -71,6 +71,7 @@ Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 
 - **Übersicht:** oben die [Quests](#quests) aus dem Tagebuch des Spiels, darunter deine **Markierungen** auf der Karte, bei
   Survival-Spielen umgekehrt. Jeder Bereich ist so hoch wie sein Inhalt; wird es eng, scrollt jeder für sich.
+  Ein Tipp auf den Titel **Quests** oder **Markierungen** klappt den Bereich zu, der andere bekommt den Platz. Das Tablet merkt sich das je Spiel.
 - [**Rezepte**](#rezepte): bei Survival-Spielen immer da, sonst sobald du ein Rezept gelesen hast.
 - [**Kisten**](#kisten): nur bei Survival-Spielen. Rezepte und Kisten nehmen auch den Platz der Karte.
 - **Gemerkt:** deine Bilder und Notizen, in der Nähe Liegendes zuerst, ganz unten **Erledigt (n)**.

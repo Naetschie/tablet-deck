@@ -71,6 +71,7 @@ The list is on the right. The tabs above it only change the list:
 
 - **Overview:** the [quests](#quests) from the journal of the game, below them your **marks** on the map, the other way
   round for survival games. Every area is as high as its content; when space gets tight, each one scrolls on its own.
+  A tap on the title **Quests** or **Marks** folds the area away and gives its space to the other one. The tablet remembers this per game.
 - [**Recipes**](#recipes): always there for survival games, otherwise once you have read a recipe.
 - [**Chests**](#chests): only for survival games. Recipes and chests also take the place of the map.
 - **Kept:** your pictures and notes, those near you first, **Done (n)** at the very bottom.
