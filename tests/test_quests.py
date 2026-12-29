@@ -176,6 +176,72 @@ class Parse(unittest.TestCase):
             ("DAS ORKLAGER", "Ur-Shak"), ("DIE BEFREIUNG DER MINE", ""), ("DIE MINECRAWLER-RÜSTUNG", "Wolf"), ("DER KREIS DES WASSERS", "Saturas"),
             ("BEI DEN SÖLDNERN", "Lee"), ("NEUE LOYALITÄTEN", ""), ("DAS BANNER DER BANNER", "Ur-Shak")])
 
+    @staticmethod
+    def rows(head, *quests_, y=0.27):
+        """Überschrift in der Mitte, darunter Quests mit oder ohne Auftraggeber"""
+        out = [z(head, y - 0.13, 0.033, 0.4, 0.2)] if head else []
+        for i, (t, by) in enumerate(quests_):
+            out += [z(t, y + 0.1 * i, 0.022, 0.25, 0.3)] + ([z(by, y + 0.031 + 0.1 * i, 0.016, 0.25, 0.1)] if by else [])
+        return out
+
+    def test_quest_without_giver_moves_up(self):
+        """Unten steht sie als Quest da, nach dem Scrollen in der Mitte wie eine Überschrift. Sie bleibt eine Quest."""
+        a = quests.parse(self.rows("", ("DER SUMPF", "Lee"), ("DIE LISTE", "Lares"), ("DER TURM", "Ulf"), ("NEUE LISTEN", "")))
+        b = quests.parse(self.rows("", ("DIE LISTE", "Lares"), ("DER TURM", "Ulf"), ("NEUE LISTEN", ""), ("DAS BANNER", "Gorn")))
+        liste, trip = [], quests.start()
+        for found in (a, b, b, b):
+            quests.merge(liste, found, 5, trip=trip)
+        quests.finish(liste, trip)
+        self.assertEqual([(q["title"], q["group"]) for q in liste], [(t, "") for t in ("DER SUMPF", "DIE LISTE", "DER TURM", "NEUE LISTEN", "DAS BANNER")])
+
+    def test_finished_tab_leaves_the_others_alone(self):
+        three = (("DER SUMPF", "Lee"), ("DIE LISTE", "Lares"), ("DER TURM", "Ulf"))
+        active, closed = quests.parse(self.rows("NEUES LAGER", *three)), quests.parse(self.rows("ABGESCHLOSSEN", three[0], three[2]))
+        plain = quests.parse(self.rows("", *three))
+        liste = []
+        def read(found):
+            trip = quests.start()
+            quests.merge(liste, found, 5, trip=trip)
+            quests.finish(liste, trip)
+            return [q["done"] for q in liste]
+        read(active)
+        self.assertEqual(read(closed), [True, False, True])      # die zwischen den beiden ist noch offen
+        liste[0]["done"] = False                                 # zurückgeholt wie in keep.change
+        liste[0].pop("gone")
+        self.assertEqual(read(closed), [False, False, True])     # von Hand entschieden
+        self.assertEqual(read(plain)[0], False)                  # auch ohne sichtbare Überschrift
+        liste.clear()
+        read(active)
+        liste[2]["done"] = True                                  # selbst abgehakt
+        read(closed)
+        self.assertEqual(read(active), [False, False, True])     # DER SUMPF hatte das Einlesen abgehakt, sie ist doch noch da
+
+    def test_same_quest_open_and_finished(self):
+        """Wiederholbare Quest: Sie steht in einem Bild offen und noch einmal unter „Completed“."""
+        found = {"list": [{"title": t, "by": "", "group": g} for t, g in (("Daily Patrol", "ACTIVE"), ("Old Well", "ACTIVE"), ("Daily Patrol", "COMPLETED"))],
+                 "open": None, "seq": [("ACTIVE", False), (0, True), (1, True), ("COMPLETED", True), (2, True)], "low": 0.6, "step": 0.1, "left": 0.2}
+        liste, trip = [], quests.start()
+        quests.merge(liste, found, 5, trip=trip)
+        quests.finish(liste, trip)
+        self.assertEqual([(q["title"], q["done"]) for q in liste], [("Daily Patrol", False), ("Old Well", False)])
+
+    def test_headings_like_titles_below_a_page_title(self):
+        page = self.rows("JOURNAL", ("Main Quests", ""), ("Wolf Hunt", "Anna"), ("Old Well", "Bram"), ("Side Quests", ""), ("Lost Helm", "Cora"))
+        self.assertEqual([(q["title"], q["group"]) for q in quests.parse(page)["list"]],
+                         [("Wolf Hunt", "Main Quests"), ("Old Well", "Main Quests"), ("Lost Helm", "Side Quests")])
+
+    def test_mark_beside_a_title_is_not_part_of_it(self):
+        page = self.rows("", ("Wolf Hunt", ""), ("Old Well", "")) + [z("Lost Helm in the Forest", 0.47, 0.022, 0.25, 0.5)]
+        self.assertIn("Wolf Hunt", [q["title"] for q in quests.parse(page + [z("NEW", 0.27, 0.022, 0.6, 0.05)])["list"]])
+
+    def test_new_goal_below_the_same_summary(self):
+        lead = "Die Wölfe im Tal machen den Bauern seit Wochen zu schaffen."
+        story = "Anna wohnt am Rand des Dorfes und hat schon viele Jäger losgeschickt. Keiner von ihnen ist zurückgekommen, und der Winter steht vor der Tür."
+        old = f"{lead}\n\nBring fünf Felle zu Anna, die am Tor auf dich wartet, bevor die Sonne untergeht. {story}"
+        for goal in ("Anna hat die Felle, jetzt sprich mit Bram.", "Sprich jetzt mit Bram in der Taverne am See!"):
+            new = f"{lead}\n\n{goal} {story}"
+            self.assertEqual(quests.grown(old, {"title": "WÖLFE", "by": "", "text": new}), new)
+
     def test_row_read_in_pieces(self):
         page = [z(t, 0.2 + 0.1 * i, 0.022, 0.25, 0.3) for i, t in enumerate(("DER GEWÄHLTE PFAD", "ULBERTS LAGERSCHUPPEN", "DAS BANDITENLAGER"))]
         page += [z("BES", 0.501, 0.022, 0.25, 0.04), z("IEN VON KHORINIS", 0.5, 0.022, 0.31, 0.2)]

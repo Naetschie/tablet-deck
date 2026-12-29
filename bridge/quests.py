@@ -214,7 +214,7 @@ def whole(lines):
         o = out[-1] if out else None
         if o and min(o["y"] + o["h"], z["y"] + z["h"]) - max(o["y"], z["y"]) > 0.6 * min(o["h"], z["h"]):
             a, b = sorted((o, z), key=lambda k: k["x"])
-            if 0 <= b["x"] - a["x"] - a["w"] < 3 * max(a["h"], b["h"]):
+            if 0 <= b["x"] - a["x"] - a["w"] < 1.2 * max(a["h"], b["h"]):          # weiter weg steht ein „NEU“ oder eine Entfernung
                 y = min(a["y"], b["y"])
                 out[-1] = {**a, "t": f"{a['t']} {b['t']}", "y": y, "w": b["x"] + b["w"] - a["x"], "h": max(a["y"] + a["h"], b["y"] + b["h"]) - y}
                 continue
@@ -226,14 +226,23 @@ def whole(lines):
 FINISHED = re.compile(r"(?:completed|finished|closed|abgeschlossene?|erledigte?|beendete?)(?: (?:quests?|aufgaben|missionen))?", re.I)
 
 
+# Zwischenüberschrift dem Wort nach, auch wenn sie aussieht wie eine Quest
+SECTION = re.compile(r"(?:.* )?(?:quests?|missions?|tasks|aufträge|aufgaben|missionen|nebenquests?|hauptquests?)|main|side|active|aktiv", re.I)
+
+
+def like_title(z, titles):
+    """Steht die Zeile am selben Rand und in derselben Größe wie die Titel der Quests?"""
+    left, tall = column(titles)[0], sorted(map(size, titles))[len(titles) // 2]
+    return abs(z["x"] - left) < 0.008 and 0.8 < size(z) / tall < 1.2
+
+
 def lone(lines, kinds):
     """Hat nur eine Quest keinen Auftraggeber, sieht sie aus wie eine Überschrift. Echte sind größer oder stehen woanders."""
     titles = [z for z, k in zip(lines, kinds) if k == "quest"]
     heads = [z for z, k in zip(lines, kinds) if k == "head"]
     if len(titles) < 3 or len(heads) < 2:
         return kinds
-    left, tall = column(titles)[0], sorted(map(size, titles))[len(titles) // 2]
-    plain = [abs(z["x"] - left) < 0.008 and 0.8 < size(z) / tall < 1.2 for z in lines]
+    plain = [like_title(z, titles) and not SECTION.fullmatch(heading(z["t"])) for z in lines]
     if all(p for p, k in zip(plain, kinds) if k == "head"):         # hier sehen alle Überschriften so aus
         return kinds
     return ["quest" if k == "head" and p else k for k, p in zip(kinds, plain)]
@@ -273,7 +282,9 @@ def overview(lines):
     # Ist eine Zeile nicht lesbar, bleibt eine Lücke: Dann weiß niemand, was dort steht
     steps = sorted(b - a for a, b, s, t in zip(marks, marks[1:], seq, seq[1:]) if isinstance(s, int) and isinstance(t, int))
     step = steps[(len(steps) - 1) // 2] if len(steps) > 1 else 0
-    return {"list": out, "seq": [(s, i > 0 and m - marks[i - 1] <= 1.5 * step) for i, (s, m) in enumerate(zip(seq, marks))],
+    titles = [z for z, k in zip(lines, kinds) if k == "quest"]
+    return {"list": out, "unsure": {heading(z["t"])[:MAX_TITLE] for z, k in zip(lines, kinds) if k == "head" and titles and like_title(z, titles)},
+            "seq": [(s, i > 0 and m - marks[i - 1] <= 1.5 * step) for i, (s, m) in enumerate(zip(seq, marks))],
             "low": marks[-1] if marks else 0, "step": step,
             "left": sorted(z["x"] for z, k in zip(lines, kinds) if k == "quest")[len(out) // 2] if out else 0}
 
@@ -517,6 +528,8 @@ def extend(old, new, top, cut=3):
     total, span = sum(h.size for h in hits), max(n.a + n.size - m.a, n.b + n.size - m.b)
     if total < 6 or total < 0.6 * span or min(m.a, m.b) > (cut if m.a > m.b else 3) or min(len(a) - n.a - n.size, len(b) - n.b - n.size) > 3:
         return None
+    if m.b > 3 and re.fullmatch(r"[„\"»]?[A-ZÄÖÜ].*[.!?…][“\"«]?\s*", new[:b[m.b].start()], re.S):       # ein ganzer Satz ist keine angeschnittene Zeile
+        return None
     head = old[:a[m.a].start()] if not top and m.b <= cut and m.a > m.b else new[:b[m.b].start()]
     i, j = n.a + n.size, n.b + n.size
     more = len(b) - j <= 3 and len(a) - i > len(b) - j
@@ -552,7 +565,7 @@ def settle(quests, found, trip):
     """Überschriften mit dem abgleichen, was schon bekannt ist. Eine bekannte Quest bleibt eine, auch wenn die Zeile darunter
     diesmal fehlt und sie wie eine Überschrift aussieht. Ist sie erst bei diesem Einlesen dazugekommen, entscheidet die Mehrheit der Bilder."""
     votes = trip["heads"]                        # je Zeile: so viel öfter Überschrift als Quest
-    for s, vote in [(key(s), 1) for s, _ in found.get("seq", []) if isinstance(s, str)] + [(key(f["title"]), -1) for f in found["list"]]:
+    for s, vote in [(key(s), 1) for s, _ in found.get("seq", []) if isinstance(s, str) and s not in found.get("unsure", ())] + [(key(f["title"]), -1) for f in found["list"]]:
         votes[s] = votes.get(s, 0) + vote
     quests[:] = [q for q in quests if q["id"] not in trip["new"] or q["text"] or q["by"] or q["done"]
                  or votes.get(key(q["title"]), 0) <= 0]
@@ -601,7 +614,10 @@ def merge(quests, found, now, picked=None, trip=None):
                  or q["text"] or q.get("at") or q.get("hints")]          # Überschrift, früher als Quest gelesen
     rows = []
     for f in found["list"]:
-        q = find(f["title"])
+        q, closed = find(f["title"]), bool(FINISHED.fullmatch(f["group"]))
+        if q and closed and q["id"] in used:     # wiederholbar: weiter oben steht sie noch offen
+            rows.append(q)
+            continue
         if not q:                                # an die Stelle, an der sie im Tagebuch steht
             q = add(quests.index(rows[-1]) + 1 if rows else None, **dict(f, group=f["group"] or (rows[-1]["group"] if rows else "")))
             if not q:
@@ -609,10 +625,14 @@ def merge(quests, found, now, picked=None, trip=None):
         else:
             q["by"], q["group"] = f["by"] or q["by"], f["group"] or q["group"]
         q["listed"] = True
-        if q.pop("gone", None):                  # doch noch da
-            q["done"] = False
-        if FINISHED.fullmatch(q["group"]):       # steht unter „Abgeschlossen“
-            q["done"] = q["gone"] = True
+        if closed:                               # steht unter „Abgeschlossen“: einmal abhaken, danach gilt, was der Spieler daraus macht
+            if not q.get("closed") and not q["done"]:
+                q["done"] = q["gone"] = True
+            q["closed"] = True
+        elif not FINISHED.fullmatch(q["group"]):
+            q.pop("closed", None)
+            if q.pop("gone", None):              # doch noch da
+                q["done"] = False
         rows.append(q)
         used.append(q["id"])
         trip["seen"][q["id"]] = trip["seen"].get(q["id"], 0) + 1
@@ -665,6 +685,9 @@ def missing(quests, rows, found, low, groups):
         if s >= len(rows):
             break
         q = rows[s]
+        if FINISHED.fullmatch(q["group"]):       # was unter „Abgeschlossen“ fehlt, ist einfach noch offen
+            last = head = None
+            continue
         if last:
             out |= {o["id"] for o in quests[at[last["id"]] + 1:at[q["id"]]]}
         elif head in groups:
