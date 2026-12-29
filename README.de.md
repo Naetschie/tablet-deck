@@ -155,6 +155,7 @@ stellt die Standard-Ausgabe um. Nachrichten (`/ws`, Details in `bridge/pcinput.p
 ## Tests
 `python -m unittest discover -s tests -q`, dazu `python tests/smoke_bridge.py` gegen einen laufenden Hub (sendet nur
 Tasten ohne Belegung). Bilder der Doku neu erzeugen: `python scripts/screenshots.py`.
+`python scripts/pruefstand.py` nimmt ein Spielfenster auf und spielt es durch die Erkennung von Quests, Kisten und Karte ab (nur lokal).
 
 ## Lizenz
 GNU General Public License v3.0, siehe `LICENSE`, mit einer zusätzlichen Erlaubnis für die

@@ -160,6 +160,7 @@ Messages (`/ws`, details in `bridge/pcinput.py`):
 ## Tests
 `python -m unittest discover -s tests -q`, plus `python tests/smoke_bridge.py` against a running hub (only sends
 buttons without a key). Recreate the pictures of the docs: `python scripts/screenshots.py`.
+`python scripts/pruefstand.py` records a game window and replays it through the recognition of quests, chests and map (local only).
 
 ## License
 GNU General Public License v3.0, see `LICENSE`, with an additional permission for the Star Citizen telemetry

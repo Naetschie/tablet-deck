@@ -94,3 +94,6 @@ docs/bilder/web-start.png
 makros*.json
 makros.tmp
 /sicherungen/
+
+# Aufnahmen aus Spielen für den Prüfstand (scripts/pruefstand.py), nie veröffentlichen
+/aufnahmen/
