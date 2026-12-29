@@ -113,6 +113,26 @@ class MapGenieTest(unittest.TestCase):
         many = "".join('<a href="/g/maps/m%d">' % i for i in range(40))
         self.assertEqual(len(mapgenie.parse_maps("g", many)), mapgenie.MAX_MAPS)
 
+    def test_shorter_names(self):
+        """Map Genie nennt „The Elder Scrolls V: Skyrim Special Edition“ nur „Skyrim“."""
+        skyrim = "The Elder Scrolls V: Skyrim Special Edition"
+        self.assertEqual(mapgenie.names(skyrim), [skyrim, "The Elder Scrolls V: Skyrim", "Skyrim"])
+        self.assertEqual(mapgenie.names("Mass Effect: Andromeda"), ["Mass Effect: Andromeda"])       # ohne Nummer: könnte ein anderes Spiel sein
+        asked = []
+
+        def ask(req, timeout):
+            asked.append(req.full_url)
+            if not req.full_url.endswith("/skyrim"):
+                raise urllib.error.HTTPError(req.full_url, 404, "", {}, None)
+            return FakeResp(req.full_url, b'<a href="/skyrim/maps/solstheim">')
+        with tempfile.TemporaryDirectory() as t:
+            cache = Path(t) / "c.json"
+            self.assertIsNone(mapgenie.cached(skyrim, cache, lambda: 1.0))
+            got = mapgenie.lookup(skyrim, cache, ask, lambda: 1.0)
+            self.assertEqual([m["url"] for m in got], ["https://mapgenie.io/skyrim/maps/solstheim"])
+            self.assertEqual((mapgenie.cached(skyrim, cache, lambda: 2.0), len(asked)), (got, 3))
+            self.assertEqual((mapgenie.lookup(skyrim, cache, ask, lambda: 2.0), len(asked)), (got, 3))       # nicht noch einmal gefragt
+
     def test_lookup_direct_links(self):
         with tempfile.TemporaryDirectory() as t:
             cache = Path(t) / "c.json"

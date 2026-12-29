@@ -32,6 +32,24 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
 
 
+EDITION = re.compile(r"[\s:–—-]*\b(?:(?:special|anniversary|definitive|enhanced|complete|ultimate|deluxe|gold|legendary|goty|game of the year|pc|standard|"
+                     r"remastered|director['’]?s cut) edition|director['’]?s cut|goty|remastered)\s*$", re.I)
+SERIES = re.compile(r".*\b(?:\d+|[IVX]+)\s*[:–—]\s*(\S.*)")
+
+
+def names(name):
+    """Unter welchen Namen ein Spiel dort stehen kann: „The Elder Scrolls V: Skyrim Special Edition“ heißt nur „Skyrim“. Der Teil nach dem
+    Doppelpunkt gilt nur hinter der Nummer einer Reihe, sonst trifft er leicht ein anderes Spiel."""
+    name = str(name)
+    short = EDITION.sub("", name).strip()
+    part = SERIES.fullmatch(short)
+    out = []
+    for n in (name, short, part.group(1) if part else ""):
+        if slug(n) and slug(n) not in map(slug, out):
+            out.append(n)
+    return out
+
+
 def title(map_id):
     """Anzeigename aus der Karten-id: "the-lands-between" -> "The Lands Between"."""
     return " ".join(w[:1].upper() + w[1:] for w in map_id.split("-") if w)
@@ -96,10 +114,17 @@ def load(cache_path=CACHE):
 def cached(name, cache_path=CACHE, now=time.time, data=None):
     """Karten aus dem Zwischenspeicher: Liste (leer = gibt es nicht) oder None (unbekannt/abgelaufen).
     data: schon gelesener Zwischenspeicher (load()), sonst wird die Datei gelesen."""
-    sl = slug(name)
-    if not sl:
-        return []
-    hit = (data if data is not None else _load(cache_path)).get(sl)
+    data = data if data is not None else _load(cache_path)
+    for n in names(name):
+        if hit := _cached(slug(n), now, data):
+            return hit
+        if hit is None:                          # dieser Name wurde noch nicht nachgeschlagen
+            return None
+    return []
+
+
+def _cached(sl, now, data):
+    hit = data.get(sl)
     if not (isinstance(hit, dict) and isinstance(hit.get("t"), (int, float)) and 0 <= now() - hit["t"] < TTL_S):
         return None
     if "maps" not in hit and "url" in hit and hit["url"] is None:
@@ -111,10 +136,14 @@ def lookup(name, cache_path=CACHE, urlopen=urllib.request.urlopen, now=time.time
     """Karten des Spiels bei Map Genie: [{"name", "url"}] - je Karte ein Direktlink, ohne erkennbare Karten die
     Spielseite; leer = gibt es nicht. Netzwerkfehler (ausser 404) werfen und werden nicht gemerkt.
     force: Zwischenspeicher übergehen (Editor: „Bei Map Genie suchen“)."""
-    sl = slug(name)
-    if not sl:
-        return []
-    hit = None if force else cached(name, cache_path, now)
+    for n in names(name):
+        if found := _lookup(slug(n), cache_path, urlopen, now, force):
+            return found
+    return []
+
+
+def _lookup(sl, cache_path, urlopen, now, force):
+    hit = None if force else _cached(sl, now, _load(cache_path))
     if hit is not None:
         return hit
     url = f"https://mapgenie.io/{sl}"

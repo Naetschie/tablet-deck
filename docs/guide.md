@@ -368,7 +368,7 @@ geht es zu Neu laden und Vollbild (eine Berührung der Karte blendet beides ein)
 Liegt die Karte im Panel, steht **Neu laden** unten links auf ihr: Tipp darauf, wenn sie hängt oder noch die Karte des vorigen Spiels zeigt.
 
 - **Woher die Karten kommen:** mitgelieferte Spiele aus `games.json`; für alle anderen installierten Spiele
-  (Steam, Epic, GOG …) sucht der Hub im Hintergrund bei Map Genie und bietet jede Karte direkt an.
+  (Steam, Epic, GOG …) sucht der Hub im Hintergrund bei Map Genie und bietet jede Karte direkt an, auch wenn das Spiel dort kürzer heißt („Skyrim“).
 - **Eigene Liste:** Im Editor unter **Karten** ein Spiel wählen, Karten hinzufügen, umbenennen, löschen und
   mit ↑/↓ sortieren (die erste wird zuerst gezeigt). **Bei Map Genie suchen** schlägt das Spiel neu nach,
   **Zeigen** öffnet eine gespeicherte Karte sofort am Tablet, **Standard** stellt die mitgelieferte bzw.
