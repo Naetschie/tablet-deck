@@ -39,7 +39,8 @@ def solid(pixels, w, y, a, b, light):
     line = sorted(pixels[y * w + a:y * w + b], reverse=not light)
     near = sorted(pixels[(y - THICK) * w + a:(y - THICK) * w + b] + pixels[(y + THICK) * w + a:(y + THICK) * w + b], reverse=not light)
     paper, ink = near[len(near) // 7], line[-1 - len(line) // 5]
-    return abs(ink - paper) > 25 and abs(line[len(line) // 50] - paper) > 0.6 * abs(ink - paper)
+    side = 1 if light else -1                    # auf der anderen Seite vom Papier zählt nicht: Lücke zwischen den Querstrichen großer Buchstaben
+    return side * (ink - paper) > 25 and side * (line[len(line) // 50] - paper) > 0.6 * abs(ink - paper)
 
 
 def crossed(pixels, w, h, s, light):

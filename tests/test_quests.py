@@ -48,6 +48,39 @@ class Parse(unittest.TestCase):
         f = quests.parse(left + [dict(r, x=r["x"] * 0.6 + 0.35, w=r["w"] * 0.6) for r in PAGE])
         self.assertEqual(([q["title"] for q in f["list"]], f["open"]["title"]), (["Der erste Auftrag", "Der zweite Auftrag"], "DAS BANDITENLAGER"))
 
+    def test_label_once_read_as_giver(self):
+        old = {"id": 1, "title": "Salt Mine Location", "by": "REWARDS · OBJECTIVE", "group": "", "text": "Reach the mine.", "done": False}
+        kept = {**old, "id": 2, "title": "Obelisk Research", "by": "Loraine Crim"}
+        for q, by in ((old, ""), (kept, "Loraine Crim")):
+            page = {"title": q["title"], "by": "", "text": "Reach the mine and come back with salt."}
+            quests.merge(liste := [dict(q)], {"list": [], "open": page, "seq": [], "low": 0, "step": 0}, 5)
+            self.assertEqual(liste[0]["by"], by)
+
+    def test_short_task_under_a_label(self):
+        """„OBJECTIVE“ und eine kurze Aufgabe unter dem Titel sind kein Auftraggeber, „REWARDS“ über Bildern steht nicht im Text."""
+        page = [z("Obelisk Research", 0.1, 0.05, 0.6, 0.2), z("REWARDS", 0.16, 0.015, 0.67, 0.06), z("OBJECTIVE", 0.33, 0.015, 0.67, 0.06),
+                z("Read The Obelisk", 0.36, 0.025, 0.62, 0.16), z("Difficulty: Easy", 0.4, 0.025, 0.64, 0.12),
+                z("Notes from the researcher detail the location of obelisks", 0.55, 0.025, 0.5, 0.42),
+                z("in the Revelwood and in the highlands. Read them all!", 0.585, 0.025, 0.5, 0.4)]
+        f = quests.parse(page)["open"]
+        self.assertEqual((f["title"], f["by"]), ("Obelisk Research", ""))
+        self.assertEqual(f["text"], "OBJECTIVE\nRead The Obelisk\nDifficulty: Easy\n\nNotes from the researcher detail the location of obelisks "
+                                    "in the Revelwood and in the highlands. Read them all!")
+
+    def test_journal_with_arrows_counts_and_buttons(self):
+        """Wie in Enshrouded: Pfeil, Symbol und Anzahl an der Gruppe, Haken hinter der Aufgabe, Tasten unter dem Text."""
+        left = [z("V ! MAIN QUESTS", 0.1, 0.03, 0.02, 0.2), z("Claim A Spot", 0.16, 0.03, 0.07, 0.2), z("The Alchemist' s Rumors", 0.22, 0.03, 0.07, 0.2),
+                z("V ! SIDE QUESTS -6", 0.3, 0.03, 0.02, 0.2), z("Obelisk Research", 0.36, 0.03, 0.07, 0.2), z("Salt Mine Location", 0.42, 0.03, 0.07, 0.2)]
+        right = [z("Salt Mine Location", 0.1, 0.05, 0.5, 0.3), z("Reach The Mine And Acquire The Salt s/", 0.2, 0.03, 0.5, 0.4),
+                 z("The Hunter has given the location of a nearby salt mine.", 0.3, 0.03, 0.5, 0.45), z("Salt is required to preserve the fur.", 0.34, 0.03, 0.5, 0.4),
+                 z("O Show on Map", 0.8, 0.03, 0.7, 0.1), z("G View referenced Lore", 0.801, 0.03, 0.85, 0.1), z("LEER", 0.802, 0.03, 0.5, 0.03), z("Stop Tracking", 0.803, 0.03, 0.55, 0.1)]
+        f = quests.parse(left + right)
+        self.assertEqual([(q["title"], q["group"]) for q in f["list"]], [("Claim A Spot", "MAIN QUESTS"), ("The Alchemist's Rumors", "MAIN QUESTS"),
+                                                                        ("Obelisk Research", "SIDE QUESTS"), ("Salt Mine Location", "SIDE QUESTS")])
+        self.assertEqual(f["open"]["text"], "☑ Reach The Mine And Acquire The Salt\n\nThe Hunter has given the location of a nearby salt mine. "
+                                            "Salt is required to preserve the fur.")
+        self.assertEqual([quests.heading(t) for t in ("A NEW HOPE", "MISC", "Kapitel - 2", "I Ging")], ["A NEW HOPE", "MISC", "Kapitel - 2", "I Ging"])
+
     def test_spelling_from_the_hints_stays(self):
         q = [{"id": 1, "title": "Der Krauthändler", "by": "", "group": "", "text": "", "done": False, "named": True}]
         quests.merge(q, {"list": [], "open": {"title": "DER KRAUTUÄNDLER", "by": "", "text": "Baal Isidro hat Kraut."}}, 9)

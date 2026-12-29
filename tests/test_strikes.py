@@ -31,6 +31,16 @@ class Strikes(unittest.TestCase):
                 for line in (None, 1.15, -0.2):                                    # gar nicht, unterstrichen, Linie darüber
                     self.assertEqual(strikes.find(page(size, paper, ink, line)[0]), [], (size, paper, line))
 
+    def test_gap_between_the_bars_of_capitals(self):
+        """Querstriche oben und unten an vielen Großbuchstaben: Die Lücke dazwischen ist kein dunkler Strich auf hellem Papier."""
+        im = Image.new("L", (400, 80), 104)
+        d = ImageDraw.Draw(im)
+        for x in range(60, 330, 14):
+            for y in (30, 44):                                                     # geglättet, also halbhell
+                d.rectangle((x, y, x + 5, y + 2), fill=170)
+            d.rectangle((x, 33, x + 3, 43), fill=250)
+        self.assertEqual(strikes.find(im), [])
+
     def test_nothing_readable(self):
         self.assertEqual(strikes.find(Image.new("L", (30, 10))), [])
         self.assertIsNone(strikes.mark(None, [], (9, 9)))

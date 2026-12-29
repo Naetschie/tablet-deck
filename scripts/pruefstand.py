@@ -463,8 +463,9 @@ def record(kind, seconds):
                 view = cam.grab(win[1]) if win and win[0] == gid else None
                 if view is None or game() != win:        # auch wenn es beim Aufnehmen gewechselt hat: vielleicht schon das andere Fenster
                     lost = now if lost is None else lost
-                    if now - lost > 5:                   # kurz weg ist erlaubt, sonst ist die Aufnahme fertig
-                        break
+                    other = m.foreground()               # Rahmen und Notiz des Hubs gehören zum Einlesen dazu
+                    if now - lost > (60 if other and Path(other[0]).stem.lower() in ("python", "pythonw") else 5):
+                        break                            # kurz weg ist erlaubt, sonst ist die Aufnahme fertig
                     time.sleep(0.05)
                     continue
                 if lost is not None:

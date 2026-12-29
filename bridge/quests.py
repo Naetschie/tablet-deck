@@ -22,6 +22,7 @@ SAME_TEXT = 0.9                 # darunter steht im Tagebuch etwas Neues
 def clean(text):
     """Lesefehler, die in jedem Spiel gleich aussehen: Zeichen von Symbolen am Rand, Punkte statt Leerzeichen."""
     text = re.sub(r"(?<=[^\W\d_]{2})\.(?=[^\W\d_]{2})", " ", text)
+    text = re.sub(r"(?<=[^\W\d_])(['’]) (?=s\b)", r"\1", text)             # „Alchemist' s“
     return " ".join(re.sub(r"^[^\w\"„“'‚(]+|[\s—–_|•·<>@*#=~-]+$", "", text).split())
 
 
@@ -32,6 +33,18 @@ MARK = re.compile(r"^(?:(?![AIOEYÀÈÉ] )[^\W\d_]|[^\w\s\"„“”'‚‘’(�
 
 # Irgendeine Zwischenüberschrift über Aufgaben, auch ohne Aussage zum Stand: „Optional Objectives“
 HEADING = re.compile(r"\W*(?:[^\W\d_]+ ){0,2}(?:objectives|tasks|goals|aufgaben|ziele)\W*", re.I)
+
+
+# Schaltflächen unter dem Text einer Quest, davor vielleicht das Symbol ihrer Taste
+BUTTONS = re.compile(r"(?:\W*(?:\w{1,6} )?(?:(?:start|stop) tracking|(?:un)?track quest|show on map|view referenced lore|(?:nicht mehr )?verfolgen|(?:auf|in) (?:der )?karte (?:an)?zeigen))+\W*", re.I)
+# Haken hinter einer Aufgabe, auch als „s/“ gelesen
+TICKED = re.compile(r"(?<=\w) (?:[✓✔√]|[sv]/)$")
+
+
+def heading(text):
+    """Überschrift einer Gruppe ohne Pfeil und Symbol davor und ohne die Zahl ihrer Quests: „V ! SIDE QUESTS -6“."""
+    text = re.sub(r"^(?:(?:(?![AIO] )[^\W\d_]|[^\w\s\"„“(]+) )+(?=[^\W\d_]{2})", "", text)
+    return re.sub(r"(?<=[^\W\d_]{4}) ?[—–-]\d{1,3}$", "", text)
 
 
 def unmark(text):
@@ -99,13 +112,14 @@ def close(a, b):
 def prose(z):
     """Eine Zeile Fließtext -> (Text mit dem Zeichen davor, stand ein Kästchen davor?). Anders als bei Titeln bleiben Gedankenstrich und Auslassungspunkte am Anfang stehen,
     außer bei Zierstrichen um eine Zwischenüberschrift."""
-    raw = z["raw"].strip().translate(RAW)
+    raw, n = TICKED.subn("", z["raw"].strip())
+    raw = raw.translate(RAW)
     line = unmark(raw)
     mark = raw[:len(raw) - len(line)]            # „|“, „-“ oder „.“ davor ist eher ein Fleck oder Rand als ein Kästchen
     text, lead = unmark(clean(line)), re.match(r"(?:[—–…]|\.{3}) ?(?=[\w\"„“'‚(])", line)
     if lead and not text.isupper() and not re.search(r"[—–]$", line):
         text = lead[0] + text
-    sign = DONE if z.get("struck") else z.get("mark") or next((SIGNS[c] for c in mark if c in SIGNS), "") or (POINT if re.search(r"[^\W\d_]|[\[\](){}]", mark) else "")
+    sign = DONE if n or z.get("struck") else z.get("mark") or next((SIGNS[c] for c in mark if c in SIGNS), "") or (POINT if re.search(r"[^\W\d_]|[\[\](){}]", mark) else "")
     return f"{sign} {text}" if sign else text, bool(sign)
 
 
@@ -200,7 +214,7 @@ def overview(lines):
     out, seq, marks, group = [], [], [], ""
     for i, (z, kind) in enumerate(zip(lines, kinds)):
         if kind == "head":
-            group = z["t"][:MAX_TITLE]
+            group = heading(z["t"])[:MAX_TITLE]
         elif kind == "quest":
             by = lines[i + 1]["t"] if kinds[i + 1:i + 2] == ["by"] else ""
             out.append({"title": z["t"][:MAX_TITLE * 2], "by": by[:MAX_TITLE], "group": group})
@@ -269,13 +283,27 @@ def wrapped(before, z, left, wide):
                 and before["x"] + before["w"] - left >= 0.6 * wide and z["y"] - before["y"] <= 1.8 * max(size(before), size(z)))
 
 
+def label(text):
+    """Beschriftung über einem Abschnitt: ein, zwei Wörter in Großbuchstaben"""
+    return text.isupper() and letters(text) >= 4 and len(text.split()) <= 2
+
+
 def opened(lines):
+    end = next((i for i in range(max(2, len(lines) - 5), len(lines)) if BUTTONS.fullmatch(lines[i]["t"])
+                and all(BUTTONS.fullmatch(z["t"]) or len(z["t"]) <= 6 for z in lines[i:])), len(lines))       # dazwischen steht vielleicht noch eine Taste
+    lines = lines[:end]
     first = next(i for i, z in enumerate(lines) if letters(z["t"]) >= LONG)
     usual = sorted(z["h"] for z in lines[first:])[(len(lines) - first) // 2]
     head = lines[:first]
     top = max(range(len(head)), key=lambda i: head[i]["h"], default=None)
     if top is None and lines[0]["h"] >= 1.25 * usual:      # sehr lange Überschrift
         top, first, head = 0, 1, lines[:1]
+    if top is not None and not head[top]["t"].isupper():   # eine Beschriftung wie „OBJECTIVE“ gehört schon zum Text, nicht zum Auftraggeber
+        first = next((i for i in range(top + 1, first) if label(lines[i]["t"])), first)
+        head = lines[:first]
+    # Beschriftung ohne Text darunter, etwa über Bildern: „REWARDS“, dann „OBJECTIVE“
+    lines = lines[:first] + [z for z, after in zip(lines[first:], lines[first + 1:] + [None]) if not (
+        after and label(z["t"]) and label(after["t"]) and after["y"] - z["y"] > 2.5 * z["h"])]
     body, pitch = [], sorted(b["y"] - a["y"] for a, b in zip(lines[first:], lines[first + 1:]))
     step = pitch[(len(pitch) - 1) // 2] if pitch else 1
     left = min(z["x"] for z in lines[first:])
@@ -289,7 +317,9 @@ def opened(lines):
         elif last and last.get("struck"):        # darunter geht es nicht durchgestrichen weiter
             after = True
         alone = bool(stated(text)) or letters(text) < LONG and text.isupper() and not (body and body[-1].isupper())
-        apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box or alone or after else " "      # eigene Zeile
+        # Das nächste Wort hätte noch gut in die Zeile gepasst: Der Umbruch ist gewollt
+        ended = last and last["w"] + z["w"] * len(z["t"].split()[0]) / len(z["t"]) < 0.7 * wide
+        apart = "\n\n" if z["y"] - lines[i - 1]["y"] > 1.35 * step else "\n" if box or alone or after or ended else " "      # eigene Zeile
         body.append(apart + text if body else text)
         after = alone
     return {"title": head[top]["t"][:MAX_TITLE * 2] if head else "",
@@ -535,6 +565,8 @@ def merge(quests, found, now, picked=None, trip=None):
         if q:
             text = grown(q["text"], page)
             changed += q["text"] != text
+            if label(q["by"].split(" · ")[0]) and not q["title"].isupper():       # früher als Auftraggeber gelesen: „REWARDS · OBJECTIVE“
+                q["by"] = ""
             q["text"], q["by"] = text, q["by"] or page["by"]
             if not q.get("named") or not same(q["title"], page["title"]):      # mit den Tipps kam die richtige Schreibweise
                 q["title"] = page["title"] or q["title"]       # groß und frei stehend: besser zu lesen als in der Liste
