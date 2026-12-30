@@ -121,7 +121,7 @@ class Hub(Base):
         Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
         Path(job["out"]).write_bytes(b"png")
         await self.keep.event({"ev": "shot", "ref": job["ref"], "file": Path(job["out"]).name, "size": [9, 9], "share": job["share"]})
-        await self.keep.scanning
+        await self.keep.scans["recipe"]
         self.assertFalse(Path(job["out"]).exists())
         return self.ws.sent[-1]["why"]
 

@@ -2,6 +2,7 @@
 import asyncio
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -881,6 +882,59 @@ class Parse(unittest.TestCase):
         self.assertTrue(quests.same("DER KRAUTUÄNDLER", "Der Krauthändler"))
         self.assertFalse(quests.same("Der Krauthändler", "Der Buchhändler von Khorinis"))
 
+    def test_quest_with_its_tasks_inside_the_list(self):
+        """Hogwarts Legacy: ein Kasten mit Aufgaben, darunter die übrigen Quests, darüber der Filter „ALL“."""
+        rows = [("ALL", 0.17, ""), ("LIVE AS A STUDENT", 0.12, ""), ("Attend Herbology Class", 0.03, "☑"), ("Meet with Natty", 0.03, "☐")]
+        rows += [(n, 0.05, "") for n in ("THE GIRL FROM UAGADOU", "HERBOLOGY CLASS", "GOBS OF GOBSTONES", "CROSSED WANDS: ROUND 3")]
+        lines = [dict(z(t, 0.05 + 0.09 * i, 0.02, x, 0.2), **({"mark": m} if m else {})) for i, (t, x, m) in enumerate(rows)]
+        f = quests.parse(lines)
+        self.assertEqual([(q["title"], q["group"], q.get("tasks")) for q in f["list"]],
+                         [("LIVE AS A STUDENT", "", "☑ Attend Herbology Class\n☐ Meet with Natty")] + [(t, "", None) for t, *_ in rows[4:]])
+        q = []
+        quests.merge(q, f, 1)
+        self.assertEqual(q[0]["text"], "☑ Attend Herbology Class\n☐ Meet with Natty")
+        quests.merge(q, {"list": [], "open": {"title": "LIVE AS A STUDENT", "by": "", "text": "Professor Fig wants me to go to my classes first."}}, 2)
+        self.assertEqual(q[0]["text"], "Professor Fig wants me to go to my classes first.")
+
+    def test_page_with_a_single_long_line(self):
+        names = [z(n, 0.1 + 0.09 * i, 0.02, 0.05, 0.2) for i, n in enumerate(("THE GIRL FROM UAGADOU", "HERBOLOGY CLASS", "GOBS OF GOBSTONES"))]
+        page = [z("HERBOLOGY CLASS", 0.05, 0.03, 0.6, 0.2), z("I need to attend Herbology class in the Greenhouses.", 0.14, 0.02, 0.45, 0.5), z("Go to Herbology Class", 0.2, 0.02, 0.45, 0.2)]
+        f = quests.parse(names + page)
+        self.assertEqual((len(f["list"]), f["open"]["title"]), (3, "HERBOLOGY CLASS"))
+        self.assertIsNone(quests.parse(names + [dict(page[0], t="Something else")] + page[1:])["open"])
+
+    def test_mouse_pointer_on_a_line(self):
+        """Der Zeiger macht seine Zeile größer und schlechter lesbar: weder eine Überschrift noch eine zweite Quest."""
+        n = ["LIVE AS A STUDENT", "THE GIRL FROM UAGADOU", "HERBOLOGY CLASS", "GOBS OF GOBSTONES", "CROSSED WANDS: ROUND 3"]
+        q, trip = [], quests.start()
+
+        def show(names, big=None):
+            f = quests.parse([z(t, 0.1 + 0.09 * i, 0.034 if i == big else 0.015) for i, t in enumerate(names)])
+            quests.merge(q, f, 1, trip=trip)
+        show(n, 1)                                       # gleich im ersten Bild
+        for _ in range(8):
+            show(n)
+        show(n[:2] + ["HERBOLOCCLASS"] + n[3:], 2)
+        for _ in range(2):
+            show(n[:3] + ["GOBS QF GOBSTOWES"] + n[4:])
+        quests.finish(q, trip)
+        self.assertEqual([(x["title"], x["group"]) for x in q], [(t, "") for t in n])
+
+    def test_giver_in_mixed_case_under_a_title_in_capitals(self):
+        rows = [("DIE KOLONIE", 0.141, 0.0327, 0.41), ("KRIEGEREHRE", 0.274, 0.0221, 0.255), ("Ur-Nazkrog", 0.305, 0.027, 0.249), ("DER GEWÄHLTE PFAD", 0.375, 0.027, 0.255),
+                ("ULBERTS LAGERSCHUPPEN", 0.478, 0.0221, 0.255), ("BESTIEN VON KHORINIS IV", 0.576, 0.0221, 0.255)]
+        f = quests.parse([z(t, y, h, x, 0.2) for t, y, h, x in rows])
+        self.assertEqual([(q["title"], q["by"]) for q in f["list"]], [("KRIEGEREHRE", "Ur-Nazkrog"), ("DER GEWÄHLTE PFAD", ""), ("ULBERTS LAGERSCHUPPEN", ""), ("BESTIEN VON KHORINIS IV", "")])
+
+    def test_same_text_under_an_unreadable_heading(self):
+        text = "Natty Onai has asked me to meet her at a hamlet called Lower Hogsfield."
+        for first, second in ((("THEGVRLSFRO", text), ("THE GIRL FROM UAGADOU", text)), (("THE GIRL FROM UAGADOU", text), ("THEGVRLSFRO", text))):
+            q, trip = [], quests.start()
+            quests.merge(q, {"list": [{"title": "THE GIRL FROM UAGADOU", "by": "", "group": ""}], "open": None}, 1, trip=trip)
+            for title, t in (first, second):
+                quests.merge(q, {"list": [], "open": {"title": title, "by": "", "text": t}}, 2, trip=trip)
+            self.assertEqual([(x["title"], x["text"]) for x in q], [("THE GIRL FROM UAGADOU", text)])
+
 
 class Slanted(unittest.TestCase):
     def test_slant_and_language(self):
@@ -1025,7 +1079,7 @@ class Ask(unittest.TestCase):
 class Hub(Base):
     async def scan(self, lines, *after, **more):
         self.keep.read_all = lambda paths: [json.loads(p.read_bytes()) for p in paths]
-        self.keep.read_best = mock.Mock(side_effect=lines) if isinstance(lines, Exception) else lambda path: lines
+        self.keep.read_first = mock.Mock(side_effect=lines) if isinstance(lines, Exception) else lambda path: lines
         await self.send("keep_quests", **more)
         job = self.jobs[-1]
         Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
@@ -1037,7 +1091,7 @@ class Hub(Base):
             p.write_bytes(json.dumps(page["page"] if part == "page" else page).encode())
             await self.keep.event({"ev": "look", "ref": job["ref"], "file": p.name, "part": part})
         await self.keep.event({"ev": "looked", "ref": job["ref"]})
-        await self.keep.scanning
+        await self.keep.scans["quests"]
         self.assertEqual(list(Path(job["out"]).parent.glob("lesen*")), [])
         self.assertFalse(Path(job["out"]).exists())      # das Bild bleibt nicht liegen
         return self.ws.sent[-1]
@@ -1121,7 +1175,7 @@ class Hub(Base):
     async def keep_open(self, lines, page):
         """Wie scan(), aber der Spieler ist noch nicht fertig, wenn das zweite Bild gelesen wird."""
         self.keep.read_all = lambda paths: [json.loads(p.read_bytes()) for p in paths]
-        self.keep.read_best = lambda path: lines
+        self.keep.read_first = lambda path: lines
         await self.send("keep_quests")
         job = self.jobs[-1]
         Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
@@ -1136,7 +1190,7 @@ class Hub(Base):
                 break
         await asyncio.sleep(0.05)
         await self.keep.event({"ev": "looked", "ref": job["ref"]})
-        await self.keep.scanning
+        await self.keep.scans["quests"]
 
     async def test_text_beside_the_list_is_read_to_the_end(self):
         await self.scan(OVERVIEW, *[{"page": [z("Spielwelt", 0.5, 0.03)]}] * 9, {"page": [dict(PAGE[0], x=0.1)] + PAGE[1:]})
@@ -1204,14 +1258,48 @@ class Hub(Base):
             self.assertTrue(job["watch"])
             Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
             Path(job["out"]).write_bytes(b"png")
-            self.keep.read_best = lambda path: OVERVIEW
+            self.keep.read_first = lambda path: OVERVIEW
             await self.keep.event({"ev": "shot", "ref": job["ref"], "file": Path(job["out"]).name, "size": [9, 9], "share": [0, 0, 1, 1]})
-            await self.keep.scanning
+            await self.keep.scans["quests"]
         self.assertEqual((self.ws.sent[-1]["why"], self.jobs[-1], self.keep.trip), ("quests", {"cmd": "stop"}, None))
         late = Path(job["out"]).with_name("lesen-9.png")
         late.write_bytes(b"png")
         await self.keep.event({"ev": "look", "ref": job["ref"], "file": late.name})
         self.assertFalse(late.exists())
+
+    async def test_next_reading_starts_while_the_last_one_is_still_read(self):
+        """Nach „Fertig“ liest der Hub im Hintergrund zu Ende. Das nächste Einlesen und ein Rezept warten nicht darauf."""
+        go, pages, folder = threading.Event(), {"a": OVERVIEW, "b": [z(n, 0.1 + i / 10, 0.02) for i, n in enumerate(("Erste Aufgabe", "Zweite Aufgabe", "Dritte Aufgabe"))]}, self.keep.store / "spiel"
+        folder.mkdir(parents=True, exist_ok=True)
+
+        def first(path):
+            go.wait(5)
+            return pages[Path(path).stem[-1]]
+        self.keep.read_first = first
+        ref = {"gid": "spiel", "read": "quests", "id": None}
+        for name in "ab":
+            (folder / f"lesen-{name}.png").write_bytes(b"png")
+            await self.keep.event({"ev": "shot", "ref": ref, "file": f"lesen-{name}.png", "size": [9, 9], "share": [0, 0, 1, 1]})
+            await asyncio.sleep(0.02)
+            self.assertEqual(self.ws.sent[-1]["why"], "quests_run")
+            if name == "a":
+                await self.keep.event({"ev": "looked", "ref": ref})
+                self.assertEqual(self.ws.sent[-1]["why"], "quests_rest")
+        self.keep.read_fast = self.keep.read_best = lambda path: []
+        (folder / "lesen-r.png").write_bytes(b"png")
+        await self.keep.event({"ev": "look", "ref": ref, "file": "lesen-r.png"})        # gehört zum zweiten Einlesen
+        self.assertEqual(len(self.keep.trip["files"]), 1)
+        self.keep.read_all = lambda paths: [pages["b"] for _ in paths]
+        await self.keep.event({"ev": "looked", "ref": ref})
+        go.set()
+        await self.keep.scans["quests"]
+        self.assertEqual([m["why"] for m in self.ws.sent if m.get("why") == "quests"], ["quests"])          # das erste meldet sich nicht mehr dazwischen
+        self.assertEqual({q["title"] for q in self.keep.msg()["quests"] if not q["done"]}, {"DAS BANDITENLAGER", "DER KRAUTUÄNDLER", "Erste Aufgabe", "Zweite Aufgabe", "Dritte Aufgabe"})
+        self.assertEqual((list(folder.glob("lesen*")), self.keep.trip), ([], None))
+
+    async def test_unreadable_pictures_are_not_hidden(self):
+        self.assertEqual({k: (await self.scan(OVERVIEW, OVERVIEW))[k] for k in ("lost", "weak")}, {"lost": 0, "weak": False})
+        self.assertEqual((await self.scan(OVERVIEW, None, OVERVIEW))["lost"], 1)
 
     async def test_scan_problems_are_reported(self):
         self.assertEqual((await self.scan([]))["why"], "quests_none")
@@ -1224,7 +1312,7 @@ class Hub(Base):
         folder = self.keep.store / "spiel"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "lesen-2.png").write_bytes(b"png")
-        self.keep.scanning = asyncio.get_running_loop().create_future()
+        self.keep.scans["recipe"] = asyncio.get_running_loop().create_future()
         await self.keep.event({"ev": "shot", "ref": {"gid": "spiel", "read": "quests"}, "file": "lesen-2.png", "size": [9, 9], "share": None})
         self.assertEqual((self.ws.sent[-1]["why"], list(folder.glob("lesen*"))), ("read_busy", []))
         (folder / "lesen-3.png").write_bytes(b"png")                # Hub mitten im Lesen beendet

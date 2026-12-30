@@ -74,6 +74,7 @@ files are in German.
 | `-BindKeys` | also bind missing keys in the game automatically (with a backup, never over existing ones) |
 | `-Hud` | also the HUD look (surface HUD, accent cyan) for all devices without their own color scheme |
 | `-MapFollow` | [maps tile follows the game](guide.en.md#the-map-follows-the-game): image recognition (OpenCV) in `tools\mapfollow`, about 180 MB |
+| `-Reader` | read [quests](guide.en.md#quests) more accurately: RapidOCR in `tools\reader`, about 310 MB. Without it Windows reads them |
 | `-HeadTracking` | [head tracking with the tablet camera](headtracking.en.md): opentrack (UAC prompt) and its own Python environment in `tools\headtrack` (400 MB); later runs keep it up to date. `-RemoveHeadTracking` removes it |
 | `-ListDevices` | show connected Android devices with serial number and model, change nothing |
 | `-Serial <no.>` | only set up this device (additional device, several connected; without the switch the script asks) |

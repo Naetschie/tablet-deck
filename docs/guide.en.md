@@ -140,7 +140,9 @@ The **Quests** area gets your tasks from the journal of the game. It works in ev
    below each other in the picture. If the game sorted the list differently or a part was not visible, everything stays as it is. **Undo** brings it back, and if it
    shows up again, it returns by itself. Take everything else, misread entries included, off the list with **Done**.
 
-**Set place** gives the quest a number on the map. The text recognition of Windows reads on the PC, and the picture is deleted afterwards.
+**Set place** gives the quest a number on the map. Reading happens on the PC, and the picture is deleted afterwards: with RapidOCR if it is
+set up (`.\install.ps1 -Reader`), otherwise with the text recognition of Windows. RapidOCR is more accurate, above all with ornate fonts, but takes one to
+two seconds per picture. This happens in the background: after **Done** you can play on right away, the list fills by itself.
 
 **Hints** (need an [AI key](#7-ai-optional)): **Give me a nudge** searches the web and shows only a small hint. **More** and **Show solution** reveal
 one step more per tap; until then the rest stays on the PC. The sources are listed below. If the AI finds no source for the quest, it says

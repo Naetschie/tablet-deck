@@ -29,7 +29,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import ai_hints, i18n, ocr, quests, recipes, saves, themes
+from . import ai_hints, i18n, ocr, quests, reader, recipes, saves, themes
 from .mapfollow import parse_url
 from .storage import ICON, Storage
 
@@ -84,12 +84,14 @@ class Keep:
         self.unnamed = set()     # Spiele, deren Bilder noch einen Titel brauchen
         self.naming = None       # laufende Texterkennung (Task)
         self.read = ocr.read     # None = auf diesem PC nicht verfügbar
-        self.read_best, self.read_all = lambda path: ocr.read_text([path])[0], ocr.read_text
+        self.read_best = lambda path: ocr.read_text([path])[0]
+        # Quests: genauer und langsamer, beim Einlesen wartet niemand darauf
+        self.read_first, self.read_all = lambda path: reader.read_text([path])[0], reader.read_text
         self.read_fast = lambda path: ocr.read([path])[0]
         self.ask = ai_hints.ask
         self.ask_where, self.ask_names = ai_hints.where, ai_hints.english
-        self.trip = None         # Einlesen von Quests: weitere Bilder beim Scrollen {"files", "over", "wake", ...}
-        self.scanning = None     # laufendes Einlesen von Quests oder Rezept (Task)
+        self.trip = None         # jüngstes Einlesen von Quests: weitere Bilder beim Scrollen {"files", "over", "wake", ...}
+        self.scans = {}          # laufendes oder letztes Einlesen je Art: "quests", "recipe" (Task)
         self.asking = {}         # (Spiel, Quest oder Material) -> laufende Frage an die KI (Task)
         self.finding = {}        # Gerät -> (Spiel, Material), dessen Fundorte die Karte gerade allein zeigt
         self.finds = {}          # Gerät -> letzte Nachricht dazu, für einen später verbundenen Launcher
@@ -374,7 +376,7 @@ class Keep:
         elif t == "keep_quests":                 # Tagebuch einlesen; das Bild ist nur Mittel zum Zweck
             if msg.get("stop") is True:
                 await self.order({"cmd": "stop"})
-                if not self.trip:                # längst fertig, die Seite hat es nicht mitbekommen
+                if not self.trip or self.trip["over"]:       # längst fertig, die Seite hat es nicht mitbekommen
                     await self.tell({"t": "keep_info", "why": "quests"})
                 return
             d = self.load(gid)
@@ -569,9 +571,11 @@ class Keep:
             log.warning("Merken: %s", ev["why"])
             await self.tell({"t": "keep_info", "why": "game_back" if ev["why"] == "game_back" else "error"})
         elif kind == "shot" and ref.get("read"):
-            if not (self.scanning and not self.scanning.done()):
-                self.trip = {"ref": ref, "files": [], "over": False, "wake": asyncio.Event()} if ref["read"] == "quests" else None
-                self.scanning = asyncio.ensure_future(self.scan(ref, ev))
+            runs = {k: t for k, t in self.scans.items() if not t.done()}
+            if not (self.trip and not self.trip["over"] or "recipe" in runs):      # sind nur noch alte Bilder zu lesen, geht es schon weiter
+                job = {"ref": ref, "files": [], "over": False, "wake": asyncio.Event()} if ref["read"] == "quests" else None
+                self.trip = job or self.trip
+                self.scans[ref["read"]] = asyncio.ensure_future(self.scan(ref, ev, job, runs.get("quests") if job else None))
             else:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
                 await self.order({"cmd": "stop"})
@@ -585,6 +589,7 @@ class Keep:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
             elif mine:
                 self.trip["over"] = True
+                await self.tell({"t": "keep_info", "why": "quests_rest", "n": self.trip.get("seen", 0)})
             if mine:
                 self.trip["wake"].set()
         elif kind in ("shot", "note", "cancel"):
@@ -653,34 +658,39 @@ class Keep:
             await self.tell(self.msg())
 
     # -------- Quests und Rezepte vom Bildschirm lesen
-    async def scan(self, ref, ev):
-        """Bild lesen, auswerten, löschen."""
+    async def scan(self, ref, ev, job=None, before=None):
+        """Bild lesen, auswerten, löschen. job: Einlesen von Quests, before: das davor, dessen Bilder zuerst an der Reihe sind."""
         gid, path, recipe = ref["gid"], self.store / ref["gid"] / ev["file"], ref["read"] == "recipe"
         trip = quests.start()
         await self.tell({"t": "keep_info", "why": ref["read"] + "_run"})
+        if before:
+            await asyncio.wait([before])
         out = {"t": "keep_info", "why": "error"}
         try:
             see = (self.see_recipe, path, ev["share"] != WHOLE) if recipe else (self.see_quests, path)
+            weak = reader.weak
             found = await asyncio.get_running_loop().run_in_executor(None, *see)
             out.update(self.take_recipe(gid, found, ev["share"]) if recipe else self.take_quests(gid, found, ev["share"], ref.get("id"), trip))
             if not recipe:
                 if found["list"]:
-                    await self.read_on(gid, trip)
-                out.update(self.end_quests(gid, trip) if trip["pics"] else {})
+                    await self.read_on(gid, trip, job)
+                out.update(self.end_quests(gid, trip) if trip["pics"] else {}, lost=job.get("lost", 0), weak=reader.weak > weak)
         except ocr.Unavailable:
             out["why"] = "read_off"
         except (ocr.Failed, OSError, ValueError) as e:
             log.warning("Nicht gelesen (%s): %s: %s", ref["read"], e.__class__.__name__, e)
         finally:
             path.unlink(missing_ok=True)
+            newest = recipe or self.trip is job
             if not recipe:
-                await self.stop_trip()
+                await self.stop_trip(job)
         await self.store_changed()
-        await self.tell(out)
+        if newest:                                           # sonst zeigt das Tablet schon das nächste Einlesen
+            await self.tell(out)
 
-    async def read_on(self, gid, trip):
+    async def read_on(self, gid, trip, job):
         """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört oder das Tagebuch zu ist."""
-        job, strange, held = self.trip, 0, []
+        strange, held = 0, []
         lists = [(-1, 0, True)]                              # (Nummer, Zeitpunkt, passt): Lesungen der Liste, das erste Bild passte
         while True:
             if strange >= 3:                                 # Tagebuch zu: nur noch die Texte, die davor aufgenommen wurden
@@ -691,7 +701,9 @@ class Keep:
                 if not job["files"]:
                     return
             await self.store_changed()
-            await self.tell({"t": "keep_info", "why": "quests_run" if job["over"] and job["files"] else "quests_more", "n": len(trip["seen"])})
+            job["seen"] = len(trip["seen"])
+            if self.trip is job:
+                await self.tell({"t": "keep_info", "why": "quests_rest" if job["over"] else "quests_more", "n": job["seen"]})
             while not job["files"]:
                 if job["over"]:
                     return
@@ -713,10 +725,12 @@ class Keep:
                 pages = await asyncio.get_running_loop().run_in_executor(None, self.read_all, [f for f, *_ in files])
             except (ocr.Failed, OSError) as e:               # das bisher Gelesene bleibt gültig
                 log.warning("Beim Mitlesen übersprungen: %d Bilder (%s)", len(files), e.__class__.__name__)
+                job["lost"] = job.get("lost", 0) + len(files)
                 continue
             finally:
                 for f, *_ in files:
                     f.unlink(missing_ok=True)
+            job["lost"] = job.get("lost", 0) + pages.count(None)
             d = self.load(gid)                               # bis save() kein await: Sonst ginge verloren, was am Tablet dazwischen abgehakt wird
             texts, inside = [], False
             for lines, (_, page, at, nr) in zip(pages, files):
@@ -755,16 +769,16 @@ class Keep:
             if inside and not job["over"]:
                 await self.order({"cmd": "inside", "ref": job["ref"]})
 
-    async def stop_trip(self):
-        job, self.trip = self.trip, None
-        if job:
-            for f, *_ in job["files"]:
-                f.unlink(missing_ok=True)
-            if not job["over"]:
-                await self.order({"cmd": "stop"})
+    async def stop_trip(self, job):
+        if self.trip is job:
+            self.trip = None
+        for f, *_ in job["files"]:
+            f.unlink(missing_ok=True)
+        if not job["over"]:
+            await self.order({"cmd": "stop"})
 
     def see_quests(self, path):
-        return quests.parse(self.read_best(path) or [])
+        return quests.parse(self.read_first(path) or [])
 
     def see_recipe(self, path, framed):
         """Ein Durchgang reicht meist und ist beim ganzen Bildschirm viermal so schnell."""

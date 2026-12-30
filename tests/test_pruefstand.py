@@ -100,7 +100,7 @@ class Bench(unittest.TestCase):
                 grey = Image.open(path).convert("L").getpixel((5, 5))
                 out.append([{"t": t, "x": 0.1, "y": 0.1 + i / 10, "w": 0.3, "h": 0.03} for i, t in enumerate(rows[min(rows, key=lambda g: abs(g - grey))])])
             return out
-        with tempfile.TemporaryDirectory() as tmp, mock.patch("bridge.ocr.read_text", read):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("bridge.reader.read_text", read):
             got = p.play_quests(p.Film(self.dir), Path(tmp))
             self.assertFalse(list(Path(tmp).glob("g/lesen-*")))
         self.assertEqual([q["title"] for q in got], ["Erste Aufgabe", "Zweite Aufgabe", "Dritte Aufgabe", "Vierte Aufgabe"])

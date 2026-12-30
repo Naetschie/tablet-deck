@@ -48,12 +48,13 @@ def read(paths, langs=None, timeout=30):
 class Reader:
     """Ein laufendes ocr.ps1. Es bleibt nach dem Lesen offen, denn der Start dauert rund 0,3 s, ein kleiner Ausschnitt danach nur wenige ms."""
 
-    def __init__(self):
+    def __init__(self, command=None):
+        command = command or COMMAND
         try:
-            self.p = subprocess.Popen(COMMAND, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            self.p = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         except FileNotFoundError as e:
-            raise Unavailable("powershell.exe fehlt") from e
+            raise Unavailable(f"{command[0]} fehlt") from e
         except OSError as e:
             raise Failed(e.__class__.__name__) from e
         self.timer = None

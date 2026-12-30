@@ -140,7 +140,9 @@ Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht i
    direkt untereinander stehen. Hat das Spiel die Liste umsortiert oder war ein Teil nicht zu sehen, bleibt alles, wie es ist. **Rückgängig** holt sie zurück,
    und taucht sie wieder auf, kommt sie von selbst wieder. Alles andere, auch falsch Gelesenes, nimmst du mit **Erledigt** heraus.
 
-**Ort setzen** gibt der Quest eine Nummer auf der Karte. Gelesen wird mit der Texterkennung von Windows auf dem PC, das Bild wird danach gelöscht.
+**Ort setzen** gibt der Quest eine Nummer auf der Karte. Gelesen wird auf dem PC, das Bild wird danach gelöscht: mit RapidOCR, wenn es
+eingerichtet ist (`.\install.ps1 -Reader`), sonst mit der Texterkennung von Windows. RapidOCR ist genauer, vor allem bei verzierten Schriften, braucht aber
+ein bis zwei Sekunden je Bild. Das läuft im Hintergrund: Nach **Fertig** kannst du sofort weiterspielen, die Liste füllt sich von selbst.
 
 **Hinweise** (brauchen einen [KI-Schlüssel](#7-ki-optional)): **Schubs geben** sucht im Netz und zeigt nur einen kleinen Hinweis. **Deutlicher** und
 **Lösung zeigen** verraten je Tipp eine Stufe mehr, vorher bleibt der Rest am PC. Darunter stehen die Quellen. Findet die KI keine Quelle zur

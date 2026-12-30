@@ -897,13 +897,15 @@
     if (!reading) ending = false;
     if (reading !== wasReading) { wasReading = reading; draw(); }
     if (ending) return say(T("Liest noch den Rest …"));
+    if (why === "quests_rest") return say(T("{0} Quests gelesen. Der Rest läuft im Hintergrund, du kannst weiterspielen.", m.n));
     if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel weiter oder wähl Quests an, ich lese mit.", m.n));
     if (why === "quests") {
-      var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : ""].filter(Boolean).join(" · "), gone = m.gone || [];
+      var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : "", m.lost ? T("{0} Bilder nicht lesbar, lies sie am besten noch einmal ein", m.lost) : "",
+        m.weak ? T("ungenauer als sonst, RapidOCR lief nicht") : ""].filter(Boolean).join(" · "), gone = m.gone || [];
       if (gone.length) return say((n ? n + " · " : "") + T("{0} nicht mehr im Tagebuch, liegt unter Erledigt", gone.length), "ok", 12000, function () {
         gone.forEach(function (id) { Hub.send({ t: "keep_done", kind: "quest", id: id, on: false }); });
       });
-      return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), "ok", 4000);
+      return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), m.lost || m.weak ? "" : "ok", m.lost || m.weak ? 15000 : 4000);
     }
     var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || /^(save|quests|hint|recipe|read)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",

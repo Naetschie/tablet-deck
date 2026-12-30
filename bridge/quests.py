@@ -189,6 +189,9 @@ def parse(lines):
     # Kurz, aber unter dem Titel steht „OBJECTIVE“ mit Text darunter oder einem ganzen Satz darüber
     text = [c for c in cols if (n := sum(letters(z["t"]) >= LONG for z in c)) >= 2 or n and any(
         label(z["t"]) and any(letters(o["t"]) >= LONG and (j > i or re.search(r"(?<!\.)[.!?]$", o["t"].rstrip())) for j, o in enumerate(c) if j) for i, z in enumerate(c) if i)]
+    if not text:                                 # nur ein Satz, aber die Überschrift darüber steht auch in der Liste daneben
+        text = [c for c in cols if any(letters(z["t"]) >= LONG for z in c[1:3]) and letters(c[0]["t"]) < LONG
+                and any(same(c[0]["t"], z["t"]) for o in cols if o is not c for z in o)]
     rest = [c for c in cols if c not in text]
     page = max(text, key=lambda c: sum(letters(z["t"]) for z in c), default=None)
     names = max(rest, key=len, default=[])
@@ -246,6 +249,7 @@ SECTION = re.compile(r"(?:(?:main|side|optional|active|current|available|complet
 
 # Überschrift mit der Zahl ihrer Quests, vielleicht auch ihrem Stand: „MAIN QUESTS — 4 (Inactive)“. Eine Null liest Windows oft als o
 COUNT = re.compile(r"(.*?[^\W\d_]{2})(?:\W*\((\d{1,3})\)|:? ?[—–-]? ?(?:(\d{1,3})|([\doOIl]{1,3}) ?\([^()]{3,20}\)))")
+EVERY = re.compile(r"(?:all|alle)(?: (?:quests|missions|tasks|aufgaben|missionen|aufträge))?", re.I)        # Filter über der Liste, keine Gruppe
 TRACKED = re.compile(r"(?:tracked|verfolgte) (?:quest|mission|aufgabe)", re.I)
 # Hinweis in einer leeren Gruppe
 NONE = re.compile(r"(?:you )?(?:currently )?(?:don.?t|do not) have any .*(?:quests|missions|tasks)\W*|no (?:(?:active|current|open|available|unfinished|completed|finished|failed|missed|tracked|inactive|optional|daily|side|main) )*(?:quests|missions|tasks)"
@@ -311,7 +315,7 @@ def givers(lines, kinds):
     if len(gaps) < 2:
         return kinds
     pitch = gaps[len(gaps) // 2]                 # von Titel zu Titel
-    return kinds[:1] + ["by" if k == n == "quest" and b["y"] - a["y"] < 0.5 * pitch and size(b) < 0.9 * size(a) else n
+    return kinds[:1] + ["by" if k == n == "quest" and b["y"] - a["y"] < 0.5 * pitch and (size(b) < 0.9 * size(a) or a["t"].isupper() and not b["t"].isupper()) else n
                         for a, b, k, n in zip(lines, lines[1:], kinds, kinds[1:])]
 
 
@@ -355,14 +359,40 @@ def greyed(views):
     return out if all(k == sorted(k) for k in known) else {}
 
 
+def nested(lines):
+    """Steht in der Liste auch eine Quest mit ihren Aufgaben? -> (Zeile ihres Titels, Zeile nach der letzten Aufgabe) oder None. Die Aufgaben haben ein Zeichen davor,
+    stehen lückenlos an einem anderen Rand als die übrigen Quests, und die haben keins."""
+    marks = [i for i, z in enumerate(lines) if z.get("mark")]
+    if not marks:
+        return None
+    def beside(z):
+        return abs(z["x"] - lines[marks[0]]["x"]) < 0.012
+    top, end = marks[0], marks[0] + 1
+    while top and beside(lines[top - 1]):        # nicht jedes Zeichen ist zu erkennen
+        top -= 1
+    while end < len(lines) and beside(lines[end]):
+        end += 1
+    rest = lines[:max(0, top - 1)] + lines[end:]
+    left, n = column(rest)
+    if not top or any(abs(lines[i]["x"] - left) >= 0.008 for i in marks if i >= end) or n < 2 or any(abs(z["x"] - left) < 0.008 for z in lines[top - 1:end]):
+        return None
+    return top - 1, end
+
+
 def overview(lines, title=""):
-    lines = whole(aligned(lines))
+    lines = [z for z in whole(aligned(lines)) if not EVERY.fullmatch(heading(z["t"]))]
     usual = sorted(size(z) for z in lines)[len(lines) // 2] if lines else 0
     if len(lines) > 3 and lines[0]["y"] < 0.01 and size(lines[0]) < 0.75 * usual:      # oben angeschnitten
         lines = lines[1:]
     lines = uncut(uncut(lines, 1), -1)
-    even = centred(lines, title)
-    kinds = ["head" if section(z) else "quest" for z in lines] if even else rows_of(lines)
+    even, box, tasks = centred(lines, title), nested(lines), ""
+    if box and not even:
+        tasks = "\n".join(f"{z.get('mark') or POINT} {z['t']}" for z in lines[box[0] + 1:box[1]])
+        lines = lines[:box[0] + 1] + lines[box[1]:]
+        kinds = rows_of(lines[:box[0]] + lines[box[0] + 1:])
+        kinds.insert(box[0], "quest")
+    else:
+        kinds = ["head" if section(z) else "quest" for z in lines] if even else rows_of(lines)
     out, seq, marks, group = [], [], [], ""
     for i, (z, kind) in enumerate(zip(lines, kinds)):
         if kind == "head":
@@ -370,6 +400,8 @@ def overview(lines, title=""):
         elif kind == "quest":
             by = lines[i + 1]["t"] if kinds[i + 1:i + 2] == ["by"] else ""
             out.append({"title": z["t"][:MAX_TITLE * 2], "by": by[:MAX_TITLE], "group": group})
+            if tasks and i == box[0]:
+                out[-1]["tasks"] = tasks
         else:
             continue
         seq.append(group if kind == "head" else len(out) - 1)
@@ -437,8 +469,8 @@ def wrapped(before, z, left, wide):
                 and before["x"] + before["w"] - left >= 0.6 * wide and z["y"] - before["y"] <= 1.8 * max(size(before), size(z)))
 
 
-LABEL = re.compile(r"(?:current |quest )?(?:objectives?|tasks?|goals?|rewards?|locations?|description|details)|"
-                   r"(?:aktuelle )?(?:aufgaben?|ziele?|belohnung(?:en)?|orte?|beschreibung)", re.I)
+LABEL = re.compile(r"(?:current |quest )?(?:objectives?|tasks?|goals?|rewards?|requirements?|locations?|description|details)|"
+                   r"(?:aktuelle )?(?:aufgaben?|ziele?|belohnung(?:en)?|voraussetzung(?:en)?|orte?|beschreibung)", re.I)
 
 
 def label(text):
@@ -449,6 +481,8 @@ def label(text):
 def opened(lines):
     end = next((i for i in range(max(2, len(lines) - 5), len(lines)) if BUTTONS.fullmatch(lines[i]["t"])
                 and all(BUTTONS.fullmatch(z["t"]) or len(z["t"]) <= 6 for z in lines[i:])), len(lines))       # dazwischen steht vielleicht noch eine Taste
+    while 2 < end < len(lines) and len(lines[end - 1]["t"]) <= 6 and abs(lines[end - 1]["y"] - lines[end]["y"]) < lines[end]["h"]:       # oder davor
+        end -= 1
     lines = lines[:end]
     first = next(i for i, z in enumerate(lines) if letters(z["t"]) >= LONG)
     usual = sorted(z["h"] for z in lines[first:])[(len(lines) - first) // 2]
@@ -658,7 +692,7 @@ def belongs(quests, found, trip):
     if any(same(q["title"], f["title"]) for q in quests if q["id"] in trip["seen"] for f in found["list"]):
         return True
     form = trip["form"]                          # weit gescrollt oder anderer Reiter, aber Zeilenabstand und Einrückung sind gleich
-    if form and found["step"] and len(found["list"]) >= 4 and abs(found["left"] - form[0]) < 0.01 and abs(found["step"] / form[1] - 1) < 0.05:
+    if form and found["step"] and len(found["list"]) >= 4 and abs(found["left"] - form[0]) < 0.01 and abs(found["step"] / form[1] - 1) < 0.08:
         return True
     page = found["open"]
     return bool(page and page["title"] and not found["list"] and any(same(q["title"], page["title"]) for q in quests))
@@ -678,7 +712,12 @@ def settle(quests, found, trip):
         found = {**found, "list": [dict(f, group=names.get(f["group"], f["group"])) for f in found["list"]],
                  "seq": [(names.get(s, s), j) for s, j in found["seq"]]}
     titles = [q["title"] for q in quests if (q.get("listed") or q["by"] or q.get("done")) and q["title"] not in groups]
-    known = {s for s, _ in found.get("seq", []) if isinstance(s, str) and any(same(t, s) for t in titles)}
+    heads = [s for s, _ in found.get("seq", []) if isinstance(s, str)]
+    known = {s: s for s in heads if any(same(t, s) for t in titles)}
+    # Der Mauszeiger macht eine Zeile größer und schlechter lesbar: Sieht die Überschrift fast so aus wie eine Quest, die hier fehlt, ist sie es
+    for t in titles:
+        if not any(same(t, s) for s in heads + [f["title"] for f in found["list"]]):
+            known.update({s: t for s in heads if s not in known and re.findall(r"\d+", s) == re.findall(r"\d+", t) and len(key(t)) >= 8 and alike(key(s), key(t)) >= 0.85})
     if not known:
         return found
     out, seq, group = [], [], ""
@@ -687,7 +726,7 @@ def settle(quests, found, trip):
             group = s
             seq.append((s, joined))
             continue
-        out.append({"title": s, "by": "", "group": group} if isinstance(s, str) else dict(found["list"][s], group=group))
+        out.append({"title": known[s], "by": "", "group": group} if isinstance(s, str) else dict(found["list"][s], group=group))
         seq.append((len(out) - 1, joined))
     return {**found, "list": out, "seq": seq}
 
@@ -697,7 +736,8 @@ def merge(quests, found, now, picked=None, trip=None):
     new, changed, used = 0, 0, []
     trip = start() if trip is None else trip
     trip["pics"] += 1
-    found, groups = settle(quests, found, trip), {q["group"] for q in quests}
+    found = settle(quests, found, trip)
+    groups = {q["group"] for q in quests}
 
     def find(title):                             # zwei Zeilen derselben Übersicht sind nie dieselbe Quest
         hits = [q for q in quests if (same(q["title"], title) or cut_front(q["title"], title)) and (key(q["title"]) == key(title) or q["id"] not in used)]
@@ -722,7 +762,7 @@ def merge(quests, found, now, picked=None, trip=None):
             rows.append(q)
             continue
         if not q:                                # an die Stelle, an der sie im Tagebuch steht
-            q = add(quests.index(rows[-1]) + 1 if rows else None, **dict(f, group=f["group"] or (rows[-1]["group"] if rows else "")))
+            q = add(quests.index(rows[-1]) + 1 if rows else None, title=f["title"], by=f["by"], group=f["group"] or (rows[-1]["group"] if rows else ""))
             if not q:
                 break
         else:
@@ -730,6 +770,8 @@ def merge(quests, found, now, picked=None, trip=None):
             by = "" if any(o is not q and o.get("listed") and same(o["title"], f["by"]) for o in quests) else f["by"]        # Bild ohne die geöffnete Quest
             q["by"], q["group"] = by or old, f["group"] or q["group"]
         q["listed"] = True
+        if f.get("tasks") and (q.get("inner") or not q["text"]):       # ihre Aufgaben stehen gleich in der Liste
+            q["text"], q["inner"] = grown(q["text"], {"title": f["title"], "text": f["tasks"]}), True
         if closed:                               # steht unter „Abgeschlossen“: einmal abhaken, danach gilt, was der Spieler daraus macht
             if not q.get("closed") and not q["done"]:
                 q["done"] = q["gone"] = True
@@ -761,6 +803,13 @@ def merge(quests, found, now, picked=None, trip=None):
     page = found["open"]
     if page:
         q = find(page["title"]) if page["title"] else home(quests, page, picked)
+        twins = [o for o in quests if o is not q and o["id"] in trip["new"] and letters(page["text"]) >= LONG and alike(bare(o["text"]), bare(page["text"])) > 0.92]
+        if q and q.pop("inner", None):
+            q["text"] = ""
+        if page["title"] and not q and twins:    # derselbe Text, nur die Überschrift war unlesbar
+            q, page = twins[0], dict(page, title="")
+        elif q and q.get("listed"):              # davor stand die unlesbare Überschrift als eigene Quest da
+            quests[:] = [o for o in quests if o not in twins or o.get("listed")]
         if q:
             text = grown(q["text"], page)
             changed += q["text"] != text
@@ -823,7 +872,18 @@ def finish(quests, trip):
     rows = {(x[0], y[0], z[0]) for v in trip["views"] for x, y, z in zip(v, v[1:], v[2:]) if y[1] and z[1] and (x[0] or z[0])}
     junk |= {i for up, i, down in rows if i in trip["new"] and seen.get(i) == 1 and any(
         (up, down) == (u, d) and o not in (None, i) and (seen.get(o, 0) > 1 or o not in trip["new"]) for u, o, d in rows)}
+    # Selten und nie zusammen mit einer fast gleichen Quest zu sehen, die ständig da ist: dieselbe, unter dem Mauszeiger verlesen
+    sights = [{i for i, _ in v} for v in trip["views"]]
+    for q in quests:
+        if q["id"] in trip["new"] and any(
+                seen.get(o["id"], 0) >= 4 * seen.get(q["id"], 1) and re.findall(r"\d+", o["title"]) == re.findall(r"\d+", q["title"])
+                and len(key(q["title"])) >= 8 and alike(key(o["title"]), key(q["title"])) >= 0.85 and not any({o["id"], q["id"]} <= v for v in sights) for o in quests):
+            junk.add(q["id"])
     quests[:] = [q for q in quests if q["id"] not in junk or q["text"]]
+    top = {key(q["title"]) for q in quests if trip["heads"].get(key(q["title"]), 0) < 0}
+    for q in quests:                             # die vermeintliche Überschrift war in den meisten Bildern eine Quest
+        if q["group"] and key(q["group"]) in top:
+            q["group"] = ""
     grey = greyed(trip["inks"])
     for q in quests:
         if grey.get(q["id"]):                    # ausgegraut: einmal abhaken, danach gilt, was der Spieler daraus macht

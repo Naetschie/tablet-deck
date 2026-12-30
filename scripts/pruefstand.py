@@ -21,6 +21,7 @@ import argparse
 import asyncio
 import contextlib
 import difflib
+import hashlib
 import json
 import sys
 import tempfile
@@ -39,7 +40,7 @@ STORE = ROOT / "aufnahmen"
 KINDS = "quests", "kisten", "karte"
 PAUSE = 0.1                     # Sekunden zwischen zwei Bildern
 MAX_MB = 3000
-LIST_S, PAGE_S, CHEST_S = 0.4, 0.8, 0.3     # so lange dauert beim Abspielen eine Lesung: Liste, Fläche daneben, Kisten
+LIST_S, PAGE_S, CHEST_S = 1.2, 1.8, 0.3     # so lange dauert beim Abspielen eine Lesung: Liste, Fläche daneben, Kisten
 NEAR = 0.004                    # so weit darf die Position daneben liegen (Anteil an der Kartenbreite)
 TURN = 15                       # und die Blickrichtung (Grad)
 
@@ -123,7 +124,7 @@ def fake_keep(store, gid):
 
 def quest_start(film, box):
     """Erstes Bild, in dem das Tagebuch offen ist."""
-    from bridge import ocr, quests
+    from bridge import quests, reader
     from PIL import Image
     todo = [t for n, t in enumerate(film.times) if not n or t // 500 != film.times[n - 1] // 500]
     with tempfile.TemporaryDirectory() as tmp:
@@ -132,13 +133,47 @@ def quest_start(film, box):
             for t in todo[i:i + 6]:
                 paths.append(Path(tmp) / f"{t}.png")
                 Image.open(film.path(t)).crop(box).save(paths[-1], compress_level=1)
-            for t, lines in zip(todo[i:i + 6], ocr.read_text(paths)):
+            for t, lines in zip(todo[i:i + 6], reader.read_text(paths)):
                 if len(quests.parse(lines or [])["list"]) >= 2:
                     return t
     raise ValueError("kein Tagebuch gefunden, „start“ in meta.json eintragen")
 
 
+class Known:
+    """Antworten von reader.ask je Bild merken (gelesen.json): Eine geänderte Regel ist dann in Sekunden geprüft. Gilt nur für diese Fassung des Lesers."""
+
+    def __init__(self, folder):
+        from bridge import reader
+        self.file, self.ask, self.new = folder / "gelesen.json", reader.ask, False
+        self.mark = hashlib.md5(Path(reader.COMMAND[-1]).read_bytes() + "".join(sorted(p.name for p in reader.LIB.glob("rapidocr-*"))).encode()).hexdigest()
+        old = json.loads(self.file.read_text(encoding="utf-8")) if self.file.is_file() else {}
+        self.pages = old["bilder"] if old.get("leser") == self.mark else {}
+
+    def __call__(self, paths):
+        keys = [hashlib.md5(Path(p).read_bytes()).hexdigest() for p in paths]
+        todo = {k: p for k, p in zip(keys, paths) if k not in self.pages}
+        if todo:
+            self.pages.update(zip(todo, self.ask(list(todo.values()))))
+            self.new = True
+        return [self.pages[k] for k in keys]
+
+    def save(self):
+        if self.new:
+            self.file.write_text(json.dumps({"leser": self.mark, "bilder": self.pages}, ensure_ascii=False), encoding="utf-8")
+
+
 def play_quests(film, tmp):
+    from bridge import reader
+    known = Known(film.dir)
+    try:
+        with mock.patch.object(reader, "ask", known):
+            return read_quests(film, tmp)
+    finally:
+        known.save()
+        reader.close()
+
+
+def read_quests(film, tmp):
     """Einlesen wie am PC (snip.look) und gleichzeitig Lesen wie im Hub (keep.scan)."""
     from bridge import keep as hub
     from bridge import snip
@@ -193,7 +228,7 @@ def play_quests(film, tmp):
     async def run():
         keep = fake_keep(tmp, gid)                       # vor den Bildern: Beim Start räumt es alte weg
         keep.order = order
-        keep.read_best = show.slow(keep.read_best, LIST_S)
+        keep.read_first = show.slow(keep.read_first, LIST_S)
         keep.read_all = show.slow(keep.read_all, lambda files: PAGE_S if pages & {Path(f).name for f in files} else LIST_S)
         return keep
 
@@ -214,7 +249,7 @@ def play_quests(film, tmp):
         keep.trip["wake"], s.say = Wake(), deliver
         for ev in early[1:]:
             deliver(ev)
-        await keep.scanning
+        await keep.scans["quests"]
     with mock.patch.object(snip, "time", show.time()), mock.patch.object(hub, "time", show.time()), \
             mock.patch.object(snip, "foreground", lambda *_: ("spiel.exe", s.box)):
         keep = asyncio.run(run())

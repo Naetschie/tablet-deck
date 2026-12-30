@@ -21,6 +21,7 @@
 #   .\install.ps1 -StarCitizen -BindKeys  zusätzlich fehlende Tasten im Spiel automatisch belegen (mit Sicherung)
 #   .\install.ps1 -StarCitizen -Hud       zusätzlich HUD-Look für alle Geräte ohne eigenes Farbschema
 #   .\install.ps1 -MapFollow      Karten-Kachel springt mit: OpenCV nach tools\mapfollow (rund 180 MB)
+#   .\install.ps1 -Reader         Quests genauer einlesen: RapidOCR nach tools\reader (rund 310 MB)
 #   .\install.ps1 -HeadTracking   Headtracking über die Tablet-Kamera (Star Citizen): opentrack (winget, UAC-Abfrage) und
 #                                 eigene Python-Umgebung (400 MB, tools\headtrack). Spätere Läufe halten es aktuell
 #   .\install.ps1 -RemoveHeadTracking  Headtracking wieder entfernen (opentrack selbst bleibt)
@@ -54,7 +55,7 @@
 param([switch]$SkipTablet, [switch]$Spacedesk, [switch]$SkipSpacedesk, [switch]$SkipAutostart, [switch]$SkipSensors, [switch]$Modules,
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
       [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud,
-      [switch]$HeadTracking, [switch]$RemoveSpacedesk, [switch]$RemoveHeadTracking, [switch]$MapFollow,
+      [switch]$HeadTracking, [switch]$RemoveSpacedesk, [switch]$RemoveHeadTracking, [switch]$MapFollow, [switch]$Reader,
       [ValidateSet("", "en", "de")][string]$Language)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -197,6 +198,11 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
     if (-not $MapFollow -and -not (Test-Path (Join-Path $root "tools\mapfollow\cv2"))) {
         Note "Öffnest du im Spiel die Karte, springt die Karten-Kachel zur selben Stelle (Map Genie, Download rund 60 MB)."
         $MapFollow = Ask-YesNo "Karten-Kachel mitspringen lassen?" $true
+    }
+    if (-not $Reader -and -not (Test-Path (Join-Path $root "tools\reader\rapidocr"))) {
+        Note "Quests liest das Tablet Deck mit der Texterkennung von Windows ein. RapidOCR ist genauer, vor allem bei verzierten"
+        Note "Schriften (rund 310 MB). Auch damit bleibt alles auf diesem PC."
+        $Reader = Ask-YesNo "RapidOCR für Quests verwenden?" $true
     }
     if (-not (Test-Path (Join-Path $root "tools\headtrack\version.json")) -and -not $PSBoundParameters.ContainsKey("HeadTracking")) {
         Note "Headtracking: Die Frontkamera des Tablets verfolgt den Kopf, in Star Citizen schaut man sich damit um."
@@ -526,6 +532,18 @@ if ($MapFollow) {
         $r = Run $python -m pip install --target $mapLib --no-cache-dir --disable-pip-version-check -q -r (Join-Path $root "requirements-karte.txt")
         if ($r.Code -ne 0) { Warn "OpenCV nicht installiert - die Karten-Kachel geht trotzdem, springt aber nicht mit" }
         else { Ok "OpenCV installiert: $mapLib" }
+    }
+}
+
+# ---------------------------------------------------------------- 3b3. Quests genauer einlesen (bridge/reader.py)
+if ($Reader) {
+    Step "Quests genauer einlesen (RapidOCR)"
+    $readLib = Join-Path $root "tools\reader"
+    if (Test-Path (Join-Path $readLib "rapidocr")) { Ok "RapidOCR vorhanden: $readLib" }
+    else {
+        $r = Run $python -m pip install --target $readLib --no-cache-dir --disable-pip-version-check -q -r (Join-Path $root "requirements-lesen.txt")
+        if ($r.Code -ne 0) { Warn "RapidOCR nicht installiert - Quests liest weiter die Texterkennung von Windows" }
+        else { Ok "RapidOCR installiert: $readLib" }
     }
 }
 

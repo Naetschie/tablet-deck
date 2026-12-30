@@ -1,0 +1,5 @@
+# Nur fürs genauere Einlesen von Quests (bridge/reader.py), sonst liest Windows.
+# install.ps1 -Reader legt es nach tools/reader, nicht in das Python des Systems. Die Modelle stecken im Paket.
+rapidocr==3.10.1
+onnxruntime>=1.20
+opencv-python-headless>=4.10
