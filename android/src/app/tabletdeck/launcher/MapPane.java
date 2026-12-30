@@ -503,7 +503,17 @@ public class MapPane extends FrameLayout {
 
     /** Karte dieses Spiels zeigen, wenn gerade ein anderes gezeigt wird. */
     void showGame(String gid) {
-        if (!gid.equals(gameId)) select(gid, null);
+        if (gid.equals(gameId)) return;
+        select(gid, null);
+        lent = gid;
+    }
+
+    String lent;             // Spiel, das nur das Panel hergeholt hat
+
+    /** Karten-Kachel: wieder das laufende Spiel, wenn im Panel ein anderes gewählt war. Eine Wahl im Kartenmenü bleibt. */
+    void backToCurrent() {
+        if (lent != null && lent.equals(gameId) && current != null && !current.equals(gameId)) select(current, null);
+        lent = null;
     }
 
     void setFull(boolean on) {

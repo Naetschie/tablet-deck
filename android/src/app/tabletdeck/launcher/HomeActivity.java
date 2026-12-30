@@ -443,6 +443,7 @@ public class HomeActivity extends Activity {
     void showMaps(Tile t) {
         needMaps();
         maps.setBox(null);
+        maps.backToCurrent();
         for (WebView w : webViews.values()) w.setVisibility(View.GONE);
         if (browser != null) browser.setVisibility(View.GONE);
         maps.setVisibility(View.VISIBLE);
@@ -531,6 +532,7 @@ public class HomeActivity extends Activity {
     /** Knopf auf der Karte im Panel: dieselbe Karte in der Karten-Kachel. */
     void showBigMap() {
         Tile t = mapsTile();
+        if (maps != null) maps.lent = null;      // diese Karte groß, nicht die des laufenden Spiels
         if (t != null) setMode(t.id);
     }
 

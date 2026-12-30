@@ -176,7 +176,6 @@ async def watch_games(bridge, cfg, interval=3):
                 await bridge.game_changed()                # Gehaltenes (eingerastetes VoIP) loslassen
                 await bridge.broadcast({"t": "game", "game": info})
                 await bridge.send_maps()   # Karten-Kachel: Karte des Spiels
-                await bridge.keep.send_pins()              # und dessen Marken, auch wenn die Spiel-Ansicht gerade zu ist
                 bridge.sc_keys.set_game(was, gid)
                 bridge.sticks.set_game(was, gid)           # fehlt ein Joystick?
                 bridge.gamelog.set_game(was, gid)
@@ -188,6 +187,7 @@ async def watch_games(bridge, cfg, interval=3):
                     log.warning("PresentMon-Ziel: %s", e.__class__.__name__)
                 if gid and switch:
                     await to_panel(bridge, info)
+                await bridge.keep.send_pins()              # Marken des Spiels, auch wenn die Spiel-Ansicht gerade zu ist; zuletzt, denn es liest Dateien
             if gid and bridge.profiles.is_extra(gid):
                 finder.want(gid, front=True)   # laufendes Spiel vor allen anderen
         except Exception as e:  # noqa: BLE001
