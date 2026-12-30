@@ -48,7 +48,8 @@ Darunter sitzen kleine Symbole (langes Drücken zeigt den Namen):
 | **Halbkreis** | [Helligkeit](#helligkeit) des Tablets (nicht auf Handys) |
 
 Welche Kacheln klein sind, legt `"small": true` in `launcher.json` fest. Der Punkt unten zeigt die Verbindung (**USB** oder **WLAN**). Läuft ein bekanntes Spiel, wechselt das
-Tablet von selbst auf die Panel-Kachel (Spiele und Programmnamen in `games.json`).
+Tablet von selbst auf die Panel-Kachel (Spiele und Programmnamen in `games.json`). Im WLAN gilt das für Spiele ohne Tasten-Panel erst,
+wenn du die [Spiel-Ansicht dort freigibst](install.md#wlan-betrieb-ohne-kabel).
 
 ### Web
 ![Web-Kachel mit Lesezeichen, gesendeten Seiten und Verlauf (Beispiele)](bilder/tablet-web.png)

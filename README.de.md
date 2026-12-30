@@ -91,7 +91,7 @@ Symbol unten in der Leiste neben dem Ton-Knopf (hochkant nur, wenn es sonst eng 
 
 `games.json`: Spiele mit Programmnamen (`exe`, für die Erkennung), Steam-AppID, Reihenfolge der Panels
 und Kartenanbietern. Läuft ein Spiel, zeigt die Kachel per USB, nach dem Einschalten im Taskleisten-Menü auch im WLAN, die Spiel-Ansicht (die Tasten-Panels öffnen dort die drei Punkte,
-**Tasten öffnen**), bei Star Citizen und ohne diese Freigabe im WLAN dessen erstes Panel (Wechsel per Reiter bleibt bis zum nächsten Spielwechsel); `"game_panel": false` in config.json schaltet den Kachelwechsel ab.
+**Tasten öffnen**), bei Star Citizen und ohne diese Freigabe im WLAN dessen erstes Tasten-Panel, falls es eines gibt (Wechsel per Reiter bleibt bis zum nächsten Spielwechsel); `"game_panel": false` in config.json schaltet den Kachelwechsel ab.
 Installierte Spiele ohne Eintrag (Steam, Epic, GOG usw.) schlägt der Hub im Hintergrund bei Map Genie nach und
 bietet deren Karten direkt in der Karten-Kachel an (Ergebnis 30 Tage in `mapgenie_cache.json`). Dabei gehen die
 Namen der installierten Spiele an mapgenie.io (eine Anfrage je Spiel und Monat).

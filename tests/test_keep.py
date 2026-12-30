@@ -481,6 +481,7 @@ class Access(unittest.IsolatedAsyncioTestCase):
                                    keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel", subs=set(),
                                                         pins=lambda: {"t": "map_pins", "pins": [1]}))
         self.hub.game_view = lambda ws: hub.Bridge.game_view(self.hub, ws)
+        self.hub.no_marks = lambda: hub.Bridge.no_marks(self.hub)
         self.hub.hello_msg = lambda ws=None: hub.Bridge.hello_msg(self.hub, ws)
 
     def get(self, host, cookie):
@@ -529,7 +530,8 @@ class Access(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((usb.sent, wlan.sent[-1]["keep"], ctl_usb.sent, ctl_wlan.sent[-1]["pins"]), ([], True, [], [1]))
         self.hub.keep.subs.update((usb, wlan))
         await hub.Bridge.set_wlan_games(self.hub, False)
-        self.assertEqual((self.hub.keep.subs, wlan.sent[-1]["keep"], ctl_wlan.sent[-1]["pins"]), ({usb}, False, []))
+        self.assertEqual((self.hub.keep.subs, wlan.sent[-1]["keep"], ctl_wlan.sent[-2:]),
+                         ({usb}, False, [{"t": "map_pins", "pins": []}, {"t": "map_find", "find": None}]))
         self.assertIsNone(self.hub.cfg["wlan_games"])
         self.hub.dashboards.save_setting = mock.Mock(side_effect=OSError)
         with self.assertRaises(OSError):

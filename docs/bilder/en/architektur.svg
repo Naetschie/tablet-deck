@@ -94,7 +94,7 @@
 <text x="366.0" y="335.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Game state</text>
 <line x1="451" y1="444.0" x2="281" y2="444.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="366.0" y="435.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Position, lists</text>
-<text x="366.0" y="463.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">lists: USB only</text>
+<text x="366.0" y="463.0" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">lists: Wi-Fi optional</text>
 <line x1="281" y1="544.0" x2="451" y2="544.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="366.0" y="535.0" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Values, volume</text>
 <line x1="281" y1="644.0" x2="451" y2="644.0" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>

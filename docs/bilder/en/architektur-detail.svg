@@ -102,7 +102,7 @@
 <text x="34" y="803" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Game view</text>
 <text x="34" y="821" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">keep.py, macros.py</text>
 <text x="34" y="839" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">notes, pictures, timer,</text>
-<text x="34" y="857" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">macros; USB only</text>
+<text x="34" y="857" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">macros; Wi-Fi optional</text>
 <rect x="230" y="780" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="242" y="803" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Chests</text>
 <text x="242" y="821" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">storage.py, chests.py</text>

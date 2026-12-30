@@ -798,19 +798,24 @@ class Bridge:
         """Spiel-Ansicht im WLAN erlauben oder sperren (Taskleiste). Offene Seiten wechseln sofort."""
         self.dashboards.save_setting("wlan_games", True if on else None)      # zuerst: scheitert das, bleibt alles, wie es war
         log.info("Spiel-Ansicht im WLAN: %s", "an" if on else "aus")
-        for ws in [w for w in list(self.clients) if not is_loopback(w.remote_address)]:
-            if not on:
-                self.keep.subs.discard(ws)
+        pages = [w for w in list(self.clients) if not is_loopback(w.remote_address)]
+        if not on:                               # alle auf einmal, bevor ein hängendes Gerät die Schleife aufhält
+            self.keep.subs.difference_update(pages)
+        for ws in pages:
             try:
                 await ws.send(json.dumps(self.hello_msg(ws)))
             except Exception:  # noqa: BLE001 - gerade getrennt
                 pass
-        pins = self.keep.pins() if on else {**self.keep.pins(), "pins": []}   # die Nummern bleiben sonst auf der Karte stehen
         for ws in [w for w in list(self.ctl_clients) if not is_loopback(w.remote_address)]:
             try:
-                await ws.send(json.dumps(pins))
+                for msg in [self.keep.pins()] if on else self.no_marks():
+                    await ws.send(json.dumps(msg))
             except Exception:  # noqa: BLE001 - gerade getrennt
                 pass
+
+    def no_marks(self):
+        """Launcher ohne Spiel-Ansicht: Nummern, Marken und Filter von früher von der Karte nehmen."""
+        return {**self.keep.pins(), "pins": []}, {"t": "map_find", "find": None}
 
     def hello_msg(self, ws=None):
         msg = {"t": "hello", "mode": self.out.name, "web": f"{web_version()}-{i18n.lang()}",
@@ -929,6 +934,9 @@ class Bridge:
                     await ws.send(json.dumps(self.keep.maps_at[dev]))
                 # Ein alter Filter bleibt sonst auf der Karte, wenn der Hub neu gestartet wurde oder die Nachricht verloren ging
                 await ws.send(json.dumps(self.keep.finds.get(dev, {"t": "map_find", "find": None})))
+            else:
+                for msg in self.no_marks():
+                    await ws.send(json.dumps(msg))
             # Feste Ausrichtung: der Launcher stellt sie selbst wieder her, sobald er nach vorn kommt
             # (spacedesk schaltet beim Start die automatische Drehung mit Hochformat ein). -1 = nicht anfassen
             await ws.send(json.dumps(self.rotation_msg(dev)))

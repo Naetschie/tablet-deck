@@ -120,7 +120,8 @@ def _read(path):
 _STEAM_SKIP_NAME = re.compile(
     r"redistributable|steamworks|proton|steam linux runtime|soundtrack|dedicated server|"
     r"\bsdk\b|\bost\b", re.I)
-_STEAM_SKIP_IDS = {"228980", "1070560", "1391110", "1493710", "1628350", "1826330", "2180100"}
+_STEAM_SKIP_IDS = {"228980", "1070560", "1391110", "1493710", "1628350", "1826330", "2180100",
+                   "250820", "431960"}      # SteamVR, Wallpaper Engine: laufen nebenher und sind kein Spiel
 
 
 def _has_exe(d, depth=3):
