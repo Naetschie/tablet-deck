@@ -113,10 +113,15 @@ class PortcheckTest(unittest.TestCase):
     def test_ours(self):
         for cmd, want in ((["pythonw.exe", "-m", "bridge"], True), (["python.exe", "-m", "bridge", "x.json"], True),
                           (["python.exe", "-m", "bridge.supervise"], False), (["python.exe", "-m", "http.server"], False), ([], False)):
-            with mock.patch.object(portcheck, "_listener", return_value=SimpleNamespace(cmdline=lambda cmd=cmd: cmd)):
+            with mock.patch.object(portcheck, "_listeners", return_value=[("x.exe", 4, cmd)]):
                 self.assertEqual(portcheck.ours(8765), want, cmd)
-        with mock.patch.object(portcheck, "_listener", return_value=None):
+        with mock.patch.object(portcheck, "_listeners", return_value=[]):
             self.assertFalse(portcheck.ours(8765))
+            self.assertIsNone(portcheck.owner(8765))
+        # ein fremdes Programm auf derselben Nummer, aber einer anderen Adresse: Der laufende Hub behält seinen Port
+        with mock.patch.object(portcheck, "_listeners", return_value=[("pythonw.exe", 3, ["pythonw", "-m", "bridge"]), ("fremd.exe", 9, [])]):
+            self.assertTrue(portcheck.ours(8765))
+            self.assertEqual(portcheck.owner(8765), "fremd.exe (PID 9)")
 
     def test_service_without_port(self):
         """Web-Proxy oder WLAN ohne Port: Ursache ins Log, der Hub läuft weiter. Andere Fehler bleiben Fehler"""

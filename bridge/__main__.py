@@ -2475,7 +2475,8 @@ if __name__ == "__main__":
     except OSError as e:
         # Port belegt (Autostart + manueller Start) - unter pythonw sonst unsichtbar
         if getattr(e, "winerror", None) == 10048 or e.errno in (98, 10048):
-            log.error("Bridge konnte nicht starten: Port belegt - läuft sie schon (Taskleisten-Symbol)? (%s)", e)
+            log.error("Bridge konnte nicht starten: Port belegt von %s - läuft sie schon (Taskleisten-Symbol)? (%s)",
+                      portcheck.owner(config_port()) or "?", e)
             sys.exit(EXIT_RUNNING)
         if portcheck.denied(e):        # Neustart durch den Wächter bleibt sinnvoll: Die Sperre kann wieder wegfallen
             log.error("Bridge konnte nicht starten: %s (%s)", portcheck.reason(config_port()), e)

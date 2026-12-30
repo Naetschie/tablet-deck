@@ -59,34 +59,41 @@ def reserved(port):
     return next((r for r in parse_ranges(out.decode("ascii", "replace")) if r[0] <= port <= r[1]), None)
 
 
-def _listener(port):
-    """Prozess, der auf dem Port lauscht, oder None"""
+def _listeners(port):
+    """Prozesse, die auf dem Port lauschen, gleich auf welcher Adresse: [(Name, PID, Befehlszeile)]"""
     try:
         import psutil
-        pid = next((c.pid for c in psutil.net_connections("tcp")
-                    if c.status == psutil.CONN_LISTEN and c.laddr.port == port and c.pid), None)
-        return pid and psutil.Process(pid)
+        pids = {c.pid for c in psutil.net_connections("tcp") if c.status == psutil.CONN_LISTEN and c.laddr.port == port and c.pid}
     except Exception:  # noqa: BLE001 - nicht lesbar: wie ein fremdes Programm ohne Namen
-        return None
+        return []
+    out = []
+    for pid in sorted(pids):
+        try:
+            p = psutil.Process(pid)
+            name = p.name()
+        except psutil.Error:         # gerade beendet
+            continue
+        try:
+            cmd = p.cmdline()
+        except psutil.Error:         # Programm eines anderen Benutzers
+            cmd = []
+        out.append((name, pid, cmd))
+    return out
+
+
+def _hub(cmd):
+    return ("-m", "bridge") in zip(cmd, cmd[1:])
 
 
 def owner(port):
-    """Programm, das auf dem Port lauscht, oder None"""
-    p = _listener(port)
-    try:
-        return p and f"{p.name()} (PID {p.pid})"
-    except Exception:  # noqa: BLE001 - gerade beendet
-        return None
+    """Programm, das auf dem Port lauscht, oder None. Ein fremdes geht vor, falls der Hub auf einer anderen Adresse auch dort lauscht"""
+    found = sorted(_listeners(port), key=lambda p: _hub(p[2]))
+    return f"{found[0][0]} (PID {found[0][1]})" if found else None
 
 
 def ours(port):
-    """Lauscht dort der Hub selbst (python -m bridge)?"""
-    p = _listener(port)
-    try:
-        cmd = p.cmdline() if p else []
-    except Exception:  # noqa: BLE001 - Programm eines anderen Benutzers
-        return False
-    return ("-m", "bridge") in zip(cmd, cmd[1:])
+    """Lauscht dort (auch) der Hub selbst (python -m bridge)?"""
+    return any(_hub(cmd) for _name, _pid, cmd in _listeners(port))
 
 
 def reason(port, movable=True):
