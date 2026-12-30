@@ -312,8 +312,8 @@ Connect the tablet via USB and double-click **`update.bat`** (or `.\install.ps1 
    last update). Settings, keys and everything in `profiles\` stay untouched. If you have changed `games.json`, `mapfollow.json`,
    `spielstaende.json` or a bundled dashboard, your version stays and the new one is in `tools\update\nicht-uebernommen`. Files the new version no
    longer has are left in place.
-2. **PC:** Python packages and whatever is already set up (Star Citizen, head tracking, sensor helper with a UAC prompt if it is new). It sets up
-   nothing new. OpenCV and RapidOCR stay at the installed version.
+2. **PC:** Python packages and whatever is already set up (Star Citizen, head tracking, sensor helper with a UAC prompt if it is new). If you have
+   changed the sensor helper's code in a Git clone, the old one stays (then `install.ps1 -AllowLocalChanges`). It sets up nothing new. OpenCV and RapidOCR stay at the installed version.
 3. **Hub and supervisor** are restarted. If an AI request is running, the old hub stays on and you get a note.
 4. **Tablets:** the launcher app on all connected devices that already have it, each in its operating mode. If none is connected, only the PC is
    updated; start `update.bat` again later.

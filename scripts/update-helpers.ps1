@@ -48,7 +48,12 @@ function Update-FromRelease($root) {
         if ($have -and (Get-ChildItem -LiteralPath $src -Recurse -File | Where-Object {
             $rel = $_.FullName.Substring($src.Length + 1)
             (Test-UserEditable $rel) -and -not (Test-SameFile $_.FullName (Join-Path $root $rel)) })) {
-            try { $was = Get-ReleaseTree $have (Join-Path $new "alt") } catch { }   # nicht ladbar: im Zweifel gilt sie als geändert
+            try { $was = Get-ReleaseTree $have (Join-Path $new "alt") }
+            catch {
+                # Kein Release zu diesem Stand (404): im Zweifel gelten sie als geändert. Sonst (Netz weg) hier aufhören, der
+                # nächste Lauf holt es nach - danach fehlte der Vergleich und sie blieben für immer alt.
+                if ("$($_.Exception.Response.StatusCode)" -ne "NotFound") { throw (Tr "Neuer Stand nicht abrufbar: $($_.Exception.Message)") }
+            }
         }
         $old = Join-Path $work "vorher"
         $n = Copy-UpdateFiles $src $root $old $was
@@ -133,6 +138,14 @@ function Copy-UpdateFiles($src, $root, $backup, $was) {
     return $todo.Count
 }
 
+# Sensor-Helfer im Git-Klon geändert, aber nicht eingecheckt (oder nicht feststellbar)? Ohne Git-Klon: nein, wie in install.ps1
+function Test-SensorEdited($root) {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $false }
+    if ((Invoke-Native git -C $root rev-parse --git-dir).Code -ne 0) { return $false }
+    $st = Invoke-Native git -C $root status --porcelain -- "scripts/install-sensors.ps1" "scripts/sensors-run.py" "bridge/sensors"
+    return $st.Code -ne 0 -or [bool]$st.Out
+}
+
 # Prozesse von Hub und Wächter
 function Get-HubProcess($pattern) {
     @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match $pattern)
@@ -151,7 +164,7 @@ function Restart-Hub($root, $python) {
         Warn "Der Hub startet gerade nicht neu (läuft eine KI-Anfrage?). Danach update.bat erneut starten"
         return $false
     }
-    $task = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue | Where-Object State -ne "Disabled"
+    $task = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue | Where-Object { $_.Settings.Enabled }
     if ($task) { Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue }
     foreach ($pat in $watch, $hub) {   # erst der Wächter, er startet den Hub sonst neu
         Get-HubProcess $pat | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

@@ -317,8 +317,8 @@ Tablet per USB anstecken und **`update.bat`** doppelklicken (oder `.\install.ps1
    (nur die des letzten Updates). Einstellungen, Schlüssel und alles in `profiles\` bleiben unberührt. Hast du `games.json`, `mapfollow.json`,
    `spielstaende.json` oder ein mitgeliefertes Dashboard geändert, bleibt deine Fassung, und die neue liegt in `tools\update\nicht-uebernommen`.
    Was es in der neuen Version nicht mehr gibt, bleibt liegen.
-2. **PC:** Python-Pakete und was schon eingerichtet ist (Star Citizen, Headtracking, Sensor-Helfer mit UAC-Abfrage, falls er neu ist). Neues
-   richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version.
+2. **PC:** Python-Pakete und was schon eingerichtet ist (Star Citizen, Headtracking, Sensor-Helfer mit UAC-Abfrage, falls er neu ist). Hast du
+   im Git-Klon den Code des Sensor-Helfers geändert, bleibt der alte (dann `install.ps1 -AllowLocalChanges`). Neues richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version.
 3. **Hub und Wächter** neu starten. Läuft gerade eine KI-Anfrage, bleibt der alte Hub mit einem Hinweis an.
 4. **Tablets:** die Launcher-App auf allen angesteckten Geräten, die sie schon haben, jedes in seiner Betriebsart. Ist keins angesteckt, wird
    nur der PC aktualisiert; `update.bat` später noch einmal starten.

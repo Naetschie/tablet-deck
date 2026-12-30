@@ -132,15 +132,47 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual((self.git(root, "rev-parse", "HEAD"), self.git(root, "stash", "list")), (before, ""))
         self.assertEqual(read(root), {"a.txt": "meins\n", "b.txt": "1\n"})
 
-    def release(self, tag, have):
+    def test_sensor_helper_edited(self):
+        root = self.tmp / "deck"
+        write(root, {"bridge/sensors/a.py": "1", "andere.py": "1"})
+        ask = lambda: self.ps("Test-SensorEdited $env:ROOT_", ROOT_=root)[1].strip()  # noqa: E731
+        with self.subTest("entpacktes Zip, git ist installiert"):
+            self.assertEqual(ask(), "False")
+        self.git(root, "init", "-q")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-qm", "1")
+        write(root, {"andere.py": "2"})
+        self.assertEqual(ask(), "False")
+        write(root, {"bridge/sensors/a.py": "2"})
+        self.assertEqual(ask(), "True")
+
+    def test_old_release_not_loadable(self):
+        write(self.tmp / "deck", {"games.json": "alt"})
+        write(self.tmp / "zip" / "tablet-deck-x", {"games.json": "neu"})
+        with self.subTest("Netz weg: nichts ändern, sonst bliebe games.json für immer alt"):
+            code, out, files = self.release("v6.10", "6.9", old="throw 'Netz weg'")
+            self.assertNotEqual(code, 0, out)
+            self.assertEqual((files["games.json"], "install.ps1" in files, "6.9" in files["android/AndroidManifest.xml"]), ("alt", False, True))
+        with self.subTest("kein Release zu diesem Stand"):
+            code, out, files = self.release("v6.10", "6.9", old="Invoke-Missing")
+            self.assertEqual((code, files["games.json"], files["install.ps1"]), (0, "alt", "neu"), out)
+            self.assertEqual(files["tools/update/nicht-uebernommen/games.json"], "neu")
+
+    def release(self, tag, have, old=""):
         """Update-FromRelease mit vorgetäuschtem GitHub: das Zip baut der Test."""
         root = self.tmp / "deck"
         manifest = '<manifest android:versionName="%s">'
         write(root, {"android/AndroidManifest.xml": manifest % have, "config.json": "meins"})
         write(self.tmp / "zip" / "tablet-deck-x", {"android/AndroidManifest.xml": manifest % "6.10", "install.ps1": "neu", "bridge/__main__.py": "neu"})
-        code, out = self.ps("Compress-Archive (Join-Path $env:TMP_ 'zip\\*') (Join-Path $env:TMP_ 'x.zip'); "
+        code, out = self.ps("Compress-Archive -Force (Join-Path $env:TMP_ 'zip\\*') (Join-Path $env:TMP_ 'x.zip'); "
+                            # echte 404-Antwort (WebException) von einem Server auf diesem PC
+                            "function Invoke-Missing { $l = New-Object Net.HttpListener; $p = Get-Random -Min 20000 -Max 60000; "
+                            "$l.Prefixes.Add(\"http://localhost:$p/\"); $l.Start(); $t = $l.GetContextAsync(); "
+                            "$r = [Net.WebRequest]::Create(\"http://localhost:$p/x\"); $r.Proxy = $null; $g = $r.GetResponseAsync(); "
+                            "$c = $t.Result.Response; $c.StatusCode = 404; $c.Close(); try { $g.GetAwaiter().GetResult() } "
+                            "catch { throw $_.Exception.InnerException } finally { $l.Stop() } }; "
                             "function Invoke-RestMethod { [pscustomobject]@{ tag_name = $env:TAG } }; "
-                            "function Invoke-WebRequest($u, $OutFile) { Copy-Item (Join-Path $env:TMP_ 'x.zip') $OutFile }; "
+                            "function Invoke-WebRequest($u, $OutFile) { if ($u -like '*/v6.9.zip') { " + old + " }; Copy-Item (Join-Path $env:TMP_ 'x.zip') $OutFile }; "
                             "Update-FromRelease $env:ROOT_", TMP_=self.tmp, ROOT_=root, TAG=tag)
         return code, out, read(root)
 

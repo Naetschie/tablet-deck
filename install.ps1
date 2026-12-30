@@ -359,7 +359,7 @@ if ($Update) {
     }
     # nur nachziehen, was es hier schon gibt: nichts Neues einrichten
     if (-not (Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue)) { $SkipSensors = $true }
-    if (-not $task -or $task.State -eq "Disabled") { $SkipAutostart = $true }   # abgeschalteter Autostart bleibt aus
+    if (-not $task -or -not $task.Settings.Enabled) { $SkipAutostart = $true }   # abgeschalteter Autostart bleibt aus
 }
 
 # ---------------------------------------------------------------- 1. Python
@@ -657,8 +657,7 @@ if (-not $SkipSensors) {
         # install-sensors.ps1 würde nach der UAC-Abfrage abbrechen: ein Python im Benutzerprofil kann jeder
         # Prozess des Nutzers ändern - mit Adminrechten gestartet wäre das eine Rechteausweitung
         Warn "Sensor-Helfer übersprungen: $python ist nur für diesen Benutzer installiert. Python für alle Benutzer: winget install -e --id Python.Python.3.13 --scope machine - dann install.ps1 erneut (oder -SkipSensors)"
-    } elseif ($Update -and (Get-Command git -ErrorAction SilentlyContinue) -and
-              (Run git -C $root status --porcelain -- "scripts/install-sensors.ps1" "scripts/sensors-run.py" "bridge/sensors").Out) {
+    } elseif ($Update -and (Test-SensorEdited $root)) {
         # im Update nicht abbrechen: Das Tablet kommt noch
         Warn "Sensor-Helfer nicht aktualisiert (nicht eingecheckte Änderungen oder git status fehlgeschlagen): prüfen, dann install.ps1 -AllowLocalChanges"
     } else {
