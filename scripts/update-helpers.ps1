@@ -1,0 +1,139 @@
+﻿# Hilfsfunktionen für install.ps1 -Update (update.bat): neuen Stand holen, Hub neu starten. Per Dot-Sourcing nach
+# install-helpers.ps1 und lang.ps1 geladen. Ok, Warn und Note kommen aus install.ps1.
+
+# Git-Klon: nur vorspulen. git selbst bricht ab, bevor es eine lokal geänderte Datei überschreiben müsste; dann ist
+# nichts verändert. Autostash aus, sonst könnten eigene Änderungen im Stash verschwinden.
+function Update-FromGit($root) {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        throw (Tr "Der Ordner ist ein Git-Klon, aber git fehlt. Installieren: winget install -e --id Git.Git - dann update.bat erneut starten")
+    }
+    $env:GIT_TERMINAL_PROMPT = "0"   # nie auf eine Anmeldung warten
+    $up = Invoke-Native git -C $root rev-parse --abbrev-ref --symbolic-full-name "@{u}"
+    if ($up.Code -ne 0) { throw (Tr "Der aktuelle Git-Zweig hat keine Quelle zum Aktualisieren: $($up.Out)") }
+    $r = Invoke-Native git -C $root fetch
+    if ($r.Code -ne 0) { throw (Tr "Neuer Stand nicht abrufbar: $($r.Out)") }
+    $n = Invoke-Native git -C $root rev-list --count "HEAD..@{u}"
+    if ($n.Code -ne 0) { throw (Tr "Neuer Stand nicht abrufbar: $($n.Out)") }
+    if ($n.Out -eq "0") { Ok "Projektordner ist schon aktuell"; return }
+    $r = Invoke-Native git -C $root -c merge.autostash=false merge --ff-only "@{u}"
+    if ($r.Code -ne 0) { throw (Tr "Update abgebrochen, nichts geändert - eigene Änderungen sind im Weg:`n$($r.Out)") }
+    Ok "Projektordner aktualisiert ($($n.Out) Commits)"
+}
+
+# Ordner ohne Git (entpacktes Zip): neuestes Release von GitHub, wenn es neuer ist als der Stand hier.
+function Update-FromRelease($root) {
+    $ProgressPreference = "SilentlyContinue"   # PS 5.1: Fortschrittsbalken bremst Downloads stark
+    try {
+        $rel = Invoke-RestMethod "https://api.github.com/repos/$ReleaseRepo/releases/latest" `
+            -Headers @{ "User-Agent" = "tablet-deck-install" } -TimeoutSec 20
+    } catch { throw (Tr "Neuer Stand nicht abrufbar: $($_.Exception.Message)") }
+    if ("$($rel.tag_name)" -notmatch '^v(\d+(\.\d+){1,3})$') { throw (Tr "Neuer Stand nicht abrufbar: $($rel.tag_name)") }
+    $ver = $Matches[1]
+    $have = Get-LauncherVersion $root
+    if ($have -and [version]$ver -le [version]$have) { Ok "Projektordner ist schon aktuell"; return }
+    $work = Join-Path $root "tools\update"
+    $new = Join-Path $work "neu"
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    New-Item -ItemType Directory -Force $new | Out-Null
+    try {
+        Write-Host (Tr "   lade Version $ver von GitHub ...")
+        $zip = Join-Path $new "neu.zip"
+        try { Invoke-WebRequest "https://github.com/$ReleaseRepo/archive/refs/tags/v$ver.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 300 }
+        catch { throw (Tr "Neuer Stand nicht abrufbar: $($_.Exception.Message)") }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $new "zip"))
+        $src = @(Get-ChildItem -LiteralPath (Join-Path $new "zip") -Directory)
+        if ($src.Count -ne 1 -or (Get-LauncherVersion $src[0].FullName) -ne $ver -or
+            -not (Test-Path -LiteralPath (Join-Path $src[0].FullName "install.ps1")) -or
+            -not (Test-Path -LiteralPath (Join-Path $src[0].FullName "bridge\__main__.py"))) {
+            throw (Tr "Das geladene Paket ist unvollständig - nichts geändert")
+        }
+        $old = Join-Path $work "vorher"
+        $n = Copy-UpdateFiles $src[0].FullName $root $old
+        Ok "Projektordner aktualisiert ($n Dateien, ersetzte liegen in $old)"
+    } finally {
+        Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Neue und geänderte Dateien aus $src nach $root, ersetzte vorher nach $backup (nur das letzte Update bleibt liegen).
+# profiles\ bleibt, wie es ist: Dort liegen die Panels des Nutzers, und die Beispiele darin kann er geändert oder
+# gelöscht haben. Alles andere Eigene (config.json, Schlüssel, maps.json ...) steht nicht im Paket. Liefert die Anzahl.
+function Copy-UpdateFiles($src, $root, $backup) {
+    $skip = (Get-Item -LiteralPath $src).FullName.TrimEnd('\').Length + 1
+    $todo = @(Get-ChildItem -LiteralPath $src -Recurse -File -Force | ForEach-Object {
+        $rel = $_.FullName.Substring($skip)
+        $dst = Join-Path $root $rel
+        $there = Test-Path -LiteralPath $dst
+        if ($rel -notlike 'profiles\*' -and
+            -not ($there -and (Get-FileHash -LiteralPath $dst).Hash -eq (Get-FileHash -LiteralPath $_.FullName).Hash)) {
+            [pscustomobject]@{ From = $_.FullName; To = $dst; Old = $(if ($there) { Join-Path $backup $rel }) }
+        }
+    })
+    if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
+    foreach ($f in $todo | Where-Object Old) {
+        New-Item -ItemType Directory -Force (Split-Path $f.Old) | Out-Null
+        Copy-Item -LiteralPath $f.To -Destination $f.Old -Force -ErrorAction Stop
+    }
+    $done = @()
+    try {
+        foreach ($f in $todo) {
+            $done += $f
+            New-Item -ItemType Directory -Force (Split-Path $f.To) | Out-Null
+            Copy-Item -LiteralPath $f.From -Destination $f.To -Force -ErrorAction Stop
+            (Get-Item -LiteralPath $f.To -Force).LastWriteTime = Get-Date   # sonst gilt das alte Datum aus dem Zip
+        }
+    } catch {
+        # halb kopiert liefe der Hub mit gemischten Ständen: alles zurück
+        $why = $_.Exception.Message
+        foreach ($f in $done) {
+            # je Datei: Die gesperrte, an der es scheiterte, ist unverändert und lässt sich auch jetzt nicht schreiben
+            try {
+                if ($f.Old) { Copy-Item -LiteralPath $f.Old -Destination $f.To -Force -ErrorAction Stop }
+                elseif (Test-Path -LiteralPath $f.To) { Remove-Item -LiteralPath $f.To -Force -ErrorAction Stop }
+            } catch { }
+        }
+        throw (Tr "Update abgebrochen, alter Stand wiederhergestellt: $why")
+    }
+    return $todo.Count
+}
+
+# Prozesse von Hub und Wächter
+function Get-HubProcess($pattern) {
+    @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match $pattern)
+}
+
+# Hub samt Wächter neu starten, damit beide den neuen Code laden. Erst der geordnete Weg (lässt gehaltene Tasten los,
+# sichert eine angefangene Notiz), dann der Wächter. Liefert $false, wenn der alte Hub weiterläuft.
+function Restart-Hub($root, $python) {
+    $watch = '-m bridge\.supervise( |$)'; $hub = '-m bridge( |$)'
+    if ((Get-HubProcess $hub) -and -not (Get-HubProcess $watch)) {
+        Warn "Der Hub wurde von Hand gestartet (start.bat): bitte beenden und neu starten, bis dahin läuft der alte Stand"
+        return $false
+    }
+    $r = Invoke-Native $python -c "import sys; from bridge import restart as r; sys.exit(4 if r.ask() and r.swapped() and r._open(r._k32(), r.NAME) else 0)"
+    if ($r.Code -eq 4) {
+        Warn "Der Hub startet gerade nicht neu (läuft eine KI-Anfrage?). Danach update.bat erneut starten"
+        return $false
+    }
+    $task = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
+    if ($task) { Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue }
+    foreach ($pat in $watch, $hub) {   # erst der Wächter, er startet den Hub sonst neu
+        Get-HubProcess $pat | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
+    for ($i = 0; $i -lt 10 -and (Get-HubProcess $hub); $i++) { Start-Sleep 1 }
+    if ($task) { Start-ScheduledTask -TaskName "Tablet Deck Bridge" }
+    else { Start-Process (Join-Path (Split-Path $python) "pythonw.exe") -ArgumentList "-m", "bridge.supervise" -WorkingDirectory $root }
+    $r = Invoke-Native $python -c "import sys, time; from bridge.supervise import bridge_answers as a; sys.exit(not any(a() or time.sleep(1) for _ in range(40)))"
+    if ($r.Code -ne 0) { Warn "Der Hub antwortet noch nicht - siehe bridge.log und supervise.log"; return $false }
+    Ok "Hub und Wächter neu gestartet"
+    return $true
+}
+
+# Betriebsart, die der Hub für dieses Gerät benutzt (devices.json, sonst config.json), oder $null
+function Get-DeviceMode($python, $serial) {
+    $r = Invoke-Native $python -c "import json, sys; from bridge.__main__ import ROOT, Devices, device_mode; print(device_mode(json.loads((ROOT / 'config.json').read_text(encoding='utf-8')), sys.argv[1], Devices(ROOT / 'devices.json')))" $serial
+    $m = ($r.Out -split "`r?`n")[-1].Trim()
+    if ($r.Code -eq 0 -and $m -in "home", "companion") { return $m }
+    return $null
+}

@@ -56,6 +56,8 @@ Python (if missing), Python packages, adb, autostart, launcher (with `-Spacedesk
 it if it is missing, or takes it from `-Apk <path>`. Details and troubleshooting:
 [docs/install.en.md](docs/install.en.md).
 
+Update: connect the tablet and double-click **`update.bat`** ([what it does](docs/install.en.md#update)).
+
 ## Start
 `start.bat` (or `python -m bridge`). The hub
 - serves the tablet pages and accepts input via WebSocket (`/ws`, launcher control `/ctl`),

@@ -1,0 +1,149 @@
+"""Update (update.bat, install.ps1 -Update): neuen Stand holen, ohne Eigenes anzufassen.
+
+Aufruf: python -m unittest tests.test_update
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LOAD = ("$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false); "
+        "foreach ($f in 'install-helpers', 'lang', 'update-helpers') { . (Join-Path $env:DECK \"scripts\\$f.ps1\") }; "
+        "Set-DeckLanguage de; function Ok($t) { \"ok: $t\" }; function Warn($t) { Write-Host \"warn: $t\" }; ")
+
+
+def write(root, files):
+    for name, text in files.items():
+        p = Path(root) / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8", newline="\n")
+
+
+def read(root):
+    return {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in Path(root).rglob("*")
+            if p.is_file() and ".git" not in p.relative_to(root).parts}
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows PowerShell")
+class UpdateTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def ps(self, script, **env):
+        base = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}      # wie in update.bat
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", LOAD + script], capture_output=True,
+                           env=dict(base, DECK=str(ROOT), **{k: str(v) for k, v in env.items()}))
+        return r.returncode, r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
+
+    def git(self, where, *args):
+        return subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false",
+                               *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_files_are_replaced_but_nothing_of_the_user(self):
+        new, root, old = self.tmp / "neu", self.tmp / "deck", self.tmp / "vorher"
+        write(new, {"install.ps1": "neu", "gleich.txt": "g", "web/dazu.js": "d", "profiles/spiel/beispiel.json": "neu",
+                    "profiles/spiel/geloescht.json": "neu"})
+        write(root, {"install.ps1": "alt", "gleich.txt": "g", "config.json": "meins", "secret.key": "k", "profiles/spiel/beispiel.json": "meins",
+                     "dashboards/eigene/a.json": "meins"})
+        write(old, {"uralt.txt": "x"})
+        code, out = self.ps("Copy-UpdateFiles $env:NEW $env:ROOT_ $env:OLD", NEW=new, ROOT_=root, OLD=old)
+        self.assertEqual((code, out.strip()), (0, "2"), out)
+        self.assertEqual(read(root), {"install.ps1": "neu", "gleich.txt": "g", "web/dazu.js": "d", "config.json": "meins", "secret.key": "k",
+                                      "profiles/spiel/beispiel.json": "meins", "dashboards/eigene/a.json": "meins"})
+        self.assertEqual(read(old), {"install.ps1": "alt"})
+
+    def test_failed_copy_restores_the_old_files(self):
+        new, root = self.tmp / "neu", self.tmp / "deck"
+        write(new, {"a.txt": "neu", "b.txt": "neu", "c.txt": "neu"})
+        write(root, {"a.txt": "alt", "c.txt": "alt"})
+        # c.txt ist nur zum Lesen offen: sichern geht, ersetzen nicht
+        code, out = self.ps("$l = [IO.File]::Open((Join-Path $env:ROOT_ 'c.txt'), 'Open', 'Read', 'Read'); "
+                            "try { Copy-UpdateFiles $env:NEW $env:ROOT_ $env:OLD } finally { $l.Dispose() }",
+                            NEW=new, ROOT_=root, OLD=self.tmp / "vorher")
+        self.assertNotEqual(code, 0)
+        self.assertIn("alter Stand wiederhergestellt", out)
+        self.assertEqual(read(root), {"a.txt": "alt", "c.txt": "alt"})
+
+    def clone(self):
+        src, root = self.tmp / "quelle", self.tmp / "deck"
+        src.mkdir()
+        self.git(src, "init", "-q", "-b", "main")
+        write(src, {"a.txt": "1\n", "b.txt": "1\n"})
+        self.git(src, "add", ".")
+        self.git(src, "commit", "-qm", "1")
+        self.git(self.tmp, "clone", "-q", str(src), str(root))
+        write(src, {"a.txt": "2\n"})
+        self.git(src, "commit", "-qam", "2")
+        return src, root
+
+    def test_git_fast_forward_keeps_own_changes(self):
+        _src, root = self.clone()
+        write(root, {"b.txt": "meins\n"})
+        code, out = self.ps("Update-FromGit $env:ROOT_; Update-FromGit $env:ROOT_", ROOT_=root)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.split("\n")[:2], ["ok: Projektordner aktualisiert (1 Commits)\r", "ok: Projektordner ist schon aktuell\r"])
+        self.assertEqual(read(root), {"a.txt": "2\n", "b.txt": "meins\n"})
+
+    def test_git_stops_before_overwriting(self):
+        _src, root = self.clone()
+        write(root, {"a.txt": "meins\n"})
+        self.git(root, "config", "merge.autostash", "true")
+        before = self.git(root, "rev-parse", "HEAD")
+        code, out = self.ps("Update-FromGit $env:ROOT_", ROOT_=root)
+        self.assertNotEqual(code, 0)
+        self.assertIn("nichts geändert", out)
+        self.assertEqual((self.git(root, "rev-parse", "HEAD"), self.git(root, "stash", "list")), (before, ""))
+        self.assertEqual(read(root), {"a.txt": "meins\n", "b.txt": "1\n"})
+
+    def release(self, tag, have):
+        """Update-FromRelease mit vorgetäuschtem GitHub: das Zip baut der Test."""
+        root = self.tmp / "deck"
+        manifest = '<manifest android:versionName="%s">'
+        write(root, {"android/AndroidManifest.xml": manifest % have, "config.json": "meins"})
+        write(self.tmp / "zip" / "tablet-deck-x", {"android/AndroidManifest.xml": manifest % "6.10", "install.ps1": "neu", "bridge/__main__.py": "neu"})
+        code, out = self.ps("Compress-Archive (Join-Path $env:TMP_ 'zip\\*') (Join-Path $env:TMP_ 'x.zip'); "
+                            "function Invoke-RestMethod { [pscustomobject]@{ tag_name = $env:TAG } }; "
+                            "function Invoke-WebRequest($u, $OutFile) { Copy-Item (Join-Path $env:TMP_ 'x.zip') $OutFile }; "
+                            "Update-FromRelease $env:ROOT_", TMP_=self.tmp, ROOT_=root, TAG=tag)
+        return code, out, read(root)
+
+    def test_newer_release(self):
+        code, out, files = self.release("v6.10", "6.9")      # als Version verglichen, nicht als Text
+        self.assertEqual(code, 0, out)
+        self.assertEqual((files["install.ps1"], files["config.json"]), ("neu", "meins"))
+        self.assertIn('"6.9"', files["tools/update/vorher/android/AndroidManifest.xml"])
+        self.assertFalse((self.tmp / "deck/tools/update/neu").exists())
+
+    def test_same_release(self):
+        code, out, files = self.release("v6.10", "6.10")
+        self.assertEqual((code, "schon aktuell" in out, "install.ps1" in files), (0, True, False), out)
+
+    def test_wrong_package_changes_nothing(self):
+        code, out, files = self.release("v6.11", "6.9")      # Zip trägt eine andere Version als das Release
+        self.assertNotEqual(code, 0)
+        self.assertIn("nichts geändert", out)
+        self.assertEqual(set(files), {"android/AndroidManifest.xml", "config.json"})
+
+
+class BatchTest(unittest.TestCase):
+    def test_update_bat_survives_its_own_replacement(self):
+        # cmd liest eine laufende .bat zeilenweise nach: Alles ab dem Aufruf muss in einer Zeile stehen
+        lines = [ln for ln in (ROOT / "update.bat").read_text(encoding="ascii").splitlines() if ln and not re.match(r"@echo|rem ", ln)]
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].endswith("exit /b"))
+
+    def test_module_path_of_powershell_7_is_not_inherited(self):
+        for name in ("update.bat", "einrichten.bat"):
+            text = (ROOT / name).read_text(encoding="ascii")
+            self.assertLess(0, text.find('set "PSModulePath="'), name)
+            self.assertLess(text.find('set "PSModulePath="'), text.find("powershell -"), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

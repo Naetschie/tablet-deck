@@ -2,6 +2,13 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Unveröffentlicht
+
+### Aktualisieren
+- **`update.bat` doppelklicken:** holt den neuen Stand (Git-Klon oder neuestes Release), aktualisiert den PC und die Launcher-App auf allen
+  angesteckten Tablets und startet Hub und Wächter neu, ohne Fragen zur Einrichtung. Einstellungen und eigene Panels bleiben unberührt.
+- `einrichten.bat` läuft auch aus einem PowerShell-7-Fenster fehlerfrei.
+
 ## 6.1 – 30.12.2026
 
 Quests, Kisten und Karte werden zuverlässiger gelesen, und die Spiel-Ansicht ist aufgeräumter. Lesen darf jetzt dauern, ohne dass du wartest:

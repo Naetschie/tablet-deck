@@ -33,6 +33,11 @@
 #                                 Schritt, liest das Tablet aus und schlägt Begleit-/Light-Modus vor, fragt nach
 #                                 Zweitbildschirm und PC-Werten; am Ende Verbindungstest Tablet <-> PC.
 #                                 Doppelklick auf einrichten.bat startet genau das.
+#   .\install.ps1 -Update         Update ohne Fragen: neuen Stand holen (git, sonst neuestes Release), Pakete und schon
+#                                 Eingerichtetes nachziehen, Hub samt Wächter neu starten, Launcher auf allen per USB
+#                                 angesteckten Geräten aktualisieren, die ihn schon haben (Betriebsart bleibt).
+#                                 Doppelklick auf update.bat startet genau das. Dazu möglich: -SkipDownload (nur den
+#                                 Stand im Ordner verteilen), -SkipTablet, -SkipSensors, -Serial, -Apk
 #   .\install.ps1 -Light          Light-Modus für das angesteckte Gerät (schwache Tablets: Karte mit geringerer
 #                                 Auflösung, verdeckte Seiten freigeben, ohne Unschärfe-Effekte); später im Editor
 #                                 unter Einstellungen → Geräte umschaltbar. Standard: aus
@@ -56,11 +61,13 @@ param([switch]$SkipTablet, [switch]$Spacedesk, [switch]$SkipSpacedesk, [switch]$
       [switch]$Companion, [switch]$Check, [switch]$AllowLocalChanges, [string]$Apk, [string]$Serial,
       [switch]$ListDevices, [switch]$Light, [switch]$Interactive, [switch]$StarCitizen, [switch]$BindKeys, [switch]$Hud,
       [switch]$HeadTracking, [switch]$RemoveSpacedesk, [switch]$RemoveHeadTracking, [switch]$MapFollow, [switch]$Reader,
+      [switch]$Update, [switch]$SkipDownload, [string]$UpdateFrom,   # -UpdateFrom: nur intern, zweiter Teil des Updates
       [ValidateSet("", "en", "de")][string]$Language)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 . (Join-Path $root "scripts\install-helpers.ps1")
 . (Join-Path $root "scripts\lang.ps1")
+. (Join-Path $root "scripts\update-helpers.ps1")
 # Sprache von Einrichtung und Oberfläche: -Language, sonst config.json, sonst Englisch; geführt wird beim ersten Mal gefragt
 if (-not $Language -and $Interactive -and -not $Check -and -not $ListDevices -and
     -not (Select-String -LiteralPath (Join-Path $root "config.json") -Pattern '"language"\s*:' -Quiet -ErrorAction SilentlyContinue)) {
@@ -329,6 +336,32 @@ if ($ListDevices) {
     exit 0
 }
 
+# ---------------------------------------------------------------- Update (-Update, update.bat)
+if ($Update) {
+    $odd = @($PSBoundParameters.Keys | Where-Object { $_ -notin "Update", "UpdateFrom", "SkipDownload", "SkipTablet", "SkipSensors", "Serial", "Apk", "Language" })
+    if ($odd) { throw (Tr "Nicht zusammen mit -Update: -$($odd -join ', -')") }
+    if (-not (Test-Path (Join-Path $root "config.json"))) { throw (Tr "Hier ist Tablet Deck noch nicht eingerichtet - erst einrichten.bat starten") }
+    $task = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
+    $taskDir = if ($task) { "$($task.Actions[0].WorkingDirectory)".TrimEnd('\') }
+    if ($taskDir -and $taskDir -ne $root.TrimEnd('\')) { throw (Tr "Der Hub läuft aus einem anderen Ordner - update.bat dort starten: $taskDir") }
+    if (-not $PSBoundParameters.ContainsKey("UpdateFrom")) {
+        Step "Neuen Stand holen"
+        $before = Get-LauncherVersion $root
+        if ($SkipDownload) { Ok "übersprungen" }
+        elseif (Test-Path (Join-Path $root ".git")) { Update-FromGit $root }
+        else { Update-FromRelease $root }
+        # ab hier das neue install.ps1 in einem eigenen Prozess (dieser hat noch das alte geladen)
+        $rest = @("-Update", "-UpdateFrom", $(if ($before) { $before } else { "?" }))
+        if ($SkipTablet) { $rest += "-SkipTablet" }; if ($SkipSensors) { $rest += "-SkipSensors" }
+        if ($Serial) { $rest += "-Serial", $Serial }; if ($Apk) { $rest += "-Apk", $Apk }; if ($Language) { $rest += "-Language", $Language }
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "install.ps1") @rest
+        exit $LASTEXITCODE
+    }
+    # nur nachziehen, was es hier schon gibt: nichts Neues einrichten
+    if (-not (Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue)) { $SkipSensors = $true }
+    if (-not $task) { $SkipAutostart = $true }
+}
+
 # ---------------------------------------------------------------- 1. Python
 Step "Python"
 $python = Find-Python
@@ -578,10 +611,12 @@ $headChanged = $headBefore -ne (Test-Path $headMark)
 
 # ---------------------------------------------------------------- 4. Autostart + Bridge
 Step "Bridge"
+$hubOld = $false   # Update: läuft noch der alte Hub?
 $bridgeRunning = { @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge( |$)').Count -gt 0 }
 if (-not $SkipAutostart) {
     & (Join-Path $root "scripts\install-autostart.ps1") -Python $python | ForEach-Object { "   $_" }
     if (-not (& $bridgeRunning)) { Start-ScheduledTask -TaskName "Tablet Deck Bridge" }
+    elseif ($Update) { $hubOld = -not (Restart-Hub $root $python) }
     elseif ($headChanged -or $sdChanged) {
         # Aufgabe beenden/starten: Hub liest den neuen Stand (Headtracking, Zweitbildschirm), das Tablet verbindet sich neu (Kamera-Knopf)
         Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
@@ -592,7 +627,7 @@ if (-not $SkipAutostart) {
     }
 } elseif (-not (& $bridgeRunning)) {
     Start-Process (Join-Path (Split-Path $python) "pythonw.exe") -ArgumentList "-m", "bridge.supervise" -WorkingDirectory $root
-}
+} elseif ($Update) { $hubOld = -not (Restart-Hub $root $python) }
 $secret = Join-Path $root "secret.key"
 for ($i = 0; $i -lt 30 -and -not (Test-Path $secret); $i++) { Start-Sleep 1 }
 if (-not (Test-Path $secret)) { throw (Tr "Bridge startet nicht (kein secret.key) - siehe bridge.log / supervise.log") }
@@ -659,7 +694,64 @@ if (-not $SkipSensors) {
 }
 
 # ---------------------------------------------------------------- 5./6. Tablet
-if (-not $SkipTablet) {
+# Launcher-APK nach android\build\tablet-deck.apk: -Apk, bauen, schon geladene oder aus dem Release. $false, wenn keine da ist
+$apkPath = Join-Path $root "android\build\tablet-deck.apk"   # setup-launcher.ps1 installiert genau diese Datei
+function Update-LauncherApk {
+    $apkDir = Join-Path $root "android\build"
+    $canBuild = (Test-Path (Join-Path $root "tools\jdk")) -and (Test-Path (Join-Path $root "tools\android-sdk"))
+    $ver = Get-LauncherVersion $root
+    $verFile = "$apkPath.version"   # Version einer aus dem Release geladenen APK
+    $haveVer = if (Test-Path -LiteralPath $verFile) { "$(Get-Content -LiteralPath $verFile -Raw)".Trim() } else { "" }
+    if ($Apk) {
+        if ($Apk -ne $apkPath) {
+            New-Item -ItemType Directory -Force $apkDir | Out-Null
+            Copy-Item -Force -LiteralPath $Apk -Destination $apkPath
+            Remove-Item -LiteralPath $verFile -Force -ErrorAction SilentlyContinue
+        }
+        Ok "Launcher-APK: $Apk"
+    } elseif ($canBuild) {
+        $r = Run $python (Join-Path $root "android\build.py")
+        if ($r.Code -ne 0) { throw (Tr "APK-Build fehlgeschlagen:`n$($r.Out)") }
+        Ok "Launcher gebaut"
+        Remove-Item -LiteralPath $verFile -Force -ErrorAction SilentlyContinue
+    } elseif ((Test-Path -LiteralPath $apkPath) -and $ver -and $haveVer -eq $ver) {
+        Ok "Launcher-APK $ver aus den Releases: android\build\tablet-deck.apk"
+    } elseif (Get-ReleaseApk $root $apkPath) {
+        Ok "Launcher-APK $ver aus den GitHub-Releases geladen (Prüfsumme ok, Zertifikat passt)"
+    } elseif (Test-Path -LiteralPath $apkPath) {
+        # z. B. aus dem Weitergabe-Zip oder offline: nehmen, aber sagen, dass die Version ungeprüft ist
+        Warn "nehme vorhandene android\build\tablet-deck.apk (Version nicht geprüft, Projekt ist $ver)"
+    }
+    if (Test-Path $apkPath) { return $true }
+    Warn "keine Launcher-APK: tablet-deck.apk aus den Releases laden ($ReleasesUrl) und nach android\build\ legen oder angeben: install.ps1 -Apk <Pfad zur tablet-deck.apk>"
+    return $false
+}
+
+if ($Update -and -not $SkipTablet) {
+    Step "Tablet"
+    # alle per USB angesteckten Geräte mit Launcher, jedes in seiner Betriebsart. Neue Geräte richtet einrichten.bat ein
+    $found = @(Get-AdbDevices | Where-Object { $_.Seriennummer -notmatch ':|_adb-tls|^adb-' })
+    if ($Serial) { $found = @($found | Where-Object Seriennummer -eq $Serial) }
+    $found | Where-Object Zustand -ne "device" | ForEach-Object {
+        Warn "$($_.Seriennummer) antwortet nicht ($($_.Zustand)): Kabel neu stecken, Debugging-Frage am Tablet bestätigen, update.bat erneut starten"
+    }
+    $found = @($found | Where-Object Launcher -eq "ja")
+    if (-not $found) { Warn "Kein Tablet mit Tablet Deck per USB angesteckt. Ist die Launcher-App neu: Tablet anstecken, update.bat erneut starten" }
+    elseif (Update-LauncherApk) {
+        Note "Fragt das Tablet (z. B. Google Play Protect), ob die App installiert werden darf: am Tablet bestätigen"
+        Note "('Trotzdem installieren' bzw. 'Ohne Scannen installieren') - sonst wartet die Installation."
+        foreach ($d in $found) {
+            $mode = Get-DeviceMode $python $d.Seriennummer
+            if (-not $mode) { Warn "$($d.Modell): Betriebsart nicht lesbar, nicht aktualisiert - config.json und devices.json prüfen"; continue }
+            $setupArgs = @{ Serial = $d.Seriennummer }; if ($mode -eq "companion") { $setupArgs.Companion = $true }
+            try {
+                & (Join-Path $root "tablet\setup-launcher.ps1") @setupArgs | ForEach-Object { "   $_" }
+                Ok "Launcher aktualisiert ($($d.Seriennummer) $($d.Modell))"
+            } catch { Warn "$($d.Modell) nicht aktualisiert: $($_.Exception.Message)" }
+        }
+    }
+}
+if (-not $Update -and -not $SkipTablet) {
     Step "Tablet"
     # Zielgerät: -Serial, bei mehreren angesteckten Auswahl per Nummer, sonst das eine
     $all = @(Get-AdbDevices)
@@ -696,35 +788,7 @@ if (-not $SkipTablet) {
     } elseif ($dev -match "unauthorized") {
         Warn "USB-Debugging am Tablet erlauben (Dialog am Tablet bestätigen), dann install.ps1 erneut ausführen"
     } else {
-        $apkDir = Join-Path $root "android\build"
-        $apkPath = Join-Path $apkDir "tablet-deck.apk"   # setup-launcher.ps1 installiert genau diese Datei
-        $canBuild = (Test-Path (Join-Path $root "tools\jdk")) -and (Test-Path (Join-Path $root "tools\android-sdk"))
-        $ver = Get-LauncherVersion $root
-        $verFile = "$apkPath.version"   # Version einer aus dem Release geladenen APK
-        $haveVer = if (Test-Path -LiteralPath $verFile) { "$(Get-Content -LiteralPath $verFile -Raw)".Trim() } else { "" }
-        if ($Apk) {
-            if ($Apk -ne $apkPath) {
-                New-Item -ItemType Directory -Force $apkDir | Out-Null
-                Copy-Item -Force -LiteralPath $Apk -Destination $apkPath
-                Remove-Item -LiteralPath $verFile -Force -ErrorAction SilentlyContinue
-            }
-            Ok "Launcher-APK: $Apk"
-        } elseif ($canBuild) {
-            $r = Run $python (Join-Path $root "android\build.py")
-            if ($r.Code -ne 0) { throw (Tr "APK-Build fehlgeschlagen:`n$($r.Out)") }
-            Ok "Launcher gebaut"
-            Remove-Item -LiteralPath $verFile -Force -ErrorAction SilentlyContinue
-        } elseif ((Test-Path -LiteralPath $apkPath) -and $ver -and $haveVer -eq $ver) {
-            Ok "Launcher-APK $ver aus den Releases: android\build\tablet-deck.apk"
-        } elseif (Get-ReleaseApk $root $apkPath) {
-            Ok "Launcher-APK $ver aus den GitHub-Releases geladen (Prüfsumme ok, Zertifikat passt)"
-        } elseif (Test-Path -LiteralPath $apkPath) {
-            # z. B. aus dem Weitergabe-Zip oder offline: nehmen, aber sagen, dass die Version ungeprüft ist
-            Warn "nehme vorhandene android\build\tablet-deck.apk (Version nicht geprüft, Projekt ist $ver)"
-        }
-        if (-not (Test-Path $apkPath)) {
-            Warn "keine Launcher-APK: tablet-deck.apk aus den Releases laden ($ReleasesUrl) und nach android\build\ legen oder angeben: install.ps1 -Apk <Pfad zur tablet-deck.apk>"
-        } else {
+        if (Update-LauncherApk) {
             # Hashtable: ein Array würde "-Companion" als Wert statt als Schalter übergeben (PS 5.1)
             $setupArgs = @{ Serial = $target.Seriennummer }; if ($Companion) { $setupArgs.Companion = $true }
             Note "Fragt das Tablet (z. B. Google Play Protect), ob die App installiert werden darf: am Tablet bestätigen"
@@ -846,6 +910,13 @@ Start-Sleep 2
 $r = Run $python (Join-Path $root "tests\smoke_bridge.py")
 $r.Out -split "`r?`n" | ForEach-Object { "   $_" }
 if ($r.Code -ne 0) { Warn "Smoke-Test meldet Fehler (siehe oben)" } else { Ok "alles grün" }
+if ($Update) {
+    $now = Get-LauncherVersion $root
+    if ($hubOld) { Warn "Es läuft noch der alte Hub (siehe oben)" }
+    if ($UpdateFrom -eq $now) { Write-Host (Tr "`nFertig. Version $now") -ForegroundColor Cyan }
+    else { Write-Host (Tr "`nFertig. Version $UpdateFrom -> $now, was neu ist: CHANGELOG.md") -ForegroundColor Cyan }
+    exit $(if ($hubOld -or $r.Code -ne 0) { 1 } else { 0 })
+}
 Write-Host (Tr "`nFertig. Panel-Editor: Taskleisten-Symbol -> 'Panel-Editor öffnen'.") -ForegroundColor Cyan
 if ($Interactive) {
     Note "Der Hub startet ab jetzt mit Windows (Taskleisten-Symbol). Am Tablet die App 'Tablet Deck' öffnen."

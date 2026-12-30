@@ -69,6 +69,7 @@ files are in German.
 | `-Check` | change nothing, only check and list what is missing (exit code 1 if something is open) |
 | `-Companion` | companion mode without root: no home screen. Applies to the device being set up (`tablet_modes`); for the very first device also as the default for all (`tablet_mode`), with `-SkipTablet` only as the default (see below) |
 | `-Interactive` | guided setup with explanations and connection test (like `einrichten.bat`); switches you pass (`-Companion`, `-Light`, `-Spacedesk`, `-RemoveSpacedesk`, `-SkipSpacedesk`, `-RemoveHeadTracking`, `-SkipSensors`) count as already answered |
+| `-Update` | [update](#update) without questions (like `update.bat`); `-SkipDownload` does not get a new version |
 | `-Light` | [light mode](#light-mode-slow-tablets) for the connected device (slow tablets); restarts the bridge |
 | `-StarCitizen` | set up Star Citizen: download StarBreaker, read key bindings from the game, packages for the holograms; later runs keep it up to date without the switch ([details](star-citizen.en.md#key-bindings-automatically-up-to-date)) |
 | `-BindKeys` | also bind missing keys in the game automatically (with a backup, never over existing ones) |
@@ -304,12 +305,27 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
   again on reconnect.
 - `tablet_sleep_with_pc: false` in `config.json` turns this off.
 
+## Update
+Connect the tablet via USB and double-click **`update.bat`** (or `.\install.ps1 -Update`). It asks no setup questions:
+1. **Get the new version.** Git clone: fast-forward (`git fetch`, `merge --ff-only`); if one of your own changes is in the way, it stops without
+   changing anything. Unpacked zip: the latest GitHub release if it is newer. Replaced files are then in `tools\update\vorher` (only those of the
+   last update). Settings, keys and everything in `profiles\` stay untouched; files the new version no longer has are left in place.
+2. **PC:** Python packages and whatever is already set up (Star Citizen, head tracking, sensor helper with a UAC prompt if it is new). It sets up
+   nothing new. OpenCV and RapidOCR stay at the installed version.
+3. **Hub and supervisor** are restarted. If an AI request is running, the old hub stays on and you get a note.
+4. **Tablets:** the launcher app on all connected devices that already have it, each in its operating mode. If none is connected, only the PC is
+   updated; start `update.bat` again later.
+
+Also possible: `-SkipDownload` (only roll out what is in the folder), `-SkipTablet`, `-SkipSensors`, `-Serial <no>`, `-Apk <path>`. If the script
+reports a different key (self-built app against release), remove the app on the tablet first, then set it up again with `einrichten.bat`.
+
 ## After installation
 - Tray icon: choose the mode on the tablet, allow the game view over Wi-Fi, open the panel editor, quit.
+- Update: double-click **`update.bat`**, see [Update](#update).
 - Restart the hub (after changes to `config.json` or to the code in `bridge/`): `python -m bridge.restart` in the project folder. The tablet
   is connected again after a few seconds. This only works with autostart, otherwise quit and start it again.
   While an AI request is running the hub refuses; run the command again once the answer is there.
-  After an update, also end and start the scheduled task "Tablet Deck Bridge" once, so that the supervisor reloads.
+  After an update by hand (without `update.bat`), also end and start the scheduled task "Tablet Deck Bridge" once, so that the supervisor reloads.
 - Logs: `bridge.log`, `supervise.log` in the project folder.
 - Remove autostart: `scripts\install-autostart.ps1 -Remove`.
 - **Generate automatically:** "Automatic …" in the editor builds a panel from a template and your key bindings. You

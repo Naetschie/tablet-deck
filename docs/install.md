@@ -69,6 +69,7 @@ ihre Beschriftung. Die Launcher-App bekommt die Sprache vom Hub (englisch bis zu
 | `-Check` | nichts ändern, nur prüfen und auflisten, was fehlt (Exit-Code 1, wenn etwas offen ist) |
 | `-Companion` | Begleit-Modus ohne Root: kein Startbildschirm. Gilt für das eingerichtete Gerät (`tablet_modes`); beim allerersten Gerät zusätzlich als Standard für alle (`tablet_mode`), mit `-SkipTablet` nur als Standard (siehe unten) |
 | `-Interactive` | geführte Einrichtung mit Erklärungen und Verbindungstest (wie `einrichten.bat`); vorgegebene Schalter (`-Companion`, `-Light`, `-Spacedesk`, `-RemoveSpacedesk`, `-SkipSpacedesk`, `-RemoveHeadTracking`, `-SkipSensors`) gelten als schon beantwortet |
+| `-Update` | [Update](#update) ohne Fragen (wie `update.bat`); `-SkipDownload` holt dabei keinen neuen Stand |
 | `-Light` | [Light-Modus](#light-modus-schwache-tablets) für das angesteckte Gerät (schwache Tablets); startet die Bridge neu |
 | `-StarCitizen` | Star Citizen einrichten: StarBreaker laden, Tastenbelegung aus dem Spiel lesen, Pakete für die Hologramme; spätere Läufe halten es ohne Schalter aktuell ([Details](star-citizen.md#tastenbelegung-automatisch-aktuell)) |
 | `-BindKeys` | dazu fehlende Tasten im Spiel automatisch belegen (mit Sicherung, nie über vorhandene) |
@@ -309,12 +310,28 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
   „Wach bleiben beim Laden“ aus; beim Wiederverbinden setzt die Bridge es wieder.
 - `tablet_sleep_with_pc: false` in `config.json` schaltet das ab.
 
+## Update
+Tablet per USB anstecken und **`update.bat`** doppelklicken (oder `.\install.ps1 -Update`). Ohne Fragen zur Einrichtung:
+1. **Neuen Stand holen.** Git-Klon: vorspulen (`git fetch`, `merge --ff-only`); ist eine eigene Änderung im Weg, bricht es ab, ohne etwas
+   zu ändern. Entpacktes Zip: das neueste GitHub-Release, wenn es neuer ist. Ersetzte Dateien liegen danach in `tools\update\vorher`
+   (nur die des letzten Updates). Einstellungen, Schlüssel und alles in `profiles\` bleiben unberührt; was es in der neuen Version nicht mehr
+   gibt, bleibt liegen.
+2. **PC:** Python-Pakete und was schon eingerichtet ist (Star Citizen, Headtracking, Sensor-Helfer mit UAC-Abfrage, falls er neu ist). Neues
+   richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version.
+3. **Hub und Wächter** neu starten. Läuft gerade eine KI-Anfrage, bleibt der alte Hub mit einem Hinweis an.
+4. **Tablets:** die Launcher-App auf allen angesteckten Geräten, die sie schon haben, jedes in seiner Betriebsart. Ist keins angesteckt, wird
+   nur der PC aktualisiert; `update.bat` später noch einmal starten.
+
+Dazu möglich: `-SkipDownload` (nur den Stand im Ordner verteilen), `-SkipTablet`, `-SkipSensors`, `-Serial <Nr>`, `-Apk <Pfad>`. Meldet das Skript
+einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet erst entfernen, dann mit `einrichten.bat` neu einrichten.
+
 ## Nach der Installation
 - Taskleisten-Symbol: Modus am Tablet wählen, Spiel-Ansicht im WLAN erlauben, Panel-Editor öffnen, beenden.
+- Aktualisieren: **`update.bat`** doppelklicken, siehe [Update](#update).
 - Hub neu starten (nach Änderungen an `config.json` oder am Code in `bridge/`): `python -m bridge.restart` im Projektordner. Das Tablet ist
   nach wenigen Sekunden wieder verbunden. Geht nur mit Autostart, sonst beenden und neu starten.
   Während einer KI-Anfrage lehnt der Hub ab, dann nach der Antwort noch einmal aufrufen.
-  Nach einem Update auch die geplante Aufgabe „Tablet Deck Bridge“ einmal beenden und starten, damit der Wächter neu lädt.
+  Nach einem Update von Hand (ohne `update.bat`) auch die geplante Aufgabe „Tablet Deck Bridge“ einmal beenden und starten, damit der Wächter neu lädt.
 - Logs: `bridge.log`, `supervise.log` im Projektordner.
 - Autostart entfernen: `scripts\install-autostart.ps1 -Remove`.
 - **Automatisch erzeugen:** „Automatisch …“ im Editor baut ein Panel aus einer Vorlage und deiner Belegung.

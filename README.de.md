@@ -51,6 +51,8 @@ Python (falls es fehlt), Python-Pakete, adb, Autostart, Launcher (mit `-Spacedes
 sie selbst, wenn sie fehlt, oder nimmt sie mit `-Apk <Pfad>`. Details und Fehlersuche:
 [docs/install.md](docs/install.md).
 
+Aktualisieren: Tablet anstecken und **`update.bat`** doppelklicken ([was es macht](docs/install.md#update)).
+
 ## Start
 `start.bat` (oder `python -m bridge`). Der Hub
 - liefert die Tablet-Seiten aus und nimmt Eingaben per WebSocket an (`/ws`, Launcher-Steuerung `/ctl`),

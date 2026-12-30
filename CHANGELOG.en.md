@@ -4,6 +4,13 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Unreleased
+
+### Updating
+- **Double-click `update.bat`:** gets the new version (Git clone or latest release), updates the PC and the launcher app on all connected
+  tablets and restarts hub and supervisor, without setup questions. Settings and your own panels stay untouched.
+- `einrichten.bat` now also runs without errors from a PowerShell 7 window.
+
 ## 6.1 – December 30, 2026
 
 Quests, chests and the map are read more reliably, and the game view is tidier. Reading may now take a while without making you wait:
