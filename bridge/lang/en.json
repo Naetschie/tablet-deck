@@ -77,6 +77,8 @@
   "{0} nicht mehr im Tagebuch, liegt unter Erledigt": "{0} no longer in the journal, moved to Done",
   "Fertig##lesen": "Done",
   "Moment …": "One moment …",
+  "Der Hub wurde beendet, bevor alles gelesen war. Lies es noch einmal ein.": "The hub was closed before everything was read. Please read it again.",
+  "Der Rest läuft im Hintergrund, du kannst weiterspielen.": "The rest runs in the background, you can keep playing.",
   "Das ging zu schnell. Fahr im Spiel noch einmal über die Dinge ohne Namen.": "That was too fast. Move over the things without a name in the game once more.",
   "{0} Bilder nicht lesbar, lies sie am besten noch einmal ein": "{0} pictures not readable, best read them again",
   "ungenauer als sonst, RapidOCR lief nicht": "less accurate than usual, RapidOCR did not run",

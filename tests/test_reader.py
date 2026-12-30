@@ -1,6 +1,8 @@
 """Gründliches Lesen (bridge/reader.py): Antwort des Prozesses in Zeilen verwandeln, Windows als Ersatz."""
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -54,6 +56,18 @@ class Read(unittest.TestCase):
         self.assertNotEqual(reader.read_text([self.picture()]), ["Windows"])        # danach mit einem neuen Prozess
         with mock.patch.object(reader, "installed", lambda: False):
             self.assertEqual(reader.read_text(["x.png"]), ["Windows"])
+
+    def test_end_of_the_hub_does_not_wait_for_a_picture(self):
+        with mock.patch.object(reader, "COMMAND", [sys.executable, "-c", "import time; time.sleep(30)"]), self.assertLogs("merken", "WARNING"):
+            got, t = [], threading.Thread(target=lambda: got.append(reader.read_text([self.picture()])))
+            t.start()
+            while not reader.busy:
+                time.sleep(0.01)
+            start = time.monotonic()
+            reader.close()
+            t.join(5)
+        self.assertEqual((got, reader.worker, reader.busy), ([["Windows"]], None, None))
+        self.assertLess(time.monotonic() - start, 3)
 
     def test_box_shrinks_to_the_letters(self):
         z, = reader.lines(self.picture(), [["Quest", 10, 10, 70, 32, 0.9]])

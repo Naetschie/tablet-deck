@@ -2287,6 +2287,7 @@ async def main():
             if tray:
                 tray.start()
             await stop.wait()   # Beenden über Taskleisten-Symbol (Strg+C beendet asyncio.run direkt)
+            await bridge.keep.stop_reading()
             for t in tasks:
                 t.cancel()
     finally:

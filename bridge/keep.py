@@ -92,6 +92,7 @@ class Keep:
         self.ask_where, self.ask_names = ai_hints.where, ai_hints.english
         self.trip = None         # jüngstes Einlesen von Quests: weitere Bilder beim Scrollen {"files", "over", "wake", ...}
         self.scans = {}          # laufendes oder letztes Einlesen je Art: "quests", "recipe" (Task)
+        self.reads = set()                       # alle Lese-Tasks, auch überholte, die noch alte Bilder lesen
         self.asking = {}         # (Spiel, Quest oder Material) -> laufende Frage an die KI (Task)
         self.finding = {}        # Gerät -> (Spiel, Material), dessen Fundorte die Karte gerade allein zeigt
         self.finds = {}          # Gerät -> letzte Nachricht dazu, für einen später verbundenen Launcher
@@ -377,7 +378,8 @@ class Keep:
             if msg.get("stop") is True:
                 await self.order({"cmd": "stop"})
                 if not self.trip or self.trip["over"]:       # längst fertig, die Seite hat es nicht mitbekommen
-                    await self.tell({"t": "keep_info", "why": "quests"})
+                    busy = self.scans.get("quests")
+                    await self.tell({"t": "keep_info", "why": "quests_rest" if busy and not busy.done() else "quests"})
                 return
             d = self.load(gid)
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store), "watch": True,
@@ -575,7 +577,9 @@ class Keep:
             if not (self.trip and not self.trip["over"] or "recipe" in runs):      # sind nur noch alte Bilder zu lesen, geht es schon weiter
                 job = {"ref": ref, "files": [], "over": False, "wake": asyncio.Event()} if ref["read"] == "quests" else None
                 self.trip = job or self.trip
-                self.scans[ref["read"]] = asyncio.ensure_future(self.scan(ref, ev, job, runs.get("quests") if job else None))
+                self.scans[ref["read"]] = run = asyncio.ensure_future(self.scan(ref, ev, job, runs.get("quests") if job else None))
+                self.reads.add(run)
+                run.add_done_callback(self.reads.discard)
             else:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
                 await self.order({"cmd": "stop"})
@@ -663,10 +667,10 @@ class Keep:
         gid, path, recipe = ref["gid"], self.store / ref["gid"] / ev["file"], ref["read"] == "recipe"
         trip = quests.start()
         await self.tell({"t": "keep_info", "why": ref["read"] + "_run"})
-        if before:
-            await asyncio.wait([before])
         out = {"t": "keep_info", "why": "error"}
         try:
+            if before:
+                await asyncio.wait([before])
             see = (self.see_recipe, path, ev["share"] != WHOLE) if recipe else (self.see_quests, path)
             weak = reader.weak
             found = await asyncio.get_running_loop().run_in_executor(None, *see)
@@ -684,9 +688,38 @@ class Keep:
             newest = recipe or self.trip is job
             if not recipe:
                 await self.stop_trip(job)
+        if before and not before.cancelled():
+            if before.exception():
+                log.error("Einlesen abgebrochen", exc_info=before.exception())
+            out = self.add_up(gid, {"why": "error"} if before.exception() else before.result(), out)
         await self.store_changed()
-        if newest:                                           # sonst zeigt das Tablet schon das nächste Einlesen
+        if newest:                                           # sonst zeigt das Tablet schon das nächste Einlesen, das meldet dieses mit
             await self.tell(out)
+        return out
+
+    def add_up(self, gid, first, last):
+        """Zwei Einlesen hintereinander, gemeldet wird einmal: Was beim ersten neu war, fehlte oder schiefging, darf nicht untergehen."""
+        good = [o for o in (first, last) if o["why"] == "quests"]
+        if not good:
+            return last
+        done = {q["id"] for q in self.load(gid)["quests"] if q["done"]}      # stand sie beim zweiten Mal wieder da, ist sie es nicht mehr
+        return {"t": "keep_info", "why": "quests", "new": sum(o.get("new", 0) for o in good), "changed": sum(o.get("changed", 0) for o in good),
+                "gone": [i for o in good for i in o.get("gone", []) if i in done], "weak": any(o.get("weak") for o in good),
+                "lost": sum(o.get("lost", 0) for o in good) + 2 - len(good)}       # nichts davon gelesen: mindestens ein Bild
+
+    async def stop_reading(self):
+        """Hub endet, solange das Tablet noch zuhört: Was gerade gelesen wird, fehlt danach."""
+        runs = [t for t in self.reads if not t.done()]
+        if not runs:
+            return
+        log.warning("Hub endet mitten im Lesen, %d Durchgänge abgebrochen", len(runs))
+        if self.trip:
+            self.trip["over"] = True                         # sonst startet der Fenster-Prozess noch einmal
+        reader.close()
+        for t in runs:
+            t.cancel()
+        await asyncio.wait(runs, timeout=2)
+        await self.tell({"t": "keep_info", "why": "read_stopped"})
 
     async def read_on(self, gid, trip, job):
         """Der Spieler scrollt durch die Liste: neue Bilder lesen, bis das Fenster am PC aufhört oder das Tagebuch zu ist."""

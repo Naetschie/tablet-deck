@@ -20,7 +20,7 @@ SURE, CLEAR = 0.6, 0.975        # darunter ist es meist ein Symbol, bei einer la
 IDLE = 60                       # so viele Sekunden wartet der Prozess auf das nächste Bild, er belegt rund 400 MB
 START, EACH = 60, 20            # höchstens so viele Sekunden für den Start und je Bild
 FOREIGN = re.compile(r"[\u2e80-\u9fff\uac00-\ud7ff\uff00-\uffef]+")       # als solche Zeichen liest das Modell Symbole
-lock, worker = threading.Lock(), None
+lock, worker, busy = threading.Lock(), None, None     # busy: liest gerade
 weak = 0                        # so viele Bilder musste Windows lesen, obwohl RapidOCR eingerichtet ist
 
 
@@ -43,7 +43,7 @@ def read_text(paths):
 
 
 def ask(paths):
-    global worker
+    global worker, busy
     if not paths:
         return []
     with lock:                                   # nur ein Prozess, sonst fehlt dem Spiel Rechenzeit
@@ -53,7 +53,11 @@ def ask(paths):
                 worker.close()
                 worker = None
         now, worker = worker or ocr.Reader(COMMAND), None
-        out = now.ask(paths, len(paths), START + EACH * len(paths))
+        busy = now
+        try:
+            out = now.ask(paths, len(paths), START + EACH * len(paths))
+        finally:
+            busy = None
         try:
             pages = [json.loads(z) for z in out]
         except ValueError as e:
@@ -78,10 +82,12 @@ def retire(old):
 @atexit.register
 def close():
     global worker
-    now, worker = worker, None
+    now, worker, reading = worker, None, busy
     if now:
         now.timer.cancel()
         now.close()
+    if reading:                                  # close() würde auf den Thread warten, der gerade liest: Der räumt danach selbst auf
+        reading.p.kill()
 
 
 def lines(path, rows):

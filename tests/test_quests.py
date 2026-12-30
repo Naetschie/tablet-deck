@@ -903,6 +903,20 @@ class Parse(unittest.TestCase):
         self.assertEqual((len(f["list"]), f["open"]["title"]), (3, "HERBOLOGY CLASS"))
         self.assertIsNone(quests.parse(names + [dict(page[0], t="Something else")] + page[1:])["open"])
 
+    def test_similar_quests_with_other_numbers_stay_two(self):
+        """Römische Zahlen zählen wie arabische, auch gegen die Regeln für den Mauszeiger und für unlesbare Überschriften."""
+        a, b, rest = "Prüfung I des Meisters", "Prüfung II des Meisters", ["Erste Aufgabe", "Zweite Aufgabe", "Dritte Aufgabe"]
+        q, trip = [], quests.start()
+        for names in [[a] + rest] * 4 + [rest + [b]]:
+            quests.merge(q, quests.parse([z(t, 0.1 + 0.09 * i, 0.015) for i, t in enumerate(names)]), 1, trip=trip)
+        quests.finish(q, trip)
+        self.assertEqual({a, b} - {x["title"] for x in q}, set())
+        text = "Bring die Kiste mit den Kräutern zum Händler am Markt und sprich danach mit dem Wirt."
+        q, trip = [], quests.start()
+        for n in "12":
+            quests.merge(q, {"list": [], "open": {"title": f"Lieferung {n}", "by": "", "group": "", "text": text}}, 1, trip=trip)
+        self.assertEqual([x["title"] for x in q], ["Lieferung 1", "Lieferung 2"])
+
     def test_mouse_pointer_on_a_line(self):
         """Der Zeiger macht seine Zeile größer und schlechter lesbar: weder eine Überschrift noch eine zweite Quest."""
         n = ["LIVE AS A STUDENT", "THE GIRL FROM UAGADOU", "HERBOLOGY CLASS", "GOBS OF GOBSTONES", "CROSSED WANDS: ROUND 3"]
@@ -1296,6 +1310,63 @@ class Hub(Base):
         self.assertEqual([m["why"] for m in self.ws.sent if m.get("why") == "quests"], ["quests"])          # das erste meldet sich nicht mehr dazwischen
         self.assertEqual({q["title"] for q in self.keep.msg()["quests"] if not q["done"]}, {"DAS BANDITENLAGER", "DER KRAUTUÄNDLER", "Erste Aufgabe", "Zweite Aufgabe", "Dritte Aufgabe"})
         self.assertEqual((list(folder.glob("lesen*")), self.keep.trip), ([], None))
+
+    async def two(self, *answers):
+        """Zwei Einlesen, das zweite beginnt, solange das erste noch liest -> alle Schlussmeldungen."""
+        go, folder, left = threading.Event(), self.keep.store / "spiel", list(answers)
+        folder.mkdir(parents=True, exist_ok=True)
+
+        def first(path):
+            go.wait(5)
+            a = left.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        self.keep.read_first = first
+        ref, start = {"gid": "spiel", "read": "quests", "id": None}, len(self.ws.sent)
+        for name in "ab":
+            (folder / f"lesen-{name}.png").write_bytes(b"png")
+            await self.keep.event({"ev": "shot", "ref": ref, "file": f"lesen-{name}.png", "size": [9, 9], "share": [0, 0, 1, 1]})
+            await asyncio.sleep(0.02)
+            await self.keep.event({"ev": "looked", "ref": ref})
+            self.assertEqual((self.ws.sent[-1]["why"], self.ws.sent[-1]["n"]), ("quests_rest", 0))      # noch nichts gelesen
+            await self.send("keep_quests", stop=True)        # noch ein Tipp auf „Fertig“: nicht „nichts Neues“
+            self.assertEqual(self.ws.sent[-1]["why"], "quests_rest")
+        go.set()
+        await self.keep.scans["quests"]
+        return [m for m in self.ws.sent[start:] if m.get("why") in ("quests", "error", "quests_none", "read_off", "quests_lost")]
+
+    async def test_result_of_the_overtaken_reading_is_reported_too(self):
+        one = [z(n, 0.1 + i / 10, 0.02) for i, n in enumerate(("Erste Aufgabe", "Zweite Aufgabe", "Dritte Aufgabe"))]
+        with self.assertLogs("merken", "WARNING"):
+            m = await self.two(ocr.Failed("x"), one)
+        self.assertEqual([(x["why"], x["new"], x["lost"]) for x in m], [("quests", 3, 1)])
+        m = await self.two(OVERVIEW, one)                    # nur das erste bringt Neues
+        self.assertEqual([(x["why"], x["new"], x["lost"]) for x in m], [("quests", 2, 0)])
+        with self.assertLogs("merken", "WARNING"):
+            m = await self.two(one, ocr.Failed("x"))
+        self.assertEqual([(x["why"], x["lost"]) for x in m], [("quests", 1)])
+        with self.assertLogs("merken", "WARNING"):
+            m = await self.two(ocr.Failed("x"), ocr.Failed("x"))
+        self.assertEqual([x["why"] for x in m], ["error"])
+
+    async def test_end_of_the_hub_while_reading_is_reported(self):
+        await self.keep.stop_reading()                       # liest nichts: keine Meldung
+        self.assertNotIn("read_stopped", [m.get("why") for m in self.ws.sent])
+        go, folder = threading.Event(), self.keep.store / "spiel"
+        folder.mkdir(parents=True, exist_ok=True)
+        self.keep.read_first = lambda path: go.wait(5) and OVERVIEW
+        ref = {"gid": "spiel", "read": "quests", "id": None}
+        for name in "ab":
+            (folder / f"lesen-{name}.png").write_bytes(b"png")
+            await self.keep.event({"ev": "shot", "ref": ref, "file": f"lesen-{name}.png", "size": [9, 9], "share": [0, 0, 1, 1]})
+            await asyncio.sleep(0.02)
+            if name == "a":
+                await self.keep.event({"ev": "looked", "ref": ref})
+        with self.assertLogs("merken", "WARNING"):
+            await self.keep.stop_reading()
+        go.set()
+        self.assertEqual((self.ws.sent[-1]["why"], self.keep.reads, list(folder.glob("lesen*"))), ("read_stopped", set(), []))
 
     async def test_unreadable_pictures_are_not_hidden(self):
         self.assertEqual({k: (await self.scan(OVERVIEW, OVERVIEW))[k] for k in ("lost", "weak")}, {"lost": 0, "weak": False})

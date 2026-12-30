@@ -34,7 +34,7 @@ Tablet Deck selbst steht unter der GNU General Public License v3.0 (`LICENSE`).
 | opentrack (nur mit `-HeadTracking`) | winget (`opentrack.opentrack`) | ISC |
 | HardwareMonitor (bringt LibreHardwareMonitorLib mit) | pip | BSD-3-Clause; LibreHardwareMonitor: MPL-2.0 |
 | PresentMon | GitHub-Release von Intel (`scripts/install-sensors.ps1`) | MIT |
-| OpenCV | PyPI, `opencv-python-headless` (`install.ps1 -MapFollow`) | Apache-2.0 |
+| OpenCV | PyPI, `opencv-python-headless` (`install.ps1 -MapFollow` und `-Reader`) | Apache-2.0 |
 | RapidOCR mit Modellen von PaddleOCR (nur mit `-Reader`) | pip (`install.ps1 -Reader`) | Apache-2.0 |
 | onnxruntime (nur mit `-Reader`) | pip | MIT |
 | Android platform-tools (adb) | Google (`install.ps1`) | Android SDK-Lizenz |

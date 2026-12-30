@@ -32,6 +32,7 @@
     recipe_none: T("Kein Rezept erkannt. Neben jedem Material muss „vorhanden/nötig“ stehen, zum Beispiel 3/10."),
     read_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
     quests_lost: T("Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein."),
+    read_stopped: T("Der Hub wurde beendet, bevor alles gelesen war. Lies es noch einmal ein."),
     chest_lost: T("Das ging zu schnell. Fahr im Spiel noch einmal über die Dinge ohne Namen."),
     read_busy: T("Liest noch. Tipp gleich noch einmal."),
     hint_busy: T("Es laufen schon drei Suchen. Tipp gleich noch einmal."),
@@ -894,10 +895,11 @@
   }
   function info(why, m) {
     if (/^quests_(run|more)/.test(why)) reading = true;
-    else if (/^(quests|read_off|error|game_back)/.test(why)) reading = false;
+    else if (/^(quests|read_off|read_stopped|error|game_back)/.test(why)) reading = false;
     if (!reading) ending = false;
     if (reading !== wasReading) { wasReading = reading; draw(); }
     if (ending) return say(T("Liest noch den Rest …"));
+    if (why === "quests_rest" && !m.n) return say(T("Der Rest läuft im Hintergrund, du kannst weiterspielen."));
     if (why === "quests_rest") return say(T("{0} Quests gelesen. Der Rest läuft im Hintergrund, du kannst weiterspielen.", m.n));
     if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel weiter oder wähl Quests an, ich lese mit.", m.n));
     if (why === "quests") {

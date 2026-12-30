@@ -559,11 +559,16 @@ def h_or_u(a, b):
     return a != b and a.replace("h", "u") == b.replace("h", "u")
 
 
+def numbered(a, b):
+    """Dieselben Zahlen? „Lieferung 1“ und „Lieferung 2“, „Prüfung I“ und „Prüfung II“ sind zwei Quests."""
+    return all(re.findall(p, a) == re.findall(p, b) for p in (r"\d+", r"\b[IVX]+\b"))
+
+
 def same(a, b):
     """Zwei Lesungen desselben Titels? Lieber eine Quest doppelt als zwei verschiedene in einer."""
     if key(a) == key(b) or h_or_u(a, b):
         return True
-    if any(re.findall(p, a) != re.findall(p, b) for p in (r"\d+", r"\b[IVX]+\b")):     # „Lieferung 1“ und „Lieferung 2“, „Prüfung I“ und „II“
+    if not numbered(a, b):
         return False
     x, y = ([w for w in map(key, t.split()) if w] for t in (a, b))
     if len(x) == len(y) and any(alike(v, w) < SAME_WORD for v, w in zip(x, y)):
@@ -717,7 +722,7 @@ def settle(quests, found, trip):
     # Der Mauszeiger macht eine Zeile größer und schlechter lesbar: Sieht die Überschrift fast so aus wie eine Quest, die hier fehlt, ist sie es
     for t in titles:
         if not any(same(t, s) for s in heads + [f["title"] for f in found["list"]]):
-            known.update({s: t for s in heads if s not in known and re.findall(r"\d+", s) == re.findall(r"\d+", t) and len(key(t)) >= 8 and alike(key(s), key(t)) >= 0.85})
+            known.update({s: t for s in heads if s not in known and numbered(s, t) and len(key(t)) >= 8 and alike(key(s), key(t)) >= 0.85})
     if not known:
         return found
     out, seq, group = [], [], ""
@@ -803,7 +808,8 @@ def merge(quests, found, now, picked=None, trip=None):
     page = found["open"]
     if page:
         q = find(page["title"]) if page["title"] else home(quests, page, picked)
-        twins = [o for o in quests if o is not q and o["id"] in trip["new"] and letters(page["text"]) >= LONG and alike(bare(o["text"]), bare(page["text"])) > 0.92]
+        twins = [o for o in quests if o is not q and o["id"] in trip["new"] and letters(page["text"]) >= LONG
+                 and (not page["title"] or numbered(o["title"], page["title"])) and alike(bare(o["text"]), bare(page["text"])) > 0.92]
         if q and q.pop("inner", None):
             q["text"] = ""
         if page["title"] and not q and twins:    # derselbe Text, nur die Überschrift war unlesbar
@@ -876,7 +882,7 @@ def finish(quests, trip):
     sights = [{i for i, _ in v} for v in trip["views"]]
     for q in quests:
         if q["id"] in trip["new"] and any(
-                seen.get(o["id"], 0) >= 4 * seen.get(q["id"], 1) and re.findall(r"\d+", o["title"]) == re.findall(r"\d+", q["title"])
+                seen.get(o["id"], 0) >= 4 * seen.get(q["id"], 1) and numbered(o["title"], q["title"])
                 and len(key(q["title"])) >= 8 and alike(key(o["title"]), key(q["title"])) >= 0.85 and not any({o["id"], q["id"]} <= v for v in sights) for o in quests):
             junk.add(q["id"])
     quests[:] = [q for q in quests if q["id"] not in junk or q["text"]]

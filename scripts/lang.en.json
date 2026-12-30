@@ -128,6 +128,8 @@
  "Karten-Kachel springt mit (Bilderkennung)": "Maps tile follows the game (image recognition)",
  "OpenCV vorhanden: {0}": "OpenCV present: {0}",
  "OpenCV installiert: {0}": "OpenCV installed: {0}",
+ "RapidOCR vorhanden: {0}": "RapidOCR present: {0}",
+ "RapidOCR installiert: {0}": "RapidOCR installed: {0}",
  "OpenCV nicht installiert - die Karten-Kachel geht trotzdem, springt aber nicht mit": "OpenCV not installed - the maps tile still works but does not follow the game",
  "Öffnest du im Spiel die Karte, springt die Karten-Kachel zur selben Stelle (Map Genie, Download rund 60 MB).": "When you open the map in the game, the maps tile jumps to the same place (Map Genie, download about 60 MB).",
  "Karten-Kachel mitspringen lassen?": "Let the maps tile follow the game?",
