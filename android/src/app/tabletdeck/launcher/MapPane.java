@@ -305,6 +305,7 @@ public class MapPane extends FrameLayout {
         follow.goal = null;   // ein älterer Sprungwunsch holte sonst seine Karte zurück
         Game g = find(gid);
         if (g == null || g.maps.isEmpty()) return;
+        if (url != null) lent = null;            // bewusst gewählt
         String[] pick = url != null ? byUrl(g, url) : byUrl(g, prefs.getString("pick:" + gid, null));
         if (pick == null) {
             String[] last = byUrl(g, prefs.getString("url:" + gid, null));
@@ -505,7 +506,7 @@ public class MapPane extends FrameLayout {
     void showGame(String gid) {
         if (gid.equals(gameId)) return;
         select(gid, null);
-        lent = gid;
+        if (gid.equals(gameId)) lent = gid;      // ohne Karten bleibt die bisherige stehen
     }
 
     String lent;             // Spiel, das nur das Panel hergeholt hat

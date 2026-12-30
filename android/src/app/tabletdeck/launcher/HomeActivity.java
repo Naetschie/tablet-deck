@@ -443,7 +443,7 @@ public class HomeActivity extends Activity {
     void showMaps(Tile t) {
         needMaps();
         maps.setBox(null);
-        maps.backToCurrent();
+        if (!t.id.equals(mode)) maps.backToCurrent();      // nicht, wenn der Hub nur die Kacheln neu schickt
         for (WebView w : webViews.values()) w.setVisibility(View.GONE);
         if (browser != null) browser.setVisibility(View.GONE);
         maps.setVisibility(View.VISIBLE);
@@ -532,8 +532,11 @@ public class HomeActivity extends Activity {
     /** Knopf auf der Karte im Panel: dieselbe Karte in der Karten-Kachel. */
     void showBigMap() {
         Tile t = mapsTile();
-        if (maps != null) maps.lent = null;      // diese Karte groß, nicht die des laufenden Spiels
-        if (t != null) setMode(t.id);
+        if (t == null || maps == null) return;
+        String lent = maps.lent;
+        maps.lent = null;        // diese Karte groß, nicht die des laufenden Spiels; beim nächsten Mal wieder dieses
+        setMode(t.id);
+        maps.lent = lent;
     }
 
     Tile mapsTile() {
@@ -565,6 +568,7 @@ public class HomeActivity extends Activity {
     void showMap(String game, String url) {
         Tile t = mapsTile();
         if (t == null) return;
+        if (maps != null) maps.lent = null;      // sonst lüde erst noch die Karte des laufenden Spiels
         showMaps(t);
         maps.select(game, url);
         if (launchedExternal)
