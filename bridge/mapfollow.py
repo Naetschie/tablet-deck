@@ -261,22 +261,28 @@ class Reference:
             return None
         q, t = kp[[m.queryIdx for m in good]], self.local(self.pts[[m.trainIdx for m in good]])
         s = self.size[[m.trainIdx for m in good]] / size[[m.queryIdx for m in good]]
-        best = None
+        best, logs = None, np.log(s)
+        x, y, u, v = (c.astype(np.float32) for c in (*(q - q[0]).T, *(t - t[0]).T))      # halb so breite Zahlen, keine Wurzeln: doppelt so schnell
         for i in range(len(q)):
             dq, dt = q - q[i], t - t[i]
-            far = np.hypot(*dq.T)
-            use = np.nonzero((far > 40 * px) & (np.abs(np.log(s / s[i])) < 0.25))[0][:60]
+            far = (dq ** 2).sum(1)
+            use = np.nonzero((far > (40 * px) ** 2) & (np.abs(logs - logs[i]) < 0.25))[0][:60]
             if not len(use):
                 continue
-            e = (dq[use] * dt[use]).sum(1) / far[use] ** 2
+            e = (dq[use] * dt[use]).sum(1) / far[use]
             e = e[(e > s[i] * 0.74) & (e < s[i] * 1.35)]
             if not len(e):
                 continue
-            off = np.linalg.norm(dt[None] - e[:, None, None] * dq[None], axis=2)
-            n = (off < np.maximum(4, 1.5 * e * px)[:, None]).sum(1)
+            k = e.astype(np.float32)[:, None]
+            off, off2 = (u - u[i]) - k * (x - x[i]), (v - v[i]) - k * (y - y[i])
+            off *= off
+            off2 *= off2
+            off += off2
+            fits = off < (np.maximum(4, 1.5 * e * px) ** 2).astype(np.float32)[:, None]
+            n = np.count_nonzero(fits, axis=1)
             j = int(n.argmax())
             if best is None or n[j] > best[0]:
-                best = int(n[j]), off[j] < max(4, 1.5 * e[j] * px)
+                best = int(n[j]), fits[j]
         if best is None:
             return None
         a, b = q[best[1]], t[best[1]]
