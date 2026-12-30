@@ -44,12 +44,12 @@ public class BrowserPane extends LinearLayout {
     static final String LOW_DPR_JS = "(function(){try{if(window.devicePixelRatio!==1){"
             + "Object.defineProperty(window,'devicePixelRatio',{get:function(){return 1},configurable:true});"
             + "window.dispatchEvent(new Event('resize'));}}catch(e){}})()";
-    /** Karten-Kachel, Map Genie: Der Werbeplatz unten links (#blobby-left, 300x250) liegt über der Karte. Ohne Werbung
-     *  (AD_HOSTS) ist er leer und unsichtbar, fängt aber Berührungen ab - Wischen und Tippen gehen dort verloren.
-     *  Nur bei eingeklappter Seitenleiste durchlässig: ausgeklappt liegen Kategorien der Liste verdeckt darunter. */
+    /** Karten-Kachel, Map Genie: Werbeplätze (#blobby-left in der Seitenleiste, #blobby-overlay auf der Karte) ganz ausblenden.
+     *  Leer fangen sie Berührungen ab und verdecken die halbe Kategorienliste. Kommt trotz isAd eine Anzeige durch
+     *  (Foto vom 30.12.2026, Fire-Tablet), bleibt sie so unsichtbar. */
     static final String AD_SLOT_JS = "(function(){try{if(!/(^|[.])mapgenie[.]io$/.test(location.hostname)"
             + "||document.getElementById('td-adslots'))return;var s=document.createElement('style');s.id='td-adslots';"
-            + "s.textContent='#blobby-overlay{display:none!important}.sidebar.closed [id^=\"blobby-\"],.sidebar.closed [id^=\"blobby-\"] *{pointer-events:none!important}';"
+            + "s.textContent='[id^=\"blobby-\"]{display:none!important}';"
             + "(document.head||document.documentElement).appendChild(s);}catch(e){}})()";
     /** Karten-Kachel, Map Genie: beide Seitenleisten starten eingeklappt (sie verdecken sonst den größten Teil der
      *  Karte). Über den eigenen Schalter der Seite, damit die Pfeile zum Aufklappen weiter funktionieren. Der Schalter
@@ -188,7 +188,7 @@ public class BrowserPane extends LinearLayout {
             "outbrainimg.com", "media.net", "lijit.com", "quantserve.com", "quantcount.com", "clarity.ms",
             "intergient.com", "nitropay.com", "playwire.com", "adthrive.com", "ezoic.net", "connatix.com",
             "primis.tech", "vdo.ai", "aniview.com", "33across.com", "sonobi.com", "bidswitch.net", "adform.net",
-            "zdbb.net", "pg.ziffstatic.com", "pg.ignimgs.com", "adsrvr.org", "seedtag.com", "undertone.com", "onetag-sys.com",
+            "zdbb.net", "2mdn.net", "pg.ziffstatic.com", "pg.ignimgs.com", "adsrvr.org", "seedtag.com", "undertone.com", "onetag-sys.com",
             "btloader.com", "id5-sync.com", "crwdcntrl.net", "imasdk.googleapis.com"};
 
     /** Werbeskript von Map Genie: liegt beim selben Anbieter wie der Einwilligungs-Dialog (/jst/), der bleiben soll. Ohne das

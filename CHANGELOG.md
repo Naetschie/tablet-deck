@@ -2,11 +2,25 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Unveröffentlicht
+## 6.1.1 – 30.12.2026
+
+Die Spiel-Ansicht geht jetzt auch im WLAN, und das Tablet wechselt bei jedem Spiel von selbst dorthin.
+
+### Spiel-Ansicht
+- **Auch im WLAN:** Karte, Quests, Rezepte, Kisten, Bilder, Notizen und Makros. Ab Werk aus, damit nichts vom Bildschirm ungefragt ins Netz geht.
+  Einschalten am PC: Rechtsklick auf das Taskleisten-Symbol → **Spiel-Ansicht auch im WLAN**. Zu sehen ist sie nur auf gekoppelten Tablets, verschlüsselt.
+- **Hinweis statt Stille:** Ist das aus, sagt das Tablet beim Spielstart, warum nichts wechselt.
+- **Kachel wechselt bei jedem Spiel:** Bisher kam die Panel-Kachel nur bei Spielen mit Tasten-Panels nach vorn, bei Enshrouded etwa nicht.
+- SteamVR und Wallpaper Engine zählen nicht mehr als Spiel.
+
+### Karten
+- **Werbung auf Map Genie:** Das Werbeskript der Seite lädt nicht mehr, und die Werbeplätze sind ausgeblendet. Links ist dadurch die ganze Liste der Kategorien zu sehen.
 
 ### Aktualisieren
 - **`update.bat` doppelklicken:** holt den neuen Stand (Git-Klon oder neuestes Release), aktualisiert den PC und die Launcher-App auf allen
   angesteckten Tablets und startet Hub und Wächter neu, ohne Fragen zur Einrichtung. Einstellungen und eigene Panels bleiben unberührt.
+- **Dieses Mal noch von Hand:** Projektordner aktualisieren (`git pull` oder neues Zip darüber entpacken), Tablet per USB anstecken, dann `update.bat`
+  doppelklicken. Ab der nächsten Version genügt der Doppelklick.
 - `einrichten.bat` läuft auch aus einem PowerShell-7-Fenster fehlerfrei.
 
 ## 6.1 – 30.12.2026

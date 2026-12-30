@@ -4,11 +4,25 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Unreleased
+## 6.1.1 – December 30, 2026
+
+The game view now works over Wi-Fi too, and the tablet switches to it by itself for every game.
+
+### Game view
+- **Over Wi-Fi too:** map, quests, recipes, chests, pictures, notes and macros. Off by default, so nothing from your screen goes over the network unasked.
+  Turn it on at the PC: right-click the tray icon → **Game view over Wi-Fi too**. Only paired tablets can see it, encrypted.
+- **A note instead of silence:** if it is off, the tablet tells you when a game starts why nothing switches.
+- **The tile switches for every game:** until now the panel tile only came to the front for games with button panels, so not for Enshrouded.
+- SteamVR and Wallpaper Engine no longer count as games.
+
+### Maps
+- **Ads on Map Genie:** the page’s ad script no longer loads, and the ad slots are hidden. This also uncovers the full list of categories on the left.
 
 ### Updating
 - **Double-click `update.bat`:** gets the new version (Git clone or latest release), updates the PC and the launcher app on all connected
   tablets and restarts hub and supervisor, without setup questions. Settings and your own panels stay untouched.
+- **This time still by hand:** update the project folder (`git pull`, or unzip the new version over it), connect the tablet by USB, then double-click
+  `update.bat`. From the next version on, the double-click is enough.
 - `einrichten.bat` now also runs without errors from a PowerShell 7 window.
 
 ## 6.1 – December 30, 2026
