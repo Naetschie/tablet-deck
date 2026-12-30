@@ -21,6 +21,7 @@ laufen ohne Root im [Begleit-Modus](docs/install.md#begleit-modus-ohne-root). Ei
 Läuft ein Spiel, zeigt das Panel die Karte und was du dir dazu gemerkt hast: Orte, Quests aus dem Tagebuch, Bilder, Notizen,
 Timer, Makros und Rezepte, bei Survival-Spielen auch den Inhalt deiner Kisten. Karte, Quests, Rezepte und Kisten liest der Hub nur
 vom Bildschirm ab. In unterstützten Spielen springt die Karte an deine Position. Einzelheiten im [Guide](docs/guide.md#bilder-notizen-und-timer).
+Übersicht, PC-Werte und Ton gibt es auch als [Fenster am PC](docs/guide.md#fenster-am-pc), etwa für den zweiten Bildschirm.
 
 ![Spiel-Ansicht: links die Karte mit eigener Position, rechts Markierungen und Quests (erfundenes Spiel)](docs/bilder/spiel-uebersicht.png)
 

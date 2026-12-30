@@ -2,13 +2,19 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Nächste Version
+## 6.3 – 30.12.2026
+
+Die Oberfläche des Tablets gibt es jetzt auch als Fenster am PC, etwa für den zweiten Bildschirm.
 
 ### Fenster am PC
 - **Oberfläche des Tablets am PC:** Rechtsklick auf das Taskleisten-Symbol → **Übersicht am PC öffnen**. Übersicht des Spiels, Star-Citizen-Cockpit, PC-Werte und
   Ton in einem Fenster, auch ganz ohne Tablet. Braucht Chrome oder Edge.
 - **Eigenes Gerät im Editor:** „gamingPC“ hat wie jedes Tablet sein eigenes Layout, Farbschema und seinen Light-Modus.
 - Karten und Web öffnen einen normalen Browser-Tab. Tasten und Makros gibt es dort nicht, sie kämen im Spiel nicht an.
+- **Merken und Einlesen** gehen auch vom Fenster aus, solange das Spiel läuft. Der Hub holt es dafür nach vorn.
+
+### Aktualisieren
+- Tablet anstecken und `update.bat` doppelklicken. An der App am Tablet hat sich außer der Versionsnummer nichts geändert.
 
 ## 6.2 – 30.12.2026
 

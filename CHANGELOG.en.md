@@ -4,13 +4,19 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Next version
+## 6.3 – December 30, 2026
+
+The tablet's interface is now also available as a window on the PC, for example on a second screen.
 
 ### Window on the PC
 - **The tablet's interface on the PC:** right-click the tray icon → **Open overview on the PC**. Game overview, Star Citizen cockpit, PC stats and
   sound in one window, even without a tablet. Needs Chrome or Edge.
 - **Its own device in the editor:** "gamingPC" has its own layout, color scheme and light mode, like any tablet.
 - Maps and Web open a normal browser tab. There are no buttons or macros, they would not reach the game.
+- **Capturing and reading** also work from the window while the game is running. The hub brings it to the front for that.
+
+### Updating
+- Connect the tablet and double-click `update.bat`. Nothing changed in the tablet app except the version number.
 
 ## 6.2 – December 30, 2026
 
