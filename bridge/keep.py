@@ -282,9 +282,9 @@ class Keep:
                 by[m["label"]] = min(themes.MARKS, key=used.count)       # die erste freie, sonst die seltenste
             m["color"] = by[m["label"]]
 
-    def pins(self, dev=False):
+    def pins(self, dev=False, gid=None):
         """Nummern und Marken für die Karte im Launcher. Der Text der Notizen geht nicht mit: Die Kartenseite ist fremd."""
-        gid, out = self.gid(dev), []
+        gid, out = gid or self.gid(dev), []
         d = self.load(gid)
 
         def add(key, at, **more):
@@ -347,11 +347,11 @@ class Keep:
         await self.send_pins()
 
     async def send_pins(self):
-        """Nummern und Marken an die Launcher, jedem die des Spiels, das er zeigt."""
+        """Nummern und Marken an die Launcher, jedem die des Spiels, dessen Karte er zeigt."""
         if not self.views:
             return await self.bridge.ctl_keep(self.pins())
         for dev in set(self.bridge.ctl_device.values()):
-            await self.bridge.ctl_keep(self.pins(dev), dev)
+            await self.bridge.ctl_keep(self.pins(gid=self.bridge.map_game(dev)), dev)
 
     # -------- Nachrichten der Tablet-Seite
     async def on_message(self, ws, msg):

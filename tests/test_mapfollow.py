@@ -45,8 +45,9 @@ class FakeProfiles:
 class FakeBridge:
     def __init__(self, names=("a",)):
         self.game, self.profiles, self.sent = "spiel", FakeProfiles(names), []
-        self.keep, self.ctl_clients = mock.MagicMock(moved=mock.AsyncMock(), gid=lambda dev: self.shown), {}
+        self.keep, self.ctl_clients = mock.MagicMock(moved=mock.AsyncMock()), {}
         self.ctl_device, self.shown = {}, "spiel"        # Spiel, das das Tablet zeigt
+        self.map_game = lambda dev: self.shown
 
     async def ctl_send(self, msg, to=None):
         if not to or to(None):

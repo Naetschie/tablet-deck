@@ -320,6 +320,7 @@
     if (latched) { unlatch(); return; }
     var id = ACT[action];
     if (!SCLive.isDemo) {
+      if (Games.locked) { U.sent(label, T("nur ansehen")); return; }
       if (!layoutOk) { U.sent(label, T("Panel lädt noch")); return; }
       if (!id || UNMAPPED[id]) { U.sent(label, T("keine Taste belegt")); return; }
       // Reagiert das Spiel auf den Tastendruck statt aufs Halten, stimmt die Anzeige nicht mit dem Mikrofon überein
@@ -335,6 +336,7 @@
   function fire(label, action) {
     if (SCLive.isDemo) { SCLive.press(action); U.sent(label, T("Beispiel, nichts gesendet")); return true; }
     var id = ACT[action];
+    if (Games.locked) { U.sent(label, T("nur ansehen")); return; }
     if (!layoutOk) { U.sent(label, T("Panel lädt noch")); return; }
     if (!id || UNMAPPED[id]) { U.sent(label, T("keine Taste belegt")); return; }
     // Ein Tipp = Drücken und Loslassen; Mindestdruck (press_ms) hält der Hub selbst.

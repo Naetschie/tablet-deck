@@ -96,7 +96,11 @@ class Choice:
         exes = {e: g for e, g in self.bridge.profiles.own_exes.items() if e != exe}
         if gid:
             exes = dict(list(exes.items())[-(MAX_EXES - 1):], **{exe: gid})
-        self.bridge.dashboards.save_setting("game_exes", exes or None)
+        try:
+            self.bridge.dashboards.save_setting("game_exes", exes or None)
+        except (ValueError, OSError) as e:       # config.json kaputt oder gesperrt: Die Liste zeigt weiter den alten Stand
+            log.warning("Zuordnung nicht gespeichert: %s", e.__class__.__name__)
+            return
         self.load()
         log.info("Programm %s: %s", exe, f"gehört zu {gid}" if gid else "Zuordnung gelöst")
 

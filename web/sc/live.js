@@ -262,6 +262,7 @@
         if (!DEMO) gameNote(m.view ? null : m.game, keepOk);
         otherGame(m.view || m.game || (DEMO || byHand ? null : m.last));   // während einer Trennung gewechselt; ohne Spiel: das zuletzt gespielte
       } else if (m.t === "view") {   // am Tablet gewählt (games.js)
+        if (!DEMO) gameNote(m.view ? null : m.game, keepOk);
         otherGame(m.view || m.game || m.last);
       } else if (m.t === "game") {
         if (!DEMO) gameNote(m.game, keepOk);

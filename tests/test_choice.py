@@ -54,6 +54,8 @@ class Base(unittest.IsolatedAsyncioTestCase):
             device_of=lambda ws: ws.dev, macro_store=Macros(d / "makros.json"), saves=Saves(d / "orte.json", d / "sicherungen", 0), start_macro=mock.Mock(),
             mapfollow=SimpleNamespace(last=None, installed=lambda: False, here=lambda gid: False))
         b.dashboards = SimpleNamespace(save_setting=lambda k, v: b.cfg.pop(k, None) if v is None else b.cfg.update({k: v}))
+        b.tiles, b.ctl_clients = [{"id": "karten", "type": "maps"}, {"id": "panel", "type": "web"}], {}
+        b.map_game = lambda dev: hub.Bridge.map_game(b, dev)
         b.game_view = lambda ws: hub.Bridge.game_view(b, ws)
         b.hello_msg = lambda ws=None: hub.Bridge.hello_msg(b, ws)
         b.keep = self.keep = Keep(b, d / "gemerkt")
@@ -67,9 +69,9 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.a, self.b = self.client("a"), self.client("b")
 
     def client(self, dev, host="127.0.0.1"):
-        ws = Ws(dev, host)
+        ws, launcher = Ws(dev, host), object()
         self.bridge.clients[ws] = {}
-        self.bridge.ctl_device[object()] = dev
+        self.bridge.ctl_device[launcher], self.bridge.ctl_clients[launcher] = dev, "panel"
         return ws
 
     async def say(self, ws, t, **more):
@@ -103,6 +105,25 @@ class View(Base):
             await self.say(self.a, "view_set", game="anno")
             await self.say(self.a, "view_set", game=back)
             self.assertEqual((self.keep.views, self.a.last("view")["view"], self.a.last("view")["game"]["id"]), ({}, None, "gothic"))
+
+    async def test_map_tile_keeps_the_running_game(self):
+        self.bridge.game = "gothic"
+        await self.say(self.a, "view_set", game="anno")
+        self.assertEqual((self.bridge.map_game("a"), self.bridge.map_game("b")), ("anno", "gothic"))
+        for launcher, dev in self.bridge.ctl_device.items():
+            if dev == "a":
+                self.bridge.ctl_clients[launcher] = "karten"
+        self.assertEqual(self.bridge.map_game("a"), "gothic")
+        self.bridge.game = None
+        self.assertEqual(self.bridge.map_game("a"), "anno")
+
+    async def test_wlan_permission_withdrawn(self):
+        ws = self.client("c", "192.0.2.7")
+        self.bridge.cfg["wlan_games"], self.bridge.ctl_clients = True, {}
+        await self.say(ws, "view_set", game="anno")
+        await self.say(self.a, "view_set", game="anno")
+        await hub.Bridge.set_wlan_games(self.bridge, False)
+        self.assertEqual((self.keep.views, ws.last("hello")["view"]), ({"a": "anno"}, None))
 
     async def test_unknown_games_are_ignored(self):
         for bad in ("gibtsnicht", "../x", 5, ["anno"], {}):
@@ -179,6 +200,14 @@ class Listing(Base):
         self.assertEqual((m["program"], m["own"]), (None, [{"exe": "g1r.exe", "name": "Gothic"}]))
         await self.say(self.a, "view_unassign", exe="g1r.exe")
         self.assertEqual((self.bridge.cfg, p.detect({"g1r.exe"})), ({}, None))
+
+    async def test_locked_config_keeps_the_connection(self):
+        self.front = r"D:\Andere\G1R.exe"
+        await self.say(self.a, "view_list")
+        self.bridge.dashboards.save_setting = mock.Mock(side_effect=PermissionError)
+        with self.assertLogs("wahl", "WARNING"):
+            await self.say(self.a, "view_assign", exe="g1r.exe", game="gothic")
+        self.assertEqual((self.a.last("view_list")["own"], self.bridge.profiles.own_exes), ([], {}))
 
     async def test_only_offered_programs(self):
         await self.say(self.a, "view_assign", exe="explorer.exe", game="gothic")

@@ -111,6 +111,7 @@
     ev.preventDefault();
     if (el.setPointerCapture) { try { el.setPointerCapture(ev.pointerId); } catch (e) {} }
     if (b.page) { showPage(b.page); return; }
+    if (Games.locked) return;   // „nur ansehen“: Der Hub nimmt die Taste nicht an
     var st = active[ev.pointerId] = { el: el, id: id, fired: false, panel: gameId + "/" + panelId };
     if (b.slider) {   // Regler: Ziehen ändert die Stufe, jede überschrittene Stufe sendet einen Tipp
       st.slider = b.slider;

@@ -803,6 +803,9 @@ class Bridge:
         pages = [w for w in list(self.clients) if not is_loopback(w.remote_address)]
         if not on:                               # alle auf einmal, bevor ein hängendes Gerät die Schleife aufhält
             self.keep.subs.difference_update(pages)
+            for dev in {self.device_of(w) for w in pages} & self.keep.views.keys():
+                if not self.profiles.summary(self.keep.views[dev])["panels"]:      # dort nicht mehr zu sehen
+                    del self.keep.views[dev]
         for ws in pages:
             try:
                 await ws.send(json.dumps(self.hello_msg(ws)))
@@ -814,6 +817,11 @@ class Bridge:
                     await ws.send(json.dumps(msg))
             except Exception:  # noqa: BLE001 - gerade getrennt
                 pass
+
+    def map_game(self, dev):
+        """Spiel, dessen Karte dieses Gerät zeigt: in der Karten-Kachel das laufende, auch wenn im Panel ein anderes gewählt ist."""
+        modes = {self.ctl_clients.get(ws) for ws, d in self.ctl_device.items() if d == dev}
+        return self.game if self.game and any(t.get("type") == "maps" and t.get("id") in modes for t in self.tiles or []) else self.keep.gid(dev)
 
     def no_marks(self):
         """Launcher ohne Spiel-Ansicht: Nummern, Marken und Filter von früher von der Karte nehmen."""
@@ -1010,6 +1018,8 @@ class Bridge:
                         # (Die neue Ansicht war verdeckt und hält noch nichts.)
                         if prev is not None:
                             await self.release_everything()
+                        if dev in self.keep.views:       # Panel und Karten-Kachel zeigen dann verschiedene Spiele
+                            await self.keep.send_pins()
         except Exception as e:  # noqa: BLE001
             log.info("Launcher %s getrennt: %s", peer, e.__class__.__name__)
         finally:
@@ -1600,7 +1610,7 @@ class Bridge:
                 await e.send(json.dumps(self.macros_msg()))
             except Exception:  # noqa: BLE001 - Editor gerade geschlossen
                 pass
-        await self.keep.tell(self.keep.msg())
+        await self.keep.refresh()
 
     def macros_msg(self):
         """Editor, Reiter „Makros“: alle Makros mit Schritten, dazu die wählbaren Spiele."""

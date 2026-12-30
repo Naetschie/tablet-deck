@@ -3,7 +3,7 @@
 // Games.start({send, place, toggle}): place = Element für den Hinweis (sonst unten am Rand), toggle(offen) = Auswahl auf oder zu.
 // Games.on(msg) bekommt jede Nachricht des Hubs; wohin die Seite wechselt, entscheidet sie selbst (hello, game, view).
 window.Games = (function () {
-  var api = { isOpen: false }, opt = {}, box = null, bar = null, list = null, exe = null;
+  var api = { isOpen: false, locked: false }, opt = {}, box = null, bar = null, list = null, exe = null;
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -37,7 +37,7 @@ window.Games = (function () {
       return;
     }
     api.close();
-    if (g.id !== list.now) opt.send({ t: "view_set", game: g.id });
+    opt.send({ t: "view_set", game: g.id });     // auch das markierte: Ohne Freigabe im WLAN zeigt die Seite womöglich ein anderes
   }
   function group(title, games) {
     if (!games.length) return;
@@ -81,6 +81,7 @@ window.Games = (function () {
   function look(name) {                          // Name des laufenden Spiels, während hier ein anderes gezeigt wird
     if (bar) bar.remove();
     bar = null;
+    api.locked = !!name;                         // der Hub nimmt dann keine Tasten an, die Seite soll auch nicht so tun
     if (!name) return;
     bar = el("div", "lookbar" + (opt.place ? "" : " low"));
     bar.setAttribute("role", "status");

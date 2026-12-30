@@ -252,7 +252,7 @@ class Hub(Temp):
     async def test_two_editors_never_overwrite_each_other(self):
         a, b = FakeWs(), FakeWs()
         me = mock.MagicMock(macro_store=Macros(self.dir / "makros.json"), editors={a, b}, game=None)
-        me.keep.tell = mock.AsyncMock()
+        me.keep.refresh = mock.AsyncMock()
         me.macros_msg = lambda: {"t": "macros", "rev": rev(me.macro_store.load())}
         old = me.macros_msg()["rev"]
         await hub.Bridge.save_macros(me, a, {"macros": [macro("m1")], "rev": old})
