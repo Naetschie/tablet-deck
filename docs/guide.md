@@ -189,7 +189,7 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
   (`# 1`) übersieht die Texterkennung meist. Heißen zwei Kisten gleich, hat die Liste nur eine davon. Merkt der Hub es, steht dort **Name doppelt vergeben**.
 - **Umbenennen** im Spiel ist kein Problem, solange der Inhalt dabei gleich bleibt: Daran erkennt der Hub die Kiste unter ihrem neuen Namen.
 - **?** oder **+** hinter einer Menge heißt: Mindestens eine Zahl war nicht sicher lesbar.
-- **Aus der Liste nehmen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
+- **Entfernen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
 
 Der Rucksack wird in Enshrouded nur gelesen, wenn daneben eine Kiste offen ist, Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
 werden nur die Symbole der Dinge. Alles bleibt auf deinem PC.

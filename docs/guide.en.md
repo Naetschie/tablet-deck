@@ -188,7 +188,7 @@ the hub knows a chest is yours and which one it is. The backpack next to it coun
   (`# 1`) is usually missed when reading the screen. If two chests share a name, the list only has one of them. When the hub notices, it says **Name used twice**.
 - **Renaming** a chest in the game is fine as long as its contents stay the same meanwhile: that is how the hub recognises it under its new name.
 - **?** or **+** after an amount means that at least one number could not be read reliably.
-- **Remove from the list** deletes a chest that no longer exists in the game.
+- **Remove** deletes a chest that no longer exists in the game.
 
 In Enshrouded the backpack is only read while a chest is open next to it, the action bar and the equipment never. No screenshots are kept, only the icons of the things are stored.
 Everything stays on your PC.

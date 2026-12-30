@@ -170,7 +170,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 .keep .act { flex: 1 1 auto; padding: 0 var(--sp-3); }
 .keep .hint { flex: 1 0 100%; }
 .keep.line { flex-wrap: nowrap; align-items: center; padding: 0 0 var(--sp-1); }
-.keep.line .hint { flex: 1; min-width: 0; font-size: var(--fs-sm); }
+#list .keep.line .hint { flex: 1; min-width: 0; font-size: var(--fs-sm); }
 .quiet { flex: none; min-height: var(--hit); padding: 0 var(--sp-2); border-radius: var(--r); font: 600 var(--fs-sm) var(--fb); }
 .quiet.bad { background: var(--badSoft); }
 /* Übersicht: Bereiche untereinander, jeder scrollt für sich. Die Höhen verteilt fit() in merken.js */

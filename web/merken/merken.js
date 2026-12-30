@@ -347,11 +347,12 @@
     return box;
   }
   function drawStock(list) {
+    var last = Math.max.apply(null, state.stock.map(function (s) { return s.ts; }));
     list.appendChild(el("h2", "", T("Bestand")));
-    list.appendChild(el("p", "hint", state.stock.length ? T("Gelesen {0}", when(state.stock[0].ts)) : T("Füllt sich mit jedem geprüften Rezept.")));
+    list.appendChild(el("p", "hint", state.stock.length ? T("Gelesen {0}", when(last)) : T("Füllt sich mit jedem geprüften Rezept.")));
     state.stock.forEach(function (s) {
       var r = el("div", "stock"), words = el("span", "", s.name);
-      if (s.ts !== state.stock[0].ts) words.appendChild(el("small", "", when(s.ts)));
+      if (s.ts !== last) words.appendChild(el("small", "", when(s.ts)));
       r.appendChild(words);
       r.appendChild(el("span", "count", s.n));
       list.appendChild(r);
