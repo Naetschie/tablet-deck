@@ -11,7 +11,7 @@ Die Spiel-Ansicht stellst du dir jetzt selbst zusammen, auch mit eigenen Reitern
   Rucksack, unten rechts die Quests. Breite, Höhe und Größe des Inhalts über feste Knöpfe mit Vorschau, jede Änderung ist sofort am Tablet zu sehen.
 - **Eigene Reiter:** etwa „Farmen“ mit Karte, Rezepten und Rucksack. Name, Symbol und Reihenfolge wählst du selbst, auch bei den mitgelieferten
   Reitern. Was du nicht brauchst, blendest du aus. Fünf Reiter passen nebeneinander, **Rückgängig** nimmt jeden Schritt zurück.
-- **Ein Feld über die ganze Breite:** zum Beispiel nur die Karte oder alle Kisten. Reiter und Werkzeuge stehen dann als Leiste darüber.
+- **Ein Feld über die ganze Breite:** zum Beispiel nur die Karte oder alle Kisten. Reiter und Werkzeuge stehen dann als Leiste darüber, hochkant darunter.
 - **Größe je Feld:** 60 bis 125 %, auch für Rezepte, Kisten, Gemerkt und Makros. Kleiner heißt mehr Symbole je Reihe. Die Karte bleibt, wie sie ist.
 - **Je Spiel und auf Wunsch je Tablet:** Die Vorschau hat das Format des Tablets. Ist eines zu klein, nimmt es von selbst die nächste passende Größe.
 - **Schnell am Tablet:** Tipp auf den Titel eines Felds wechselt Inhalt und Größe, nur dort. Zugeklappt wird jetzt mit dem Pfeil davor.

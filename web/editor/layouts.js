@@ -3,7 +3,7 @@
 // erscheint am Tablet. Regeln und Maße: /lib/fields.js, Speichern: bridge/fields.py.
 (function () {
   var api = null, active = false, info = null, game = "", dev = "", wanted = null;      // dev "" = alle Tablets
-  var cur = "main", asked = [], back = {};                           // gewählter Reiter, was vor den noch unbestätigten Änderungen galt, Schritte zum Rückgängigmachen
+  var cur = "main", asked = [], back = {};                           // gewählter Reiter, noch unbestätigte Änderungen, Schritte zum Rückgängigmachen
   var more = {};                                                     // Felder merken, die eine kleinere Aufteilung weglässt: {"spiel/gerät/reiter": {fields, zoom, height}}
   var STANDARD = [866, 602];                                         // solange kein Tablet seine Größe gemeldet hat
   var $ = function (id) { return document.getElementById(id); };
@@ -30,11 +30,19 @@
   }
   function size() { var d = preview(); return d && d.size || STANDARD; }
 
+  function steps(at) { return back[at] = back[at] || []; }
+  // undo: Schritt, der zurückgenommen wird
   function store(v, undo) {
     if (!api.isOpen()) { api.status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); return; }
-    asked.push(undo ? null : { spot: spot(), was: raw() });
+    var step = undo || { was: raw() }, list = steps(spot());
+    if (undo) list.splice(list.indexOf(undo), 1); else list.push(step);
+    asked.push({ spot: spot(), step: step, undo: !!undo });
     if (dev) device(dev).view = v; else info.all = v;                // gleich übernehmen: Der nächste Klick baut darauf auf, auch vor der Antwort
     api.send({ t: "fields_save", game: game, dev: dev || null, view: v, undo: !!undo });
+  }
+  function failed(a) {                                               // nicht gespeichert: Der Schritt zählt nicht
+    var list = steps(a.spot);
+    if (a.undo) list.push(a.step); else list.splice(list.indexOf(a.step), 1);
   }
   function change(what) {                                            // Angaben des gewählten Reiters, null löscht eine
     store({ tabs: view().tabs.map(function (t) {
@@ -119,7 +127,7 @@
   function mine(t) { return Fields.TABS.indexOf(t.id) < 0; }
   // Leiste der Reiter, darunter Name, Symbol und Platz des gewählten
   function tabs(f) {
-    var to = $("layTabs"), v = view(), t = entry(), count = Fields.shown(v, f).length, at = v.tabs.indexOf(t), full = count >= Fields.SHOWN;
+    var to = $("layTabs"), v = view(), t = entry(), count = Fields.shown(v, f).length, at = v.tabs.map(function (x) { return x.id; }).indexOf(cur), full = count >= Fields.SHOWN;
     to.textContent = "";
     v.tabs.forEach(function (x) {
       var b = el("button", (x.id === cur ? "on" : "") + (x.off || !Fields.exists(x, f) ? " off" : "")), note = x.off ? T("ausgeblendet")
@@ -175,15 +183,10 @@
       b.onclick = function () { if (!on) change({ icon: !mine(t) && id === Fields.tabIcon({ id: cur }) ? null : id }); };
       is.appendChild(b);
     });
-    function move(by) {
-      var all = view().tabs.slice(), at = all.indexOf(entry());
-      all.splice(at + by, 0, all.splice(at, 1)[0]);
-      store({ tabs: all });
-    }
     $("layLeft").disabled = !at;
     $("layRight").disabled = at === v.tabs.length - 1;
-    $("layLeft").onclick = function () { move(-1); };
-    $("layRight").onclick = function () { move(1); };
+    $("layLeft").onclick = function () { store(Fields.moved(view(), cur, -1)); };
+    $("layRight").onclick = function () { store(Fields.moved(view(), cur, 1)); };
     var off = $("layOff");
     off.textContent = t.off ? T("Einblenden") : T("Ausblenden");
     off.disabled = cur === "main" || !!t.off && full && Fields.exists(t, f);
@@ -320,8 +323,7 @@
   function onMessage(m) {
     if (m.t === "fields") {
       if (m.saved && m.game !== game) return true;                   // in einem anderen Fenster gespeichert, hier steht ein anderes Spiel
-      var done = m.mine && asked.shift();                            // gespeichert: Der Stand davor lässt sich zurückholen
-      if (done) (back[done.spot] = back[done.spot] || []).push(done.was);
+      if (m.mine) asked.shift();
       if (m.mine && asked.length) return true;                       // die nächste Antwort ist schon unterwegs und neuer
       info = m;
       m.facts.boxes = m.facts.boxes.map(function (b, i, all) { return { id: b.id, title: Fields.boxName(b, all) }; });
@@ -335,7 +337,7 @@
     if (m.t === "error" && /^fields_/.test(m.req || "")) {
       var save = m.req === "fields_save";
       api.status(save ? T("Nicht gespeichert: {0}", m.msg) : m.msg, "err");
-      if (save) { asked.shift(); naming = false; }
+      if (save) { if (asked.length) failed(asked.shift()); naming = false; }
       if (save) ask();                                               // Auswahl zeigt wieder, was gilt
       return true;
     }
@@ -347,13 +349,16 @@
     $("layDev").onchange = function () { dev = this.value; api.status("", ""); render(); };
     $("layReset").onclick = function () { store(null); };
     $("layOwn").onclick = function () { store(view()); };
-    $("layUndo").onclick = function () { if (api.isOpen()) store(back[spot()].pop(), true); };
+    $("layUndo").onclick = function () {
+      var step = steps(spot()).slice(-1)[0];
+      if (step) store(step.was, step);
+    };
     $("layName").onkeydown = function (e) { if (e.key === "Enter") this.blur(); };
   }
   function activate() { active = true; ask(); render(); }
   function deactivate() { active = false; }
   function preset(g) { wanted = g; }                                 // vom Tablet geöffnet
-  function onOpen() { asked = []; if (active) ask(); }
+  function onOpen() { while (asked.length) failed(asked.pop()); if (active) ask(); }
 
   window.LayoutEditor = { init: init, onOpen: onOpen, onMessage: onMessage, activate: activate, deactivate: deactivate, preset: preset };
 })();

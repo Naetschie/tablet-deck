@@ -142,3 +142,11 @@ test("Layout eines Reiters: eigenes, sonst die Vorlage, auch wenn es den Reiter 
   for (const id of ["main", "u2"]) assert.deepEqual(F.given(v, id, RPG), F.template(RPG));
   assert.deepEqual(F.given(null, "u1", RPG), F.template(RPG));
 });
+
+test("Reiter verschieben, auch solange nichts gespeichert ist", () => {
+  const ids = (v) => v.tabs.map((t) => t.id).join();
+  assert.equal(ids(F.moved(null, "main", 1)), "craft,main,chest,kept,macros");
+  assert.equal(ids(F.moved(null, "macros", -1)), "main,craft,chest,macros,kept");
+  assert.equal(ids(F.moved(F.moved(null, "craft", 1), "craft", -1)), ids(F.view(null)));
+  for (const [id, by] of [["main", -1], ["macros", 1], ["u9", 1]]) assert.equal(ids(F.moved(null, id, by)), ids(F.view(null)));
+});

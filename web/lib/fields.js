@@ -67,6 +67,13 @@
       : f.map ? ["quests", "marks"] : ["quests"];
     return { split: side.length > 1 ? "A" : "B", width: "s", height: "auto", fields: ["map"].concat(side), zoom: ["map"].concat(side).map(function () { return 100; }) };
   }
+  // Reiter um einen Platz nach links (-1) oder rechts (1)
+  function moved(v, id, by) {
+    var all = view(v).tabs.slice(), at = all.map(function (t) { return t.id; }).indexOf(id);
+    if (at < 0 || !all[at + by]) return { tabs: all };
+    all.splice(at + by, 0, all.splice(at, 1)[0]);
+    return { tabs: all };
+  }
   // Layout eines Reiters aus Feldern. Ohne eigenes, und wenn es den Reiter gerade nicht mehr gibt, die Vorlage
   function given(v, id, f) {
     var t = view(v).tabs.filter(function (x) { return x.id === id; })[0];
@@ -148,6 +155,6 @@
     return out;
   }
 
-  return { TABS: TABS, ICONS: ICONS, OWN_MAX: OWN_MAX, SHOWN: SHOWN, free: free, view: view, given: given, tabName: tabName, tabIcon: tabIcon, exists: exists, shown: shown, COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
+  return { TABS: TABS, ICONS: ICONS, OWN_MAX: OWN_MAX, SHOWN: SHOWN, free: free, view: view, given: given, moved: moved, tabName: tabName, tabIcon: tabIcon, exists: exists, shown: shown, COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
     change: with_, tall: tall, side: side, room: room, parts: parts, trouble: trouble, adapt: adapt };
 });

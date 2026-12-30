@@ -109,7 +109,7 @@ You choose which tabs there are and what they show for each game in the editor o
 
 **Fields** in the overview and in your own tabs
 - **Split:** one large field and one or two small ones beside it, plus the width and height of the small fields. Or **One field** across the full
-  width, with tabs and tools as a bar above it.
+  width, with tabs and tools as a bar above it, in portrait below it.
 - **Content:** map (large field only), backpack, all chests, one particular chest, recipes, stock, quests, marks, kept items or macros,
   depending on what the game has.
 - **Size:** 60, 75, 100 or 125 % per field. Smaller also means more icons per row. The map stays as it is.
