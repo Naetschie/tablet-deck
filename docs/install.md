@@ -310,7 +310,7 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 - `tablet_sleep_with_pc: false` in `config.json` schaltet das ab.
 
 ## Nach der Installation
-- Taskleisten-Symbol: Modus am Tablet wählen, Panel-Editor öffnen, beenden.
+- Taskleisten-Symbol: Modus am Tablet wählen, Spiel-Ansicht im WLAN erlauben, Panel-Editor öffnen, beenden.
 - Hub neu starten (nach Änderungen an `config.json` oder am Code in `bridge/`): `python -m bridge.restart` im Projektordner. Das Tablet ist
   nach wenigen Sekunden wieder verbunden. Geht nur mit Autostart, sonst beenden und neu starten.
   Während einer KI-Anfrage lehnt der Hub ab, dann nach der Antwort noch einmal aufrufen.
@@ -341,6 +341,7 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 | `spacedesk_silence` | `false` (mit `-Spacedesk`: `true`) | den Dialog „spacedesk Connection Notification“ ausblenden, der sonst bei jedem Anstecken mitten auf dem Hauptmonitor erscheint |
 | `web` / `web_proxy_port` | `true` / `8766` | Web-Kachel: Internet für das Tablet über einen Proxy der Bridge (per USB). Erreichbar ist nur das öffentliche Internet, nicht das Heimnetz oder der PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | WLAN-Zugang mit TLS, siehe oben |
+| `wlan_games` | – | `true` = Spiel-Ansicht (Karte, Quests, Kisten, Bilder) auch im WLAN, sonst nur per USB. Schalter: Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“ (wirkt sofort) |
 | `auto_modes` / `auto_default` | `[]` / `null` | Tablet-Modus nach laufenden Programmen wechseln, z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | Beim Herunterfahren oder Abmelden von Windows den Tablet-Bildschirm ausschalten. Beim nächsten Verbinden wird es wieder geweckt |
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | Macht spacedesk seinen virtuellen Lautsprecher zum Standard, stellt die Bridge auf `prefer` zurück (ohne `prefer` bleibt es, wie es ist), z. B. `"Lautsprecher (Realtek USB Audio)"`. Den Gerätenamen findest du unter Windows-Einstellungen → Sound. Wechselst du selbst auf ein anderes Gerät, bleibt das unberührt |
@@ -375,6 +376,8 @@ eigenes WLAN in seiner App.
   Schlüssel lassen sich keine fremden Webseiten fälschen.
 - Ohne Kopplungsgeheimnis nimmt die Bridge über WLAN keine Steuerverbindung an. Editor und Senden bleiben
   nur am PC selbst erreichbar.
+- Bilder und Texte, die der Hub vom Bildschirm liest, gehen erst ins WLAN, wenn du es am PC einschaltest (Taskleisten-Symbol →
+  „Spiel-Ansicht auch im WLAN“), und nur an gekoppelte Geräte.
 - Im WLAN geht die Web-Kachel direkt ins Internet. Geräte im Heimnetz (Router, NAS, der PC) sind für
   den Launcher gesperrt, ausgenommen der Hub-Port 8767 (Modul `hardening`).
 

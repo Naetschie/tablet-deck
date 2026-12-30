@@ -16,7 +16,7 @@ Quests liest bridge/quests.py aus einem Bild des Tagebuchs, das danach gelöscht
 (bridge/ai_hints.py); ans Tablet gehen nur die ersten "shown". "asked" = Tagebuchtext, zu dem sie gehören, "none" = Text, zu dem sich nichts fand.
 Rezepte liest bridge/recipes.py; der Bestand ist die zuletzt gelesene Menge je Material. Die Karte im Panel ist die
 Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
-Alles bleibt am PC; nur per USB verbundene Tablets sehen es.
+Alles bleibt am PC; es sehen nur gekoppelte Tablets per USB, im WLAN erst nach dem Einschalten (Bridge.game_view).
 """
 import asyncio
 import json
@@ -330,11 +330,11 @@ class Keep:
         else:
             self.boxes.pop(ws, None)
         self.maps_at[dev] = {"t": "panel_map", "game": self.gid(), "box": b, "pop": pop, "set": msg.get("set") is True}
-        await self.bridge.ctl_usb(self.maps_at[dev], dev)
+        await self.bridge.ctl_keep(self.maps_at[dev], dev)
 
     async def store_changed(self):
         await self.tell(self.msg())
-        await self.bridge.ctl_usb(self.pins())
+        await self.bridge.ctl_keep(self.pins())
 
     # -------- Nachrichten der Tablet-Seite
     async def on_message(self, ws, msg):
@@ -343,7 +343,7 @@ class Keep:
             self.subs.add(ws)
             self.drafts()
             await ws.send(json.dumps(self.msg()))
-            await self.bridge.ctl_usb(self.pins())
+            await self.bridge.ctl_keep(self.pins())
             await self.find(self.bridge.device_of(ws), gid, None)      # neue Seite oder anderes Spiel: nichts ist angetippt
             self.name_later(gid)                 # Bilder von früher
             async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
@@ -486,7 +486,7 @@ class Keep:
             self.maps_at.pop(dev, None)
             if dev in self.finding:
                 await self.find(dev, self.gid(), None)
-            await self.bridge.ctl_usb({"t": "panel_map", "game": self.gid(), "box": None}, dev)
+            await self.bridge.ctl_keep({"t": "panel_map", "game": self.gid(), "box": None}, dev)
 
     async def tell(self, msg):
         for ws in list(self.subs):
@@ -508,7 +508,7 @@ class Keep:
         d = self.load(gid)
         at = next((x.get("at") for kind in KINDS.values() for x in d[kind] if x["id"] == nid), None)
         if at:
-            await self.bridge.ctl_usb({"t": "map_go", "game": gid, **{k: at[k] for k in ("url", "lng", "lat")}},
+            await self.bridge.ctl_keep({"t": "map_go", "game": gid, **{k: at[k] for k in ("url", "lng", "lat")}},
                                       self.bridge.device_of(ws))
 
     # -------- Timer: läuft im Hub weiter, wenn das Tablet etwas anderes zeigt
@@ -863,7 +863,7 @@ class Keep:
         else:
             return
         self.finds[dev] = {"t": "map_find", "game": gid, "find": out}
-        await self.bridge.ctl_usb(self.finds[dev], dev)
+        await self.bridge.ctl_keep(self.finds[dev], dev)
 
     async def found(self, dev, msg):
         """Launcher: so viele Stellen zeigt die Karte. Alles daran kommt von der fremden Kartenseite."""

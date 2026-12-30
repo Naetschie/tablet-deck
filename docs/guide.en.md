@@ -116,9 +116,11 @@ The tools are below the list:
   **Done (n)**, where you can restore or delete it; **‹ Back** returns to the list.
 - The **timer** (clock) keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
   Restarting the hub drops a running timer.
-- Over Wi-Fi the tile shows the button panels instead.
-- No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on tablets
-  connected by USB. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
+- **Over Wi-Fi** the tile only shows the button panels at first. Turn on the game view at the PC: right-click the tray icon →
+  **Game view over Wi-Fi too**. Pictures and texts from the screen then go to your paired tablets, encrypted, and macros
+  and **Back up** work there too.
+- No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on your paired
+  tablets. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
 
 #### Quests
 The **Quests** area gets your tasks from the journal of the game. It works in every game, because the hub only reads the screen.

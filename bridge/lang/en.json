@@ -1,5 +1,6 @@
 {
  "web": {
+  "{0} läuft. Karte, Quests und Kisten gibt es hier per USB. Fürs WLAN am PC einschalten: Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“.": "{0} is running. Map, quests and chests are available here over USB. To use Wi-Fi, turn it on at the PC: tray icon → “Game view over Wi-Fi too”.",
   "Offen": "To do",
   "Gescheitert": "Failed",
   "Kisten": "Chests",
@@ -1589,6 +1590,8 @@
   "Webseiten senden an": "Send web pages to",
   "Schlüssel für Browser-Erweiterung kopieren": "Copy key for browser extension",
   "Panel-Editor öffnen": "Open panel editor",
+  "Spiel-Ansicht auch im WLAN": "Game view over Wi-Fi too",
+  "Nicht gespeichert, siehe bridge.log": "Not saved, see bridge.log",
   "Tablet-Seiten neu laden": "Reload tablet pages",
   "Bridge beenden": "Quit bridge",
   "Nicht gesendet: {0}": "Not sent: {0}",

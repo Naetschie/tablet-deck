@@ -305,7 +305,7 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 - `tablet_sleep_with_pc: false` in `config.json` turns this off.
 
 ## After installation
-- Tray icon: choose the mode on the tablet, open the panel editor, quit.
+- Tray icon: choose the mode on the tablet, allow the game view over Wi-Fi, open the panel editor, quit.
 - Restart the hub (after changes to `config.json` or to the code in `bridge/`): `python -m bridge.restart` in the project folder. The tablet
   is connected again after a few seconds. This only works with autostart, otherwise quit and start it again.
   While an AI request is running the hub refuses; run the command again once the answer is there.
@@ -336,6 +336,7 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 | `spacedesk_silence` | `false` (with `-Spacedesk`: `true`) | hide the dialog "spacedesk Connection Notification", which otherwise appears in the middle of the main monitor every time the tablet is connected |
 | `web` / `web_proxy_port` | `true` / `8766` | web tile: internet for the tablet through a proxy of the bridge (via USB). Only the public internet is reachable, not the home network or the PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | Wi-Fi access with TLS, see below |
+| `wlan_games` | – | `true` = game view (map, quests, chests, pictures) over Wi-Fi too, otherwise only over USB. Switch: tray icon → "Game view over Wi-Fi too" (takes effect at once) |
 | `auto_modes` / `auto_default` | `[]` / `null` | switch the tablet mode based on running programs, e.g. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | turn off the tablet's screen when Windows shuts down or you sign out. It is woken on the next connection |
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | if spacedesk makes its virtual speaker the default, the bridge switches back to `prefer` (without `prefer` it stays as it is), e.g. `"Speakers (Realtek USB Audio)"`. You find the device name in Windows Settings → Sound. If you switch to another device yourself, that is left alone |
@@ -368,6 +369,8 @@ Touchpad, sound, panel, PC stats and the web tile also work via Wi-Fi. spacedesk
   pages can be forged.
 - Without the pairing secret the bridge does not accept a control connection via Wi-Fi. Editor and sending are only
   reachable on the PC itself.
+- Pictures and texts the hub reads from the screen only go over Wi-Fi once you turn it on at the PC (tray icon → "Game view over
+  Wi-Fi too"), and only to paired devices.
 - Via Wi-Fi the web tile goes directly to the internet. Devices in the home network (router, NAS, the PC) are blocked
   for the launcher, except for the hub port 8767 (module `hardening`).
 

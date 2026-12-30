@@ -1005,7 +1005,7 @@
   }
   Hub.onStatus(function (ok) { boxSent = ""; found = null; if (ok) Hub.send({ t: "keep_sub" }); });
   Hub.on(function (m) {
-    if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN nur Tasten-Panels
+    if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN gesperrt: nur Tasten-Panels
     else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
     else if (m.t === "game") { found = null; Hub.send({ t: "keep_sub" }); }      // der Hub zeigt auf der Karte wieder alles
     else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }

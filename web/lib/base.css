@@ -12,3 +12,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .offline body::before { content: "Keine Verbindung zum PC"; position: fixed; top: 0; left: 0; right: 0;
   z-index: 10; padding: 6px; text-align: center; background: var(--bad); color: #fff; font-size: var(--fs-sm);
   font-weight: 600; }
+/* Hinweis unten: Spiel läuft, seine Ansicht ist hier gesperrt (note.js) */
+#gamenote { position: fixed; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); z-index: 9; display: flex; align-items: center;
+  gap: var(--sp-4); padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); background: var(--s2); border: 1px solid var(--ac);
+  border-radius: var(--r); font-size: var(--fs-lg); line-height: 1.4; }
+#gamenote span { flex: 1; }
+#gamenote button { min-height: 48px; padding: 0 var(--sp-4); background: var(--s3); border: 1px solid var(--line); border-radius: var(--r); font-weight: 600; }

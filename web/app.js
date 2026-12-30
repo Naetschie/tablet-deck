@@ -22,7 +22,7 @@
   }
 
   // Andere Spiele beginnen mit Bildern und Notizen (web/merken/), ohne laufendes Spiel gilt das zuletzt gespielte. ?tasten=1: von dort zu den Tasten gewechselt
-  var wantKeys = /[?&]tasten=1/.test(location.search), keepOk = false;   // keepOk: nur per USB
+  var wantKeys = /[?&]tasten=1/.test(location.search), keepOk = false;   // keepOk: Spiel-Ansicht erlaubt (USB, im WLAN nach dem Einschalten am PC)
   function toKeep(g) {
     if (!keepOk || !g || g.id === "star-citizen" || wantKeys && g.panels.length) return false;
     location.replace("/merken/");
@@ -45,6 +45,7 @@
         webVer = m.web || webVer;
         if (m.keep != null) keepOk = m.keep;
         if (toKeep(m.game) || !m.game && !wantKeys && toKeep(m.last)) return;
+        gameNote(m.game, keepOk);
         // (Neu-)Verbindung: Bridge evtl. mit geänderten Profilen neu gestartet; laufendes Spiel bevorzugen
         loadGames(m.game && m.game.panels.length ? m.game.id : null);
       } else if (m.t === "profiles") {
@@ -52,6 +53,7 @@
       } else if (m.t === "game") {
         if (m.game) wantKeys = false;
         if (toKeep(m.game)) return;
+        gameNote(m.game, keepOk);
         // Spiel gestartet: dessen Panel zeigen (Wahl von Hand gilt bis zum nächsten Spielwechsel)
         if (m.game && m.game.panels.length && m.game.id !== gameId) loadGames(m.game.id);
       } else if (m.t === "released") {

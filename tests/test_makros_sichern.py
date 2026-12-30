@@ -173,7 +173,7 @@ class Page(Temp):
         super().setUp()
         self.started, self.stopped, self.edited = [], [], []
         self.bridge = SimpleNamespace(
-            game="spiel", ctl_device={}, ctl_usb=mock.AsyncMock(), mapfollow=SimpleNamespace(last=None, installed=lambda: True, here=lambda gid: False),
+            game="spiel", ctl_device={}, ctl_keep=mock.AsyncMock(), mapfollow=SimpleNamespace(last=None, installed=lambda: True, here=lambda gid: False),
             profiles=SimpleNamespace(game=lambda g: {"id": g, "maps": []}, summary=lambda g: {"name": g, "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=s.Saves(self.dir / "orte.json", self.dir / "sicherungen", 0),
             start_macro=lambda *a: self.started.append(a), cancel_macros=lambda owner: self.stopped.append(owner),
@@ -216,9 +216,10 @@ class Page(Temp):
 
 @unittest.skipUnless(hub, "nur Windows")
 class Hub(Temp):
-    async def test_macro_and_backup_messages_only_over_usb(self):
-        for host, calls in (("192.0.2.7", 0), ("127.0.0.1", 3)):
-            me = mock.MagicMock(clients={}, client_panel={}, volume_state=None, mixer_state=None)
+    async def test_macro_and_backup_messages_only_with_the_game_view(self):
+        for host, on, calls in (("192.0.2.7", None, 0), ("192.0.2.7", True, 3), ("127.0.0.1", None, 3)):
+            me = mock.MagicMock(clients={}, client_panel={}, volume_state=None, mixer_state=None, cfg={"wlan_games": on}, require_secret=True)
+            me.game_view = lambda ws, me=me: hub.Bridge.game_view(me, ws)
             me.hello_msg.return_value = {}
             me.keep.on_message = mock.AsyncMock()
             me.keep.gone = mock.AsyncMock()

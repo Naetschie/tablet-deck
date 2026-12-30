@@ -38,10 +38,10 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.dir = Path(tmp.name)
         self.ctl = []                                    # an die Launcher geschickt: (Gerät, Nachricht)
 
-        async def ctl_usb(msg, dev=False):
+        async def ctl_keep(msg, dev=False):
             self.ctl.append((dev, msg))
         self.bridge = SimpleNamespace(
-            game="spiel", ctl_device={}, device_of=lambda ws: "tab", ctl_usb=ctl_usb,
+            game="spiel", ctl_device={}, device_of=lambda ws: "tab", ctl_keep=ctl_keep,
             mapfollow=SimpleNamespace(last=None, installed=lambda: True, here=lambda gid: True, near=lambda at: 0.5 if at["lng"] < 2 else None),
             profiles=SimpleNamespace(game=lambda g: g != "weg" and {"id": g, "maps": [{"name": "A", "url": MAP}]}, summary=lambda g: {"name": g.title(), "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=Saves(self.dir / "orte.json", self.dir / "sicherungen", 0))
@@ -474,11 +474,14 @@ class Robust(Base):
 
 @unittest.skipUnless(hub, "nur Windows")
 class Access(unittest.IsolatedAsyncioTestCase):
-    """Bilder und Notizen: nur per USB und nur gekoppelt (bridge/__main__.py)."""
+    """Spiel-Ansicht: nur gekoppelt, per USB immer, im WLAN nur eingeschaltet (bridge/__main__.py game_view)."""
     def setUp(self):
-        self.hub = SimpleNamespace(secret="geheim", require_secret=True, wlan_server=None, game=None, out=SimpleNamespace(name="x"),
+        self.hub = SimpleNamespace(cfg={}, secret="geheim", require_secret=True, wlan_server=None, game=None, out=SimpleNamespace(name="x"),
                                    profiles=SimpleNamespace(summary=lambda g: {"id": g, "panels": []}),
-                                   keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel"))
+                                   keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel", subs=set(),
+                                                        pins=lambda: {"t": "map_pins", "pins": [1]}))
+        self.hub.game_view = lambda ws: hub.Bridge.game_view(self.hub, ws)
+        self.hub.hello_msg = lambda ws=None: hub.Bridge.hello_msg(self.hub, ws)
 
     def get(self, host, cookie):
         con = SimpleNamespace(remote_address=(host, 1), respond=lambda code, text: SimpleNamespace(status_code=code))
@@ -496,6 +499,59 @@ class Access(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((say("127.0.0.1")["keep"], say("127.0.0.1")["last"]["id"]), (True, "spiel"))
         self.assertEqual((say("192.0.2.7")["keep"], say("192.0.2.7")["last"]), (False, None))
         self.assertNotIn("keep", hub.Bridge.hello_msg(self.hub))      # an alle: jede Seite behält ihren Stand
+        self.hub.cfg["wlan_games"] = True
+        self.assertEqual((say("192.0.2.7")["keep"], say("192.0.2.7")["last"]["id"]), (True, "spiel"))
+
+    def test_pictures_over_wlan(self):
+        self.hub.cfg["wlan_games"] = True
+        self.assertEqual(self.get("192.0.2.7", "deck=geheim"), 200)
+        self.assertEqual(self.get("192.0.2.7", "deck=falsch"), 404)
+        self.hub.cfg["wlan_games"] = "nein"                           # nur ein echtes true schaltet frei
+        self.assertEqual(self.get("192.0.2.7", "deck=geheim"), 404)
+        self.hub.cfg["wlan_games"], self.hub.require_secret = True, False       # ohne Kopplung nie ins Netz
+        self.assertEqual(self.get("192.0.2.7", "deck=geheim"), 404)
+
+    def clients(self):
+        class Client:
+            def __init__(self, host):
+                self.remote_address, self.sent = (host, 1), []
+
+            async def send(self, raw):
+                self.sent.append(json.loads(raw))
+        return Client("127.0.0.1"), Client("192.0.2.7")
+
+    async def test_switch(self):
+        save = lambda key, value: self.hub.cfg.update({key: value})
+        self.hub.dashboards = SimpleNamespace(save_setting=save)
+        (usb, wlan), (ctl_usb, ctl_wlan) = self.clients(), self.clients()
+        self.hub.clients, self.hub.ctl_clients = {usb: {}, wlan: {}}, {ctl_usb: None, ctl_wlan: None}
+        await hub.Bridge.set_wlan_games(self.hub, True)
+        self.assertEqual((usb.sent, wlan.sent[-1]["keep"], ctl_usb.sent, ctl_wlan.sent[-1]["pins"]), ([], True, [], [1]))
+        self.hub.keep.subs.update((usb, wlan))
+        await hub.Bridge.set_wlan_games(self.hub, False)
+        self.assertEqual((self.hub.keep.subs, wlan.sent[-1]["keep"], ctl_wlan.sent[-1]["pins"]), ({usb}, False, []))
+        self.assertIsNone(self.hub.cfg["wlan_games"])
+        self.hub.dashboards.save_setting = mock.Mock(side_effect=OSError)
+        with self.assertRaises(OSError):
+            await hub.Bridge.set_wlan_games(self.hub, True)
+        self.assertEqual((self.get("192.0.2.7", "deck=geheim"), len(wlan.sent)), (404, 2))
+
+    async def test_game_start_brings_up_the_panel(self):
+        from bridge.games import to_panel
+        usb, wlan = self.clients()
+        self.hub.ctl_clients, self.hub.ctl_device, self.hub.tiles = {usb: None, wlan: None}, {}, [{"id": "panel"}]
+        self.hub.tiles_for = lambda dev: self.hub.tiles
+        self.hub.ctl_send = lambda msg, to=None: hub.Bridge.ctl_send(self.hub, msg, to)
+        await to_panel(self.hub, {"panels": []})                       # keine Tasten: nur wo es die Spiel-Ansicht gibt
+        self.assertEqual((len(usb.sent), len(wlan.sent)), (1, 0))
+        await to_panel(self.hub, {"panels": [{"id": "std"}]})
+        self.assertEqual((len(usb.sent), len(wlan.sent)), (2, 1))
+        self.hub.cfg["wlan_games"] = True
+        await to_panel(self.hub, {"panels": []})
+        self.assertEqual((len(usb.sent), len(wlan.sent)), (3, 2))
+        self.hub.tiles = []
+        await to_panel(self.hub, {"panels": []})
+        self.assertEqual((len(usb.sent), len(wlan.sent)), (3, 2))
 
 
 class Timer(Base):

@@ -140,6 +140,9 @@ class Tray:
             pystray.MenuItem(tr("URL aus Zwischenablage ans Tablet"), self._send_clipboard),
             pystray.MenuItem(tr("Webseiten senden an"), pystray.Menu(target_items),
                              visible=lambda _: b.devices.multi()),
+            pystray.MenuItem(tr("Spiel-Ansicht auch im WLAN"), self._wlan_games,
+                             checked=lambda _: b.cfg.get("wlan_games") is True,
+                             visible=lambda _: bool(b.cfg.get("wlan", {}).get("enabled") and b.require_secret)),
             pystray.MenuItem(tr("Schlüssel für Browser-Erweiterung kopieren"), self._copy_send_key),
             pystray.MenuItem(tr("Panel-Editor öffnen"), lambda: webbrowser.open(b.editor_url), default=True),
             pystray.MenuItem(tr("Tablet-Seiten neu laden"), lambda: self._do(lambda: b.ctl_send({"t": "reload"}))),
@@ -161,6 +164,17 @@ class Tray:
             self.bridge.devices.set_main(dev)
             self.refresh()
         self.loop.call_soon_threadsafe(go)
+
+    def _wlan_games(self):
+        async def go():
+            try:
+                await self.bridge.set_wlan_games(self.bridge.cfg.get("wlan_games") is not True)
+            except (OSError, ValueError) as e:
+                log.warning("Spiel-Ansicht im WLAN nicht gespeichert: %s", e.__class__.__name__)
+                if self.icon:
+                    self.icon.notify(tr("Nicht gespeichert, siehe bridge.log"), "Tablet Deck")
+            self.refresh()
+        self._do(go)
 
     def _copy_send_key(self):
         ok = set_clipboard_text(self.bridge.send_key)

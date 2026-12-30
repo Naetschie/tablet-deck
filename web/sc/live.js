@@ -230,7 +230,7 @@
     return true;
   }
   var openSubs = [], actSubs = [], dropSubs = [], stickSubs = [], sticks = null, noteSubs = [], mapSubs = [];
-  var keepOk = false, byHand = /[?&]tasten=1/.test(location.search);   // keepOk: web/merken/ geht (USB); byHand: Cockpit selbst gewählt
+  var keepOk = false, byHand = /[?&]tasten=1/.test(location.search);   // keepOk: web/merken/ ist erlaubt; byHand: Cockpit selbst gewählt
   function otherGame(g) {   // anderes Spiel läuft: dessen Seite zeigen (Gemerktes, web/merken/, oder Panel)
     if (!g || g.id === "star-citizen" || !keepOk && !(g.panels && g.panels.length)) return;
     try { localStorage.setItem("game", g.id); } catch (e) {}
@@ -258,8 +258,12 @@
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
         if (m.keep != null) keepOk = m.keep;
+        if (!DEMO) gameNote(m.game, keepOk);
         otherGame(m.game || (DEMO || byHand ? null : m.last));   // während einer Trennung gewechselt; ohne Spiel: das zuletzt gespielte
-      } else if (m.t === "game") otherGame(m.game);
+      } else if (m.t === "game") {
+        if (!DEMO) gameNote(m.game, keepOk);
+        otherGame(m.game);
+      }
       if (m.t !== "sc" || DEMO) return;   // Demo: Beispieldaten bleiben, auch wenn das Spiel läuft
       info.status = m.status;
       if (m.status === "live") {

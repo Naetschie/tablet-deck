@@ -4,7 +4,7 @@ aus der Bibliothek aller Launcher (library.py, Pfad des Programms liegt im Spiel
 Bei einem Wechsel meldet der Hub allen Tablet-Seiten {"t":"game", "game": {...} | null}. Das Panel zeigt
 dann das erste (bzw. zuletzt gewählte) Panel des Spiels; ein Wechsel von Hand bleibt bis zum nächsten
 Spielwechsel bestehen. Optional (config "game_panel", Standard an) schaltet der Launcher beim Spielstart
-auf die Kachel "panel" (nur bei Spielen mit Panels).
+auf die Kachel "panel" (bei Spielen ohne eigene Panels nur dort, wo die Spiel-Ansicht erlaubt ist).
 
 Karten-Kachel: Bibliotheksspiele ohne Eintrag in games.json bekommen ihre Karten von Map Genie (MapFinder) -
 alle installierten, nicht erst das laufende Spiel; Ergebnis dauerhaft in mapgenie_cache.json.
@@ -117,6 +117,12 @@ class MapFinder:
                 await asyncio.sleep(self.pause)
 
 
+async def to_panel(bridge, info):
+    """Spiel gestartet: Launcher auf die Kachel „panel“. Ohne eigene Panels nur die, die dort die Spiel-Ansicht zeigen."""
+    if any(t.get("id") == "panel" for t in bridge.tiles):
+        await bridge.ctl_send({"t": "mode", "mode": "panel"}, None if info["panels"] else bridge.game_view)
+
+
 async def watch_games(bridge, cfg, interval=3):
     switch = cfg.get("game_panel", True)
     loop = asyncio.get_running_loop()
@@ -179,9 +185,8 @@ async def watch_games(bridge, cfg, interval=3):
                     bridge.stats.set_game(gid, procs)      # PresentMon-Ziel (läuft im Hintergrund)
                 except Exception as e:  # noqa: BLE001 - darf die Spielerkennung nicht stören
                     log.warning("PresentMon-Ziel: %s", e.__class__.__name__)
-                if gid and switch and info["panels"] and bridge.ctl_clients and any(
-                        t.get("id") == "panel" for t in bridge.tiles):
-                    await bridge.ctl_send({"t": "mode", "mode": "panel"})
+                if gid and switch:
+                    await to_panel(bridge, info)
             if gid and bridge.profiles.is_extra(gid):
                 finder.want(gid, front=True)   # laufendes Spiel vor allen anderen
         except Exception as e:  # noqa: BLE001

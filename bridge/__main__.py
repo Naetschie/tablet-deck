@@ -789,11 +789,34 @@ class Bridge:
         if self.on_tiles_changed:
             self.on_tiles_changed()      # Taskleiste
 
+    def game_view(self, ws):
+        """Darf diese Verbindung die Spiel-Ansicht (Bilder und Texte vom Bildschirm) bekommen? Per USB immer, im WLAN nur,
+        wenn es am PC eingeschaltet ist (config.json wlan_games) und die Kopplung verlangt wird."""
+        return is_loopback(ws.remote_address) or bool(self.require_secret and self.cfg.get("wlan_games") is True)
+
+    async def set_wlan_games(self, on):
+        """Spiel-Ansicht im WLAN erlauben oder sperren (Taskleiste). Offene Seiten wechseln sofort."""
+        self.dashboards.save_setting("wlan_games", True if on else None)      # zuerst: scheitert das, bleibt alles, wie es war
+        log.info("Spiel-Ansicht im WLAN: %s", "an" if on else "aus")
+        for ws in [w for w in list(self.clients) if not is_loopback(w.remote_address)]:
+            if not on:
+                self.keep.subs.discard(ws)
+            try:
+                await ws.send(json.dumps(self.hello_msg(ws)))
+            except Exception:  # noqa: BLE001 - gerade getrennt
+                pass
+        pins = self.keep.pins() if on else {**self.keep.pins(), "pins": []}   # die Nummern bleiben sonst auf der Karte stehen
+        for ws in [w for w in list(self.ctl_clients) if not is_loopback(w.remote_address)]:
+            try:
+                await ws.send(json.dumps(pins))
+            except Exception:  # noqa: BLE001 - gerade getrennt
+                pass
+
     def hello_msg(self, ws=None):
         msg = {"t": "hello", "mode": self.out.name, "web": f"{web_version()}-{i18n.lang()}",
                "game": self.profiles.summary(self.game) if self.game else None}
-        if ws:                                   # Bilder und Notizen nur per USB: im WLAN bleibt es bei den Tasten-Panels
-            msg["keep"] = is_loopback(ws.remote_address)
+        if ws:                                   # ohne Spiel-Ansicht bleibt es bei den Tasten-Panels
+            msg["keep"] = self.game_view(ws)
             last = self.keep.last() if msg["keep"] else None
             msg["last"] = self.profiles.summary(last) if last else None
         return msg
@@ -860,11 +883,13 @@ class Bridge:
         ids = self.devices.tiles(dev) if dev else None
         return i18n.labels(self.tiles if ids is None else [t for t in self.tiles if t.get("id") in ids])
 
-    async def ctl_send(self, msg):
+    async def ctl_send(self, msg, to=None):
         """Befehl an alle verbundenen Launcher (z. B. {"t":"mode","mode":"panel"}). Kacheln bekommt jedes Gerät
-        gefiltert (tiles_for); einen Ansichtswechsel nur Geräte, die die Kachel haben."""
+        gefiltert (tiles_for); einen Ansichtswechsel nur Geräte, die die Kachel haben. to(ws): nur an diese."""
         data = json.dumps(msg)
         for ws in list(self.ctl_clients):
+            if to and not to(ws):
+                continue
             dev = self.ctl_device.get(ws)
             out = data
             if msg.get("t") == "tiles":
@@ -877,11 +902,11 @@ class Bridge:
             except Exception:  # noqa: BLE001
                 pass
 
-    async def ctl_usb(self, msg, dev=False):
-        """Nachricht an die per USB verbundenen Launcher (dev: nur an dieses Gerät)."""
+    async def ctl_keep(self, msg, dev=False):
+        """Nachricht der Spiel-Ansicht an die Launcher, die sie zeigen dürfen (dev: nur an dieses Gerät)."""
         data = json.dumps(msg)
         for ws, d in list(self.ctl_device.items()):
-            if is_loopback(ws.remote_address) and (dev is False or d == dev):
+            if self.game_view(ws) and (dev is False or d == dev):
                 try:
                     await ws.send(data)
                 except Exception:  # noqa: BLE001 - gerade getrennt
@@ -898,7 +923,7 @@ class Bridge:
                 await ws.send(json.dumps({"t": "tiles", "tiles": self.tiles_for(dev)}))
             await ws.send(json.dumps(self.maps_msg()))
             await ws.send(json.dumps(self.mapfollow.state(ws)))
-            if is_loopback(ws.remote_address):
+            if self.game_view(ws):
                 await ws.send(json.dumps(self.keep.pins()))
                 if dev in self.keep.maps_at:             # die Seite war schneller verbunden als der Launcher
                     await ws.send(json.dumps(self.keep.maps_at[dev]))
@@ -1303,10 +1328,10 @@ class Bridge:
                 body = json.dumps(dict(prof["layout"], **extra)).encode()
             ctype = "application/json"
         elif path.startswith("/gemerkt/"):
-            # Bilder vom Bildschirm: nur per USB und nur an gekoppelte Geräte
+            # Bilder vom Bildschirm: nur an gekoppelte Geräte, im WLAN nur, wenn es eingeschaltet ist (game_view)
             paired = not self.require_secret or hmac.compare_digest(
                 cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode())
-            body = self.keep.image(path) if paired and is_loopback(connection.remote_address) else None
+            body = self.keep.image(path) if paired and self.game_view(connection) else None
             if body is None:
                 return connection.respond(404, "not found\n")
             ctype = "image/jpeg"
@@ -1379,7 +1404,7 @@ class Bridge:
                     await ws.send('{"t":"pong"}')
                     continue
                 if isinstance(t, str) and t.startswith("keep_"):
-                    if is_loopback(ws.remote_address):       # Bilder vom Bildschirm gehen nie ins Netz
+                    if self.game_view(ws):
                         await self.keep.on_message(ws, msg)
                     continue
                 if t == "stats_sub":

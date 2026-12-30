@@ -48,7 +48,7 @@ Darunter sitzen kleine Symbole (langes Drücken zeigt den Namen):
 | **Halbkreis** | [Helligkeit](#helligkeit) des Tablets (nicht auf Handys) |
 
 Welche Kacheln klein sind, legt `"small": true` in `launcher.json` fest. Der Punkt unten zeigt die Verbindung (**USB** oder **WLAN**). Läuft ein bekanntes Spiel, wechselt das
-Tablet von selbst auf dessen Panel (Spiele und Programmnamen in `games.json`).
+Tablet von selbst auf die Panel-Kachel (Spiele und Programmnamen in `games.json`).
 
 ### Web
 ![Web-Kachel mit Lesezeichen, gesendeten Seiten und Verlauf (Beispiele)](bilder/tablet-web.png)
@@ -116,8 +116,10 @@ Unter der Liste stehen die Werkzeuge:
   **Gemerkt** unter **Erledigt (n)**, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
 - Der **Timer** (Uhr) läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
   Startet der Hub neu, ist ein laufender Timer weg.
-- Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
-- Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf per USB verbundenen
+- **Im WLAN** zeigt die Kachel zunächst nur die Tasten-Panels. Die Spiel-Ansicht schaltest du am PC frei: Rechtsklick auf das
+  Taskleisten-Symbol → **Spiel-Ansicht auch im WLAN**. Dann gehen Bilder und Texte vom Bildschirm verschlüsselt an deine gekoppelten Tablets,
+  und Makros und **Sichern** gehen dort auch.
+- Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf deinen gekoppelten
   Tablets zu sehen. Im exklusiven Vollbild kann das Spiel beim Rahmenziehen minimieren, dann hilft randloses Fenster.
 
 #### Quests

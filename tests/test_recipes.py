@@ -112,7 +112,7 @@ class Hub(Base):
 
         async def ctl(msg, dev=None):
             self.ctl.append(msg)
-        self.keep.bridge.ctl_usb = ctl
+        self.keep.bridge.ctl_keep = ctl
 
     async def read(self, lines, **more):
         self.keep.read_fast = self.keep.read_best = lambda path: lines
