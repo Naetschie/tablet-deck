@@ -99,6 +99,8 @@ The tools are below the list:
 You choose which tabs there are and what they show for each game in the editor on the PC, tab **Layout** (on the tablet: three dots →
 **Set up on the PC**). Every click is saved at once and visible on the tablet, **Undo** takes it back.
 
+![Editor, Layout tab: tab bar, split and preview](bilder/en/editor-layout.png)
+
 **Tabs**
 - **+** creates a tab of your own, for example “Farming” with map, recipes and backpack. You can have up to five.
 - **Name, icon, ◀ ▶:** for every tab, including the built-in ones. The tile starts with the first one.
@@ -338,6 +340,7 @@ You build your own dashboards in the editor under **Dashboards** ([sensors.en.md
 
 ## 5. Editing panels (editor)
 The editor runs in the browser on the PC: tray icon of the hub → **Open panel editor**.
+It opens with [**Layout**](#layout), the tabs and fields of the game view. You build button pages of your own under **Button panels**:
 
 ![Panel editor](bilder/en/editor.png)
 

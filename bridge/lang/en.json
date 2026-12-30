@@ -1401,7 +1401,10 @@
   "Nach rechts": "Move right",
   "Reiter löschen": "Delete tab",
   "Symbol": "Icon",
-  "Reiter und Felder der Kachel „Panel“ am Tablet. Jede Änderung ist sofort gespeichert und dort zu sehen.": "Tabs and fields of the “Panel” tile on the tablet. Every change is saved at once and visible there."
+  "Reiter und Felder der Kachel „Panel“ am Tablet. Jede Änderung ist sofort gespeichert und dort zu sehen.": "Tabs and fields of the “Panel” tile on the tablet. Every change is saved at once and visible there.",
+  "Tasten-Panels": "Button panels",
+  "Reiter und Felder der Spiel-Ansicht (Kachel „Panel“)": "Tabs and fields of the game view (“Panel” tile)",
+  "Seiten mit eigenen Tasten, zum Beispiel das Cockpit von Star Citizen": "Pages with buttons of your own, for example the Star Citizen cockpit"
  },
  "hub": {
   "Liest das Rezept …": "Reading the recipe …",

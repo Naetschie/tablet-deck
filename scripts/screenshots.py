@@ -109,7 +109,7 @@ MAKERS = {
     "XNAA": "Aopoa",
 }
 SHOTS.update({f"hersteller/{code.lower()}": (f"/sc/?demo=flug&maker={code}", TABLET) for code in MAKERS})
-SHOTS.update({name: ("/editor/", (1600, 1000, 1)) for name in ("editor", "editor-automatisch")})   # zuletzt, siehe editor_panel
+SHOTS.update({name: ("/editor/", (1600, 1000, 1)) for name in ("editor-layout", "editor", "editor-automatisch")})   # zuletzt, siehe editor_panel
 
 
 def loft(rings, seg=20, power=2.6):
@@ -266,6 +266,15 @@ def editor_panel(bridge):
         bridge.profiles.scan()
 
 
+def editor_layout(bridge, lang):
+    """Beispiel für den Reiter „Layout“: ein eigener Reiter neben den eingebauten."""
+    def lay(*f):
+        return {"split": "A", "width": "m", "height": "auto", "fields": list(f), "zoom": [100, 75, 100]}
+    bridge.keep.layouts.set("dayz", None, {"tabs": [{"id": "main", "layout": None}, {"id": "kept", "off": True}, {"id": "u1", "name": "Farmen" if lang == "de" else "Farming",
+                                                          "icon": "star", "layout": lay("map", "craft", "quests")}]})
+    bridge.devices.data["beispiel"] = {"name": "Tablet", "main": True, "size": [866, 602]}
+
+
 # Editor: eine Taste auswählen (nur im Bild, gesendet wird nichts) bzw. den Dialog öffnen
 SELECT = """(() => { const c = document.querySelectorAll(".tv-stage .key, .tv .key, main .key"), b = [...c].find(x => /^(G-Schutz|G-safe)/.test(
   x.textContent.trim())), r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"""
@@ -297,6 +306,7 @@ async def shoot(shots, lang, out_dir, bridge):
         edit = path == "/editor/"
         if edit:
             editor_panel(bridge)
+            editor_layout(bridge, lang)
         req = urllib.request.Request(f"http://127.0.0.1:{PORT}/json/new?about:blank", method="PUT")
         tab = json.load(urllib.request.urlopen(req, timeout=5))
         async with websockets.connect(tab["webSocketDebuggerUrl"], max_size=None) as ws:
@@ -313,7 +323,8 @@ async def shoot(shots, lang, out_dir, bridge):
                     "hersteller=1&" + path.split("&")[-1] if name.startswith("hersteller/") else "", json.dumps(dict(MAKERS, KRIG="Kruger Intergalactic") if lang == "en" else MAKERS),
                     "Beispielschiff" if lang == "de" else "Sample ship",
                     json.dumps(msgs if path in ("/stats/", "/ton/") else [demo_game.state(lang)] if name in GAME_VIEWS else []), json.dumps(game[0] if game else None)))
-            await page.send("Page.navigate", url=HUB + path + (f"#k={bridge.editor_token}" if edit else ""))
+            await page.send("Page.navigate", url=HUB + path + (
+                f"#k={bridge.editor_token}&tab=" + ("layout&game=dayz" if name == "editor-layout" else "panels") if edit else ""))
             await page.wait(2.5)
             if name == "editor":
                 r = await page("Runtime.evaluate", expression=SELECT, returnByValue=True)
@@ -328,6 +339,9 @@ async def shoot(shots, lang, out_dir, bridge):
                     document.getElementById("mapbox").textContent = "";
                     document.getElementById("mapbox").style.background = "linear-gradient(to left, var(--bg), transparent 48px), url(/gemerkt/{demo_game.GAME}/karte.jpg) left top / cover";""")
                 await page.wait(1)
+            if name == "editor-layout":
+                await page("Runtime.evaluate", expression="document.querySelector('#layTabs [data-id=u1]').click()")
+                await page.wait(.4)
             if name == "editor-automatisch":
                 await page("Runtime.evaluate", expression=AUTO)
                 await page.wait(2)

@@ -1,5 +1,5 @@
 "use strict";
-// Panel-Baukasten (Reiter „Panels“ des Editors): Palette (Bausteine, Spielaktionen), Vorschau im Stil des Tablets mit
+// Panel-Baukasten (Reiter „Tasten-Panels“ des Editors): Palette (Bausteine, Spielaktionen), Vorschau im Stil des Tablets mit
 // Seitenreitern, Auswahl/Ziehen/Ausrichten über den Editor-Kern (core.js) in Zellen, Eigenschaften, Verlauf je Aktion.
 // Spiel-/Panelwahl, Verbindung, Speichern und der Dialog „Automatisch erzeugen“ liegen in editor.js.
 // Schnittstelle zu editor.js: init({send, changed, status}), load(layout), clear(), setInfo, setKeys, onMessage, requestActions.

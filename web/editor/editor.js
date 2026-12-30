@@ -648,7 +648,7 @@
     $("tabBtnPanels").className = panels ? "on" : ""; $("tabBtnDash").className = dash ? "on" : "";
     $("tabBtnMaps").className = maps ? "on" : ""; $("tabBtnMacros").className = macros ? "on" : ""; $("tabBtnLayout").className = lay ? "on" : "";
     document.body.setAttribute("data-tab", tab);   // CSS: Hinweise des Panel-Reiters nur dort zeigen
-    try { sessionStorage.setItem("editorTab", tab); } catch (e) { /* ohne Speicher: Panels */ }
+    try { sessionStorage.setItem("editorTab", tab); } catch (e) { /* ohne Speicher: beim Laden wieder „Layout“ */ }
     PanelEditor.deactivate(); DashEditor.deactivate(); MapsEditor.deactivate(); MacrosEditor.deactivate(); LayoutEditor.deactivate();
     if (dash) DashEditor.activate();
     else if (maps) { status("", ""); MapsEditor.activate(); }
@@ -675,10 +675,12 @@
   LayoutEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
   PanelEditor.activate();
   connect();
-  try { var t0 = sessionStorage.getItem("editorTab"); if (t0 === "dash" || t0 === "maps" || t0 === "macros" || t0 === "layout") showTab(t0); } catch (e) { /* egal */ }
-  var from = (location.hash.match(/[#&]tab=(macros|layout)\b/) || [])[1];
+  var t0 = "";
+  try { t0 = sessionStorage.getItem("editorTab"); } catch (e) { /* egal */ }
+  showTab(/^(dash|maps|macros|panels)$/.test(t0) ? t0 : "layout");
+  var from = (location.hash.match(/[#&]tab=(macros|layout|panels)\b/) || [])[1];
   if (from) {                                        // vom Tablet aus geöffnet: „+ Neu“ bei Makros, „Am PC einstellen“ beim Layout
-    (from === "macros" ? MacrosEditor : LayoutEditor).preset((location.hash.match(/&game=([a-z0-9-]*)/) || [])[1] || "");
+    if (from !== "panels") (from === "macros" ? MacrosEditor : LayoutEditor).preset((location.hash.match(/&game=([a-z0-9-]*)/) || [])[1] || "");
     showTab(from);
     history.replaceState(null, "", location.hash.replace(/&tab=.*$/, ""));    // F5 bleibt danach im gewählten Reiter
   }

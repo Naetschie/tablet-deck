@@ -99,6 +99,8 @@ Unter der Liste stehen die Werkzeuge:
 Welche Reiter es gibt und was darin steht, stellst du je Spiel am PC im Editor ein, Reiter **Layout** (am Tablet: drei Punkte → **Am PC
 einstellen**). Jeder Klick ist sofort gespeichert und am Tablet zu sehen, **Rückgängig** nimmt ihn zurück.
 
+![Editor, Reiter Layout: Reiterleiste, Aufteilung und Vorschau](bilder/editor-layout.png)
+
 **Reiter**
 - **+** legt einen eigenen Reiter an, zum Beispiel „Farmen“ mit Karte, Rezepten und Rucksack. Bis zu fünf eigene gehen.
 - **Name, Symbol, ◀ ▶:** gilt für jeden Reiter, auch für die mitgelieferten. Der erste ist der, mit dem die Kachel startet.
@@ -342,6 +344,7 @@ unter **Dashboards** ([sensors.md](sensors.md)).
 
 ## 5. Panels bearbeiten (Editor)
 Der Editor läuft im Browser am PC: Taskleisten-Symbol des Hubs → **Panel-Editor öffnen**.
+Er öffnet mit [**Layout**](#layout), den Reitern und Feldern der Spiel-Ansicht. Eigene Tastenseiten baust du unter **Tasten-Panels**:
 
 ![Panel-Editor](bilder/editor.png)
 
