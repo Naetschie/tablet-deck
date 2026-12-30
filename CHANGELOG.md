@@ -22,7 +22,8 @@ Die Spiel-Ansicht stellst du dir jetzt selbst zusammen, auch mit eigenen Reitern
 
 ### Spiel wählen
 - **Anderes Spiel ansehen:** drei Punkte → **Spiel wählen**, im Star-Citizen-Cockpit ein Tipp auf den Namen oben rechts. Von dort kam man bisher zu keinem anderen Spiel.
-- **Schneller zu den Tasten-Panels:** Sie stehen unter **Spiel wählen** ganz oben, ein Tipp öffnet sie. Bisher ging das nur ganz unten im Menü des Spiels.
+- **Zwei Reiter:** **Tasten-Panels** öffnet mit einem Tipp die Tasten eines Spiels, **Funktions-Panels** die Ansicht mit Karte, Quests und Kisten. Bisher
+  ging es zu den Tasten nur ganz unten im Menü des Spiels.
 - Die Wahl gilt je Tablet bis zum nächsten Spielstart. Läuft ein anderes Spiel, sind Einlesen, Makros und Tasten so lange gesperrt.
 - **Spiel nicht erkannt?** Die Auswahl nennt das Programm, das am PC vorn ist, und ordnet es auf Wunsch dauerhaft einem Spiel zu.
 

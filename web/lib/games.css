@@ -1,9 +1,14 @@
 /* „Spiel wählen“ und der Hinweis „Nur ansehen“ (games.js) */
 #games { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; overflow-y: auto; touch-action: pan-y; background: var(--bg); padding: 0 var(--sp-4) var(--sp-4);
   font: 500 var(--fs-md)/1.3 var(--fb); }
-#games header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) 0; background: var(--bg); }
+#games header { position: sticky; top: 0; z-index: 1; display: flex; flex-flow: row wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) 0; background: var(--bg); }
 #games h1 { flex: 1; min-width: 0; font: 600 var(--fs-xl)/1.2 var(--fh); overflow-wrap: anywhere; }
 #games h2 { margin: var(--sp-4) 0 var(--sp-2); color: var(--dim); font: 600 var(--fs-md)/1.2 var(--fb); }
+#games .sides { display: flex; gap: 4px; padding: 4px; background: var(--s1); border: 1px solid var(--line); border-radius: var(--r); }
+#games .sides button { flex: 1 0 auto; min-height: 48px; white-space: nowrap; padding: 0 var(--sp-4); background: none; border: 0; border-radius: calc(var(--r) - 4px); color: var(--dim); font-weight: 600; }
+#games .sides .on { background: var(--acSoft); color: var(--ac); }
+#games header + .games { margin-top: var(--sp-3); }
+@media (max-width: 640px) { #games .sides { order: 1; flex: 1 0 100%; } }
 #games .x { flex: none; width: 56px; height: 56px; background: var(--s2); border: 1px solid var(--line); border-radius: var(--r); font-size: 28px; line-height: 1; }
 #games .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--sp-2); }
 #games .game { display: flex; align-items: center; gap: var(--sp-3); min-height: 72px; padding: var(--sp-2); background: var(--s1); border: 1px solid var(--line);

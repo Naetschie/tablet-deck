@@ -78,10 +78,11 @@ The list is on the right. The tabs above it only change the list:
 - [**Macros**](#macros)
 - **Tabs of your own** that you create under [Layout](#layout). You can also change the order, names and size of all tabs there.
 
-If the game has its own button panel, the three dots open it (**Open button panel**). The panels of all games are at the very top of **Choose game**.
+If the game has its own button panel, the three dots open it (**Open button panel**).
 **Kept** leads back.
 
 **Show another game:** three dots → **Choose game**, in the Star Citizen cockpit and on button panels a tap on the name at the top.
+- Tab **Button panels**: a tap opens the buttons of the game. Tab **Function panels**: map, quests, recipes and chests.
 - The choice only applies to this tablet and ends as soon as the next game starts.
 - While another game is running you can only look: reading, macros and buttons are locked, **Back** leads to the running game.
 - If the hub did not recognize your game, bring it to the front on the PC and open **Choose game**. The program is then shown at the top, **Assign …** links it

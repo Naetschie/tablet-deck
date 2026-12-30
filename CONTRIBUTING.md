@@ -7,7 +7,7 @@ der Hub prüft – Programmieren ist dafür nicht nötig.
 
 ## Panel für ein Spiel
 1. Spiel in `games.json` eintragen (falls noch nicht da): `id`, `name`, `exe` (Programmname des Spiels).
-2. Panel anlegen: am einfachsten im Panel-Editor (Taskleisten-Symbol → „Panel-Editor öffnen“) oder mit dem
+2. Panel anlegen: am einfachsten im Panel-Editor (Taskleisten-Symbol → „Panel-Editor öffnen“ → ⚙ Einstellungen → „Tasten-Panels bearbeiten“) oder mit dem
    Generator („Automatisch …“; Vorlagen in `templates/<spiel-id>/`, semantisch: Bereiche → Gruppen → Aktionen
    ohne Koordinaten, Format in `bridge/autolayout.py`; die Anordnung macht das Auto-Layout). Die Datei liegt dann unter
    `profiles/<spiel-id>/<panel>.json` (eigene Panels). Mitgelieferte, schreibgeschützte Panels liegen unter

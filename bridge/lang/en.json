@@ -1161,7 +1161,8 @@
   "ausgeblendet": "hidden",
   "{0}: Dort wurde dieser Reiter am Tablet umgestellt. Die nächste Änderung hier gilt wieder auch dort.": "{0}: This tab was changed on the tablet itself. The next change here applies there again.",
   "Übersicht": "Overview",
-  "Reiter „{0}“": "Tab “{0}”"
+  "Reiter „{0}“": "Tab “{0}”",
+  "Funktions-Panels": "Function panels"
  },
  "html": {
   "Mehr": "More",

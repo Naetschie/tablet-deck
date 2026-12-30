@@ -7,7 +7,7 @@ programming needed.
 
 ## Panel for a game
 1. Add the game to `games.json` (if it is not there yet): `id`, `name`, `exe` (program name of the game).
-2. Create the panel: the easiest way is the panel editor (tray icon → "Open panel editor") or the generator
+2. Create the panel: the easiest way is the panel editor (tray icon → "Open panel editor" → ⚙ Settings → "Edit button panels") or the generator
    ("Automatic …"; templates in `templates/<game-id>/`, semantic: areas → groups → actions without coordinates, format in
    `bridge/autolayout.py`; the auto layout does the arranging). The file is then in `profiles/<game-id>/<panel>.json`
    (your own panels). Bundled, read-only panels are in `panels/<game-id>/<name>.json` and are only maintained by the

@@ -723,7 +723,7 @@
   }
 
   // Spielwahl von Hand (games.js); dieselbe Seite bleibt nur bei Spielen mit Tasten-Panels
-  Games.start({ send: send });
+  Games.start({ send: send, keys: true, view: function () { wantKeys = false; } });
   gameEl.addEventListener("click", Games.open);
 
   function loadLayout() {

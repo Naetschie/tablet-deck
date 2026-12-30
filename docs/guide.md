@@ -78,10 +78,11 @@ Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 - [**Makros**](#makros)
 - **Eigene Reiter**, die du unter [Layout](#layout) anlegst. Dort lassen sich auch Reihenfolge, Namen und Größe aller Reiter ändern.
 
-Hat das Spiel ein eigenes Tasten-Panel, öffnen es die drei Punkte (**Tasten-Panel öffnen**). Die Panels aller Spiele stehen unter **Spiel wählen** ganz oben.
+Hat das Spiel ein eigenes Tasten-Panel, öffnen es die drei Punkte (**Tasten-Panel öffnen**).
 **Gemerkt** führt wieder zurück.
 
 **Anderes Spiel zeigen:** drei Punkte → **Spiel wählen**, im Star-Citizen-Cockpit und bei den Tasten-Panels ein Tipp auf den Namen oben.
+- Reiter **Tasten-Panels**: Ein Tipp öffnet die Tasten des Spiels. Reiter **Funktions-Panels**: Karte, Quests, Rezepte und Kisten.
 - Die Wahl gilt nur für dieses Tablet und endet, sobald das nächste Spiel startet.
 - Läuft gerade ein anderes Spiel, kannst du nur ansehen: Einlesen, Makros und Tasten sind gesperrt, **Zurück** führt zum laufenden Spiel.
 - Hat der Hub dein Spiel nicht erkannt, hol es am PC nach vorn und öffne **Spiel wählen**. Oben steht dann das Programm, **Zuordnen …** verbindet es mit

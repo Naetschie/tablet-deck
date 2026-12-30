@@ -1,10 +1,13 @@
 "use strict";
 // „Spiel wählen“ (bridge/choice.py): Auswahl über die ganze Seite und der Hinweis „Nur ansehen“, wenn ein anderes Spiel läuft.
-// Games.start({send, place, toggle}): place = Element für den Hinweis (sonst unten am Rand), toggle(offen) = Auswahl auf oder zu.
+// Zwei Reiter: „Tasten-Panels“ (öffnet die Tasten) und „Funktions-Panels“ (Spiel-Ansicht mit Karte, Quests, Kisten).
+// Games.start({send, place, toggle, keys, view}): place = Element für den Hinweis (sonst unten am Rand), toggle(offen) = Auswahl auf oder zu,
+// keys = die Seite zeigt Tasten, view() = ein Spiel wurde für die Spiel-Ansicht gewählt.
 // Games.on(msg) bekommt jede Nachricht des Hubs, vor der Seite; wohin die Seite wechselt, entscheidet sie selbst (hello, game, view).
 // Ist das Ergebnis true, wechselt schon Games die Seite (Tasten-Panel gewählt).
 window.Games = (function () {
-  var api = { isOpen: false, locked: false }, opt = {}, box = null, bar = null, list = null, exe = null, keys = null;   // keys: Spiel, dessen Tasten sich öffnen, sobald der Hub umgestellt hat
+  var api = { isOpen: false, locked: false }, opt = {}, box = null, bar = null, list = null, exe = null;
+  var side = "", keys = null;                    // offener Reiter ("keys" oder "view"); Spiel, dessen Tasten sich öffnen, sobald der Hub umgestellt hat
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -38,6 +41,7 @@ window.Games = (function () {
       return;
     }
     api.close();
+    if (opt.view) opt.view();
     opt.send({ t: "view_set", game: g.id });     // auch das markierte: Ohne Freigabe im WLAN zeigt die Seite womöglich ein anderes
   }
   function chooseKeys(g) {
@@ -47,10 +51,10 @@ window.Games = (function () {
   }
   function group(title, games, pick) {
     if (!games.length) return;
-    box.appendChild(el("h2", "", title));
+    if (title) box.appendChild(el("h2", "", title));
     var grid = el("div", "games");
     games.forEach(function (g) {
-      var b = button("game" + (!exe && !pick && g.id === list.now ? " on" : ""), null, function () { (pick || choose)(g); }), t = el("span", "t", g.name);
+      var b = button("game" + (!exe && g.id === list.now ? " on" : ""), null, function () { (pick || choose)(g); }), t = el("span", "t", g.name);
       b.appendChild(cover(g));
       if (g.id === list.running) t.appendChild(el("small", "", T("läuft")));
       b.appendChild(t);
@@ -71,15 +75,31 @@ window.Games = (function () {
     var head = el("header"), x = button("x", "×", function () { if (exe) { exe = null; draw(); } else api.close(); });
     x.setAttribute("aria-label", exe ? T("Abbrechen") : T("Schließen"));
     head.appendChild(el("h1", "", exe ? T("Zu welchem Spiel gehört {0}?", exe) : T("Spiel wählen")));
+    var view = list ? list.saved.concat(list.more) : [], both = !!list && !exe && list.keys.length > 0 && view.length > 0;
+    if (both) {
+      var tabs = el("div", "sides");
+      tabs.setAttribute("role", "tablist");
+      [["keys", T("Tasten-Panels")], ["view", T("Funktions-Panels")]].forEach(function (s) {
+        var b = button(side === s[0] ? "on" : "", s[1], function () { side = s[0]; draw(); box.scrollTop = 0; });
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(side === s[0]));
+        tabs.appendChild(b);
+      });
+      head.appendChild(tabs);
+    }
     head.appendChild(x);
     box.appendChild(head);
     if (!list) { box.appendChild(el("p", "", T("Lädt …"))); return; }
     if (!exe && list.program) row(T("Vorn am PC, aber nicht als Spiel erkannt: {0}", list.program), T("Zuordnen …"), function () { exe = list.program; draw(); box.scrollTop = 0; });
-    if (!exe) group(T("Tasten-Panels"), list.saved.filter(function (g) { return g.keys; }), chooseKeys);
-    group(T("Mit Gespeichertem"), list.saved);
-    group(T("Weitere installierte"), list.more);
-    if (!list.saved.length && !list.more.length) box.appendChild(el("p", "", T("Keine Spiele gefunden")));
-    if (!exe && list.own.length) {
+    var tasten = !exe && (both ? side === "keys" : !view.length);
+    if (tasten) group("", list.keys, chooseKeys);
+    else {
+      group(T("Mit Gespeichertem"), list.saved);
+      group(T("Weitere installierte"), list.more);
+      if (exe) group(T("Tasten-Panels"), list.keys.filter(function (g) { return !view.some(function (v) { return v.id === g.id; }); }));   // zuordnen geht zu jedem
+    }
+    if (!view.length && !list.keys.length) box.appendChild(el("p", "", T("Keine Spiele gefunden")));
+    if (!exe && !(both && tasten) && list.own.length) {
       box.appendChild(el("h2", "", T("Zugeordnete Programme")));
       list.own.forEach(function (o) { row(o.exe + " → " + o.name, T("Lösen"), function () { opt.send({ t: "view_unassign", exe: o.exe }); }); });
     }
@@ -101,6 +121,7 @@ window.Games = (function () {
   api.open = function () {
     if (box) return;
     list = exe = null;
+    side = opt.keys ? "keys" : "view";
     box = el("div");
     box.id = "games";
     box.setAttribute("role", "dialog");

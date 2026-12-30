@@ -24,7 +24,8 @@ You now put together the game view yourself, with tabs of your own, and any game
 
 ### Choose game
 - **Look at another game:** three dots → **Choose game**, in the Star Citizen cockpit a tap on the name at the top right. Until now there was no way from there to another game.
-- **Quicker way to the button panels:** they are at the very top of **Choose game**, one tap opens them. Until now this was only possible at the bottom of the game's menu.
+- **Two tabs:** **Button panels** opens the buttons of a game with one tap, **Function panels** the view with map, quests and chests. Until now the
+  only way to the buttons was at the bottom of the game's menu.
 - The choice applies per tablet until the next game starts. While another game is running, reading, macros and buttons are locked.
 - **Game not recognized?** The list names the program in front on the PC and links it to a game permanently if you like.
 

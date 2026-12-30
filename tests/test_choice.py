@@ -181,7 +181,7 @@ class View(Base):
         self.front = r"D:\x\unbekannt.exe"
         await self.say(ws, "view_list")
         m = ws.last("view_list")
-        self.assertEqual(([g["id"] for g in m["saved"]], m["more"], m["program"], m["own"]), (["sc"], [], None, []))
+        self.assertEqual(([g["id"] for g in m["keys"]], m["saved"], m["more"], m["program"], m["own"]), (["sc"], [], [], None, []))
         await self.say(ws, "view_set", game="anno")
         await self.say(ws, "view_assign", exe="unbekannt.exe", game="anno")
         self.assertEqual((self.keep.views, self.bridge.cfg), ({}, {"wlan_games": False}))
@@ -211,9 +211,9 @@ class Listing(Base):
         self.bridge.game = "gothic"
         await self.say(self.a, "view_list")
         m = self.a.last("view_list")
-        self.assertEqual(([g["id"] for g in m["saved"]], [g["id"] for g in m["more"]]), (["sc", "zoo"], ["anno", "gothic"]))
+        self.assertEqual(([g["id"] for g in m["saved"]], [g["id"] for g in m["more"]]), (["zoo"], ["anno", "gothic"]))
         self.assertEqual((m["now"], m["running"]), ("gothic", "gothic"))
-        self.assertEqual([g["id"] for g in m["saved"] if g.get("keys")], ["sc"])       # hat Tasten-Panels
+        self.assertEqual([g["id"] for g in m["keys"]], ["sc"])
 
     async def test_program_is_assigned_and_released(self):
         self.front = r"D:\Andere\G1R.exe"

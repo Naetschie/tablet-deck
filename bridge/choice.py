@@ -59,22 +59,22 @@ class Choice:
         return exe
 
     async def listing(self, ws):
-        """Spiele zur Auswahl: erst die mit Gespeichertem oder Panels, dann die übrigen installierten."""
+        """Spiele zur Auswahl: die mit Tasten-Panels, dazu für die Spiel-Ansicht die mit Gespeichertem und die übrigen installierten."""
         b, p = self.bridge, self.bridge.profiles
-        full, saved, more = b.game_view(ws), [], []
+        full, keys, saved, more = b.game_view(ws), [], [], []
         for gid in p.game_ids():
             s = p.summary(gid)
             e = {"id": gid, "name": s["name"], "cover": s["cover"]}
-            if s["panels"] and full:
-                e["keys"] = True                 # eigene Gruppe, die gleich die Tasten öffnet. Ohne Spiel-Ansicht tut das ohnehin jedes Spiel
-            if s["panels"] or full and (b.keep.store / gid).is_dir():
+            if s["panels"]:
+                keys.append(e)
+            if full and (b.keep.store / gid).is_dir():
                 saved.append(e)
             elif full and p.is_installed(gid):
                 more.append(e)
-        for part in (saved, more):
+        for part in (keys, saved, more):
             part.sort(key=lambda e: e["name"].casefold())
         own = [{"exe": x, "name": p.summary(g)["name"]} for x, g in sorted(p.own_exes.items())]
-        return {"t": "view_list", "now": b.keep.gid(b.device_of(ws)), "running": b.game, "saved": saved, "more": more,
+        return {"t": "view_list", "now": b.keep.gid(b.device_of(ws)), "running": b.game, "keys": keys, "saved": saved, "more": more,
                 "program": await self.program() if full else None, "own": own if full else []}
 
     async def on_message(self, ws, msg):

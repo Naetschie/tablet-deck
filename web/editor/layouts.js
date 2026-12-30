@@ -30,19 +30,22 @@
   }
   function size() { var d = preview(); return d && d.size || STANDARD; }
 
+  var count = 0;                                                     // laufende Nummer der Schritte
   function steps(at) { return back[at] = back[at] || []; }
   // undo: Schritt, der zurückgenommen wird
   function store(v, undo) {
     if (!api.isOpen()) { api.status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); return; }
-    var step = undo || { was: raw() }, list = steps(spot());
+    var step = undo || { was: raw(), n: ++count }, list = steps(spot());
     if (undo) list.splice(list.indexOf(undo), 1); else list.push(step);
     asked.push({ spot: spot(), step: step, undo: !!undo });
     if (dev) device(dev).view = v; else info.all = v;                // gleich übernehmen: Der nächste Klick baut darauf auf, auch vor der Antwort
     api.send({ t: "fields_save", game: game, dev: dev || null, view: v, undo: !!undo });
   }
-  function failed(a) {                                               // nicht gespeichert: Der Schritt zählt nicht
-    var list = steps(a.spot);
-    if (a.undo) list.push(a.step); else list.splice(list.indexOf(a.step), 1);
+  function failed(a) {                                               // nicht gespeichert: Der Schritt zählt nicht, ein zurückgenommener gilt wieder
+    var list = steps(a.spot).filter(function (s) { return s !== a.step; });
+    if (!a.undo) a.step.bad = true;
+    if (!a.step.bad) list.push(a.step);
+    back[a.spot] = list.sort(function (x, y) { return x.n - y.n; });
   }
   function change(what) {                                            // Angaben des gewählten Reiters, null löscht eine
     store({ tabs: view().tabs.map(function (t) {

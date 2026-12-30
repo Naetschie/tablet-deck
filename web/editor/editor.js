@@ -646,7 +646,7 @@
     $("viewPanels").hidden = !panels; $("toolbar").hidden = !panels; $("panelTools").hidden = !panels;
     $("viewDash").hidden = !dash; $("dashToolbar").hidden = !dash;
     $("viewMaps").hidden = !maps; $("viewMacros").hidden = !macros; $("viewLayout").hidden = !lay;
-    $("tabBtnPanels").hidden = !panels; $("tabBtnPanels").className = panels ? "on" : "";       // selten gebraucht: über die Einstellungen, in der Leiste nur solange offen
+    $("tabBtnPanels").hidden = !panels && !isDirty(); $("tabBtnPanels").className = panels ? "on" : "";       // selten gebraucht: über die Einstellungen, in der Leiste nur, solange offen oder ungespeichert
     $("tabBtnDash").className = dash ? "on" : "";
     $("tabBtnMaps").className = maps ? "on" : ""; $("tabBtnMacros").className = macros ? "on" : ""; $("tabBtnLayout").className = lay ? "on" : "";
     document.body.setAttribute("data-tab", tab);   // CSS: Hinweise des Panel-Reiters nur dort zeigen
