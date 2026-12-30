@@ -206,7 +206,7 @@ class Messages(unittest.IsolatedAsyncioTestCase):
             game="spiel", ctl_device={}, device_of=lambda ws: ws.dev, ctl_keep=nothing, devices=Devices(d / "devices.json"), editors=set(), editor_url="", opened=[],
             mapfollow=SimpleNamespace(last=None, installed=lambda: True, here=lambda gid: False, near=lambda at: None),
             profiles=SimpleNamespace(game=lambda g: g in games and {"id": g, "maps": [{"name": "A", "url": MAP}] if g == "spiel" else []},
-                                     summary=lambda g: {"name": games.get(g, g), "panels": []}, game_ids=lambda: list(games)),
+                                     summary=lambda g: {"name": games.get(g, g), "panels": []}, game_ids=lambda: list(games), known=lambda g: g in games),
             macro_store=Macros(d / "makros.json"), saves=Saves(d / "orte.json", d / "sicherungen", 0))
         b.open_editor = lambda tab, gid: b.opened.append((tab, gid)) or True
         for name in ("fields_msg", "save_fields", "fields_changed"):
@@ -283,6 +283,14 @@ class Messages(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError, msg=bad):
                 await self.bridge.save_fields(Ws(), bad)
         self.assertFalse(list(self.dir.glob("**/layout.json")))
+
+    async def test_every_offered_game_can_be_saved(self):
+        """Auch ein Ordner mit Tasten-Panel, dessen Spiel nirgends eingetragen ist, steht im Editor zur Wahl."""
+        p, listed = self.bridge.profiles, self.bridge.profiles.game_ids
+        p.game_ids, p.known = lambda: [*listed(), "alt"], lambda g: g in p.game_ids()
+        for g in self.bridge.fields_msg()["games"]:
+            await self.bridge.save_fields(Ws(), {"game": g["id"], "dev": None, "view": tabs(main=A)})
+            self.assertEqual(self.bridge.fields_msg(g["id"])["all"], tabs(main=A), g["id"])
 
     async def test_open_the_editor_from_the_tablet(self):
         a = await self.page("a")

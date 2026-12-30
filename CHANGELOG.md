@@ -5,8 +5,8 @@
 ## Nächste Version
 
 ### Spiel wählen
-- **Tasten-Panels ohne Spieleintrag** lassen sich wieder öffnen, der Tipp darauf tat nichts.
-- **Star Citizen** steht nur noch unter „Tasten-Panels“, eine Spiel-Ansicht hat es nicht. Im Cockpit öffnet sich die Auswahl gleich dort.
+- **Tasten-Panels ohne Spieleintrag** lassen sich wieder öffnen, der Tipp darauf tat nichts. Auch ihr Layout lässt sich im Editor speichern.
+- **Star Citizen** steht am Tablet nur noch unter „Tasten-Panels“, eine Spiel-Ansicht hat es nicht. Im Cockpit öffnet sich die Auswahl gleich dort.
 - Auf schmalen Handys ragt der zweite Reiter nicht mehr über den Rand.
 
 ## 6.3 – 30.12.2026

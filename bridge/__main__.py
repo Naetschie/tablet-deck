@@ -1688,7 +1688,7 @@ class Bridge:
 
     async def save_fields(self, ws, msg):
         gid, dev = msg.get("game"), msg.get("dev")
-        if not isinstance(gid, str) or gid == "star-citizen" or not self.profiles.game(gid):
+        if not isinstance(gid, str) or gid == "star-citizen" or not self.profiles.known(gid):
             raise ValueError("Spiel unbekannt")
         if dev is not None and not (isinstance(dev, str) and self.devices.get(dev)):
             raise ValueError("Gerät unbekannt")
