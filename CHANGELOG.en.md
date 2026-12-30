@@ -4,7 +4,9 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Next version
+## 6.4 – December 30, 2026
+
+The window on the PC now also shows your position on the map, and a port that is in use no longer stops the hub.
 
 ### Window on the PC
 - **Your position on the map, even without a tablet:** **Maps** opens Map Genie in a second window that follows the map in the game.
@@ -19,6 +21,10 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 ### Setup
 - **Port in use:** if another program already used port 8765, the hub did not start. `einrichten.bat` now takes a free one, nothing has to be changed on the
   tablet. `bridge.log` names the program that is in the way.
+
+### Updating
+- Connect the tablet and double-click `update.bat`, it works without a tablet too. Nothing changed in the tablet app except the version number.
+- If the hub does not start because its port is in use, `update.bat` finds a free one right away.
 
 ## 6.3 – December 30, 2026
 

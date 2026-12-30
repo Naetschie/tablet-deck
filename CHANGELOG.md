@@ -2,7 +2,9 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Nächste Version
+## 6.4 – 30.12.2026
+
+Das Fenster am PC zeigt jetzt auch deine Position auf der Karte, und ein belegter Port hält den Hub nicht mehr auf.
 
 ### Fenster am PC
 - **Deine Position auf der Karte, auch ohne Tablet:** **Karten** öffnet Map Genie in einem zweiten Fenster, das der Karte im Spiel folgt.
@@ -17,6 +19,10 @@
 ### Einrichtung
 - **Port belegt:** Nutzt ein anderes Programm schon den Port 8765, startete der Hub nicht. `einrichten.bat` nimmt jetzt einen freien, am Tablet ist nichts
   umzustellen. `bridge.log` nennt das Programm, das im Weg ist.
+
+### Aktualisieren
+- Tablet anstecken und `update.bat` doppelklicken, ohne Tablet geht es genauso. An der App am Tablet hat sich außer der Versionsnummer nichts geändert.
+- Startet der Hub bei dir wegen eines belegten Ports nicht, sucht `update.bat` gleich einen freien.
 
 ## 6.3 – 30.12.2026
 
