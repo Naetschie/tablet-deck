@@ -288,6 +288,7 @@ class Messages(unittest.IsolatedAsyncioTestCase):
         """Auch ein Ordner mit Tasten-Panel, dessen Spiel nirgends eingetragen ist, steht im Editor zur Wahl."""
         p, listed = self.bridge.profiles, self.bridge.profiles.game_ids
         p.game_ids, p.known = lambda: [*listed(), "alt"], lambda g: g in p.game_ids()
+        self.assertIn("alt", [g["id"] for g in self.bridge.fields_msg()["games"]])
         for g in self.bridge.fields_msg()["games"]:
             await self.bridge.save_fields(Ws(), {"game": g["id"], "dev": None, "view": tabs(main=A)})
             self.assertEqual(self.bridge.fields_msg(g["id"])["all"], tabs(main=A), g["id"])
