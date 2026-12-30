@@ -181,9 +181,6 @@ class Bridge:
         self.auto_pending = False  # Wunschmodus geändert, aber noch an keinen Launcher gesendet
         port = int(cfg.get("port", 8765))
         self.allowed_origins = {f"http://localhost:{port}", f"http://127.0.0.1:{port}"}
-        # Am Tablet ist es immer dieser Port (portcheck.forwards). Lauscht dort am PC ein fremdes Programm, hilft seinen Seiten die
-        # Herkunft allein nicht: /ws und /ctl verlangen zuerst die Kopplung, für /edit gilt sie nicht
-        self.tablet_origin = f"http://localhost:{portcheck.TABLET_HUB}"
         self.secret = load_or_create_secret(ROOT / "secret.key")
         self.pcview = pcview.PcView(self.secret)       # Fenster am PC (web/pc/)
         # Eigener Schlüssel nur fürs Senden von Webseiten (Browser-Erweiterung): erlaubt nichts weiter
@@ -1246,7 +1243,11 @@ class Bridge:
 
     # ---------------- HTTP ----------------
     def origin_ok(self, origin, host):
-        if origin in self.allowed_origins or origin == self.tablet_origin:
+        if origin in self.allowed_origins:
+            return True
+        # Am Tablet ist es immer dieser Port (portcheck.forwards). Am PC lauscht dort dann ein fremdes Programm: Seinen Seiten hilft die
+        # Herkunft allein nicht, solange die Kopplung verlangt wird. Für /edit gilt sie nicht
+        if self.require_secret and origin == f"http://localhost:{portcheck.TABLET_HUB}":
             return True
         # WLAN-Zugang (TLS): Seite wurde über eine LAN-Adresse des PCs geladen - genau diese Adressen und
         # dieser Port, keine Hostnamen (DNS-Rebinding)
@@ -2187,7 +2188,8 @@ async def adb_watch(cfg, port, bridge):
                     log.error("adb reverse fehlgeschlagen: %s", o.strip())
                     continue
                 ready.add(serial)
-                log.info("Tablet %s per USB verbunden -> http://localhost:%d", serial, port)
+                log.info("Tablet %s per USB verbunden -> http://localhost:%d%s", serial, portcheck.TABLET_HUB,
+                         "" if port == portcheck.TABLET_HUB else f" (am PC {port})")
                 if serial in known:
                     # nur Weiterleitung erneuert, Tablet läuft weiter. Neuanmeldung kurz nach dem Anstecken
                     # (Zubehör-Wechsel für spacedesk): Fenster für "zurück zum Launcher" verlängern.
@@ -2342,6 +2344,17 @@ def setup_logging(log_file):
     logging.getLogger("websockets").setLevel(logging.WARNING)
 
 
+async def with_port(what, port, serving, movable=True):
+    """Dienst neben dem Hub: Geht sein Port nicht, steht die Ursache im Log, und der Hub läuft ohne ihn weiter."""
+    try:
+        await serving
+    except OSError as e:
+        if not portcheck.blocked(e):
+            raise
+        why = await asyncio.get_running_loop().run_in_executor(None, portcheck.reason, port, movable)
+        log.error("%s nicht verfügbar: %s", what, why)
+
+
 async def serve_wlan(bridge):
     """Zweiter Zugang für das Tablet im WLAN: TLS auf allen Schnittstellen (Windows-Firewall: nur privates
     Netz, siehe docs/install.md). /edit und /send bleiben loopback-only, /ws und /ctl verlangen die Kopplung."""
@@ -2403,9 +2416,10 @@ async def main():
                      asyncio.create_task(bridge.keep.chests.run())]
             bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
-                tasks.append(asyncio.create_task(proxy.serve(int(cfg.get("web_proxy_port", 8766)))))
+                web_port = int(cfg.get("web_proxy_port", 8766))
+                tasks.append(asyncio.create_task(with_port("Web-Proxy", web_port, proxy.serve(web_port))))
             if cfg.get("wlan", {}).get("enabled", False):
-                tasks.append(asyncio.create_task(serve_wlan(bridge)))
+                tasks.append(asyncio.create_task(with_port("WLAN-Zugang", bridge.wlan_port, serve_wlan(bridge), movable=False)))
             if cfg.get("tablet_sleep_with_pc", True):
                 loop = asyncio.get_running_loop()
 

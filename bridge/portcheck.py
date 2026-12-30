@@ -3,9 +3,9 @@
 Windows verweigert den Port mit 10013, wenn ein anderes Programm ihn exklusiv auf allen Adressen belegt oder Windows ihn in einem
 reservierten Bereich hält (Hyper-V, WSL, Docker). Sonst meldet es 10048, auch wenn dort schon der eigene Hub läuft.
 
-Aufruf aus install.ps1, nur bei beendetem Hub:  python -m bridge.portcheck [config.json]
+Aufruf aus install.ps1:  python -m bridge.portcheck [config.json]
 Trägt für Hub und Web-Proxy freie Ports in config.json ein, wenn die eingestellten nicht gehen. Am Tablet bleiben es 8765 und 8766,
-der Hub leitet sie um (forwards). Der WLAN-Port wird nur gemeldet: An ihm hängen Regeln der Firewall am PC und am Tablet.
+der Hub leitet sie um (forwards). Was der laufende Hub selbst belegt, ist in Ordnung. Der WLAN-Port wird nur gemeldet: An ihm hängen Regeln der Firewall am PC und am Tablet.
 Ausgabe (JSON): {"port": [alt, neu, Programm], "proxy": [alt, neu, Programm], "wlan": [Port, Programm]}, nur was nicht ging.
 """
 import json
@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DENIED = 10013
+DENIED, IN_USE = 10013, 10048
 NO_WINDOW = 0x08000000
 ROOT = Path(__file__).resolve().parent.parent
 TABLET_HUB, TABLET_PROXY = 8765, 8766       # fest in der Launcher-App (HomeActivity.HUB_PORT, HubLink.USB_PROXY)
@@ -32,7 +32,16 @@ def forwards(port, proxy_port, extra=()):
 
 def denied(e):
     """Hat Windows den Zugriff auf den Port verweigert? asyncio reicht den Windows-Fehler nur als __context__ weiter."""
-    return DENIED in (getattr(e, "winerror", None), getattr(e.__context__, "winerror", None))
+    return DENIED in _codes(e)
+
+
+def blocked(e):
+    """Verweigert oder schon belegt?"""
+    return bool({DENIED, IN_USE} & {*_codes(e), e.errno})
+
+
+def _codes(e):
+    return getattr(e, "winerror", None), getattr(e.__context__, "winerror", None)
 
 
 def parse_ranges(text):
@@ -50,26 +59,46 @@ def reserved(port):
     return next((r for r in parse_ranges(out.decode("ascii", "replace")) if r[0] <= port <= r[1]), None)
 
 
-def owner(port):
-    """Programm, das auf dem Port lauscht, oder None"""
+def _listener(port):
+    """Prozess, der auf dem Port lauscht, oder None"""
     try:
         import psutil
         pid = next((c.pid for c in psutil.net_connections("tcp")
                     if c.status == psutil.CONN_LISTEN and c.laddr.port == port and c.pid), None)
-        return pid and f"{psutil.Process(pid).name()} (PID {pid})"
-    except Exception:  # noqa: BLE001 - nur eine Zusatzangabe fürs Log
+        return pid and psutil.Process(pid)
+    except Exception:  # noqa: BLE001 - nicht lesbar: wie ein fremdes Programm ohne Namen
         return None
 
 
-def reason(port):
-    """Warum der Port gesperrt ist, als Satz fürs Log"""
+def owner(port):
+    """Programm, das auf dem Port lauscht, oder None"""
+    p = _listener(port)
+    try:
+        return p and f"{p.name()} (PID {p.pid})"
+    except Exception:  # noqa: BLE001 - gerade beendet
+        return None
+
+
+def ours(port):
+    """Lauscht dort der Hub selbst (python -m bridge)?"""
+    p = _listener(port)
+    try:
+        cmd = p.cmdline() if p else []
+    except Exception:  # noqa: BLE001 - Programm eines anderen Benutzers
+        return False
+    return ("-m", "bridge") in zip(cmd, cmd[1:])
+
+
+def reason(port, movable=True):
+    """Warum der Port gesperrt ist, als Satz fürs Log. movable: install.ps1 kann auf einen anderen ausweichen"""
     r = reserved(port)
     if r:
         why = f"Windows hat die Ports {r[0]}-{r[1]} reserviert (meist Hyper-V, WSL oder Docker)"
     else:
         who = owner(port)
         why = f"{who} belegt ihn" if who else "vermutlich belegt ihn ein anderes Programm"
-    return f"Port {port} ist gesperrt: {why}. Abhilfe: einrichten.bat erneut starten, es nimmt dann einen freien Port"
+    cure = "einrichten.bat erneut starten, es nimmt dann einen freien Port" if movable else "docs/install.md, Fehlerbehebung"
+    return f"Port {port} ist gesperrt: {why}. Abhilfe: {cure}"
 
 
 def usable(port, host="127.0.0.1", alone=False):
@@ -102,21 +131,21 @@ def fix(cfg, taken=()):
     port, proxy = int(cfg.get("port", 8765)), int(cfg.get("web_proxy_port", 8766))
     wlan = cfg.get("wlan") or {}
     wlan_port = int(wlan.get("port", 8767))
-    taken = OWN | set(taken) | {port, proxy, wlan_port}
+    taken = OWN | set(taken) | {port, proxy, wlan_port, cfg.get("sensors_port"), (cfg.get("headtracking") or {}).get("port")}
     out = {}
-    if not usable(port):
+    if not usable(port) and not ours(port):
         new = spare(taken)
         out["port"] = [port, new, owner(port)]
         if new:
             cfg["port"] = new
             taken.add(new)
     # auch von Hand auf denselben Port gestellt: Der Hub startet dann, der Web-Proxy nicht
-    if cfg.get("web", True) and (proxy == cfg.get("port", 8765) or not usable(proxy)):
+    if cfg.get("web", True) and (proxy == cfg.get("port", 8765) or not usable(proxy) and not ours(proxy)):
         new = spare(taken)
         out["proxy"] = [proxy, new, owner(proxy)]
         if new:
             cfg["web_proxy_port"] = new
-    if wlan.get("enabled") and not usable(wlan_port, "0.0.0.0"):
+    if wlan.get("enabled") and not usable(wlan_port, "0.0.0.0") and not ours(wlan_port):
         out["wlan"] = [wlan_port, owner(wlan_port)]
     return out
 
