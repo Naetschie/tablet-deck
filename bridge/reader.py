@@ -143,6 +143,7 @@ def tight(gray, x, y, w, h, text):
     data, wide = mask.tobytes(), mask.width
     count = [data[i * wide:(i + 1) * wide].count(255) for i in range(mask.height)]
     flat = not re.search(r"[a-zäöüßÄÖÜ]", text)          # nur Großbuchstaben: gleich hoch, was darüber oder darunter liegt, ist etwa ein Mauszeiger
-    rows = [i for i, n in enumerate(count) if n >= max(1, (0.15 * sorted(count)[-3] if flat and len(count) > 3 else 0.012 * wide))]
+    # sonst genügt ein Strich: Ein einziges „p“ in einer langen Zeile reicht auch unter die Grundlinie
+    rows = [i for i, n in enumerate(count) if n >= max(1, 0.15 * sorted(count)[-3] if flat and len(count) > 3 else min(0.012 * wide, 0.06 * mask.height))]
     box = rows and mask.crop((0, rows[0], wide, rows[-1] + 1)).getbbox()
     return (x0 + box[0], y0 + rows[0], box[2] - box[0], rows[-1] - rows[0] + 1) if box else (x, y, w, h)

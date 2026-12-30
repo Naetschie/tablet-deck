@@ -72,10 +72,28 @@ class Read(unittest.TestCase):
         self.assertEqual((got, reader.worker, reader.busy), ([[None], [None]], None, None))
         self.assertLess(time.monotonic() - start, 3)
 
+    @unittest.skipUnless(sys.platform == "win32", "nur Windows")
+    def test_reader_is_not_throttled(self):
+        import ctypes
+        from ctypes import wintypes as w
+        r = ocr.Reader(reader.COMMAND)
+        self.addCleanup(r.close)
+        k, state = ctypes.WinDLL("kernel32"), (w.ULONG * 3)(1, 0, 0)
+        k.GetProcessInformation.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+        self.assertTrue(k.GetProcessInformation(int(r.p._handle), 4, ctypes.byref(state), ctypes.sizeof(state)))
+        self.assertEqual(list(state), [1, 1, 0])             # geregelt, und zwar aus
+
     def test_box_shrinks_to_the_letters(self):
         z, = reader.lines(self.picture(), [["Quest", 10, 10, 70, 32, 0.9]])
         self.assertEqual([round(z[k] * n) for k, n in (("x", 200), ("y", 100), ("w", 200), ("h", 100))], [20, 20, 40, 12])
         self.assertGreater(z["ink"], 200)
+
+    def test_one_descender_in_a_long_line_counts(self):
+        im = Image.new("L", (460, 50), 0)
+        for x in range(10, 450, 12):
+            ImageDraw.Draw(im).rectangle((x, 12, x + 4, 30), 255)
+        ImageDraw.Draw(im).rectangle((214, 12, 216, 37), 255)            # das „p“ in „Table Saw For The Carpenter“
+        self.assertEqual(reader.tight(im, 0, 5, 460, 40, "Table Saw For The Carpenter")[3], 26)
 
     def test_symbols_are_no_text(self):
         rows = [["恭", 10, 10, 70, 32, 0.9], ["R", 10, 10, 70, 32, 0.4], ["食 Gehe", 10, 10, 70, 32, 0.9]]

@@ -45,6 +45,20 @@ def read(paths, langs=None, timeout=30):
     return [parts[i % n][i // n] for i in range(len(paths))]
 
 
+def unthrottled(p):
+    """Windows 11 schickt Prozesse ohne Fenster gern auf die Sparkerne, gemessen: 15,7 statt 2,2 s je Bild. Die niedrige Priorität bleibt."""
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.SetProcessInformation.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+        state = (w.ULONG * 3)(1, 1, 0)           # PROCESS_POWER_THROTTLING_STATE: Version, EXECUTION_SPEED regeln, aus
+        ok = k.SetProcessInformation(int(p._handle), 4, ctypes.byref(state), ctypes.sizeof(state))
+    except (AttributeError, OSError):            # älteres Windows drosselt nicht
+        return False
+    return bool(ok)
+
+
 class Reader:
     """Ein laufendes ocr.ps1. Es bleibt nach dem Lesen offen, denn der Start dauert rund 0,3 s, ein kleiner Ausschnitt danach nur wenige ms."""
 
@@ -57,6 +71,7 @@ class Reader:
             raise Unavailable(f"{command[0]} fehlt") from e
         except OSError as e:
             raise Failed(e.__class__.__name__) from e
+        unthrottled(self.p)
         self.timer = None
 
     def ask(self, order, n, timeout):
