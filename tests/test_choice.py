@@ -57,6 +57,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
         b.tiles, b.ctl_clients = [{"id": "karten", "type": "maps"}, {"id": "panel", "type": "web"}], {}
         b.map_game = lambda dev: hub.Bridge.map_game(b, dev)
         b.game_view = lambda ws: hub.Bridge.game_view(b, ws)
+        b.drop_view = lambda ws: hub.Bridge.drop_view(b, ws)
         b.hello_msg = lambda ws=None: hub.Bridge.hello_msg(b, ws)
         b.keep = self.keep = Keep(b, d / "gemerkt")
         self.jobs = []
@@ -124,6 +125,28 @@ class View(Base):
         await self.say(self.a, "view_set", game="anno")
         await hub.Bridge.set_wlan_games(self.bridge, False)
         self.assertEqual((self.keep.views, ws.last("hello")["view"]), ({"a": "anno"}, None))
+
+    async def test_reconnect_over_wlan_without_permission(self):
+        ws, usb = self.client("c", "192.0.2.7"), self.a
+        self.keep.views.update({"a": "anno", "c": "anno"})
+        for x in (ws, usb):
+            self.bridge.drop_view(x)
+        self.assertEqual(self.keep.views, {"a": "anno"})          # per USB bleibt die Wahl
+        self.keep.views["c"] = "sc"                               # Tasten-Panels gibt es auch ohne Spiel-Ansicht
+        self.bridge.drop_view(ws)
+        self.bridge.cfg["wlan_games"], self.keep.views["d"] = True, "anno"
+        self.bridge.drop_view(self.client("d", "192.0.2.8"))
+        self.assertEqual(self.keep.views, {"a": "anno", "c": "sc", "d": "anno"})
+
+    async def test_permission_sends_the_marks_of_the_shown_map(self):
+        launcher = Ws("c", "192.0.2.7")
+        self.bridge.game, self.bridge.clients = "gothic", {}
+        self.bridge.ctl_device, self.bridge.ctl_clients = {launcher: "c"}, {launcher: "karten"}
+        self.keep.views["c"] = "anno"
+        asked = []
+        self.keep.pins = lambda dev=False, gid=None: asked.append(gid) or {"t": "map_pins", "pins": []}
+        await hub.Bridge.set_wlan_games(self.bridge, True)
+        self.assertEqual(asked, ["gothic"])                       # die Karten-Kachel zeigt das laufende Spiel
 
     async def test_unknown_games_are_ignored(self):
         for bad in ("gibtsnicht", "../x", 5, ["anno"], {}):

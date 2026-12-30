@@ -37,6 +37,7 @@ window.Hub = (function () {
   api.on = function (f) { handlers.push(f); };
   api.onStatus = function (f) { statusFns.push(f); };
   setStatus(false);
-  connect();
+  // Erst wenn alle Skripte der Seite geladen sind: Sonst steht die Verbindung manchmal, bevor jemand auf onStatus und on hört
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", connect); else connect();
   return api;
 })();

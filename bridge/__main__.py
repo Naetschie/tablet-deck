@@ -803,9 +803,8 @@ class Bridge:
         pages = [w for w in list(self.clients) if not is_loopback(w.remote_address)]
         if not on:                               # alle auf einmal, bevor ein hängendes Gerät die Schleife aufhält
             self.keep.subs.difference_update(pages)
-            for dev in {self.device_of(w) for w in pages} & self.keep.views.keys():
-                if not self.profiles.summary(self.keep.views[dev])["panels"]:      # dort nicht mehr zu sehen
-                    del self.keep.views[dev]
+            for ws in pages:
+                self.drop_view(ws)
         for ws in pages:
             try:
                 await ws.send(json.dumps(self.hello_msg(ws)))
@@ -813,10 +812,17 @@ class Bridge:
                 pass
         for ws in [w for w in list(self.ctl_clients) if not is_loopback(w.remote_address)]:
             try:
-                for msg in [self.keep.pins(self.ctl_device.get(ws))] if self.game_view(ws) else self.no_marks():
+                for msg in [self.keep.pins(gid=self.map_game(self.ctl_device.get(ws)))] if self.game_view(ws) else self.no_marks():
                     await ws.send(json.dumps(msg))
             except Exception:  # noqa: BLE001 - gerade getrennt
                 pass
+
+    def drop_view(self, ws):
+        """Gewähltes Spiel ohne Panels vergessen, wenn diese Verbindung die Spiel-Ansicht nicht bekommt: Dort wäre es nicht zu sehen, die
+        Seite sperrte nur alle Tasten."""
+        dev = self.device_of(ws)
+        if dev in self.keep.views and not self.game_view(ws) and not self.profiles.summary(self.keep.views[dev])["panels"]:
+            del self.keep.views[dev]
 
     def map_game(self, dev):
         """Spiel, dessen Karte dieses Gerät zeigt: in der Karten-Kachel das laufende, auch wenn im Panel ein anderes gewählt ist."""
@@ -1401,6 +1407,7 @@ class Bridge:
         pcst = self.pc.new_client()
         log.info("Client verbunden: %s (%d aktiv)", peer, len(self.clients))
         try:
+            self.drop_view(ws)
             await ws.send(json.dumps(self.hello_msg(ws)))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
