@@ -808,7 +808,7 @@ class Bridge:
                 pass
         for ws in [w for w in list(self.ctl_clients) if not is_loopback(w.remote_address)]:
             try:
-                for msg in [self.keep.pins()] if on else self.no_marks():
+                for msg in [self.keep.pins()] if self.game_view(ws) else self.no_marks():
                     await ws.send(json.dumps(msg))
             except Exception:  # noqa: BLE001 - gerade getrennt
                 pass

@@ -21,8 +21,9 @@ The game view now works over Wi-Fi too, and the tablet switches to it by itself 
 ### Updating
 - **Double-click `update.bat`:** gets the new version (Git clone or latest release), updates the PC and the launcher app on all connected
   tablets and restarts hub and supervisor, without setup questions. Settings and your own panels stay untouched.
-- **This time still by hand:** update the project folder (`git pull`, or unzip the new version over it), connect the tablet by USB, then double-click
-  `update.bat`. From the next version on, the double-click is enough.
+- **This time still by hand:** with a Git clone, run `git pull`. Otherwise unzip the new version somewhere else and copy the contents of `tablet-deck-6.1.1`
+  into your existing project folder, replacing files but leaving out the `profiles` folder (your panels are in there). Then connect the tablet by
+  USB and double-click `update.bat`. From the next version on, the double-click is enough.
 - `einrichten.bat` now also runs without errors from a PowerShell 7 window.
 
 ## 6.1 – December 30, 2026

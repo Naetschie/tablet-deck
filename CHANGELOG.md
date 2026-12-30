@@ -19,8 +19,9 @@ Die Spiel-Ansicht geht jetzt auch im WLAN, und das Tablet wechselt bei jedem Spi
 ### Aktualisieren
 - **`update.bat` doppelklicken:** holt den neuen Stand (Git-Klon oder neuestes Release), aktualisiert den PC und die Launcher-App auf allen
   angesteckten Tablets und startet Hub und Wächter neu, ohne Fragen zur Einrichtung. Einstellungen und eigene Panels bleiben unberührt.
-- **Dieses Mal noch von Hand:** Projektordner aktualisieren (`git pull` oder neues Zip darüber entpacken), Tablet per USB anstecken, dann `update.bat`
-  doppelklicken. Ab der nächsten Version genügt der Doppelklick.
+- **Dieses Mal noch von Hand:** Bei einem Git-Klon `git pull`. Sonst das neue Zip an einem anderen Ort entpacken und den Inhalt von `tablet-deck-6.1.1` in den
+  bisherigen Projektordner kopieren, Dateien ersetzen, den Ordner `profiles` dabei auslassen (dort liegen deine Panels). Dann das Tablet per USB
+  anstecken und `update.bat` doppelklicken. Ab der nächsten Version genügt der Doppelklick.
 - `einrichten.bat` läuft auch aus einem PowerShell-7-Fenster fehlerfrei.
 
 ## 6.1 – 30.12.2026
