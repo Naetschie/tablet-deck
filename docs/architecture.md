@@ -57,7 +57,7 @@ Im WLAN geht das Tablet für Web und Karten direkt ins Internet, der Web-Proxy w
 **Fenster am PC** (`/pc/`, `bridge/pcview.py`): Die Taskleiste öffnet es mit einem Schlüssel, der einmal und eine Minute lang gilt. Der Hub tauscht
 ihn gegen ein eigenes Cookie, das nur am PC selbst und nur für das Gerät „gamingPC“ gilt; das Kopplungsgeheimnis kommt nicht in den Browser. Browser schicken
 ein Cookie an alle Ports von 127.0.0.1. Ein anderer Dienst auf diesem PC könnte damit also dasselbe wie das Fenster: die Spiel-Ansicht lesen und ändern
-(auch löschen und Bilder vom Spiel aufnehmen), Spiele zuordnen, den Web-Verlauf leeren und den Ton bedienen, aber keine Spieltasten drücken.
+(auch löschen und Bilder vom Spiel aufnehmen), Spiele zuordnen, Lesezeichen und Web-Verlauf ändern, Ansagen einstellen und den Ton bedienen, aber keine Spieltasten drücken.
 Ein neues `secret.key` macht es ungültig. Von diesem
 Gerät nimmt der Hub nur Anzeige, Spielwahl, Spiel-Ansicht und Ton an, nie Tasten, Makros, Maus oder Text.
 
