@@ -298,6 +298,13 @@ class Hub(unittest.IsolatedAsyncioTestCase):
             await self.b.ctl_handler(Page("/ctl", "TAB1", msgs))
             self.assertTrue(add.called and light.called)
 
+    async def test_control_connection_reports_the_view_and_survives_nonsense(self):
+        page = Page("/ctl", DEV, [[1], 5, None, {"t": []}, {"t": "state", "mode": "panel", "say": True}, {"t": "ping"}])
+        with mock.patch.object(self.b, "send_voice", mock.AsyncMock()) as voice:
+            await self.b.ctl_handler(page)
+        voice.assert_called()                    # „state“ kam an
+        self.assertTrue(page.last("pong"))
+
     async def test_unwritable_device_list_leaves_no_ghost(self):
         page = Page("/ctl", DEV)
         with mock.patch.object(self.b.devices, "see", side_effect=OSError):

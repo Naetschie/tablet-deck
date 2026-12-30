@@ -6,7 +6,7 @@ andere Dienste am PC. Statt seiner steht im Cookie ein daraus abgeleiteter Wert.
 127.0.0.1 statt localhost: So bleiben die Cookies vom Editor (localhost) getrennt, der sonst das Farbschema des Geräts bekäme.
 
 Tasten gibt es hier nicht, auch nicht auf Wunsch: Ein Klick ins Fenster nimmt dem Spiel den Fokus, die Taste landete im Browser.
-Der Hub nimmt von diesem Gerät deshalb nur an, was in allowed() steht.
+Der Hub nimmt von diesem Gerät deshalb nur an, was in allowed() steht, über /ctl nur CTL.
 """
 import hashlib
 import hmac
@@ -29,7 +29,7 @@ STANDARD = [{"id": "panel", "title": "Panel", "type": "web", "path": "/"},
 ALLOWED = {"ping", "panel", "stats_sub", "stats_unsub", "callouts", "callouts_set", "sc_sub", "sc_unsub", "sc_map", "sc_map_on",
            "sc_stick_forget", "web_bookmark", "web_clear", "media", "volume", "mute", "app_volume", "app_mute", "output"}
 
-CTL = {"ping", "state"}          # mehr sendet web/pc/ über /ctl nicht
+CTL = ("ping", "state")          # mehr sendet web/pc/ über /ctl nicht
 
 
 def allowed(msg):

@@ -1002,7 +1002,7 @@ class Bridge:
                     msg = json.loads(raw)
                 except ValueError:
                     continue
-                if on_pc and msg.get("t") not in pcview.CTL:
+                if not isinstance(msg, dict) or on_pc and msg.get("t") not in pcview.CTL:
                     continue
                 if msg.get("t") == "ping":
                     await ws.send('{"t":"pong"}')
