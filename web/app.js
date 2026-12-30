@@ -46,7 +46,7 @@
     ws.onmessage = function (ev) {
       lastPong = Date.now();
       var m = JSON.parse(ev.data);
-      Games.on(m);
+      if (Games.on(m)) return;
       if (m.t === "hello") {
         // Web-Dateien seit dem Laden geändert (Update, Hub neu gestartet): Seite neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }

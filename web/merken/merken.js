@@ -966,6 +966,7 @@
   }
   function askMore() {
     var opts = [button(T("Spiel wählen"), function () { closeSheet(); Games.open(); }, "act wide")];
+    if (state.keys) opts.push(button(T("Tasten-Panel öffnen"), openKeys, "act wide"));
     if (state.map && plan().fields.indexOf("marks") < 0) opts.push(button(T("Markierung setzen"), function () { closeSheet(); askMark(); }, "act wide"));
     opts.push(el("h3", "", T("Reiter „{0}“", Fields.tabName(entry(tab)))));
     if (made()) opts.push(button(T("Großes Feld: {0}", Fields.label(wish().fields[0], facts())), function () { askField(0); }, "act wide"));
@@ -991,7 +992,6 @@
     opts.push(el("h3", "", T("Rezept: Was fehlt, und wo gibt es das?")),
       button(T("Rezept prüfen"), function () { closeSheet(); readRecipe(false); }, state.rframed ? "act two" : "act wide"),
       button(T("Neuer Rahmen"), function () { closeSheet(); readRecipe(true); }, state.rframed ? "act" : "act wide"));
-    if (state.keys) opts.push(el("h3", "", T("Tasten für dieses Spiel")), button(T("Tasten öffnen"), openKeys, "act wide"));
     openSheet(state.name || T("Mehr"), "", opts, T("Schließen"), " three");
   }
 
@@ -1180,7 +1180,7 @@
   });
   Games.start({ send: Hub.send, place: $("look"), toggle: box });     // offen: Die Karte läge sonst darüber
   Hub.on(function (m) {
-    Games.on(m);
+    if (Games.on(m)) return;
     var g = m.view || m.game || (m.t === "view" ? m.last : null);
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN gesperrt: nur Tasten-Panels
     else if (/^(game|hello|view)$/.test(m.t) && g && g.id === "star-citizen") location.replace("/");

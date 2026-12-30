@@ -213,6 +213,7 @@ class Listing(Base):
         m = self.a.last("view_list")
         self.assertEqual(([g["id"] for g in m["saved"]], [g["id"] for g in m["more"]]), (["sc", "zoo"], ["anno", "gothic"]))
         self.assertEqual((m["now"], m["running"]), ("gothic", "gothic"))
+        self.assertEqual([g["id"] for g in m["saved"] if g.get("keys")], ["sc"])       # hat Tasten-Panels
 
     async def test_program_is_assigned_and_released(self):
         self.front = r"D:\Andere\G1R.exe"

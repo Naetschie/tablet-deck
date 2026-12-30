@@ -65,6 +65,8 @@ class Choice:
         for gid in p.game_ids():
             s = p.summary(gid)
             e = {"id": gid, "name": s["name"], "cover": s["cover"]}
+            if s["panels"] and full:
+                e["keys"] = True                 # eigene Gruppe, die gleich die Tasten öffnet. Ohne Spiel-Ansicht tut das ohnehin jedes Spiel
             if s["panels"] or full and (b.keep.store / gid).is_dir():
                 saved.append(e)
             elif full and p.is_installed(gid):

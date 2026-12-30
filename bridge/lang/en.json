@@ -101,8 +101,8 @@
   "Liest noch den Rest …": "Reading the rest …",
   "Neuer Rahmen": "New frame",
   "Öffne im Spiel das Tagebuch und tipp auf Einlesen.": "Open the journal in the game and tap Read.",
-  "Tasten für dieses Spiel": "Buttons for this game",
-  "Tasten öffnen": "Open buttons",
+  "Tasten-Panels": "Button panels",
+  "Tasten-Panel öffnen": "Open button panel",
   "{0} neu": "{0} new",
   "Text ergänzt": "text added",
   "Eingelesen: {0}": "Read: {0}",
@@ -1404,7 +1404,8 @@
   "Reiter und Felder der Kachel „Panel“ am Tablet. Jede Änderung ist sofort gespeichert und dort zu sehen.": "Tabs and fields of the “Panel” tile on the tablet. Every change is saved at once and visible there.",
   "Tasten-Panels": "Button panels",
   "Reiter und Felder der Spiel-Ansicht (Kachel „Panel“)": "Tabs and fields of the game view (“Panel” tile)",
-  "Seiten mit eigenen Tasten, zum Beispiel das Cockpit von Star Citizen": "Pages with buttons of your own, for example the Star Citizen cockpit"
+  "Tasten-Panels bearbeiten": "Edit button panels",
+  "Seiten mit eigenen Tasten für ein Spiel, zum Beispiel das Cockpit von Star Citizen.": "Pages with buttons of your own for a game, for example the Star Citizen cockpit."
  },
  "hub": {
   "Liest das Rezept …": "Reading the recipe …",

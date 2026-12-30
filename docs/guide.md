@@ -78,7 +78,8 @@ Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 - [**Makros**](#makros)
 - **Eigene Reiter**, die du unter [Layout](#layout) anlegst. Dort lassen sich auch Reihenfolge, Namen und Größe aller Reiter ändern.
 
-Hat das Spiel ein eigenes Tasten-Panel, öffnen es die drei Punkte (**Tasten öffnen**), **Gemerkt** führt wieder zurück.
+Hat das Spiel ein eigenes Tasten-Panel, öffnen es die drei Punkte (**Tasten-Panel öffnen**). Die Panels aller Spiele stehen unter **Spiel wählen** ganz oben.
+**Gemerkt** führt wieder zurück.
 
 **Anderes Spiel zeigen:** drei Punkte → **Spiel wählen**, im Star-Citizen-Cockpit und bei den Tasten-Panels ein Tipp auf den Namen oben.
 - Die Wahl gilt nur für dieses Tablet und endet, sobald das nächste Spiel startet.
@@ -344,7 +345,7 @@ unter **Dashboards** ([sensors.md](sensors.md)).
 
 ## 5. Panels bearbeiten (Editor)
 Der Editor läuft im Browser am PC: Taskleisten-Symbol des Hubs → **Panel-Editor öffnen**.
-Er öffnet mit [**Layout**](#layout), den Reitern und Feldern der Spiel-Ansicht. Eigene Tastenseiten baust du unter **Tasten-Panels**:
+Er öffnet mit [**Layout**](#layout), den Reitern und Feldern der Spiel-Ansicht. Eigene Tastenseiten baust du unter **⚙ Einstellungen** → **Tasten-Panels bearbeiten**:
 
 ![Panel-Editor](bilder/editor.png)
 

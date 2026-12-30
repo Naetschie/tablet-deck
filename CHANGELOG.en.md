@@ -18,12 +18,13 @@ You now put together the game view yourself, with tabs of your own, and any game
 - **Per game and, if you like, per tablet:** the preview has the shape of the tablet. If one is too small, it picks the next size that fits by itself.
 - **Quickly on the tablet:** a tap on the title of a field changes its content and size, there only. The arrow in front of it now folds it away.
 - **New default:** survival games show backpack and quests in the overview instead of marks and quests.
-- **Tidier editor:** it now opens with **Layout**. “Panels” is called **Button panels** and comes last.
+- **Tidier editor:** it now opens with **Layout**. You find “Panels” under **⚙ Settings** → **Edit button panels**.
 - “No connection to the PC” no longer covers the tabs in the game view.
 - Fixed: the game view could stay empty after loading if the connection was up faster than the page.
 
 ### Choose game
 - **Look at another game:** three dots → **Choose game**, in the Star Citizen cockpit a tap on the name at the top right. Until now there was no way from there to another game.
+- **Quicker way to the button panels:** they are at the very top of **Choose game**, one tap opens them. Until now this was only possible at the bottom of the game's menu.
 - The choice applies per tablet until the next game starts. While another game is running, reading, macros and buttons are locked.
 - **Game not recognized?** The list names the program in front on the PC and links it to a game permanently if you like.
 

@@ -94,7 +94,7 @@ selects the tile at start, `"small": true` shows it only as an icon at the botto
 (in portrait only if space gets tight). Changes are applied live. The titles of the default tiles follow the language.
 
 `games.json`: games with program names (`exe`, for detection), Steam AppID, order of the panels and map providers.
-When a game is running, the panel tile shows the game view over USB and Wi-Fi (the three dots, **Open buttons**, lead to the key panels),
+When a game is running, the panel tile shows the game view over USB and Wi-Fi (the three dots, **Open button panel**, lead to the key panels),
 for Star Citizen, and over Wi-Fi if you turn the game view off there in the tray menu, the first button panel if there is one (switching by tab lasts until the next change of game);
 `"game_panel": false` in config.json turns off the tile switch. Installed games without an entry (Steam, Epic, GOG
 etc.) are looked up on Map Genie in the background and their maps are offered directly in the maps tile (result

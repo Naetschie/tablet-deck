@@ -408,13 +408,14 @@
     }
   }
 
-  function openSettings() {
+  function openSettings(ai) {                                    // ai: gleich zum Schlüssel springen
     send({ t: "devices" }); send({ t: "callouts" });
     $("aiKeyIn").value = ""; aiProvTouched = false; aiKeyMsg(T("Wird geladen …")); send({ t: "ai_key_status" });
     if (!$("setDlg").open) $("setDlg").showModal();
-    $("aiKeyIn").focus();
+    if (ai) $("aiKeyIn").focus();
   }
-  $("setBtn").onclick = openSettings;
+  $("setBtn").onclick = function () { openSettings(false); };
+  $("setPanels").onclick = function () { $("setDlg").close(); showTab("panels"); };
   // Sprache: der Hub merkt sie sich; die Seite lädt danach neu, deshalb vorher nach Ungespeichertem fragen
   $("langSel").value = T.lang;
   $("langSel").onchange = function () {
@@ -423,7 +424,7 @@
     langSwitch = true;
     send({ t: "language", lang: $("langSel").value });
   };
-  $("genAiSet").onclick = openSettings;
+  $("genAiSet").onclick = function () { openSettings(true); };
   $("setClose").onclick = function () { $("aiKeyIn").value = ""; $("setDlg").close(); };
   $("setDlg").addEventListener("close", function () { $("aiKeyIn").value = ""; });
   $("aiKeySave").onclick = function () {
@@ -634,7 +635,7 @@
 
   // ---------------------------------------------------------------- Reiter Panels / Dashboards / Karten / Makros
   // Der Panel-Editor bleibt beim Wechsel unverändert (nur ausgeblendet)
-  var tab = "panels";
+  var tab = "";                                      // noch keiner, sonst bliebe nach F5 der falsche markiert
   function showTab(name) {
     if (name === tab) return;
     if (tab === "dash" && !DashEditor.canLeave()) return;     // ungespeicherte Änderungen: nachfragen
@@ -645,7 +646,8 @@
     $("viewPanels").hidden = !panels; $("toolbar").hidden = !panels; $("panelTools").hidden = !panels;
     $("viewDash").hidden = !dash; $("dashToolbar").hidden = !dash;
     $("viewMaps").hidden = !maps; $("viewMacros").hidden = !macros; $("viewLayout").hidden = !lay;
-    $("tabBtnPanels").className = panels ? "on" : ""; $("tabBtnDash").className = dash ? "on" : "";
+    $("tabBtnPanels").hidden = !panels; $("tabBtnPanels").className = panels ? "on" : "";       // selten gebraucht: über die Einstellungen, in der Leiste nur solange offen
+    $("tabBtnDash").className = dash ? "on" : "";
     $("tabBtnMaps").className = maps ? "on" : ""; $("tabBtnMacros").className = macros ? "on" : ""; $("tabBtnLayout").className = lay ? "on" : "";
     document.body.setAttribute("data-tab", tab);   // CSS: Hinweise des Panel-Reiters nur dort zeigen
     try { sessionStorage.setItem("editorTab", tab); } catch (e) { /* ohne Speicher: beim Laden wieder „Layout“ */ }

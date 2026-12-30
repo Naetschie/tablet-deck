@@ -248,6 +248,7 @@
     };
     ws.onmessage = function (ev) {
       var m = JSON.parse(ev.data);
+      if (!DEMO && Games.on(m)) return;
       if (m.t === "released") { dropSubs.forEach(function (fn) { fn(); }); return; }
       if (m.t === "profiles") { openSubs.forEach(function (fn) { fn(); }); return; }   // Belegung im Spiel geändert
       if (m.t === "sc_look") { look++; loadTheme(); return; }   // Hersteller-Look im Editor umgeschaltet
@@ -268,7 +269,6 @@
         if (!DEMO) gameNote(m.game, keepOk);
         otherGame(m.game);
       }
-      if (!DEMO) Games.on(m);
       if (m.t !== "sc" || DEMO) return;   // Demo: Beispieldaten bleiben, auch wenn das Spiel läuft
       info.status = m.status;
       if (m.status === "live") {

@@ -78,7 +78,8 @@ The list is on the right. The tabs above it only change the list:
 - [**Macros**](#macros)
 - **Tabs of your own** that you create under [Layout](#layout). You can also change the order, names and size of all tabs there.
 
-If the game has its own button panel, the three dots open it (**Open buttons**), **Kept** leads back.
+If the game has its own button panel, the three dots open it (**Open button panel**). The panels of all games are at the very top of **Choose game**.
+**Kept** leads back.
 
 **Show another game:** three dots → **Choose game**, in the Star Citizen cockpit and on button panels a tap on the name at the top.
 - The choice only applies to this tablet and ends as soon as the next game starts.
@@ -340,7 +341,7 @@ You build your own dashboards in the editor under **Dashboards** ([sensors.en.md
 
 ## 5. Editing panels (editor)
 The editor runs in the browser on the PC: tray icon of the hub → **Open panel editor**.
-It opens with [**Layout**](#layout), the tabs and fields of the game view. You build button pages of your own under **Button panels**:
+It opens with [**Layout**](#layout), the tabs and fields of the game view. You build button pages of your own under **⚙ Settings** → **Edit button panels**:
 
 ![Panel editor](bilder/en/editor.png)
 

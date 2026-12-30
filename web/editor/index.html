@@ -16,7 +16,7 @@
     <button id="tabBtnMacros" data-tab="macros" role="tab">Makros</button>
     <button id="tabBtnMaps" data-tab="maps" role="tab">Karten</button>
     <button id="tabBtnDash" data-tab="dash" role="tab">Dashboards</button>
-    <button id="tabBtnPanels" data-tab="panels" role="tab" title="Seiten mit eigenen Tasten, zum Beispiel das Cockpit von Star Citizen">Tasten-Panels</button>
+    <button id="tabBtnPanels" data-tab="panels" role="tab" hidden>Tasten-Panels</button>
   </nav>
   <span class="grow"></span>
   <span id="status"></span>
@@ -326,6 +326,9 @@
   <h3>Sprache</h3>
   <div class="row"><label>Sprache <select id="langSel"><option value="en">English</option><option value="de">Deutsch</option></select></label></div>
   <p class="hint">Gilt für Editor, Tablet und Taskleiste. Eigene Panels bleiben, wie du sie beschriftet hast.</p>
+  <h3>Tasten-Panels</h3>
+  <div class="row"><button id="setPanels" class="ghost">Tasten-Panels bearbeiten</button></div>
+  <p class="hint">Seiten mit eigenen Tasten für ein Spiel, zum Beispiel das Cockpit von Star Citizen.</p>
   <h3>Geräte</h3>
   <p class="hint">Light-Modus für schwache Tablets: Karten in geringerer Auflösung, verdeckte Seiten werden freigegeben,
     schwere 3D-Karten nicht von selbst gewählt. Farbschema: Fläche und Akzent. Warn- und Zustandsfarben bleiben immer
