@@ -2,6 +2,13 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Spiel wählen
+- **Tasten-Panels ohne Spieleintrag** lassen sich wieder öffnen, der Tipp darauf tat nichts.
+- **Star Citizen** steht nur noch unter „Tasten-Panels“, eine Spiel-Ansicht hat es nicht. Im Cockpit öffnet sich die Auswahl gleich dort.
+- Auf schmalen Handys ragt der zweite Reiter nicht mehr über den Rand.
+
 ## 6.3 – 30.12.2026
 
 Die Oberfläche des Tablets gibt es jetzt auch als Fenster am PC, etwa für den zweiten Bildschirm.

@@ -383,6 +383,10 @@ class Profiles:
                     "cover": e.get("cover"), "dir": e["dir"]}
         return None
 
+    def known(self, gid):
+        """Gibt es etwas zu zeigen? Auch ein Ordner mit Tasten-Panels zählt, dessen Spiel nirgends eingetragen ist (game() ist dann None)."""
+        return self.game(gid) is not None or bool(self.panel_ids(gid))
+
     def exe_names(self, gid):
         """Programmnamen des Spiels (games.json, dazu Programme aus der Bibliothek), ohne Pfad, ohne Doppelte."""
         names = []

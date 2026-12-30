@@ -4,6 +4,13 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Next version
+
+### Choose game
+- **Button panels without a game entry** open again, tapping them did nothing.
+- **Star Citizen** is now listed under "Button panels" only, it has no game view. In the cockpit the selection opens right there.
+- On narrow phones the second tab no longer sticks out over the edge.
+
 ## 6.3 – December 30, 2026
 
 The tablet's interface is now also available as a window on the PC, for example on a second screen.

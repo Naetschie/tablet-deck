@@ -50,6 +50,7 @@ window.Games = (function () {
     opt.send({ t: "view_set", game: g.id });
   }
   function group(title, games, pick) {
+    if (exe) games = games.filter(function (g) { return !g.bare; });      // nicht eingetragen: Der Hub könnte es nie erkennen
     if (!games.length) return;
     if (title) box.appendChild(el("h2", "", title));
     var grid = el("div", "games");

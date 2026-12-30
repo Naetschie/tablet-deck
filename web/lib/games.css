@@ -8,7 +8,7 @@
 #games .sides button { flex: 1 0 auto; min-height: 48px; white-space: nowrap; padding: 0 var(--sp-4); background: none; border: 0; border-radius: calc(var(--r) - 4px); color: var(--dim); font-weight: 600; }
 #games .sides .on { background: var(--acSoft); color: var(--ac); }
 #games header + .games { margin-top: var(--sp-3); }
-@media (max-width: 640px) { #games .sides { order: 1; flex: 1 0 100%; } }
+@media (max-width: 640px) { #games .sides { order: 1; flex: 1 0 100%; min-width: 0; } #games .sides button { flex: 1 1 0; min-width: 0; padding: 0 2px; } }
 #games .x { flex: none; width: 56px; height: 56px; background: var(--s2); border: 1px solid var(--line); border-radius: var(--r); font-size: 28px; line-height: 1; }
 #games .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--sp-2); }
 #games .game { display: flex; align-items: center; gap: var(--sp-3); min-height: 72px; padding: var(--sp-2); background: var(--s1); border: 1px solid var(--line);

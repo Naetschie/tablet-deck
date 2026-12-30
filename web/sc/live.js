@@ -236,7 +236,7 @@
     try { localStorage.setItem("game", g.id); } catch (e) {}
     location.href = "/";
   }
-  if (!DEMO) Games.start({ send: send });
+  if (!DEMO) Games.start({ send: send, keys: true });       // das Cockpit gehört zu den Tasten-Panels
   function connect() {
     try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"); }
     catch (e) { setTimeout(connect, 3000); return; }

@@ -126,7 +126,7 @@ class Keep:
     def gid(self, dev=False):
         """Spiel, das dieses Gerät zeigt: das dort gewählte, sonst das laufende, sonst das zuletzt gespielte. Ohne dev zählt keine Wahl."""
         view = self.views.get(dev)
-        return view if view and self.bridge.profiles.game(view) else self.bridge.game or self.last() or FREE
+        return view if view and self.bridge.profiles.known(view) else self.bridge.game or self.last() or FREE
 
     def looking(self, dev):
         """Gewähltes Spiel, wenn gerade ein anderes läuft: nur ansehen, nichts einlesen, keine Tasten. Sonst None."""

@@ -65,9 +65,11 @@ class Choice:
         on_pc = b.device_of(ws) == pcview.DEV
         for gid in p.game_ids():
             s = p.summary(gid)
-            e = {"id": gid, "name": s["name"], "cover": s["cover"]}
+            e = {"id": gid, "name": s["name"], "cover": s["cover"], **({} if p.game(gid) else {"bare": True})}      # bare: nicht eingetragen, also nicht zu erkennen
             if s["panels"] and not on_pc:        # am PC gibt es keine Tasten
                 keys.append(e)
+                if gid == "star-citizen":        # hat nur sein Cockpit, keine Spiel-Ansicht
+                    continue
             if full and (b.keep.store / gid).is_dir():
                 saved.append(e)
             elif full and (p.is_installed(gid) or on_pc and s["panels"]):      # sonst fehlte es am PC ganz
@@ -80,14 +82,14 @@ class Choice:
 
     async def on_message(self, ws, msg):
         b, t, gid, exe = self.bridge, msg["t"], msg.get("game"), msg.get("exe")
-        known = isinstance(gid, str) and b.profiles.game(gid) is not None
+        known = isinstance(gid, str) and b.profiles.known(gid)
         if t == "view_list":
             await ws.send(json.dumps(await self.listing(ws)))
         elif t == "view_set" and (gid is None or known and (b.game_view(ws) or b.profiles.summary(gid)["panels"])):
             await self.show(b.device_of(ws), gid)
         elif not b.game_view(ws):
             return
-        elif t == "view_assign" and known and isinstance(exe, str) and exe in self.offered:
+        elif t == "view_assign" and known and b.profiles.game(gid) and isinstance(exe, str) and exe in self.offered:
             self.assign(exe, gid)
             await ws.send(json.dumps(await self.listing(ws)))
         elif t == "view_unassign" and isinstance(exe, str) and exe in b.profiles.own_exes:

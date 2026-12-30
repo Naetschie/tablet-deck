@@ -24,7 +24,7 @@ function load(side, lists) {
   const names = () => grids().map((g) => g.kids.map((b) => b.kids[1].text).join());
   const tabs = () => (body.kids[0].kids[0].kids.filter((k) => k.className === "sides")[0] || { kids: [] }).kids;
   const tap = (name) => grids()[0].kids.filter((b) => b.kids[1].text === name)[0].on.click();
-  return { games: box.Games, sent, went, names, tabs, tap, views: () => views };
+  return { games: box.Games, sent, went, names, tabs, tap, body, views: () => views };
 }
 
 test("Zwei Reiter, offen ist der, aus dem man kommt", () => {
@@ -55,6 +55,12 @@ test("Funktions-Panels: dasselbe Spiel öffnet die Spiel-Ansicht", () => {
   tap("DayZ");
   assert.ok(!games.on({ t: "view", view: DAYZ, game: null }));
   assert.deepEqual([went, views()], [[], 1]);
+});
+
+test("Zuordnen: Spiele, die der Hub nicht erkennen kann, stehen nicht zur Wahl", () => {
+  const { names, body } = load("view", { program: "x.exe", keys: [DAYZ, { id: "alt", name: "Alt", bare: true }], saved: [ANNO] });
+  body.kids[0].kids.filter((k) => k.className === "row")[0].kids[1].on.click();
+  assert.deepEqual(names(), ["Anno", "DayZ"]);
 });
 
 test("Neu verbunden oder Spiel gestartet: kein später Sprung", () => {

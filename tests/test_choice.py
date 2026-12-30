@@ -215,6 +215,32 @@ class Listing(Base):
         self.assertEqual((m["now"], m["running"]), ("gothic", "gothic"))
         self.assertEqual([g["id"] for g in m["keys"]], ["sc"])
 
+    async def test_keys_without_an_entry_open(self):
+        """Ordner mit einem Tasten-Panel, das Spiel steht weder in games.json noch in der Bibliothek."""
+        (self.dir / "profiles" / "alt").mkdir(parents=True)
+        (self.dir / "profiles" / "alt" / "x.json").write_text((self.dir / "panels" / "sc" / "live.json").read_text(encoding="utf-8"), encoding="utf-8")
+        self.bridge.profiles.scan()
+        await self.say(self.a, "view_list")
+        self.assertEqual([(g["id"], g.get("bare")) for g in self.a.last("view_list")["keys"]], [("alt", True), ("sc", None)])
+        await self.say(self.a, "view_set", game="alt")
+        self.assertEqual(self.a.last("view")["view"]["id"], "alt")
+        await self.say(self.a, "keep_sub")                        # auch die Spiel-Ansicht verträgt es
+        self.assertEqual((self.a.last("keep")["game"], self.a.last("keep")["map"]), ("alt", False))
+        self.choice.offered.add("neu.exe")
+        await self.say(self.a, "view_assign", exe="neu.exe", game="alt")      # erkennen kann der Hub es nicht
+        self.assertEqual(self.bridge.cfg, {})
+
+    async def test_star_citizen_has_only_its_cockpit(self):
+        p = self.bridge.profiles
+        p.panels = {k.replace("sc/", "star-citizen/"): v for k, v in p.panels.items()}
+        for folder in (False, True):
+            if folder:
+                (self.dir / "gemerkt" / "star-citizen").mkdir(parents=True)
+            for ws, keys, rest in ((self.a, 1, 0), (self.client(choice.pcview.DEV), 0, 1)):      # am PC gibt es keine Tasten, das Cockpit schon
+                await self.say(ws, "view_list")
+                m = ws.last("view_list")
+                self.assertEqual([[g["id"] for g in part].count("star-citizen") for part in (m["keys"], m["saved"] + m["more"])], [keys, rest], (ws.dev, folder))
+
     async def test_program_is_assigned_and_released(self):
         self.front = r"D:\Andere\G1R.exe"
         await self.say(self.a, "view_list")
