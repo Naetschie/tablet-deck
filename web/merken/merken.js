@@ -33,7 +33,7 @@
     read_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
     quests_lost: T("Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein."),
     read_stopped: T("Der Hub wurde beendet, bevor alles gelesen war. Lies es noch einmal ein."),
-    chest_lost: T("Das ging zu schnell. Fahr im Spiel noch einmal über die Dinge ohne Namen."),
+    chest_lost: T("Nicht alles aus der Kiste gelesen. Fahr im Spiel noch einmal über die Dinge ohne Namen."),
     read_busy: T("Liest noch. Tipp gleich noch einmal."),
     hint_busy: T("Es laufen schon drei Suchen. Tipp gleich noch einmal."),
     hint_key: T("Hinweise brauchen einen KI-Schlüssel: am PC im Editor unter Einstellungen"),

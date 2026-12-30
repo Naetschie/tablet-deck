@@ -920,6 +920,48 @@ class Picture(unittest.TestCase):
             self.assertEqual(sorted(f.name for f in Path(tmp, "spiel").iterdir()), sorted(["kisten.json"] + [f"kiste-{i}.jpg" for i in range(1, 8)]))
 
 
+class Queue(unittest.TestCase):
+    """Rückstau: Der Spieler zeigt schneller auf die Dinge, als sie zu lesen sind. Statt Bildern Zahlen."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        keep = mock.Mock(store=Path(tmp.name))
+        keep.bridge.mapfollow.libs = mock.Mock(), mock.Mock()
+        self.s, self.hinted, self.full = storage.Storage(keep), [], []
+
+        def hints(_cv, _np, pics, *_):
+            self.hinted += [p.nr for p in pics]
+            return [(p.nr, f"Ding {p.nr}") for p in pics], [], True
+
+        def read(_cv, _np, img, *_):
+            self.full.append(img.nr)
+        for name, new in (("hints", hints), ("read", read)):
+            p = mock.patch.object(storage.chests, name, new)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def push(self, n):
+        for i in range(n):
+            self.s.push(("spiel", 1, mock.Mock(ndim=3, nr=i)))
+
+    def test_every_hint_of_a_new_chest_is_read(self):
+        for n in (1, 6, 7, 13, 50):
+            self.push(n)
+            while self.s.frames:
+                self.s.digest()
+            self.assertEqual(sorted(self.hinted + self.full[:1]), list(range(n)), n)
+            self.assertEqual([h[2] for h in self.s.hints], [f"Ding {i}" for i in range(n - 1)], n)      # das letzte Bild wird ganz gelesen
+            self.hinted.clear(), self.full.clear(), self.s.hints.clear()
+
+    def test_failed_reading_is_repeated_once_then_reported(self):
+        self.push(8)
+        with mock.patch.object(storage.chests, "hints", side_effect=OSError):
+            for left, lost in ((8, 0), (2, 6)):
+                with self.assertRaises(OSError):
+                    self.s.digest()
+                self.assertEqual((len(self.s.frames), self.s.lost), (left, lost))
+
+
 class Loop(unittest.IsolatedAsyncioTestCase):
     async def test_errors_do_not_end_the_watch(self):
         keep = mock.Mock(store=Path("."))

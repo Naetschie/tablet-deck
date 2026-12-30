@@ -134,7 +134,8 @@ class Storage:
         self.data, self.pics = {}, {}            # Spiel -> Liste; Spiel -> {Ding: Symbol}
         self.visit = 0                           # zählt, wie oft etwas offen war
         self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
-        self.lost = 0                            # so viele Bilder passten nicht mehr dazu, das Tablet meldet es
+        self.lost = 0                            # so viele Bilder passten nicht mehr dazu oder waren nicht zu lesen, das Tablet meldet es
+        self.failed = False                      # das letzte Lesen ist gescheitert
         self.spare = None                        # überholtes Bild wie in frames, falls das neuere unlesbar ist
         self.base = None                         # (Spiel, visit, kleines Bild, Hinweisfenster darin): zuletzt ganz gelesen und eingetragen
         self.unsaved = False
@@ -616,13 +617,15 @@ class Storage:
         return cv.cvtColor(cv.resize(img, (round(img.shape[1] * f), round(img.shape[0] * f)), interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY)
 
     def learn(self, cv, np, gid, found):
-        """Gelesene Namen [(Symbol, Name)] eintragen -> (hat sich etwas geändert, ist das letzte Symbol bekannt)."""
-        known, changed, hit = self.known(cv, np, gid), False, False
-        for d, (_, name) in zip(chests.distances(cv, np, [f[0] for f in found], list(known.values())), found):
+        """Gelesene Namen [(Symbol, Name)] eintragen -> (hat sich etwas geändert, ist das letzte Symbol bekannt, was zu keinem Ding passt)."""
+        known, changed, hit, rest = self.known(cv, np, gid), False, False, []
+        for d, (pic, name) in zip(chests.distances(cv, np, [f[0] for f in found], list(known.values())), found):
             hit = bool(len(d) and d.min() < chests.SAME)
             if hit:
                 changed = self.name(gid, list(known)[int(d.argmin())], name) or changed
-        return changed, hit
+            else:
+                rest.append((pic, name))
+        return changed, hit, rest
 
     def digest(self):
         """Die wartenden Bilder einer Kiste lesen und eintragen (blockierend) -> Spiel, wenn sich etwas geändert hat. Erst die Namen aus den
@@ -630,6 +633,20 @@ class Storage:
         todo = self.pull()
         if not todo:
             return None
+        try:
+            gid = self.enter(todo)
+        except Exception:                        # einmal noch versuchen, dann aufgeben und es sagen
+            if self.failed:
+                self.lost += len(todo)
+            else:
+                with self.gate:
+                    self.frames = todo + self.frames
+            self.failed = not self.failed
+            raise
+        self.failed = False
+        return gid
+
+    def enter(self, todo):
         cv, np = self.bridge.mapfollow.libs
         todo = [(*f[:2], cv.imdecode(f[2], cv.IMREAD_COLOR) if f[2].ndim < 3 else f[2]) for f in todo]
         gid, visit, img = todo[-1]
@@ -644,15 +661,16 @@ class Storage:
         found, over, last = chests.hints(cv, np, pics, self.read, folder, area, self.slots[4] if slots else ()) if pics else ([], [], False)
         if slots and found:
             with self.lock:
-                changed, hit = self.learn(cv, np, gid, found)
+                changed, hit, found = self.learn(cv, np, gid, found)
                 hit = hit and last
                 if changed:
                     self.save(gid)
             if changed and self.loop:            # gleich zeigen, das ganze Fenster zu lesen dauert länger
                 asyncio.run_coroutine_threadsafe(self.tell(), self.loop)
                 changed = False
-            found = []
-        if self.waiting(gid, visit):             # schon wieder etwas anderes zu sehen: Dieses Bild ist überholt
+        if self.waiting(gid, visit):             # schon wieder etwas anderes zu sehen: Dieses Bild ist überholt, sein Hinweisfenster nicht
+            if not slots:
+                found += chests.hints(cv, np, [img], self.read, folder)[0]
             self.spare = gid, visit, img
             self.hints += [(gid, *f) for f in found]
             return gid if changed else None
@@ -660,6 +678,8 @@ class Storage:
         if slots and (hit or not over) and self.base and self.base[:2] == (gid, visit) and not self.moved(cv, np, img, over):
             self.spare = None
             return gid if changed else None
+        if slots and last and not hit:           # liest das ganze Fenster gleich noch einmal, sonst zählte es zweimal
+            found = found[:-1]
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
             if got := chests.read(cv, np, img, self.read, folder):
                 break
@@ -677,6 +697,7 @@ class Storage:
             got = chests.read(cv, np, img, self.read, folder)
         self.spare = None
         if not got:
+            self.hints += [(gid, *f) for f in found]
             return gid if changed else None
         self.base = gid, visit, self.see(cv, img), got["over"]
         with self.lock:
@@ -705,6 +726,7 @@ class Storage:
         loop, bad, gid, checked, job = asyncio.get_running_loop(), 0, None, float("-inf"), None
         self.loop = loop
         gone = set()                             # beendete Spiele, deren letzte Bilder noch zu lesen sind
+        said = float("-inf")                     # wann das Tablet zuletzt von verlorenen Bildern erfuhr
         lost, again = 0, float("-inf")           # nacheinander gescheiterte Lesungen, wann die nächste beginnen darf
         while True:
             try:
@@ -729,9 +751,9 @@ class Storage:
                         again, self.last = time.monotonic() + min(60, PAUSE_S * lost), None
                     if lost in (1, 20):
                         log.error("Kisten lesen: %s: %s", e.__class__.__name__, e)
-                if self.lost:
-                    log.warning("Kisten: %d Bilder verworfen, es warteten schon %d", self.lost, FRAMES)
-                    self.lost = 0
+                if self.lost and time.monotonic() - said > 30:
+                    log.warning("Kisten: %d Bilder nicht gelesen, höchstens %d können warten", self.lost, FRAMES)
+                    self.lost, said = 0, time.monotonic()
                     await self.keep.tell({"t": "keep_info", "why": "chest_lost"})
                 if self.frames and not job and time.monotonic() >= again:
                     job = asyncio.ensure_future(self.reading())
