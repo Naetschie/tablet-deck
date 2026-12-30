@@ -331,6 +331,10 @@
  "{0}: Betriebsart nicht lesbar, nicht aktualisiert - config.json und devices.json prüfen": "{0}: operating mode not readable, not updated - check config.json and devices.json",
  "Launcher aktualisiert ({0})": "Launcher updated ({0})",
  "{0} nicht aktualisiert: {1}": "{0} not updated: {1}",
+ "{0} hast du geändert, sie bleibt. Die neue Fassung liegt in {1}": "You have changed {0}, it stays. The new version is in {1}",
+ "Update abgebrochen: {0}\nNicht zurückgeholt, bitte aus {1} kopieren: {2}": "Update cancelled: {0}\nNot restored, please copy from {1}: {2}",
+ "Sensor-Helfer nicht aktualisiert (nicht eingecheckte Änderungen oder git status fehlgeschlagen): prüfen, dann install.ps1 -AllowLocalChanges": "Sensor helper not updated (uncommitted changes or git status failed): check, then install.ps1 -AllowLocalChanges",
+ "Die Launcher-App ist nicht auf allen angesteckten Tablets sicher aktuell (siehe oben)": "The launcher app may not be up to date on all connected tablets (see above)",
  "Es läuft noch der alte Hub (siehe oben)": "The old hub is still running (see above)",
  "Fertig. Version {0}": "Done. Version {0}",
  "Fertig. Version {0} -> {1}, was neu ist: CHANGELOG.md": "Done. Version {0} -> {1}, what is new: CHANGELOG.en.md"

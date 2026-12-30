@@ -314,8 +314,9 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 Tablet per USB anstecken und **`update.bat`** doppelklicken (oder `.\install.ps1 -Update`). Ohne Fragen zur Einrichtung:
 1. **Neuen Stand holen.** Git-Klon: vorspulen (`git fetch`, `merge --ff-only`); ist eine eigene Änderung im Weg, bricht es ab, ohne etwas
    zu ändern. Entpacktes Zip: das neueste GitHub-Release, wenn es neuer ist. Ersetzte Dateien liegen danach in `tools\update\vorher`
-   (nur die des letzten Updates). Einstellungen, Schlüssel und alles in `profiles\` bleiben unberührt; was es in der neuen Version nicht mehr
-   gibt, bleibt liegen.
+   (nur die des letzten Updates). Einstellungen, Schlüssel und alles in `profiles\` bleiben unberührt. Hast du `games.json`, `mapfollow.json`,
+   `spielstaende.json` oder ein mitgeliefertes Dashboard geändert, bleibt deine Fassung, und die neue liegt in `tools\update\nicht-uebernommen`.
+   Was es in der neuen Version nicht mehr gibt, bleibt liegen.
 2. **PC:** Python-Pakete und was schon eingerichtet ist (Star Citizen, Headtracking, Sensor-Helfer mit UAC-Abfrage, falls er neu ist). Neues
    richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version.
 3. **Hub und Wächter** neu starten. Läuft gerade eine KI-Anfrage, bleibt der alte Hub mit einem Hinweis an.

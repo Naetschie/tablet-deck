@@ -70,6 +70,37 @@ class UpdateTest(unittest.TestCase):
         self.assertIn("alter Stand wiederhergestellt", out)
         self.assertEqual(read(root), {"a.txt": "alt", "c.txt": "alt"})
 
+    def test_changed_settings_of_the_package_stay(self):
+        new, root, was = self.tmp / "neu", self.tmp / "deck", self.tmp / "alt"
+        names = ("games.json", "mapfollow.json", "dashboards/deck.json", "web/app.js")
+        write(new, {n: "neu" for n in names})
+        write(was, {n: "alt" for n in names})
+        write(root, {"games.json": "alt", "mapfollow.json": "meins", "dashboards/deck.json": "meins", "web/app.js": "meins"})
+        code, out = self.ps("Copy-UpdateFiles $env:NEW $env:ROOT_ $env:OLD $env:WAS", NEW=new, ROOT_=root, OLD=self.tmp / "u" / "vorher", WAS=was)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(read(root), {"games.json": "neu", "mapfollow.json": "meins", "dashboards/deck.json": "meins", "web/app.js": "neu"})
+        self.assertEqual(read(self.tmp / "u" / "nicht-uebernommen"), {"mapfollow.json": "neu", "dashboards/deck.json": "neu"})
+        self.assertIn("warn: mapfollow.json hast du geändert", out)
+
+    def test_version_is_written_last(self):
+        new, root = self.tmp / "neu", self.tmp / "deck"
+        write(new, {"android/AndroidManifest.xml": "neu", "web/z.js": "neu"})
+        write(root, {"android/AndroidManifest.xml": "alt", "web/z.js": "alt"})
+        code, out = self.ps("function Copy-Item($LiteralPath, $Destination, [switch]$Force, $ErrorAction) { Write-Host (Split-Path -Leaf $Destination); "
+                            "[IO.File]::Copy($LiteralPath, $Destination, $true) }; $null = Copy-UpdateFiles $env:NEW $env:ROOT_ $env:OLD",
+                            NEW=new, ROOT_=root, OLD=self.tmp / "vorher")
+        self.assertEqual((code, out.split()[-2:]), (0, ["z.js", "AndroidManifest.xml"]), out)
+
+    def test_git_does_not_overwrite_ignored_files(self):
+        src, root = self.clone()
+        write(root, {".git/info/exclude": "lokal.json\n", "lokal.json": "meins"})
+        write(src, {"lokal.json": "neu"})
+        self.git(src, "add", ".")
+        self.git(src, "commit", "-qm", "3")
+        code, out = self.ps("Update-FromGit $env:ROOT_", ROOT_=root)
+        self.assertNotEqual(code, 0, out)
+        self.assertEqual(read(root)["lokal.json"], "meins")
+
     def clone(self):
         src, root = self.tmp / "quelle", self.tmp / "deck"
         src.mkdir()

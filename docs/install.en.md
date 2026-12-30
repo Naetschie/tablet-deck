@@ -309,7 +309,9 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 Connect the tablet via USB and double-click **`update.bat`** (or `.\install.ps1 -Update`). It asks no setup questions:
 1. **Get the new version.** Git clone: fast-forward (`git fetch`, `merge --ff-only`); if one of your own changes is in the way, it stops without
    changing anything. Unpacked zip: the latest GitHub release if it is newer. Replaced files are then in `tools\update\vorher` (only those of the
-   last update). Settings, keys and everything in `profiles\` stay untouched; files the new version no longer has are left in place.
+   last update). Settings, keys and everything in `profiles\` stay untouched. If you have changed `games.json`, `mapfollow.json`,
+   `spielstaende.json` or a bundled dashboard, your version stays and the new one is in `tools\update\nicht-uebernommen`. Files the new version no
+   longer has are left in place.
 2. **PC:** Python packages and whatever is already set up (Star Citizen, head tracking, sensor helper with a UAC prompt if it is new). It sets up
    nothing new. OpenCV and RapidOCR stay at the installed version.
 3. **Hub and supervisor** are restarted. If an AI request is running, the old hub stays on and you get a note.

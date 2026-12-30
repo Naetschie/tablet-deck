@@ -359,7 +359,7 @@ if ($Update) {
     }
     # nur nachziehen, was es hier schon gibt: nichts Neues einrichten
     if (-not (Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue)) { $SkipSensors = $true }
-    if (-not $task) { $SkipAutostart = $true }
+    if (-not $task -or $task.State -eq "Disabled") { $SkipAutostart = $true }   # abgeschalteter Autostart bleibt aus
 }
 
 # ---------------------------------------------------------------- 1. Python
@@ -615,8 +615,9 @@ $hubOld = $false   # Update: läuft noch der alte Hub?
 $bridgeRunning = { @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge( |$)').Count -gt 0 }
 if (-not $SkipAutostart) {
     & (Join-Path $root "scripts\install-autostart.ps1") -Python $python | ForEach-Object { "   $_" }
-    if (-not (& $bridgeRunning)) { Start-ScheduledTask -TaskName "Tablet Deck Bridge" }
-    elseif ($Update) { $hubOld = -not (Restart-Hub $root $python) }
+    # Update: immer über Restart-Hub, auch ohne laufenden Hub - nach Abstürzen wartet sonst der alte Wächter weiter
+    if ($Update) { $hubOld = -not (Restart-Hub $root $python) }
+    elseif (-not (& $bridgeRunning)) { Start-ScheduledTask -TaskName "Tablet Deck Bridge" }
     elseif ($headChanged -or $sdChanged) {
         # Aufgabe beenden/starten: Hub liest den neuen Stand (Headtracking, Zweitbildschirm), das Tablet verbindet sich neu (Kamera-Knopf)
         Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
@@ -625,9 +626,10 @@ if (-not $SkipAutostart) {
         for ($i = 0; $i -lt 10 -and (& $bridgeRunning); $i++) { Start-Sleep 1 }
         Start-ScheduledTask -TaskName "Tablet Deck Bridge"
     }
-} elseif (-not (& $bridgeRunning)) {
-    Start-Process (Join-Path (Split-Path $python) "pythonw.exe") -ArgumentList "-m", "bridge.supervise" -WorkingDirectory $root
 } elseif ($Update) { $hubOld = -not (Restart-Hub $root $python) }
+elseif (-not (& $bridgeRunning)) {
+    Start-Process (Join-Path (Split-Path $python) "pythonw.exe") -ArgumentList "-m", "bridge.supervise" -WorkingDirectory $root
+}
 $secret = Join-Path $root "secret.key"
 for ($i = 0; $i -lt 30 -and -not (Test-Path $secret); $i++) { Start-Sleep 1 }
 if (-not (Test-Path $secret)) { throw (Tr "Bridge startet nicht (kein secret.key) - siehe bridge.log / supervise.log") }
@@ -655,6 +657,10 @@ if (-not $SkipSensors) {
         # install-sensors.ps1 würde nach der UAC-Abfrage abbrechen: ein Python im Benutzerprofil kann jeder
         # Prozess des Nutzers ändern - mit Adminrechten gestartet wäre das eine Rechteausweitung
         Warn "Sensor-Helfer übersprungen: $python ist nur für diesen Benutzer installiert. Python für alle Benutzer: winget install -e --id Python.Python.3.13 --scope machine - dann install.ps1 erneut (oder -SkipSensors)"
+    } elseif ($Update -and (Get-Command git -ErrorAction SilentlyContinue) -and
+              (Run git -C $root status --porcelain -- "scripts/install-sensors.ps1" "scripts/sensors-run.py" "bridge/sensors").Out) {
+        # im Update nicht abbrechen: Das Tablet kommt noch
+        Warn "Sensor-Helfer nicht aktualisiert (nicht eingecheckte Änderungen oder git status fehlgeschlagen): prüfen, dann install.ps1 -AllowLocalChanges"
     } else {
         # Was jetzt kopiert wird, läuft danach mit Adminrechten. Lokale (nicht eingecheckte) Änderungen an diesen
         # Dateien nur mit -AllowLocalChanges - so wird eine unbemerkte Änderung nicht per UAC zu Admin-Code.
@@ -721,12 +727,15 @@ function Update-LauncherApk {
     } elseif (Test-Path -LiteralPath $apkPath) {
         # z. B. aus dem Weitergabe-Zip oder offline: nehmen, aber sagen, dass die Version ungeprüft ist
         Warn "nehme vorhandene android\build\tablet-deck.apk (Version nicht geprüft, Projekt ist $ver)"
+        $script:tabletOld = $true
     }
     if (Test-Path $apkPath) { return $true }
     Warn "keine Launcher-APK: tablet-deck.apk aus den Releases laden ($ReleasesUrl) und nach android\build\ legen oder angeben: install.ps1 -Apk <Pfad zur tablet-deck.apk>"
+    $script:tabletOld = $true
     return $false
 }
 
+$tabletOld = $false   # Update: Launcher auf einem angesteckten Gerät womöglich nicht auf dem neuen Stand
 if ($Update -and -not $SkipTablet) {
     Step "Tablet"
     # alle per USB angesteckten Geräte mit Launcher, jedes in seiner Betriebsart. Neue Geräte richtet einrichten.bat ein
@@ -734,6 +743,7 @@ if ($Update -and -not $SkipTablet) {
     if ($Serial) { $found = @($found | Where-Object Seriennummer -eq $Serial) }
     $found | Where-Object Zustand -ne "device" | ForEach-Object {
         Warn "$($_.Seriennummer) antwortet nicht ($($_.Zustand)): Kabel neu stecken, Debugging-Frage am Tablet bestätigen, update.bat erneut starten"
+        $tabletOld = $true
     }
     $found = @($found | Where-Object Launcher -eq "ja")
     if (-not $found) { Warn "Kein Tablet mit Tablet Deck per USB angesteckt. Ist die Launcher-App neu: Tablet anstecken, update.bat erneut starten" }
@@ -742,12 +752,12 @@ if ($Update -and -not $SkipTablet) {
         Note "('Trotzdem installieren' bzw. 'Ohne Scannen installieren') - sonst wartet die Installation."
         foreach ($d in $found) {
             $mode = Get-DeviceMode $python $d.Seriennummer
-            if (-not $mode) { Warn "$($d.Modell): Betriebsart nicht lesbar, nicht aktualisiert - config.json und devices.json prüfen"; continue }
+            if (-not $mode) { Warn "$($d.Modell): Betriebsart nicht lesbar, nicht aktualisiert - config.json und devices.json prüfen"; $tabletOld = $true; continue }
             $setupArgs = @{ Serial = $d.Seriennummer }; if ($mode -eq "companion") { $setupArgs.Companion = $true }
             try {
                 & (Join-Path $root "tablet\setup-launcher.ps1") @setupArgs | ForEach-Object { "   $_" }
                 Ok "Launcher aktualisiert ($($d.Seriennummer) $($d.Modell))"
-            } catch { Warn "$($d.Modell) nicht aktualisiert: $($_.Exception.Message)" }
+            } catch { Warn "$($d.Modell) nicht aktualisiert: $($_.Exception.Message)"; $tabletOld = $true }
         }
     }
 }
@@ -913,9 +923,10 @@ if ($r.Code -ne 0) { Warn "Smoke-Test meldet Fehler (siehe oben)" } else { Ok "a
 if ($Update) {
     $now = Get-LauncherVersion $root
     if ($hubOld) { Warn "Es läuft noch der alte Hub (siehe oben)" }
+    if ($tabletOld) { Warn "Die Launcher-App ist nicht auf allen angesteckten Tablets sicher aktuell (siehe oben)" }
     if ($UpdateFrom -eq $now) { Write-Host (Tr "`nFertig. Version $now") -ForegroundColor Cyan }
     else { Write-Host (Tr "`nFertig. Version $UpdateFrom -> $now, was neu ist: CHANGELOG.md") -ForegroundColor Cyan }
-    exit $(if ($hubOld -or $r.Code -ne 0) { 1 } else { 0 })
+    exit $(if ($hubOld -or $tabletOld -or $r.Code -ne 0) { 1 } else { 0 })
 }
 Write-Host (Tr "`nFertig. Panel-Editor: Taskleisten-Symbol -> 'Panel-Editor öffnen'.") -ForegroundColor Cyan
 if ($Interactive) {

@@ -15,7 +15,7 @@ function Update-FromGit($root) {
     $n = Invoke-Native git -C $root rev-list --count "HEAD..@{u}"
     if ($n.Code -ne 0) { throw (Tr "Neuer Stand nicht abrufbar: $($n.Out)") }
     if ($n.Out -eq "0") { Ok "Projektordner ist schon aktuell"; return }
-    $r = Invoke-Native git -C $root -c merge.autostash=false merge --ff-only "@{u}"
+    $r = Invoke-Native git -C $root -c merge.autostash=false merge --ff-only --no-overwrite-ignore "@{u}"
     if ($r.Code -ne 0) { throw (Tr "Update abgebrochen, nichts geändert - eigene Änderungen sind im Weg:`n$($r.Out)") }
     Ok "Projektordner aktualisiert ($($n.Out) Commits)"
 }
@@ -37,40 +37,75 @@ function Update-FromRelease($root) {
     New-Item -ItemType Directory -Force $new | Out-Null
     try {
         Write-Host (Tr "   lade Version $ver von GitHub ...")
-        $zip = Join-Path $new "neu.zip"
-        try { Invoke-WebRequest "https://github.com/$ReleaseRepo/archive/refs/tags/v$ver.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 300 }
+        try { $src = Get-ReleaseTree $ver (Join-Path $new "neu") }
         catch { throw (Tr "Neuer Stand nicht abrufbar: $($_.Exception.Message)") }
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $new "zip"))
-        $src = @(Get-ChildItem -LiteralPath (Join-Path $new "zip") -Directory)
-        if ($src.Count -ne 1 -or (Get-LauncherVersion $src[0].FullName) -ne $ver -or
-            -not (Test-Path -LiteralPath (Join-Path $src[0].FullName "install.ps1")) -or
-            -not (Test-Path -LiteralPath (Join-Path $src[0].FullName "bridge\__main__.py"))) {
+        if (-not $src -or (Get-LauncherVersion $src) -ne $ver -or -not (Test-Path -LiteralPath (Join-Path $src "install.ps1")) -or
+            -not (Test-Path -LiteralPath (Join-Path $src "bridge\__main__.py"))) {
             throw (Tr "Das geladene Paket ist unvollständig - nichts geändert")
         }
+        # Einstellungsdateien, die zum Paket gehören: Nur der Vergleich mit dem alten Paket zeigt, ob der Nutzer sie geändert hat
+        $was = $null
+        if ($have -and (Get-ChildItem -LiteralPath $src -Recurse -File | Where-Object {
+            $rel = $_.FullName.Substring($src.Length + 1)
+            (Test-UserEditable $rel) -and -not (Test-SameFile $_.FullName (Join-Path $root $rel)) })) {
+            try { $was = Get-ReleaseTree $have (Join-Path $new "alt") } catch { }   # nicht ladbar: im Zweifel gilt sie als geändert
+        }
         $old = Join-Path $work "vorher"
-        $n = Copy-UpdateFiles $src[0].FullName $root $old
+        $n = Copy-UpdateFiles $src $root $old $was
         Ok "Projektordner aktualisiert ($n Dateien, ersetzte liegen in $old)"
     } finally {
         Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
+# Quelltext eines Releases nach $dir laden und entpacken. Liefert den Ordner darin, $null bei unerwartetem Aufbau
+function Get-ReleaseTree($ver, $dir) {
+    $ProgressPreference = "SilentlyContinue"
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $zip = Join-Path $dir "paket.zip"
+    Invoke-WebRequest "https://github.com/$ReleaseRepo/archive/refs/tags/v$ver.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 300
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $dir "zip"))
+    $sub = @(Get-ChildItem -LiteralPath (Join-Path $dir "zip") -Directory)
+    if ($sub.Count -eq 1) { return $sub[0].FullName }
+    return $null
+}
+
+function Test-SameFile($a, $b) {
+    (Test-Path -LiteralPath $a) -and (Test-Path -LiteralPath $b) -and
+        (Get-FileHash -LiteralPath $a).Hash -eq (Get-FileHash -LiteralPath $b).Hash
+}
+
+# Dateien aus dem Paket, die der Nutzer laut Anleitung von Hand ändern darf (Kartentaste, Speicherorte, Spiele ...)
+function Test-UserEditable($rel) {
+    $rel -in "games.json", "mapfollow.json", "spielstaende.json" -or $rel -like 'dashboards\*.json'
+}
+
 # Neue und geänderte Dateien aus $src nach $root, ersetzte vorher nach $backup (nur das letzte Update bleibt liegen).
 # profiles\ bleibt, wie es ist: Dort liegen die Panels des Nutzers, und die Beispiele darin kann er geändert oder
-# gelöscht haben. Alles andere Eigene (config.json, Schlüssel, maps.json ...) steht nicht im Paket. Liefert die Anzahl.
-function Copy-UpdateFiles($src, $root, $backup) {
-    $skip = (Get-Item -LiteralPath $src).FullName.TrimEnd('\').Length + 1
-    $todo = @(Get-ChildItem -LiteralPath $src -Recurse -File -Force | ForEach-Object {
-        $rel = $_.FullName.Substring($skip)
+# gelöscht haben. Test-UserEditable: nur ersetzt, wenn die Datei noch so ist wie im alten Paket ($was), sonst liegt die
+# neue Fassung daneben in "nicht-uebernommen". Alles andere Eigene (config.json, Schlüssel, maps.json ...) steht nicht
+# im Paket. Liefert die Anzahl.
+function Copy-UpdateFiles($src, $root, $backup, $was) {
+    $src = (Get-Item -LiteralPath $src).FullName.TrimEnd('\')
+    $aside = Join-Path (Split-Path $backup) "nicht-uebernommen"
+    foreach ($d in $backup, $aside) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
+    $todo = @(foreach ($file in Get-ChildItem -LiteralPath $src -Recurse -File -Force) {
+        $rel = $file.FullName.Substring($src.Length + 1)
         $dst = Join-Path $root $rel
+        if ($rel -like 'profiles\*' -or (Test-SameFile $file.FullName $dst)) { continue }
         $there = Test-Path -LiteralPath $dst
-        if ($rel -notlike 'profiles\*' -and
-            -not ($there -and (Get-FileHash -LiteralPath $dst).Hash -eq (Get-FileHash -LiteralPath $_.FullName).Hash)) {
-            [pscustomobject]@{ From = $_.FullName; To = $dst; Old = $(if ($there) { Join-Path $backup $rel }) }
+        if ($there -and (Test-UserEditable $rel) -and -not ($was -and (Test-SameFile $dst (Join-Path $was $rel)))) {
+            New-Item -ItemType Directory -Force (Split-Path (Join-Path $aside $rel)) | Out-Null
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $aside $rel) -Force
+            Warn "$rel hast du geändert, sie bleibt. Die neue Fassung liegt in $aside"
+            continue
         }
+        [pscustomobject]@{ From = $file.FullName; To = $dst; Old = $(if ($there) { Join-Path $backup $rel }) }
     })
-    if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
+    # Das Manifest trägt die Version und kommt zuletzt: Bricht das Kopieren ab (Fenster zu, PC aus), holt es der nächste Lauf nach
+    $last = Join-Path $root "android\AndroidManifest.xml"
+    $todo = @($todo | Where-Object To -ne $last) + @($todo | Where-Object To -eq $last)
     foreach ($f in $todo | Where-Object Old) {
         New-Item -ItemType Directory -Force (Split-Path $f.Old) | Out-Null
         Copy-Item -LiteralPath $f.To -Destination $f.Old -Force -ErrorAction Stop
@@ -86,13 +121,13 @@ function Copy-UpdateFiles($src, $root, $backup) {
     } catch {
         # halb kopiert liefe der Hub mit gemischten Ständen: alles zurück
         $why = $_.Exception.Message
-        foreach ($f in $done) {
-            # je Datei: Die gesperrte, an der es scheiterte, ist unverändert und lässt sich auch jetzt nicht schreiben
+        $bad = @(foreach ($f in $done) {
             try {
-                if ($f.Old) { Copy-Item -LiteralPath $f.Old -Destination $f.To -Force -ErrorAction Stop }
-                elseif (Test-Path -LiteralPath $f.To) { Remove-Item -LiteralPath $f.To -Force -ErrorAction Stop }
-            } catch { }
-        }
+                if (-not $f.Old) { if (Test-Path -LiteralPath $f.To) { Remove-Item -LiteralPath $f.To -Force -ErrorAction Stop } }
+                elseif (-not (Test-SameFile $f.Old $f.To)) { Copy-Item -LiteralPath $f.Old -Destination $f.To -Force -ErrorAction Stop }
+            } catch { $f.To }
+        })
+        if ($bad) { throw (Tr "Update abgebrochen: $why`nNicht zurückgeholt, bitte aus $backup kopieren: $($bad -join ', ')") }
         throw (Tr "Update abgebrochen, alter Stand wiederhergestellt: $why")
     }
     return $todo.Count
@@ -116,7 +151,7 @@ function Restart-Hub($root, $python) {
         Warn "Der Hub startet gerade nicht neu (läuft eine KI-Anfrage?). Danach update.bat erneut starten"
         return $false
     }
-    $task = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
+    $task = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue | Where-Object State -ne "Disabled"
     if ($task) { Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue }
     foreach ($pat in $watch, $hub) {   # erst der Wächter, er startet den Hub sonst neu
         Get-HubProcess $pat | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
