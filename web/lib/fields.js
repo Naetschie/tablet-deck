@@ -1,17 +1,32 @@
 "use strict";
-// Layout der Übersicht (Spiel-Ansicht): Bausteine, Vorlagen und was auf welches Tablet passt. Ohne DOM, gemeinsam genutzt von der
-// Seite /merken/ und dem Editor-Reiter „Layout“. Aufbau eines Layouts und Speichern: bridge/fields.py.
+// Reiter und Felder der Spiel-Ansicht: Bausteine, Vorlagen und was auf welches Tablet passt. Ohne DOM, gemeinsam genutzt von der
+// Seite /merken/ und dem Editor-Reiter „Layout“. Aufbau von Ansicht und Layout, Prüfen und Speichern: bridge/fields.py.
 // f (Fakten zum Spiel): {kind: rpg | survival, map: Karte vorhanden, chests: Kisten, crafts: Rezepte, boxes: [{id, title}]}
 // Browser: window.Fields, Node: module.exports (Tests: tests/js/fields.test.js)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.Fields = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  var COUNT = { A: 3, B: 2 }, WIDTHS = ["s", "m", "l"], HEIGHTS = ["auto", "1", "2", "3"], ZOOMS = [60, 75, 100, 125];
+  var COUNT = { A: 3, B: 2, C: 1 }, WIDTHS = ["s", "m", "l"], HEIGHTS = ["auto", "1", "2", "3"], ZOOMS = [60, 75, 100, 125];
   var PART = { "1": 1 / 3, "2": 1 / 2, "3": 2 / 3 };                 // Anteil des oberen Feldes
   // Kleinste brauchbare Höhe eines Feldes in der Spalte: Kopf (56) und eine Zeile Inhalt
   var MIN = { bag: 146, all: 146, box: 146, stock: 116, craft: 220, quests: 116, marks: 104, kept: 116, macros: 136 };
   var LEFT = 380;                                                     // so breit bleibt das große Feld mindestens
+
+  // Reiter: Übersicht und eigene (u1 …) bestehen aus Feldern, die anderen vier sind fest gebaut und haben nur eine Größe
+  var TABS = ["main", "craft", "chest", "kept", "macros"], OWN_MAX = 5, SHOWN = 5;     // mehr als fünf passen nicht nebeneinander
+  var ICONS = ["quest", "hammer", "chest", "bookmark", "keyboard", "map", "pin", "grid", "star", "heart", "flag", "shield", "home", "zap", "target", "timer", "pencil", "globe"];
+  var ICON = { main: "quest", craft: "hammer", chest: "chest", kept: "bookmark", macros: "keyboard" };
+  function free(id) { return id === "main" || id[0] === "u"; }
+  function view(v) {                                                  // null = Vorlage
+    return v || { tabs: TABS.map(function (id) { return free(id) ? { id: id, layout: null } : { id: id, zoom: 100 }; }) };
+  }
+  function tabName(t) {
+    return t.name || { main: T("Übersicht"), craft: T("Rezepte"), chest: T("Kisten"), kept: T("Gemerkt"), macros: T("Makros") }[t.id] || t.id;
+  }
+  function tabIcon(t) { return t.icon || ICON[t.id] || "star"; }
+  function exists(t, f) { return t.id === "craft" ? !!f.crafts : t.id === "chest" ? !!f.chests : true; }      // Rezepte etwa erst, wenn eins gelesen ist
+  function shown(v, f) { return v.tabs.filter(function (t) { return !t.off && exists(t, f); }); }
 
   // Spiele schreiben Titel gern in Großbuchstaben: hier in normaler Schreibweise, das spart Platz und liest sich leichter
   function calm(text) {
@@ -65,10 +80,13 @@
   // l wurde aus der Anzeige shown = fill(saved) geändert: Wo nur der Ersatz stehen blieb, bleibt gespeichert, was der Nutzer wollte.
   // Rezepte etwa kommen so mit dem nächsten Rezept zurück.
   function keep(saved, shown, l) {
+    var zoom = with_(l, {}).zoom;
     return with_(l, { fields: l.fields.map(function (b, i) {
       var was = saved.fields[i];
-      return b === shown.fields[i] && was && was !== b && l.fields.indexOf(was) < 0 ? was : b;
-    }) });
+      if (b !== shown.fields[i] || !was || was === b || l.fields.indexOf(was) >= 0) return b;
+      if (b === "map") zoom[i] = with_(saved, {}).zoom[i];            // die Karte als Ersatz steht immer auf 100
+      return was;
+    }), zoom: zoom });
   }
   function with_(l, more) {
     var out = { split: l.split, width: l.width, height: l.height, fields: l.fields.slice() };
@@ -104,11 +122,13 @@
   function side(w, width) { return width === "s" ? 312 : Math.round(width === "m" ? Math.max(356, w * .4) : Math.max(412, w * .48)); }
   function room(w, h) { return (tall(w, h) ? h * .52 : h) - 150; }    // Höhe der Felder in der Spalte, ohne Reiter und Werkzeuge
   function parts(l, w, h) {                                           // Höhen der Felder in der Spalte
-    var all = room(w, h), p = l.split === "B" ? 1 : PART[l.height] || .5;
+    var all = room(w, h), p = PART[l.height] || .5;
+    if (l.split === "C") return [];
     return l.split === "B" ? [all] : [all * p, all * (1 - p)];
   }
   // Warum das so nicht geht, oder null: {width: true} oder {id: Baustein, dem die Höhe fehlt}
   function trouble(l, w, h) {
+    if (l.split === "C") return null;
     if (!tall(w, h) && l.width !== "s" && w - side(w, l.width) < LEFT) return { width: true };
     if (l.split === "B" || l.height === "auto") return null;          // „auto“ verteilt nach Inhalt, jedes Feld scrollt für sich
     var hs = parts(l, w, h), z = with_(l, {}).zoom;
@@ -118,11 +138,11 @@
   // Nächste passende Größe für dieses Tablet
   function adapt(l, w, h) {
     var out = with_(l, {});
-    while (!tall(w, h) && out.width !== "s" && w - side(w, out.width) < LEFT) out.width = WIDTHS[WIDTHS.indexOf(out.width) - 1];
+    while (l.split !== "C" && !tall(w, h) && out.width !== "s" && w - side(w, out.width) < LEFT) out.width = WIDTHS[WIDTHS.indexOf(out.width) - 1];
     if (trouble(out, w, h)) out.height = trouble(with_(out, { height: "2" }), w, h) ? "auto" : "2";
     return out;
   }
 
-  return { COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
+  return { TABS: TABS, ICONS: ICONS, OWN_MAX: OWN_MAX, SHOWN: SHOWN, free: free, view: view, tabName: tabName, tabIcon: tabIcon, exists: exists, shown: shown, COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
     change: with_, tall: tall, side: side, room: room, parts: parts, trouble: trouble, adapt: adapt };
 });

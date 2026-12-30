@@ -296,9 +296,22 @@ button.recording { border-color: var(--danger); color: var(--danger); }
 
 /* Reiter „Layout“ */
 .laycol { display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); gap: 32px; align-content: start; }
-.laycol h2 { margin-top: 20px; } .laycol > div > h2:first-child { margin-top: 0; }
+.laycol h2 { margin-top: 20px; } .laycol > div > h2:first-child, #layFree > h2:first-child, #layFree[hidden] + h2 { margin-top: 0; }
 #viewLayout .gap { margin-top: 12px; } #viewLayout aside button { margin: 8px 8px 0 0; } #viewLayout [hidden] { display: none; }
 #layFields { margin-top: 0; }
+#layTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+#layTabs button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-color: var(--line); background: var(--bg); color: var(--tx); }
+#layTabs button.on { border-color: var(--ac); background: var(--acSoft); }
+#layTabs button.off { border-style: dashed; color: var(--dim); }
+#layTabs small { color: var(--dim); font-size: 11px; }
+#viewLayout svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#layTab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+#layTab label { display: flex; flex-direction: row; align-items: center; margin: 0; gap: 8px; } #layTab input { width: 150px; }
+#layIcons { display: flex; flex-wrap: wrap; gap: 2px; }
+#layIcons button { display: flex; width: 32px; height: 32px; padding: 0; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--dim); }
+#layIcons button.on { border-color: var(--ac); background: var(--acSoft); color: var(--tx); }
+.moves { display: flex; gap: 6px; } .moves button { min-height: 32px; }
+.lay .strip { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 12px; }
 .picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .pickl { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; padding: 8px; border-color: var(--line); background: var(--bg); color: var(--tx); font-size: 13px; }
 .pickl.on { border-color: var(--ac); background: var(--acSoft); }

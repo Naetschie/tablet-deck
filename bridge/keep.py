@@ -471,9 +471,9 @@ class Keep:
             await self.store_changed()
         elif t == "keep_size":
             self.sized(dev, msg.get("size"))
-        elif t == "keep_layout":                 # ein Feld am Tablet umgestellt, gilt nur dort. None = wieder wie am PC
+        elif t == "keep_layout":                 # einen Reiter am Tablet umgestellt, gilt nur dort. Ohne Layout und Größe = wieder wie am PC
             try:
-                self.layouts.swap(gid, dev, msg.get("layout"))
+                self.layouts.swap(gid, dev, msg.get("tab"), {k: msg[k] for k in ("layout", "zoom") if msg.get(k) is not None} or None)
             except (ValueError, OSError) as e:
                 log.warning("Layout vom Tablet verworfen: %s", e.__class__.__name__ if isinstance(e, OSError) else e)
                 await ws.send(json.dumps({"t": "keep_info", "why": "error"}))

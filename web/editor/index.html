@@ -219,24 +219,37 @@
 </main>
 <main id="viewLayout" class="workspace mapsview" hidden>
   <aside class="col">
-    <h2>Layout der Übersicht</h2>
+    <h2>Layout</h2>
     <div class="props">
       <label>Spiel <select id="layGame"></select></label>
       <label>Tablet <select id="layDev"></select></label>
     </div>
     <p id="layState" class="gap"></p>
     <button id="layOwn" class="ghost small" hidden>Eigenes Layout für dieses Tablet</button>
+    <button id="layUndo" class="ghost small">Rückgängig</button>
     <button id="layReset" class="ghost small"></button>
-    <p class="hint gap">Was am Tablet in der Kachel „Panel“ unter „Übersicht“ steht. Jede Änderung ist sofort gespeichert und dort zu sehen.</p>
+    <p class="hint gap">Reiter und Felder der Kachel „Panel“ am Tablet. Jede Änderung ist sofort gespeichert und dort zu sehen.</p>
   </aside>
-  <section class="col laycol">
+  <section class="col">
+   <div id="layTabs" role="tablist"></div>
+   <p id="layFull" class="hint" hidden>Höchstens fünf Reiter passen nebeneinander. Blende erst einen aus, dann ist Platz für einen neuen.</p>
+   <div id="layTab">
+     <label>Name <input id="layName" maxlength="16"></label>
+     <span id="layIcons" role="group" aria-label="Symbol"></span>
+     <span class="moves"><button id="layLeft" class="ghost small" title="Nach links">◀</button><button id="layRight" class="ghost small" title="Nach rechts">▶</button>
+     <button id="layOff" class="ghost small"></button><button id="layDel" class="ghost small">Reiter löschen</button></span>
+   </div>
+   <div class="laycol">
     <div>
-      <h2>Aufteilung</h2>
-      <div id="laySplit" class="picks"></div>
-      <div id="layWidthRow"><h2>Breite rechts</h2><div id="layWidth" class="picks"></div></div>
-      <div id="layHeightRow"><h2>Höhe oben : unten</h2><div id="layHeight" class="picks"></div></div>
-      <h2>Inhalt</h2>
+      <div id="layFree">
+        <h2>Aufteilung</h2>
+        <div id="laySplit" class="picks"></div>
+        <div id="layWidthRow"><h2>Breite rechts</h2><div id="layWidth" class="picks"></div></div>
+        <div id="layHeightRow"><h2>Höhe oben : unten</h2><div id="layHeight" class="picks"></div></div>
+      </div>
+      <h2 id="layWhat">Inhalt</h2>
       <div id="layFields" class="props"></div>
+      <p id="layFixed" class="hint">Dieser Reiter hat eine feste Aufteilung, einstellbar ist seine Größe. Denselben Inhalt kannst du auch in einen eigenen Reiter setzen und dort mit anderem kombinieren.</p>
     </div>
     <div>
       <h2>Vorschau</h2>
@@ -244,6 +257,7 @@
       <p id="layInfo" class="hint gap"></p>
       <div id="layNotes"></div>
     </div>
+   </div>
   </section>
 </main>
 <dialog id="genDlg">

@@ -1,4 +1,4 @@
-"""Layout der Übersicht: Prüfung und Ablage (bridge/fields.py), Nachrichten vom Tablet (keep.py) und vom Editor (__main__.py)."""
+"""Reiter und Layouts der Spiel-Ansicht: Prüfung und Ablage (bridge/fields.py), Nachrichten vom Tablet (keep.py) und vom Editor (__main__.py)."""
 import json
 import tempfile
 import unittest
@@ -8,7 +8,7 @@ from unittest import mock
 
 from bridge import fields
 from bridge.devices import Devices
-from bridge.fields import Layouts, check
+from bridge.fields import Layouts, check, view
 from bridge.keep import Keep
 from bridge.macros import Macros
 from bridge.saves import Saves
@@ -22,18 +22,24 @@ MAP = "https://mapgenie.io/spiel/maps/a"
 
 
 def lay(*f, width="s", height="auto", zoom=None):
-    return {"split": "A" if len(f) == 3 else "B", "width": width, "height": height, "fields": list(f), "zoom": zoom or [100] * len(f)}
+    return {"split": " CBA"[len(f)], "width": width, "height": height, "fields": list(f), "zoom": zoom or [100] * len(f)}
 
 
 A, B, C = lay("map", "bag", "quests"), lay("map", "craft"), lay("quests", "marks", "box:12")
+FARM = {"id": "u1", "name": "Farmen", "icon": "star", "layout": lay("map", "craft")}
+
+
+def tabs(*own, main=None, **zoom):
+    """Vollständige Ansicht: eingebaute Reiter in Standardreihenfolge, eigene dahinter."""
+    return {"tabs": [{"id": "main", "layout": main}, *({"id": t, "zoom": zoom.get(t, 100)} for t in ("craft", "chest", "kept", "macros")), *own]}
 
 
 class Check(unittest.TestCase):
     def test_only_known_layouts(self):
-        for good in (A, B, C, lay("kept", "all", "stock", width="l", height="3"), lay("bag", "quests", zoom=[60, 125]), lay("map", "bag", zoom=[100, 75])):
+        for good in (A, B, C, lay("kept", "all", "stock", width="l", height="3"), lay("bag", "quests", zoom=[60, 125]), lay("map", "bag", zoom=[100, 75]), lay("map"), lay("all", zoom=[60])):
             self.assertEqual(check(dict(good, extra=1)), good)
-        for bad in (None, [], {}, dict(A, split="C"), dict(A, split=[]), dict(A, width="xl"), dict(A, width=["s"]), dict(A, height=1), dict(A, fields="map"),
-                    lay("map"), dict(A, split="B"), lay("quests", "map", "bag"), lay("map", "bag", "bag"), lay("map", "box:", "bag"),
+        for bad in (None, [], {}, dict(A, split="D"), dict(A, split=[]), dict(A, width="xl"), dict(A, width=["s"]), dict(A, height=1), dict(A, fields="map"),
+                    dict(A, split="B"), dict(A, split="C"), lay("quests", "map", "bag"), lay("map", "bag", "bag"), lay("map", "box:", "bag"),
                     lay("map", "box:1/../2", "bag"), lay("map", None, "bag"), lay("map", ["bag"], "quests"), lay("map", "bag\n", "quests"),
                     lay("map", "bag", zoom=[75, 100]), lay("map", "bag", zoom=[100]), lay("map", "bag", zoom=[100, 50]), lay("map", "bag", zoom=[100, "75"]),
                     lay("map", "bag", zoom=[100, 75.0]), lay("map", "bag", zoom="75"), dict(A, zoom=None)):
@@ -47,9 +53,39 @@ class Check(unittest.TestCase):
     def test_same_names_as_in_the_browser(self):
         js = (Path(fields.__file__).parents[1] / "web/lib/fields.js").read_text(encoding="utf-8")
         self.assertIn(f'WIDTHS = {json.dumps(list(fields.WIDTHS))}, HEIGHTS = {json.dumps(list(fields.HEIGHTS))}, ZOOMS = {json.dumps(list(fields.ZOOMS))}', js)
+        for name, x in (("TABS", fields.TABS), ("ICONS", fields.ICONS)):
+            self.assertIn(f"{name} = {json.dumps(list(x))}", js)
+        self.assertIn(f"OWN_MAX = {fields.OWN_MAX}", js)
+        icons = (Path(fields.__file__).parents[1] / "web/lib/icons.svg").read_text(encoding="utf-8")
+        for x in fields.ICONS:
+            self.assertIn(f'<symbol id="{x}"', icons)
         for name in ("map", "bag", "all", "stock", "craft", "quests", "marks", "kept", "macros"):
             self.assertTrue(fields.BLOCK.fullmatch(name))
             self.assertIn(f'"{name}"', js)
+
+
+class View(unittest.TestCase):
+    def test_built_in_tabs_never_get_lost(self):
+        self.assertEqual(view({"tabs": []}), tabs())
+        got = view({"tabs": [FARM, {"id": "macros", "zoom": 75, "off": True, "more": 1}]})
+        self.assertEqual([t["id"] for t in got["tabs"]], ["u1", "macros", "main", "craft", "chest", "kept"])
+        self.assertEqual(got["tabs"][:2], [FARM, {"id": "macros", "off": True, "zoom": 75}])
+        self.assertEqual(view(got), got)
+
+    def test_names_icons_and_the_overview(self):
+        got = view({"tabs": [{"id": "main", "name": " Alles ", "icon": "home", "off": True}, dict(FARM, name="16 Zeichen lang.")]})["tabs"]
+        self.assertEqual(got[0], {"id": "main", "name": "Alles", "icon": "home", "layout": None})      # lässt sich nicht ausblenden
+        self.assertEqual(got[1]["name"], "16 Zeichen lang.")
+
+    def test_bad_views(self):
+        for bad in (None, [], {}, {"tabs": None}, {"tabs": [None]}, {"tabs": [{}]}, {"tabs": [{"id": ["main"]}]}, {"tabs": [{"id": "x"}]}, {"tabs": [{"id": "u0"}]},
+                    {"tabs": [{"id": "u10"}]}, {"tabs": [FARM, FARM]}, {"tabs": [dict(FARM, name="")]}, {"tabs": [dict(FARM, name="  ")]}, {"tabs": [dict(FARM, name="x" * 17)]},
+                    {"tabs": [dict(FARM, name="a\nb")]}, {"tabs": [dict(FARM, name="\ud800")]}, {"tabs": [dict(FARM, name=5)]}, {"tabs": [dict(FARM, icon="../x")]},
+                    {"tabs": [dict(FARM, icon=None)]}, {"tabs": [dict(FARM, layout=None)]}, {"tabs": [dict(FARM, layout={"split": "A"})]}, {"tabs": [{"id": "craft", "zoom": 50}]},
+                    {"tabs": [{"id": "craft", "zoom": 75.0}]}, {"tabs": [{"id": "craft", "zoom": True}]}, {"tabs": [{"id": "craft", "name": 5}]},
+                    {"tabs": [dict(FARM, id=f"u{n}") for n in range(1, 7)]}, {"tabs": [FARM] * 50}):
+            with self.assertRaises(ValueError, msg=bad):
+                view(bad)
 
 
 class Store(unittest.TestCase):
@@ -61,53 +97,75 @@ class Store(unittest.TestCase):
 
     def shown(self, dev, gid="spiel"):
         x = self.l.of(gid, dev)
-        return x["layout"], x["swapped"]
+        return x["view"], x["swapped"]
 
-    def test_own_layout_beats_shared(self):
-        self.assertEqual(self.shown("a"), (None, False))         # Vorlage
-        self.l.set("spiel", None, A)
-        self.l.set("spiel", "b", B)
-        self.assertEqual([self.shown(d) for d in ("a", "b", None)], [(A, False), (B, False), (A, False)])
-        self.assertEqual(self.shown("a", "anderes"), (None, False))
+    def write(self, d):
+        (self.dir / "spiel").mkdir(exist_ok=True)
+        (self.dir / "spiel" / "layout.json").write_text(json.dumps(d), encoding="utf-8")
+
+    def test_own_view_beats_shared(self):
+        self.assertEqual(self.shown("a"), (None, []))            # Vorlage
+        self.l.set("spiel", None, tabs(main=A))
+        self.l.set("spiel", "b", tabs(FARM, main=B))
+        self.assertEqual([self.shown(d) for d in ("a", "b", None)], [(tabs(main=A), []), (tabs(FARM, main=B), []), (tabs(main=A), [])])
+        self.assertEqual(self.shown("a", "anderes"), (None, []))
         self.l.set("spiel", "b", None)
-        self.assertEqual(self.shown("b"), (A, False))
+        self.assertEqual(self.shown("b"), (tabs(main=A), []))
 
-    def test_swap_on_the_tablet_lasts_until_the_next_change_on_the_pc(self):
-        self.l.set("spiel", "b", B)
+    def test_old_file_becomes_the_overview(self):
+        z = lay("map", "all", "quests", zoom=[100, 60, 75])
+        self.write({"all": A, "devices": {"b": B}, "tablet": {"a": z}})
+        self.assertEqual([self.shown(d) for d in ("a", "b", "c")], [(tabs(main=z), ["main"]), (tabs(main=B), []), (tabs(main=A), [])])
+        self.write({"all": None, "devices": {}, "tablet": {"a": z}})
+        self.assertEqual(self.shown("a"), (tabs(main=z), ["main"]))
+        self.l.swap("spiel", "a", "craft", {"zoom": 60})         # schreibt die neue Form
+        self.assertEqual(self.shown("a"), (tabs(main=z, craft=60), ["main", "craft"]))
+
+    def test_swap_on_the_tablet_lasts_until_this_tab_changes_on_the_pc(self):
+        self.l.set("spiel", "b", tabs(main=B))
         for dev in ("a", "b", None):
-            self.l.swap("spiel", dev, C)
-        self.assertEqual([self.shown(d) for d in ("a", "b", None)], [(C, True)] * 3)
-        self.l.set("spiel", None, A)                             # b hat ein eigenes, das ändert sich damit nicht
-        self.assertEqual([self.shown(d) for d in ("a", "b", None)], [(A, False), (C, True), (A, False)])
-        self.l.set("spiel", "b", A)
-        self.assertEqual(self.shown("b"), (A, False))
-        self.l.swap("spiel", "a", C)
-        self.l.swap("spiel", "a", None)
-        self.assertEqual(self.shown("a"), (A, False))
+            self.l.swap("spiel", dev, "main", {"layout": C})
+            self.l.swap("spiel", dev, "chest", {"zoom": 60})
+        self.assertEqual([self.shown(d) for d in ("a", "b", None)], [(tabs(main=C, chest=60), ["main", "chest"])] * 3)
+        self.l.set("spiel", None, tabs(FARM, main=A))            # b hat ein eigenes, das ändert sich damit nicht. Kisten blieben am PC gleich
+        self.assertEqual([self.shown(d) for d in ("a", "b", None)], [(tabs(FARM, main=A, chest=60), ["chest"]), (tabs(main=C, chest=60), ["main", "chest"]),
+                                                                     (tabs(FARM, main=A, chest=60), ["chest"])])
+        self.l.set("spiel", "b", tabs(main=B, chest=75))
+        self.assertEqual(self.shown("b"), (tabs(main=C, chest=75), ["main"]))
+        self.l.swap("spiel", "a", "u1", {"layout": C})
+        self.l.swap("spiel", "a", "chest", None)
+        self.assertEqual(self.shown("a"), (tabs(dict(FARM, layout=C), main=A), ["u1"]))
+        self.l.set("spiel", None, tabs(main=A))                  # Reiter gelöscht
+        self.assertEqual(self.shown("a"), (tabs(main=A), []))
+        self.l.swap("spiel", "a", "kept", {"zoom": 60})
+        self.l.set("spiel", None, None)                          # zurück zur Vorlage gilt ganz
+        self.assertEqual(self.shown("a"), (None, []))
 
-    def test_bad_layout_changes_nothing(self):
-        self.l.set("spiel", None, A)
-        for call in (lambda: self.l.set("spiel", None, {"split": "A"}), lambda: self.l.swap("spiel", "a", [])):
+    def test_bad_view_changes_nothing(self):
+        self.l.set("spiel", None, tabs(main=A))
+        for call in (lambda: self.l.set("spiel", None, {"split": "A"}), lambda: self.l.swap("spiel", "a", "main", []), lambda: self.l.swap("spiel", "a", "main", {"zoom": 60}),
+                     lambda: self.l.swap("spiel", "a", "craft", {"layout": A}), lambda: self.l.swap("spiel", "a", "u1", {"layout": A}), lambda: self.l.swap("spiel", "a", None, None),
+                     lambda: self.l.swap("spiel", "a", ["main"], {"layout": A})):
             with self.assertRaises(ValueError):
                 call()
-        self.assertEqual(self.shown("a"), (A, False))
+        self.assertEqual(self.shown("a"), (tabs(main=A), []))
 
     def test_locked_file_loses_nothing(self):
-        self.l.set("spiel", None, A)
+        self.l.set("spiel", None, tabs(main=A))
         with mock.patch.object(Path, "read_text", side_effect=PermissionError):
             with self.assertLogs("merken", "WARNING"):
-                self.assertEqual(self.shown("a"), (None, False))
-            for call in (lambda: self.l.set("spiel", "b", B), lambda: self.l.swap("spiel", "a", C)):
+                self.assertEqual(self.shown("a"), (None, []))
+            for call in (lambda: self.l.set("spiel", "b", tabs(main=B)), lambda: self.l.swap("spiel", "a", "main", {"layout": C})):
                 with self.assertRaises(OSError):
                     call()
-        self.assertEqual([self.shown(d) for d in ("a", "b")], [(A, False)] * 2)
+        self.assertEqual([self.shown(d) for d in ("a", "b")], [(tabs(main=A), [])] * 2)
 
     def test_broken_file_is_kept_aside(self):
-        for text in ("{", '{"all": {"split": "Z"}}', '{"devices": []}', "[]", '{"tablet": {"a": 1}}'):
+        for text in ("{", '{"all": {"split": "Z"}}', '{"devices": []}', "[]", '{"tablet": {"a": 1}}', '{"tablet": {"a": {"x": {}}}}', '{"all": {"tabs": [{"id": "u1"}]}}'):
             (self.dir / "spiel").mkdir(exist_ok=True)
             (self.dir / "spiel" / "layout.json").write_text(text, encoding="utf-8")
             with self.assertLogs("merken", "ERROR"):
-                self.assertEqual(self.shown("a"), (None, False), text)
+                self.assertEqual(self.shown("a"), (None, []), text)
             bad = list((self.dir / "spiel").glob("layout-kaputt-*.json"))
             self.assertEqual([b.read_text(encoding="utf-8") for b in bad], [text])
             bad[0].unlink()
@@ -153,28 +211,31 @@ class Messages(unittest.IsolatedAsyncioTestCase):
         await self.keep.on_message(ws, {"t": "keep_sub", **more})
         return ws
 
-    async def test_each_tablet_gets_its_layout(self):
+    async def test_each_tablet_gets_its_view(self):
         a, b, editor = await self.page("a"), await self.page("b"), Ws()
-        self.assertEqual((a.last("keep")["layout"], a.last("keep")["swapped"]), (None, False))
-        await self.bridge.save_fields(editor, {"game": "spiel", "dev": None, "layout": A})
-        await self.bridge.save_fields(editor, {"game": "spiel", "dev": "b", "layout": B})
-        self.assertEqual([w.last("keep")["layout"] for w in (a, b)], [A, B])
+        seen = lambda w: (w.last("keep")["view"], w.last("keep")["swapped"])  # noqa: E731
+        self.assertEqual(seen(a), (None, []))
+        await self.bridge.save_fields(editor, {"game": "spiel", "dev": None, "view": tabs(main=A)})
+        await self.bridge.save_fields(editor, {"game": "spiel", "dev": "b", "view": tabs(FARM, main=B)})
+        self.assertEqual([seen(w)[0] for w in (a, b)], [tabs(main=A), tabs(FARM, main=B)])
         self.assertTrue(editor.last("fields")["mine"])
-        await self.keep.on_message(a, {"t": "keep_layout", "layout": C})
-        self.assertEqual([(w.last("keep")["layout"], w.last("keep")["swapped"]) for w in (a, b)], [(C, True), (B, False)])
-        await self.keep.on_message(a, {"t": "keep_layout", "layout": None})
-        self.assertEqual(a.last("keep")["layout"], A)
+        await self.keep.on_message(a, {"t": "keep_layout", "tab": "main", "layout": C})
+        await self.keep.on_message(a, {"t": "keep_layout", "tab": "macros", "zoom": 125})
+        self.assertEqual([seen(w) for w in (a, b)], [(tabs(main=C, macros=125), ["main", "macros"]), (tabs(FARM, main=B), [])])
+        await self.keep.on_message(a, {"t": "keep_layout", "tab": "main"})
+        self.assertEqual(seen(a), (tabs(main=A, macros=125), ["macros"]))
 
     async def test_bad_layout_from_the_tablet(self):
         a = await self.page("a")
-        for bad in ({"split": "A"}, "x", lay("quests", "map", "bag")):
+        for bad in ({"tab": "main", "layout": {"split": "A"}}, {"tab": "main", "layout": "x"}, {"tab": "main", "layout": lay("quests", "map", "bag")}, {"layout": A},
+                    {"tab": "u1", "layout": A}, {"tab": "craft", "zoom": 61}, {"tab": "main", "zoom": 60}):
             with self.assertLogs("merken", "WARNING"):
-                await self.keep.on_message(a, {"t": "keep_layout", "layout": bad})
+                await self.keep.on_message(a, {"t": "keep_layout", **bad})
             self.assertEqual(a.last("keep_info")["why"], "error")
-        self.assertIsNone(a.last("keep")["layout"])
+        self.assertIsNone(a.last("keep")["view"])
         with mock.patch.object(self.keep.layouts, "save", side_effect=PermissionError), self.assertLogs("merken", "WARNING"):
-            await self.keep.on_message(a, {"t": "keep_layout", "layout": A})      # Verbindung bleibt
-        self.assertIsNone(a.last("keep")["layout"])
+            await self.keep.on_message(a, {"t": "keep_layout", "tab": "main", "layout": A})      # Verbindung bleibt
+        self.assertIsNone(a.last("keep")["view"])
 
     async def test_size_is_remembered_per_device(self):
         a = await self.page("a", size=[866, 602])
@@ -200,15 +261,15 @@ class Messages(unittest.IsolatedAsyncioTestCase):
     async def test_other_editors_follow(self):
         one, two = Ws(), Ws()
         self.bridge.editors = {one, two}
-        await self.bridge.save_fields(one, {"game": "spiel", "dev": None, "layout": A})
-        self.assertEqual((two.last("fields")["all"], two.last("fields")["saved"], len(one.sent)), (A, True, 1))
+        await self.bridge.save_fields(one, {"game": "spiel", "dev": None, "view": tabs(main=A)})
+        self.assertEqual((two.last("fields")["all"], two.last("fields")["saved"], len(one.sent)), (tabs(main=A), True, 1))
         a = await self.page("a")
-        await self.keep.on_message(a, {"t": "keep_layout", "layout": C})
-        self.assertTrue(two.last("fields")["devices"][0]["swapped"])
+        await self.keep.on_message(a, {"t": "keep_layout", "tab": "main", "layout": C})
+        self.assertEqual(two.last("fields")["devices"][0]["swapped"], ["main"])
 
     async def test_editor_cannot_save_elsewhere(self):
-        for bad in ({"game": "../x", "layout": A}, {"game": None, "layout": A}, {"game": "star-citizen", "layout": A}, {"game": "spiel", "dev": "fremd", "layout": A},
-                    {"game": "spiel", "dev": "", "layout": A}, {"game": "spiel", "dev": ["a"], "layout": A}, {"game": "spiel", "layout": {"split": "A"}}):
+        for bad in ({"game": "../x", "view": tabs(main=A)}, {"game": None, "view": tabs(main=A)}, {"game": "star-citizen", "view": tabs(main=A)}, {"game": "spiel", "dev": "fremd", "view": tabs(main=A)},
+                    {"game": "spiel", "dev": "", "view": tabs(main=A)}, {"game": "spiel", "dev": ["a"], "view": tabs(main=A)}, {"game": "spiel", "view": {"split": "A"}}):
             with self.assertRaises(ValueError, msg=bad):
                 await self.bridge.save_fields(Ws(), bad)
         self.assertFalse(list(self.dir.glob("**/layout.json")))

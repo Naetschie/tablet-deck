@@ -60,6 +60,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #tabs { flex: none; display: flex; margin: 0 -4px; }
 #tabs button { flex: 1 1 0; min-width: 0; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: var(--sp-1); border-radius: var(--r); color: var(--dim); font: 600 12px/1 var(--fb); }
+#tabs button span { max-width: 100%; padding: 1px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tabs button.on { background: var(--acSoft); color: var(--tx); }
 #tabs button.on .ic { color: var(--ac); }
 
@@ -255,9 +256,22 @@ footer .ic { width: 22px; height: 22px; }
 .offline body::before { top: auto; left: auto; bottom: 0; box-sizing: border-box; width: var(--side, 312px); min-height: 64px; display: flex; align-items: center; justify-content: center;
   font-size: var(--fs-md); }
 
+/* Reiter mit einem Feld: Die Spalte wird zur Leiste oben, die Reiter bleiben dabei an ihrem Platz */
+.one #list { display: none; }
+@media (orientation: landscape) {
+  .one { flex-direction: column-reverse; }
+  .one #side { width: auto; flex-direction: row-reverse; align-items: center; }
+  .one #tabs { width: 300px; }
+  .one #look, .one #info { flex: 1; min-width: 0; }
+  .one footer { padding: 0; border: 0; }
+  .one .tool.main { min-width: 128px; }
+  .offline .one::before { top: 0; right: auto; bottom: auto; left: 0; width: calc(100% - 320px); }
+}
+
 /* Hochkant und Handy: Spalte unten */
 @media (orientation: portrait) {
   body { flex-direction: column; }
   #side { width: auto; height: 52%; }
+  .one #side { height: auto; }
   .offline body::before { width: 100%; }
 }

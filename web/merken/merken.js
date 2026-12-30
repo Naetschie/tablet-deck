@@ -1,14 +1,16 @@
 "use strict";
 // Panel zum laufenden Spiel: Karte, Bilder, Notizen und Makros (bridge/keep.py). Rahmen und Text entstehen am PC.
 // Links steht die Karte, die Reiter wechseln nur die Spalte. Ein angetippter Eintrag öffnet sich als Popup darüber.
-// Die „Übersicht“ besteht aus Feldern mit frei wählbaren Bausteinen (Layout: /lib/fields.js, eingestellt im Editor am PC).
+// „Übersicht“ und eigene Reiter bestehen aus Feldern mit frei wählbaren Bausteinen, die übrigen vier Reiter haben nur eine Größe
+// (Ansicht und Layout: /lib/fields.js, eingestellt im Editor am PC).
 // Nur „Rezepte“ und „Kisten“ nehmen auch den Platz der Karte: links Rezepte oder Inhalt, in der Spalte der Bestand oder die Kisten.
 // Die Karte zeichnet nicht diese Seite: Sie meldet nur, wo Platz ist (keep_map_box), der Launcher legt dort seine
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var reading = false, wasReading = false, ending = false, endTimer = 0;               // der Hub liest gerade beim Scrollen mit
-  var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main", old = false;
+  var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main";
+  var old = false;                            // Liste „Erledigt“ offen: "quests" oder "things"
   var open = false, far = false, lit = null;  // Popup über der Karte offen, „Weiter weg“ ausgeklappt, gerade neu
   var placing = null, boxSent = "";           // {kind, id} oder {mark: Name oder null, n}: Tipps auf die Karte setzen einen Ort
   var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
@@ -76,16 +78,26 @@
     return { kind: state.kind, map: !!state.map, chests: chests(), crafts: crafts(),
       boxes: (state.chests ? state.chests.boxes : []).filter(function (b) { return !b.own; }).map(function (b) { return { id: b.id, title: boxName(b) }; }) };
   }
-  function wish() { var f = facts(); return Fields.fill(state.layout || Fields.template(f), f); }          // wie eingestellt
+  function entry(id) { return Fields.view(state.view).tabs.filter(function (t) { return t.id === id; })[0]; }
+  function first() { return Fields.shown(Fields.view(state.view), facts())[0].id; }
+  function made() { return Fields.free(tab); }                                                              // Reiter aus Feldern
+  function chosen() { return entry(made() ? tab : "main").layout || Fields.template(facts()); }
+  function wish() { return Fields.fill(chosen(), facts()); }                                                // wie eingestellt
   function plan() { return Fields.adapt(wish(), window.innerWidth, window.innerHeight); }                  // so passt es hier
-  function shows(id) { return tab === "main" && plan().fields.indexOf(id) >= 0; }
-  function front() { return tab === "main" ? plan().fields[0] : "map"; }                                    // Baustein im großen Feld
+  function shows(id) { return made() && plan().fields.indexOf(id) >= 0; }
+  // Reiter, in dem dieser Baustein steht: der offene, sonst der eingebaute, ist der ausgeblendet, ein eigener
+  function home(id) {
+    if (tab === id || shows(id)) return tab;
+    var other = entry(id).off && Fields.shown(Fields.view(state.view), facts()).filter(function (t) { return t.layout && t.layout.fields.indexOf(id) >= 0; })[0];
+    return other ? other.id : id;
+  }
+  function front() { return made() ? plan().fields[0] : "map"; }                                    // Baustein im großen Feld
   function mapped() { return !!state.map && !wide() && (front() === "map" || !!found || !!placing || peek); }
   function reader() { return !state.map && !wide() && front() === "map"; }                                  // ohne Karte steht dort der gewählte Eintrag
 
   // Übersicht: Quests (und Gemerktes, wenn es dort steht). Gemerkt: Bilder und Notizen, neueste zuerst
   function entries(done) {
-    if (tab !== "main") return things(done);
+    if (!made() || done && old === "things") return things(done);
     return !done && shows("kept") ? quests(done).concat(things(done)) : quests(done);
   }
   function things(done) {
@@ -98,7 +110,7 @@
     return state.quests.filter(function (x) { return !!x.done === done; })
       .map(function (x) { return { key: "q" + x.id, kind: "quest", ms: x.id, x: x }; });
   }
-  function current() { return entries(old).filter(function (e) { return e.key === pick; })[0]; }
+  function current() { return entries(!!old).filter(function (e) { return e.key === pick; })[0]; }
 
   // ---------------- Bild: zwei Finger zoomen, ein Finger schiebt, Doppeltipp, Wischen blättert
   var img = null, z = { s: 1, x: 0, y: 0 }, fingers = {}, from = null, tapAt = 0;
@@ -185,7 +197,7 @@
     var read = big.querySelector(".text"), top = read && read.scrollTop, was = read && read.dataset.key;    // vor den Knöpfen: ohne sie ist mehr Platz
     acts.textContent = "";
     pager.textContent = "";
-    if (!e && tab === "main") {
+    if (!e && made() && (shows("quests") || !shows("kept"))) {
       empty(state.quests.length ? T("Alle Quests erledigt.") : T("Hier steht nach dem Einlesen, was im Tagebuch zur Quest steht."));
       return;
     }
@@ -279,7 +291,7 @@
     if (x.hints.length < STEPS.length) step([T("Schubs geben"), T("Deutlicher"), T("Lösung zeigen")][x.hints.length], false);
   }
   function readQuests(frame) {                        // ein offener Eintrag bekommt weitergeblätterten Text ohne Überschrift
-    var e = tab === "main" && visible() && current();
+    var e = made() && visible() && current();
     Hub.send({ t: "keep_quests", frame: frame, id: e && e.kind === "quest" && e.key === tapped ? e.x.id : null });
   }
   function readRecipe(frame) { Hub.send({ t: "keep_recipe", frame: frame }); }
@@ -317,7 +329,13 @@
     head.appendChild(check);
     box.appendChild(head);
     drawCards(box);
+    scale(head, box.lastChild);
     box.scrollTop = at;
+  }
+  function scale(head, body) {                         // feste Reiter: Größe des Inhalts, der Kopf bleibt groß genug zum Tippen
+    var z = entry(tab).zoom;
+    head.style.zoom = Fields.head(z) / 100;
+    body.style.zoom = z / 100;
   }
   var NO_RECIPE = T("Öffne im Spiel ein Rezept und tipp auf „Rezept prüfen“. Dann steht hier, was da ist und was fehlt.");
   function drawCards(to) {
@@ -385,7 +403,7 @@
   function drawAsked() {                              // Popup: in welchen Kisten liegt das Ding, und wie viel?
     var pop = $("asked"), old = pop.querySelector(".places"), at = old ? old.scrollTop : 0, all = asked && state.chests && state.chests.all.filter(function (i) {
       return i.key === asked.key || i.img === asked.img; })[0];             // das Bild: Eben noch ohne Namen, jetzt hat es einen
-    var here = tab === "chest" || tab === "main";
+    var here = tab === "chest" || made();
     pop.hidden = !here || !all;
     if (!here || !all) { asked = null; return; }
     asked = all;
@@ -452,6 +470,7 @@
     page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
     page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Nenn sie im Spiel etwa „# Holz 1“, jeder Name nur einmal") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
     drawThings(page.lastChild, items, wanted.trim().toLowerCase());
+    scale(page.firstChild, page.lastChild);
     if (typing) find.focus();
     page.scrollTop = at;
   }
@@ -629,8 +648,8 @@
     if (title) to.appendChild(el("h2", "", title));
     all.forEach(function (e) { to.appendChild(row(e)); });
   }
-  function doneFold(to, done, name) {
-    if (done.length) fold(to, "▸ " + T("Erledigt ({0})", done.length), function () { if (tab !== name) show(name); old = true; open = false; pick = null; draw(); });
+  function doneFold(to, done, what) {
+    if (done.length) fold(to, "▸ " + T("Erledigt ({0})", done.length), function () { old = what; open = false; pick = null; draw(); });
   }
   function drawList() {
     var list = $("list"), big = $("field"), at = {};
@@ -638,14 +657,16 @@
     scrollers().forEach(function (s) { at[s.dataset.sec || ""] = s.scrollTop; });
     list.textContent = big.textContent = "";
     if (!big.hidden) drawField(big, 0, front());
-    list.classList.toggle("split", tab === "main" && !old);
+    list.classList.toggle("split", made() && !old);
+    var z = made() ? 100 : entry(tab).zoom;
+    list.style.zoom = z / 100;
     if (tab === "macros") drawMacros(list);
     else if (tab === "craft") drawStock(list, T("Bestand"));
     else if (tab === "chest") drawBoxes(list);
     else if (old) {
       fold(list, T("‹ Zurück"), function () { old = open = false; pick = null; draw(); });
       rows(list, T("Erledigt"), entries(true));
-    } else if (tab === "main") drawMain(list);
+    } else if (made()) drawMain(list);
     else drawKept(list);
     fit();
     scrollers().forEach(function (s) { s.scrollTop = at[s.dataset.sec || ""] || 0; });
@@ -666,7 +687,7 @@
         if (far) rows(list, "", rest);
       }
     }
-    doneFold(list, things(true), "kept");
+    doneFold(list, things(true), "things");
   }
   // Übersicht: je Feld ein Bereich, darüber das gesuchte Material. share: Anteil, wenn der Platz nicht reicht
   // field: Nummer des Feldes, sonst null. Ein Tipp auf seinen Titel wechselt den Baustein, der Pfeil davor klappt ein Feld der Spalte zu
@@ -710,7 +731,7 @@
       var having = state.recipes.filter(named), r = having.filter(function (x) { return x.id === found.id; })[0] || having[0];
       if (r) {
         found.id = r.id;
-        box = section(list, "found", T("Fundorte"), 3, T("Zum Rezept"), function () { show("craft"); draw(); });
+        box = section(list, "found", T("Fundorte"), 3, T("Zum Rezept"), function () { show(home("craft")); draw(); });
         box.appendChild(part(named(r), r.id));
       }
     }
@@ -770,7 +791,7 @@
     if (!state.quests.length) box.appendChild(el("p", "hint", T("Öffne im Spiel das Tagebuch und tipp auf Einlesen. Beim ersten Mal ziehst du am PC einen Rahmen darum.")));
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
     groups.forEach(function (g) { rows(box, calm(g), all.filter(function (e) { return e.x.group === g; })); });
-    doneFold(box, quests(true), "main");
+    doneFold(box, quests(true), "quests");
   }
   function drawMarks(box) {
     var names = labels(), chips = el("div", "marks");
@@ -850,6 +871,7 @@
   }
   window.addEventListener("resize", box);
   new ResizeObserver(box).observe($("view"));         // Text im Popup wird länger oder kürzer
+  new ResizeObserver(box).observe($("mapbox"));       // Spalte wird zur Leiste und zurück
   function place1(what) {                             // null = fertig oder abbrechen
     placing = what;
     if (!what) closeSheet();
@@ -872,36 +894,42 @@
     s.appendChild(button(close, function () { if (placing) place1(null); else closeSheet(); }, "act go"));
     s.hidden = false;
     $("list").hidden = true;
+    bar();
   }
   function closeSheet() {
     if (sure != null) { sure = null; drawBig(); }
     $("sheet").hidden = true;
     $("list").hidden = false;
+    bar();
   }
+  function store(what) {                               // dieser Reiter auf diesem Tablet: {layout} oder {zoom}, leer = wieder wie am PC
+    closeSheet();
+    draw();
+    if (Hub.connected) Hub.send(Object.assign({ t: "keep_layout", tab: tab }, what)); else info("error");
+  }
+  function sizes(now, fn) {
+    var to = el("div", "sizes wide");
+    Fields.ZOOMS.forEach(function (z) {
+      var b = button(z + " %", function () { fn(z); });
+      b.setAttribute("aria-pressed", String(now === z));
+      to.appendChild(b);
+    });
+    return to;
+  }
+  function backToPc() { return button(T("Wieder wie am PC eingestellt"), function () { store({}); }, "act wide"); }
+  function changed() { return (state.swapped || []).indexOf(tab) >= 0; }
   function askField(i) {
-    var f = facts(), l = wish(), was = state.layout || l;                        // passt die Höhe nicht, verteilt plan() sie hier neu
+    var f = facts(), l = wish(), was = chosen();                                 // passt die Höhe nicht, verteilt plan() sie hier neu
     var opts = Fields.options(f).filter(function (id) { return !i || id !== "map"; }).map(function (id) {
-      var next = Fields.put(l, i, id, f), b = button(Fields.label(id, f), function () {
-        closeSheet();
-        if (Hub.connected) Hub.send({ t: "keep_layout", layout: Fields.keep(was, l, next) }); else info("error");
-      });
+      var next = Fields.put(l, i, id, f), b = button(Fields.label(id, f), function () { store({ layout: Fields.keep(was, l, next) }); });
       b.setAttribute("aria-pressed", String(l.fields[i] === id));
       return b;
     });
     if (l.fields[i] !== "map") {                        // die Karte zoomt man mit zwei Fingern
-      var sizes = el("div", "sizes wide");
-      Fields.ZOOMS.forEach(function (z) {
-        var next = Fields.size(l, i, z), b = button(z + " %", function () {
-          closeSheet();
-          if (Hub.connected) Hub.send({ t: "keep_layout", layout: Fields.keep(was, l, next) }); else info("error");
-        });
-        b.setAttribute("aria-pressed", String(l.zoom[i] === z));
-        sizes.appendChild(b);
-      });
-      opts.unshift(sizes, el("h3", "", T("Inhalt")));
+      opts.unshift(sizes(l.zoom[i], function (z) { store({ layout: Fields.keep(was, l, Fields.size(l, i, z)) }); }), el("h3", "", T("Inhalt")));
       opts.unshift(el("h3", "", T("Größe")));
     }
-    if (state.swapped) opts.push(button(T("Wieder wie am PC eingestellt"), function () { closeSheet(); Hub.send({ t: "keep_layout", layout: null }); }, "act wide"));
+    if (changed()) opts.push(backToPc());
     openSheet(i ? T("Was steht in diesem Feld?") : T("Was steht im großen Feld?"), T("Gilt nur auf diesem Tablet."), opts, T("Schließen"));
   }
   function askMark() {
@@ -935,15 +963,19 @@
   function askMore() {
     var opts = [button(T("Spiel wählen"), function () { closeSheet(); Games.open(); }, "act wide")];
     if (state.map && plan().fields.indexOf("marks") < 0) opts.push(button(T("Markierung setzen"), function () { closeSheet(); askMark(); }, "act wide"));
-    opts.push(el("h3", "", T("Layout der Übersicht")),
-      button(T("Großes Feld: {0}", Fields.label(wish().fields[0], facts())), function () { show("main"); draw(); askField(0); }, "act wide"),
-      button(T("Am PC einstellen"), function () { closeSheet(); Hub.send({ t: "keep_layout_edit" }); }, "act wide"));
+    opts.push(el("h3", "", T("Reiter „{0}“", Fields.tabName(entry(tab)))));
+    if (made()) opts.push(button(T("Großes Feld: {0}", Fields.label(wish().fields[0], facts())), function () { askField(0); }, "act wide"));
+    else {
+      opts.push(sizes(entry(tab).zoom, function (z) { store({ zoom: z }); }));
+      if (changed()) opts.push(backToPc());
+    }
+    opts.push(button(T("Am PC einstellen"), function () { closeSheet(); Hub.send({ t: "keep_layout_edit" }); }, "act wide"));
     if (state.save) {
       var b = button(T("Backup vom Spielstand"), function () { Hub.send({ t: "keep_backup" }); closeSheet(); }, "act wide");
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
-    if (state.framed) opts.push(el("h3", "", T("Quests")), button(T("Neuer Rahmen"), function () { show("main"); draw(); readQuests(true); }, "act wide"));
+    if (state.framed) opts.push(el("h3", "", T("Quests")), button(T("Neuer Rahmen"), function () { show(made() ? tab : "main"); draw(); readQuests(true); }, "act wide"));
     opts.push(el("h3", "", T("Merken")), button(T("Neuer Rahmen"), function () { closeSheet(); Hub.send({ t: "keep_frame" }); }, "act wide"));
     var kinds = el("div", "grid wide");
     opts.push(el("h3", "", T("Art des Spiels")), kinds);
@@ -961,7 +993,7 @@
 
   function show(name) {
     if (name !== tab && name !== "macros" && (tab === "macros" || shows("macros"))) Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
-    if (name !== "main" && state.map) seek(null);
+    if (state.map && (name !== tab || !made())) seek(null);
     if (tab === "craft" && name !== "craft") craftAt = $("craft").scrollTop;
     if (tab === "chest" && name !== "chest") chestAt = $("chest").scrollTop;
     if (name !== tab) old = open = false;
@@ -969,23 +1001,40 @@
     tab = name;
     if (placing) place1(null); else closeSheet();
   }
+  var strip = "";
+  function drawTabs() {                                // nur neu bauen, wenn sich etwas geändert hat: Ein Tipp geht sonst ins Leere
+    var all = Fields.shown(Fields.view(state.view), facts()), key = JSON.stringify(all.map(function (t) { return [t.id, Fields.tabName(t), Fields.tabIcon(t)]; }));
+    if (key !== strip) {
+      strip = key;
+      $("tabs").textContent = "";
+      all.forEach(function (t) {
+        var b = button("", function () { show(t.id); draw(); }, "");
+        b.dataset.tab = t.id;
+        b.appendChild(icon(Fields.tabIcon(t)));
+        b.appendChild(el("span", "", Fields.tabName(t)));
+        $("tabs").appendChild(b);
+      });
+    }
+    [].forEach.call($("tabs").children, function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
+  }
+  // Ein Feld über die ganze Breite: Die Spalte wird zur Leiste oben. Was Platz in der Spalte braucht, holt sie so lange zurück.
+  function bar() { document.body.classList.toggle("one", made() && plan().split === "C" && !old && !(found && state.map) && $("sheet").hidden); }
   function draw() {
+    if (!entry(tab) || tab === "craft" && !crafts() || tab === "chest" && !chests()) { tab = first(); old = open = false; }
     if (old && !entries(true).length) old = false;
     if (open && !current()) open = false;
-    if (!wide() && !current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
-    if (tab === "craft" && !crafts() || tab === "chest" && !chests()) tab = "main";
+    if (!wide() && !current()) { var top = entries(!!old)[0]; pick = top ? top.key : null; page = 0; }
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current(), l = plan();
     document.body.style.setProperty("--side", Fields.side(window.innerWidth, l.width) + "px");
     $("mapbox").hidden = !mapped();
-    $("field").hidden = tab !== "main" || front() === "map" || mapped();
+    $("field").hidden = !made() || front() === "map" || mapped();
     $("chest").hidden = tab !== "chest";
     $("craft").hidden = tab !== "craft";
-    document.querySelector("[data-tab=craft]").hidden = !crafts();
-    document.querySelector("[data-tab=chest]").hidden = !chests();
+    drawTabs();
+    bar();
     $("view").hidden = !visible();
     $("view").className = reader() ? "" : e && e.kind === "item" ? "pop pic" : "pop";
-    document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
     drawList();
     drawCraft();
     drawChest();
@@ -1042,9 +1091,6 @@
   setInterval(clock, 500);
 
   // ---------------- Bedienung und Hub
-  document.querySelectorAll("[data-tab]").forEach(function (b) {
-    b.addEventListener("click", function () { show(b.dataset.tab); draw(); });
-  });
   function openKeys() {
     try { localStorage.setItem("game", state.game); } catch (e) {}   // auch ohne laufendes Spiel dessen Tasten
     location.replace("/?tasten=1");
@@ -1052,7 +1098,7 @@
   document.querySelectorAll("[data-do]").forEach(function (b) {
     b.addEventListener("click", function () {
       show(tab);                                      // bleibt im Reiter, nur eine offene Auswahl geht zu
-      if (tab === "kept") old = false;
+      if (old === "things") old = false;
       draw();
       if (b.dataset.do === "keep_shot") info("shot");
       Hub.send({ t: b.dataset.do });
@@ -1065,7 +1111,7 @@
 
   // Neues Bild oder neue bzw. geänderte Notiz seit dem letzten Stand: diesen Eintrag zeigen
   function take(m) {
-    var same = m.game === state.game, first = !known, marks = {}, fresh = null, ran = shows("macros");
+    var same = m.game === state.game, start = !known, marks = {}, fresh = null, ran = shows("macros");
     m.items.forEach(function (i) {
       i.files.forEach(function (f, n) {
         marks[f] = true;
@@ -1080,7 +1126,7 @@
     m.quests.forEach(function (q) {                   // gerade eingelesene Quest mit Text gleich zeigen
       var mark = "q" + q.id + q.text;
       marks[mark] = true;
-      if (same && known && !known[mark] && q.text && tab === "main") { pick = "q" + q.id; old = false; open = !placing; }
+      if (same && known && !known[mark] && q.text && made()) { pick = "q" + q.id; old = false; open = !placing; }
     });
     var newest = m.recipes[0], had = state.recipes[0];         // gerade gelesenes Rezept gleich zeigen
     if (same && known && newest && (!had || newest.ts > had.ts)) {
@@ -1088,7 +1134,7 @@
       open = old = false;
       fresh = null;
       state = m;
-      if (!shows("craft")) show("craft");
+      if (!shows("craft")) show(home("craft"));
       $("craft").scrollTop = craftAt = 0;
     }
     if (!same) {
@@ -1100,14 +1146,16 @@
       say("");
     }
     if (fresh) lit = fresh.key;                       // in „Gemerkt“ hervorgehoben, sonst sagt es nur die Meldung
-    if (fresh && !m.map && tab !== "macros") { state = m; show("kept"); }        // ohne Karte ist links Platz dafür
-    if (fresh && tab === "kept") { pick = fresh.key; page = fresh.page; old = false; }
-    if (!same || first) { state = m; show("main"); }
+    if (fresh && !m.map && tab !== "macros") { state = m; show(home("kept")); }  // ohne Karte ist links Platz dafür
+    if (fresh && (tab === "kept" || !m.map && shows("kept"))) { pick = fresh.key; page = fresh.page; old = false; }
+    var was = same && entry(tab);
+    if (!same || start) { state = m; show(first()); }
     if (!same) { chest = chestAt = 0; wanted = ""; asked = null; $("chest").textContent = ""; }
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
-    if (ran && tab === "main" && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt
+    if (was && !was.off && entry(tab) && entry(tab).off) show(first());                       // gerade am PC ausgeblendet
+    if (ran && made() && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt
     ends = m.left == null ? null : Date.now() + m.left * 1000;
     saved = !m.save || m.save.last == null ? null : Date.now() - m.save.last * 1000;
     clock();
@@ -1140,7 +1188,7 @@
       if (m.key[0] === "m") showMark(m.key);
       else {
         old = false;
-        show(m.key[0] === "q" ? "main" : "kept");
+        show(m.key[0] !== "q" ? home("kept") : made() ? tab : "main");
         closeSheet(); pick = m.key; page = 0; lit = null; open = true; draw();
       }
     } else if (m.t === "keep_spot" && placing && m.game === state.game) {

@@ -1636,7 +1636,7 @@ class Bridge:
                 "keys": sorted(set(SCANCODES) | set(ALIASES)), "media": sorted(MEDIA_VK)}
 
     def fields_msg(self, gid=None):
-        """Editor, Reiter „Layout“: Felder der Übersicht für ein Spiel, dazu die Tablets mit ihrer Fläche."""
+        """Editor, Reiter „Layout“: Ansicht für ein Spiel, dazu die Tablets mit ihrer Fläche."""
         now = self.game or self.keep.last()
         ids = [g for g in dict.fromkeys([now, *self.profiles.game_ids()]) if g and g != "star-citizen"]      # hat sein eigenes Cockpit
         gid = next((g for g in (gid, now) if g in ids), ids[0] if ids else None)
@@ -1646,7 +1646,7 @@ class Bridge:
         return {"t": "fields", "game": gid, "games": [{"id": g, "name": self.profiles.summary(g)["name"]} for g in ids],
                 "facts": self.keep.facts(gid), "all": d["all"],
                 "devices": [{"id": k, "name": self.devices.name(k), "main": bool(v.get("main")), "size": self.devices.size(k), "connected": k in online,
-                             "layout": d["devices"].get(k), "swapped": k in d["tablet"]} for k, v in self.devices.data.items()]}
+                             "view": d["devices"].get(k), "swapped": self.keep.layouts.of(gid, k)["swapped"]} for k, v in self.devices.data.items()]}
 
     async def save_fields(self, ws, msg):
         gid, dev = msg.get("game"), msg.get("dev")
@@ -1654,8 +1654,8 @@ class Bridge:
             raise ValueError("Spiel unbekannt")
         if dev is not None and not (isinstance(dev, str) and self.devices.get(dev)):
             raise ValueError("Gerät unbekannt")
-        self.keep.layouts.set(gid, dev, msg.get("layout"))
-        log.info("Editor: Layout für %s %s", gid, "gespeichert" if msg.get("layout") else "zurückgesetzt")
+        self.keep.layouts.set(gid, dev, msg.get("view"))
+        log.info("Editor: Layout für %s %s", gid, "gespeichert" if msg.get("view") else "zurückgesetzt")
         await ws.send(json.dumps(dict(self.fields_msg(gid), mine=True)))
         await self.fields_changed(gid, ws)
         await self.keep.refresh()

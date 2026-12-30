@@ -7,7 +7,7 @@ const F = require("../../web/lib/fields.js");
 const CRAFT = { kind: "survival", map: true, chests: true, crafts: true, boxes: [{ id: 4, title: "Holz 1" }] };
 const RPG = { kind: "rpg", map: true, chests: false, crafts: false, boxes: [] };
 const LENOVO = [866, 602], BIG = [1180, 800], PHONE = [400, 800];
-const make = (fields, more) => Object.assign({ split: fields.length === 3 ? "A" : "B", width: "s", height: "auto", fields, zoom: fields.map(() => 100) }, more);
+const make = (fields, more) => Object.assign({ split: " CBA"[fields.length], width: "s", height: "auto", fields, zoom: fields.map(() => 100) }, more);
 
 test("Vorlagen je Spielart, ohne Karte und ohne Kisten", () => {
   assert.deepEqual(F.template(CRAFT).fields, ["map", "bag", "quests"]);
@@ -106,4 +106,32 @@ test("Angepasstes passt immer", () => {
     const l = make(["map", "craft", "bag"], { width, height });
     assert.equal(F.trouble(F.adapt(l, w, h), w, h), null, [w, h, width, height].join());
   }
+});
+
+test("Größe bleibt, wenn die Karte einen Baustein vertritt", () => {
+  const saved = make(["craft", "quests", "marks"], { zoom: [75, 100, 100] }), shown = F.fill(saved, RPG);       // gerade kein Rezept
+  assert.equal(shown.fields[0], "map");
+  assert.deepEqual(F.keep(saved, shown, F.change(shown, { width: "m" })), F.change(saved, { width: "m" }));
+});
+
+test("Ein Feld: ganze Breite, keine Spalte, passt immer", () => {
+  const one = F.split(make(["map", "bag", "quests"], { width: "l" }), "C", CRAFT);
+  assert.deepEqual(one, make(["map"], { width: "l" }));
+  assert.deepEqual(F.parts(one, ...LENOVO), []);
+  for (const s of [LENOVO, [500, 300], PHONE]) { assert.equal(F.trouble(one, ...s), null); assert.deepEqual(F.adapt(one, ...s), one); }
+  assert.deepEqual(F.split(one, "A", CRAFT).fields, ["map", "quests", "marks"]);
+  assert.deepEqual(F.put(one, 0, "bag", CRAFT).fields, ["bag"]);
+});
+
+test("Reiter: Vorlage, Namen und was gerade zu sehen ist", () => {
+  const v = F.view(null), ids = (f) => F.shown(v, f).map((t) => t.id);
+  assert.deepEqual(v.tabs.map((t) => t.id), F.TABS);
+  assert.deepEqual(v.tabs.map((t) => t.zoom), [undefined, 100, 100, 100, 100]);
+  assert.deepEqual(ids(CRAFT), F.TABS);
+  assert.deepEqual(ids(RPG), ["main", "kept", "macros"]);
+  v.tabs[3].off = true;
+  assert.deepEqual(ids(RPG), ["main", "macros"]);
+  assert.equal(F.view(v), v);
+  assert.deepEqual([F.tabName({ id: "craft" }), F.tabIcon({ id: "craft" }), F.tabName({ id: "u1", name: "Farmen" }), F.tabIcon({ id: "main", icon: "star" })], ["Rezepte", "hammer", "Farmen", "star"]);
+  assert.deepEqual(["main", "u3", "craft", "macros"].map(F.free), [true, true, false, false]);
 });
