@@ -60,7 +60,7 @@ Die Oberfläche des Tablets gibt es auch als Fenster am PC, etwa für den zweite
 - **Karten** und **Web** (↗) öffnen einen normalen Browser-Tab. In der Übersicht steht an Stelle der Karte der gewählte Eintrag, der Knopf
   **Karte im Browser öffnen** zeigt sie daneben. Nummern, Marken und deine Position gibt es nur auf der Karte am Tablet.
 - **Keine Tasten und Makros:** Ein Klick ins Fenster nimmt dem Spiel den Fokus, die Taste käme dort nie an. Das Cockpit zeigt deshalb nur an.
-- **Merken und Einlesen** (Quests, Rezepte) gehen, solange das Spiel läuft. Der Hub holt es dafür kurz nach vorn.
+- **Merken und Einlesen** (Quests, Rezepte) gehen, solange das Spiel läuft. Der Hub holt es dafür nach vorn.
 
 Im Editor heißt das Fenster **gamingPC**. Farbschema und Light-Modus stellst du unter **⚙ Einstellungen** → Geräte ein, Reiter und Felder unter
 **Layout**. Es läuft nur auf dem PC selbst, nicht im Netz.

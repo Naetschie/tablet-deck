@@ -1002,6 +1002,8 @@ class Bridge:
                     msg = json.loads(raw)
                 except ValueError:
                     continue
+                if on_pc and msg.get("t") not in pcview.CTL:
+                    continue
                 if msg.get("t") == "ping":
                     await ws.send('{"t":"pong"}')
                 elif msg.get("t") == "light_set" and isinstance(msg.get("on"), bool):

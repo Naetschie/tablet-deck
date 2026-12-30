@@ -601,6 +601,16 @@ class Frame(unittest.TestCase):
         self.assertEqual(snip.beside((1000, 0, 1900, 900), (1920, 1080)), (0, 0, 1000, 900))
         self.assertIsNone(snip.beside((100, 0, 1800, 900), (1920, 1080)))
 
+    def test_order_from_the_pc_never_takes_the_front_window(self):
+        s = snip.Snip.__new__(snip.Snip)
+        s.u, s.place, s.win, s.toasts, s.looked, s.close, s.untoast = mock.Mock(), None, None, [], mock.Mock(), mock.Mock(), mock.Mock()
+        s.say = mock.Mock()
+        with mock.patch.object(snip, "foreground", lambda hwnd=None: ("C:/x/chrome.exe", (0, 0, 900, 900))), \
+                mock.patch.object(snip, "game_window", lambda u, exe: None), mock.patch.object(snip.ImageGrab, "grab") as grab:
+            s.run({"cmd": "shot", "exe": "spiel.exe", "only": True, "ref": {}})
+            grab.assert_not_called()
+            self.assertEqual(s.say.call_args[0][0]["ev"], "error")
+
     def test_game_window_wins_over_the_front_one(self):
         s = snip.Snip.__new__(snip.Snip)
         s.u = mock.Mock(**{"GetForegroundWindow.return_value": 5})

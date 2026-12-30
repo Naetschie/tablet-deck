@@ -60,7 +60,7 @@ The tablet's interface is also available as a window on the PC, for example on a
 - **Maps** and **Web** (↗) open a normal browser tab. In the overview, the selected entry takes the place of the map; the button
   **Open map in browser** shows the map next to it. Numbers, markers and your position only exist on the map on the tablet.
 - **No buttons or macros:** a click into the window takes the focus away from the game, so the key would never arrive there. The cockpit is display only.
-- **Capturing and reading** (quests, recipes) work while the game is running. The hub briefly brings it to the front for that.
+- **Capturing and reading** (quests, recipes) work while the game is running. The hub brings it to the front for that.
 
 In the editor the window is called **gamingPC**. Set its color scheme and light mode under **⚙ Settings** → Devices, its tabs and fields under
 **Layout**. It only runs on the PC itself, not on the network.

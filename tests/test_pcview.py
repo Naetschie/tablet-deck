@@ -260,7 +260,7 @@ class Hub(unittest.IsolatedAsyncioTestCase):
     async def test_no_picture_of_the_window_itself(self):
         page, order = Page("/ws", DEV), mock.AsyncMock()
         self.b.keep.order = order
-        for game, target in ((None, None), ("spiel", None)):
+        for game, target in ((None, None), ("spiel", None), (None, "spiel.exe")):
             self.b.game, self.b.stats.target = game, target
             for t in ("keep_shot", "keep_frame", "keep_quests", "keep_recipe"):
                 page.sent.clear()
@@ -269,8 +269,8 @@ class Hub(unittest.IsolatedAsyncioTestCase):
         order.assert_not_called()
         await self.b.keep.on_message(page, {"t": "keep_quests", "stop": True})       # anhalten geht immer
         self.assertEqual(order.call_args[0][0]["cmd"], "stop")
-        self.b.stats.target = "spiel.exe"
-        for t in ("keep_shot", "keep_quests", "keep_recipe"):
+        self.b.game, self.b.stats.target = "spiel", "spiel.exe"
+        for t in ("keep_shot", "keep_frame", "keep_quests", "keep_recipe"):
             await self.b.keep.on_message(page, {"t": t})
             self.assertIs(order.call_args[0][0].get("only"), True, t)
         self.b.game = self.b.stats.target = None
@@ -287,6 +287,16 @@ class Hub(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.05)
             task.cancel()
             self.assertEqual(f.active.called, watched, dev)
+
+    async def test_control_connection_takes_only_the_view(self):
+        with mock.patch.object(self.b.web, "add_history", return_value=False) as add, mock.patch.object(self.b.devices, "set_light", return_value=False) as light:
+            msgs = [{"t": "visited", "url": "https://example.com/", "title": "x"}, {"t": "light_set", "on": True}, {"t": "ping"}]
+            page = Page("/ctl", DEV, msgs)
+            await self.b.ctl_handler(page)
+            self.assertFalse(add.called or light.called)
+            self.assertTrue(page.last("pong"))
+            await self.b.ctl_handler(Page("/ctl", "TAB1", msgs))
+            self.assertTrue(add.called and light.called)
 
     async def test_unwritable_device_list_leaves_no_ghost(self):
         page = Page("/ctl", DEV)

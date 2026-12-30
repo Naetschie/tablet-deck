@@ -488,7 +488,7 @@ class Snip:
     # -------- Befehle vom Hub
     def run(self, job):
         """{"cmd": "shot" | "frame" | "note" | "timer" | "stop" | "inside" (Text steht im Rahmen, daneben ist nur das Spiel), "watch": danach mitlesen, "ref": {...}, "out": Pfad, "share": [...] | None, "text": "",
-        "title": "", "max": Zeichen, "exe": Programm des Spiels}"""
+        "title": "", "max": Zeichen, "exe": Programm des Spiels, "only": nur dessen Fenster, nie das vordere}"""
         i18n.set_lang(job.get("lang", i18n.SOURCE))
         if job["cmd"] == "inside":
             if self.looking and self.looking["ref"] == job.get("ref"):

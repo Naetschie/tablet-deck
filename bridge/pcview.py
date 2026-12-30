@@ -29,6 +29,8 @@ STANDARD = [{"id": "panel", "title": "Panel", "type": "web", "path": "/"},
 ALLOWED = {"ping", "panel", "stats_sub", "stats_unsub", "callouts", "callouts_set", "sc_sub", "sc_unsub", "sc_map", "sc_map_on",
            "sc_stick_forget", "web_bookmark", "web_clear", "media", "volume", "mute", "app_volume", "app_mute", "output"}
 
+CTL = {"ping", "state"}          # mehr sendet web/pc/ über /ctl nicht
+
 
 def allowed(msg):
     """Was der Hub vom gamingPC annimmt: Anzeige, Spielwahl, Spiel-Ansicht ohne Makros und Ton."""
