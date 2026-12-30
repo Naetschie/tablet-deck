@@ -184,8 +184,8 @@ the hub knows a chest is yours and which one it is. The backpack next to it coun
   tablet asks whether it is that one. Chests that were in the list before stay, even without a `#`.
 - **Everything** adds up the same things from all your chests, in alphabetical order and with a search field. Below it is each chest on its own.
 - **Tap a thing:** a popup shows which chests hold it and how much. Tapping a chest there opens it.
-- **Names** are only shown by the game in its hint window. Point at a thing briefly until the window is there, then the hub knows its name for all chests. Until then
-  you only see the picture.
+- **Names** are only shown by the game in its hint window. Point at a thing briefly until the window is there (about 0.3 seconds) and move right on: reading
+  happens in the background, the name appears a little later and counts for all chests. Until then you only see the picture.
 - **The name decides:** if other players move things around, it is still the same chest. Use a word plus a number if needed (`# Wood 2`), a number alone
   (`# 1`) is usually missed when reading the screen. If two chests share a name, the list only has one of them. When the hub notices, it says **Name used twice**.
 - **Renaming** a chest in the game is fine as long as its contents stay the same meanwhile: that is how the hub recognises it under its new name.

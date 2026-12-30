@@ -33,7 +33,7 @@ RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird t
 SAME_BOX = 0.8                  # gleiche Überschrift: so gut muss der Inhalt passen (0,5 = dieselben Dinge, aber andere Mengen)
 JUST_S = 30                     # so lange nach dem Schließen gilt eine Kiste als eben noch offen
 DOUBTS = 3                      # so oft wird je Öffnen wegen einer neuen Überschrift noch einmal gelesen
-FRAMES = 6
+FRAMES, RAW, AT_ONCE = 50, 4, 6    # so viele Bilder dürfen warten, so viele davon unkomprimiert (bis 22 MB, sonst 2), so viele auf einmal gelesen
 PAUSE_S = 2                     # nach einem Fehler beim Lesen, je Fehler länger
 MAX_THINGS = 600
 MAX_BOXES = 200
@@ -134,6 +134,7 @@ class Storage:
         self.data, self.pics = {}, {}            # Spiel -> Liste; Spiel -> {Ding: Symbol}
         self.visit = 0                           # zählt, wie oft etwas offen war
         self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
+        self.lost = 0                            # so viele Bilder passten nicht mehr dazu, das Tablet meldet es
         self.spare = None                        # überholtes Bild wie in frames, falls das neuere unlesbar ist
         self.base = None                         # (Spiel, visit, kleines Bild, Hinweisfenster darin): zuletzt ganz gelesen und eingetragen
         self.unsaved = False
@@ -546,7 +547,10 @@ class Storage:
         if differs(before) and now - self.since < RESTLESS_S:
             return                               # blendet noch ein, oder es wird gerade etwas verschoben
         self.last, self.since = seen, 0
-        self.push((gid, self.visit, cv.cvtColor(view, cv.COLOR_BGRA2BGR)))
+        img = cv.cvtColor(view, cv.COLOR_BGRA2BGR)
+        if len(self.frames) >= RAW:              # der Spieler zeigt schneller auf die Dinge, als sie zu lesen sind
+            img = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 97])[1]
+        self.push((gid, self.visit, img))
 
     def push(self, frame):
         with self.gate:
@@ -554,11 +558,12 @@ class Storage:
             if len(self.frames) > FRAMES:        # das letzte Bild jeder Kiste muss bleiben
                 last = {f[:2]: n for n, f in enumerate(self.frames)}
                 del self.frames[next((n for n, f in enumerate(self.frames) if last[f[:2]] != n), 0)]
+                self.lost += 1
 
     def pull(self):
-        """Alle wartenden Bilder der ältesten Kiste."""
+        """Die nächsten wartenden Bilder der ältesten Kiste."""
         with self.gate:
-            todo = [f for f in self.frames if f[:2] == self.frames[0][:2]]
+            todo = [f for f in self.frames[:AT_ONCE] if f[:2] == self.frames[0][:2]]
             self.frames = self.frames[len(todo):]
         return todo
 
@@ -626,6 +631,7 @@ class Storage:
         if not todo:
             return None
         cv, np = self.bridge.mapfollow.libs
+        todo = [(*f[:2], cv.imdecode(f[2], cv.IMREAD_COLOR) if f[2].ndim < 3 else f[2]) for f in todo]
         gid, visit, img = todo[-1]
         folder = self.folder(gid)
         folder.mkdir(parents=True, exist_ok=True)
@@ -723,6 +729,10 @@ class Storage:
                         again, self.last = time.monotonic() + min(60, PAUSE_S * lost), None
                     if lost in (1, 20):
                         log.error("Kisten lesen: %s: %s", e.__class__.__name__, e)
+                if self.lost:
+                    log.warning("Kisten: %d Bilder verworfen, es warteten schon %d", self.lost, FRAMES)
+                    self.lost = 0
+                    await self.keep.tell({"t": "keep_info", "why": "chest_lost"})
                 if self.frames and not job and time.monotonic() >= again:
                     job = asyncio.ensure_future(self.reading())
                 gone.discard(self.bridge.game)

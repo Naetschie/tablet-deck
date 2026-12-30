@@ -537,11 +537,15 @@ class Chests(unittest.TestCase):
         self.assertEqual(self.s.stored("spiel"), {"stein": "5+", "holz": "?"})
 
     def test_last_picture_of_every_chest_waits(self):
-        for f in [("s", 1, 0), ("s", 1, 1)] + [("s", 2, n) for n in range(9)]:
+        for f in [("s", 1, 0), ("s", 1, 1)] + [("s", 2, n) for n in range(storage.FRAMES + 3)]:
             self.s.push(f)
+        self.assertEqual(self.s.lost, 5)                                    # das Tablet sagt es
         self.assertEqual(self.s.pull(), [("s", 1, 1)])
-        self.assertEqual([f[2] for f in self.s.pull()], [4, 5, 6, 7, 8])
-        self.assertEqual(self.s.pull(), [])
+        rest = []
+        while got := self.s.pull():                                         # in Portionen, unkomprimiert sind sie groß
+            self.assertLessEqual(len(got), storage.AT_ONCE)
+            rest += [f[2] for f in got]
+        self.assertEqual(rest, list(range(4, storage.FRAMES + 3)))
 
     def test_locked_file_is_not_set_aside(self):
         self.see(panel("Rucksack", [(1, 7)], own=True))
@@ -732,7 +736,7 @@ class Picture(unittest.TestCase):
             img = self.draw(things, tip=(300 + 3 * 94 - 2, 230, 1100, 600))
             cv.rectangle(img, (300 + 2 * 94, 160), (300 + 2 * 94 + 90, 250), (255, 255, 255), 3)
             before = len(reads)
-            s.push(("spiel", 0, img))
+            s.push(("spiel", 0, cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 97])[1]))        # so wartet es, wenn viele anstehen
             self.assertEqual(s.digest(), "spiel")
             self.assertEqual(reads[before:], [2])
             names, [bag] = {t["id"]: t["name"] for t in s.load("spiel")["things"]}, s.load("spiel")["boxes"]
@@ -944,6 +948,17 @@ class Loop(unittest.IsolatedAsyncioTestCase):
             t.cancel()
         self.assertEqual([r.levelname for r in logs.records], ["ERROR", "ERROR", "INFO"])
         keep.tell.assert_awaited_once()
+
+    async def test_lost_pictures_are_reported(self):
+        keep = mock.Mock(store=Path("."))
+        keep.tell, keep.bridge.game = mock.AsyncMock(), None
+        s, real = storage.Storage(keep), asyncio.sleep
+        s.active, s.lost = lambda: None, 3
+        with self.assertLogs("kisten", "WARNING"):
+            t = asyncio.ensure_future(s.run())
+            await real(0.05)
+            t.cancel()
+        keep.tell.assert_awaited_once_with({"t": "keep_info", "why": "chest_lost"})
 
     async def test_last_pictures_are_read_before_the_loot_is_forgotten(self):
         keep = mock.Mock(store=Path("."))

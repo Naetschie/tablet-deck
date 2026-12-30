@@ -185,8 +185,8 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
   Tablet, ob sie es ist. Kisten, die schon vorher in der Liste standen, bleiben auch ohne `#`.
 - **Alles zusammen** zählt gleiche Dinge aus allen eigenen Kisten zusammen, nach dem Alphabet und mit Suchfeld. Darunter steht jede Kiste einzeln.
 - **Tipp auf ein Ding:** Ein Popup zeigt, in welchen Kisten es liegt und wie viel. Ein Tipp auf die Kiste darin öffnet sie.
-- **Namen** zeigt das Spiel nur im Hinweisfenster. Zeig kurz mit der Maus auf ein Ding, bis das Fenster steht, dann kennt der Hub den Namen für alle
-  Kisten. Bis dahin steht dort nur das Bild.
+- **Namen** zeigt das Spiel nur im Hinweisfenster. Zeig kurz mit der Maus auf ein Ding, bis das Fenster steht (rund 0,3 Sekunden), und fahr gleich weiter: Gelesen wird
+  im Hintergrund, der Name erscheint etwas später und gilt für alle Kisten. Bis dahin steht dort nur das Bild.
 - **Der Name entscheidet:** Räumen Mitspieler um, bleibt es trotzdem dieselbe Kiste. Nimm ein Wort und bei Bedarf eine Nummer (`# Holz 2`), eine Nummer allein
   (`# 1`) übersieht die Texterkennung meist. Heißen zwei Kisten gleich, hat die Liste nur eine davon. Merkt der Hub es, steht dort **Name doppelt vergeben**.
 - **Umbenennen** im Spiel ist kein Problem, solange der Inhalt dabei gleich bleibt: Daran erkennt der Hub die Kiste unter ihrem neuen Namen.

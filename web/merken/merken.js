@@ -32,6 +32,7 @@
     recipe_none: T("Kein Rezept erkannt. Neben jedem Material muss „vorhanden/nötig“ stehen, zum Beispiel 3/10."),
     read_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
     quests_lost: T("Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein."),
+    chest_lost: T("Das ging zu schnell. Fahr im Spiel noch einmal über die Dinge ohne Namen."),
     read_busy: T("Liest noch. Tipp gleich noch einmal."),
     hint_busy: T("Es laufen schon drei Suchen. Tipp gleich noch einmal."),
     hint_key: T("Hinweise brauchen einen KI-Schlüssel: am PC im Editor unter Einstellungen"),
@@ -907,7 +908,7 @@
       });
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), m.lost || m.weak ? "" : "ok", m.lost || m.weak ? 15000 : 4000);
     }
-    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || /^(save|quests|hint|recipe|read)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
   }
