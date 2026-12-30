@@ -25,7 +25,7 @@ from websockets.http11 import Response
 
 from .audio import Audio, AudioWorker, mixer_changed
 from .quiet import silence_spacedesk
-from . import proxy, restart
+from . import portcheck, proxy, restart
 from .session import watch_session_end
 from .tls import ServerTLS
 from .autoprofile import auto_modes
@@ -62,6 +62,7 @@ from .saves import Saves
 from .mapfollow import MapFollow
 from .loopwatch import watch_loop
 from .priority import raise_adb, raise_self
+from .supervise import config_port
 from . import mapgenie
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -180,6 +181,9 @@ class Bridge:
         self.auto_pending = False  # Wunschmodus geändert, aber noch an keinen Launcher gesendet
         port = int(cfg.get("port", 8765))
         self.allowed_origins = {f"http://localhost:{port}", f"http://127.0.0.1:{port}"}
+        # Am Tablet ist es immer dieser Port (portcheck.forwards). Lauscht dort am PC ein fremdes Programm, hilft seinen Seiten die
+        # Herkunft allein nicht: /ws und /ctl verlangen zuerst die Kopplung, für /edit gilt sie nicht
+        self.tablet_origin = f"http://localhost:{portcheck.TABLET_HUB}"
         self.secret = load_or_create_secret(ROOT / "secret.key")
         self.pcview = pcview.PcView(self.secret)       # Fenster am PC (web/pc/)
         # Eigener Schlüssel nur fürs Senden von Webseiten (Browser-Erweiterung): erlaubt nichts weiter
@@ -1242,7 +1246,7 @@ class Bridge:
 
     # ---------------- HTTP ----------------
     def origin_ok(self, origin, host):
-        if origin in self.allowed_origins:
+        if origin in self.allowed_origins or origin == self.tablet_origin:
             return True
         # WLAN-Zugang (TLS): Seite wurde über eine LAN-Adresse des PCs geladen - genau diese Adressen und
         # dieser Port, keine Hostnamen (DNS-Rebinding)
@@ -2059,7 +2063,10 @@ async def adb_watch(cfg, port, bridge):
     prio_at = -1e9   # adb-Server regelmäßig anheben (startet bei Bedarf neu, dann wieder normal)
     prio_warned = False
     proxy_port = int(cfg.get("web_proxy_port", 8766)) if cfg.get("web", True) else 0
-    ports = [port] + ([proxy_port] if proxy_port else [])
+
+    def wanted():        # Hub, Web-Proxy, Headtracking, Dienste der Kacheln
+        return [(f"tcp:{t}", f"tcp:{p}") for t, p in portcheck.forwards(port, proxy_port, bridge.head.ports() + tile_ports(bridge))]
+
     def companion(serial):
         return device_mode(cfg, serial, bridge.devices) == "companion"
     # serial -> [installiert?, Prüfzeit, zuletzt gesehen, keine Antwort seit] - fremde Geräte bleiben unangetastet
@@ -2155,8 +2162,8 @@ async def adb_watch(cfg, port, bridge):
                 rc, lst = await run(adb, "-s", serial, "reverse", "--list")
                 if rc != 0:
                     continue  # adb hakt gerade - nächste Runde erneut prüfen
-                have = [ln.split()[1:] for ln in lst.splitlines()]   # Zeilen wie "UsbFfs tcp:8765 tcp:8765"
-                if any([f"tcp:{p}", f"tcp:{p}"] not in have for p in ports + bridge.head.ports() + tile_ports(bridge)):
+                have = [tuple(ln.split()[1:]) for ln in lst.splitlines()]   # Zeilen wie "UsbFfs tcp:8765 tcp:8765"
+                if any(w not in have for w in wanted()):
                     log.warning("Tablet %s: Weiterleitung verloren, richte neu ein", serial)
                     ready.discard(serial)
             for serial in now - ready:
@@ -2172,8 +2179,8 @@ async def adb_watch(cfg, port, bridge):
                         await run(adb, "-s", serial, "shell", "svc", "usb", "setFunctions", "mtp")
                         continue   # nach der Neuanmeldung (nächste Runde) weiter
                 rc, o = 0, ""
-                for p in ports + bridge.head.ports() + tile_ports(bridge):   # Hub, Web-Proxy, Dienste der Kacheln
-                    rc, o = await run(adb, "-s", serial, "reverse", f"tcp:{p}", f"tcp:{p}")
+                for w in wanted():
+                    rc, o = await run(adb, "-s", serial, "reverse", *w)
                     if rc != 0:
                         break
                 if rc != 0:
@@ -2204,7 +2211,7 @@ async def adb_watch(cfg, port, bridge):
                 # Internet für die Web-Kachel über den Proxy der Bridge (localhost am Tablet -> adb reverse).
                 # Chromium nimmt localhost selbst vom Proxy aus, der Hub bleibt direkt erreichbar.
                 await run(adb, "-s", serial, "shell", "settings", "put", "global", "http_proxy",
-                          f"localhost:{proxy_port}" if proxy_port else ":0")
+                          f"localhost:{portcheck.TABLET_PROXY}" if proxy_port else ":0")
                 if not companion(serial):
                     # Ein App-Update (adb install -r) setzt die Startbildschirm-Wahl zurück - immer neu setzen.
                     # War der Alias aus dem Begleit-Modus noch aus (die Shell darf ihn unter Android 16 nicht
@@ -2456,6 +2463,9 @@ if __name__ == "__main__":
         if getattr(e, "winerror", None) == 10048 or e.errno in (98, 10048):
             log.error("Bridge konnte nicht starten: Port belegt - läuft sie schon (Taskleisten-Symbol)? (%s)", e)
             sys.exit(EXIT_RUNNING)
+        if portcheck.denied(e):        # Neustart durch den Wächter bleibt sinnvoll: Die Sperre kann wieder wegfallen
+            log.error("Bridge konnte nicht starten: %s (%s)", portcheck.reason(config_port()), e)
+            sys.exit(1)
         if isinstance(e, FileNotFoundError):
             log.error("Bridge konnte nicht starten: %s", e)
             sys.exit(EXIT_CONFIG)

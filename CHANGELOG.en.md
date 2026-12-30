@@ -16,6 +16,10 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 - On the tablet, **Star Citizen** is now listed under "Button panels" only, it has no game view. In the cockpit the selection opens right there.
 - On narrow phones the second tab no longer sticks out over the edge.
 
+### Setup
+- **Port in use:** if another program already used port 8765, the hub did not start. `einrichten.bat` now takes a free one, nothing has to be changed on the
+  tablet. `bridge.log` names the program that is in the way.
+
 ## 6.3 – December 30, 2026
 
 The tablet's interface is now also available as a window on the PC, for example on a second screen.

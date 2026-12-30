@@ -9,12 +9,14 @@ import socket
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidStatus
 
-BASE = "127.0.0.1:8765"
-SECRET = (__import__("pathlib").Path(__file__).resolve().parent.parent / "secret.key").read_text().strip()
+ROOT = Path(__file__).resolve().parent.parent
+BASE = f"127.0.0.1:{json.loads((ROOT / 'config.json').read_text(encoding='utf-8')).get('port', 8765)}"
+SECRET = (ROOT / "secret.key").read_text().strip()
 AUTH = {"Cookie": f"deck={SECRET}"}
 ok = True
 

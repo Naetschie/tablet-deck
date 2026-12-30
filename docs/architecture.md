@@ -40,7 +40,8 @@ oder die Materialien des Rezepts und die Kategorien der Karte, nie ein Bild.
 
 Tablet Deck öffnet außer 8767 nur Ports auf 127.0.0.1, also nur für den PC selbst. Über das
 Kabel (`adb reverse`) erreicht das Tablet davon 8765, 8766 und 8769 sowie Ports eigener Kacheln (`launcher.json`), den
-Sensor-Helfer nicht. 2942 gehört zum Spiel, 4242 zu opentrack.
+Sensor-Helfer nicht. 2942 gehört zum Spiel, 4242 zu opentrack. Sind 8765 oder 8766 am PC belegt, trägt `install.ps1` andere in
+`config.json` ein (`bridge/portcheck.py`); am Tablet bleiben es diese beiden, `adb reverse` leitet um.
 
 | Port | Dienst | Schutz |
 |---|---|---|

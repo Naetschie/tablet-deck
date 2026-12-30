@@ -457,6 +457,16 @@ Empfänger: Zip entpacken, Schnellstart oben. Kopplungsgeheimnis (`secret.key`) 
 neu auf dem PC des Empfängers.
 
 ## Fehlerbehebung
+- **Der Hub startet nicht, in `bridge.log` steht `winerror 10013` oder „Port 8765 ist gesperrt“:** Ein anderes Programm belegt den Port, oder Windows
+  hat ihn für Hyper-V, WSL oder Docker reserviert. Mit dem Tablet hat das nichts zu tun. `einrichten.bat` erneut starten: Es sucht einen freien Port und trägt
+  ihn als `port` in `config.json` ein, beim Web-Proxy als `web_proxy_port`. Am Tablet ändert sich nichts, der Hub leitet per USB um. Nur in den
+  Optionen der Browser-Erweiterung zum Senden musst du den neuen Port selbst eintragen. Von Hand: einen Port ab 8770 nehmen (8765 bis 8769 nutzt Tablet Deck
+  selbst), danach `python -m bridge.restart`, oder `Start-ScheduledTask -TaskName "Tablet Deck Bridge"`, wenn der Hub nicht läuft.
+- **WLAN-Port 8767 belegt oder gesperrt:** Den ändert das Skript nicht, weil Firewall-Regeln daran hängen. Das andere Programm beenden; welches es ist, zeigt
+  `Get-NetTCPConnection -LocalPort 8767 -State Listen | % { Get-Process -Id $_.OwningProcess }`. Kommt nichts, hat Windows ihn wohl reserviert
+  (`netsh int ipv4 show excludedportrange protocol=tcp`). Dann in einer PowerShell **als Administrator** dauerhaft freihalten, das trennt kurz das Netz von
+  WSL, Docker und virtuellen Maschinen: `net stop winnat`, `netsh int ipv4 add excludedportrange protocol=tcp startport=8767 numberofports=1`,
+  `net start winnat`.
 - **`su` wird verweigert** (`install-module.ps1` bricht ab): In der Magisk-App unter „Superuser“ den
   Eintrag „Shell“ erlauben.
 - **Tablet wird nicht erkannt:** `tools\platform-tools\adb.exe devices`. Bei `unauthorized` den Dialog am

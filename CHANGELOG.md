@@ -14,6 +14,10 @@
 - **Star Citizen** steht am Tablet nur noch unter „Tasten-Panels“, eine Spiel-Ansicht hat es nicht. Im Cockpit öffnet sich die Auswahl gleich dort.
 - Auf schmalen Handys ragt der zweite Reiter nicht mehr über den Rand.
 
+### Einrichtung
+- **Port belegt:** Nutzt ein anderes Programm schon den Port 8765, startete der Hub nicht. `einrichten.bat` nimmt jetzt einen freien, am Tablet ist nichts
+  umzustellen. `bridge.log` nennt das Programm, das im Weg ist.
+
 ## 6.3 – 30.12.2026
 
 Die Oberfläche des Tablets gibt es jetzt auch als Fenster am PC, etwa für den zweiten Bildschirm.

@@ -39,7 +39,8 @@ the materials of the recipe and the categories of the map, never an image.
 
 Apart from 8767, Tablet Deck only opens ports on 127.0.0.1, so only for the PC itself. Over the
 cable (`adb reverse`) the tablet reaches 8765, 8766 and 8769 of these, plus the ports of your own tiles
-(`launcher.json`), but not the sensor helper. 2942 belongs to the game, 4242 to opentrack.
+(`launcher.json`), but not the sensor helper. 2942 belongs to the game, 4242 to opentrack. If 8765 or 8766 is in use
+on the PC, `install.ps1` enters other ports in `config.json` (`bridge/portcheck.py`); on the tablet they stay the same, `adb reverse` redirects.
 
 | Port | Service | Protection |
 |---|---|---|

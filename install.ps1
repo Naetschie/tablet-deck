@@ -621,6 +621,28 @@ $headChanged = $headBefore -ne (Test-Path $headMark)
 Step "Bridge"
 $hubOld = $false   # Update: läuft noch der alte Hub?
 $bridgeRunning = { @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge( |$)').Count -gt 0 }
+if (-not (& $bridgeRunning)) {   # läuft der Hub, hat er seine Ports
+    $r = Run $python -m bridge.portcheck $cfgPath
+    $pc = $null
+    if ($r.Code -eq 0) { try { $pc = ($r.Out.Trim() -split "`r?`n")[-1] | ConvertFrom-Json } catch { } }
+    if ($null -eq $pc) { Warn "Ports nicht geprüft: $($r.Out)" }
+    foreach ($p in @($pc.port, $pc.proxy | Where-Object { $_ })) {
+        $by = if ($p[2]) { $p[2] } else { "?" }
+        if ($p[1]) { Ok "Port $($p[0]) ist belegt oder gesperrt (Programm: $by), Tablet Deck nimmt $($p[1])" }
+        else { Warn "Port $($p[0]) ist belegt oder gesperrt (Programm: $by), und kein freier gefunden - siehe docs\install.md, Fehlerbehebung" }
+    }
+    if ($pc.port -and $pc.port[1]) { Note "Nutzt du die Browser-Erweiterung zum Senden: in ihren Optionen Port $($pc.port[1]) eintragen." }
+    if ($pc.wlan) {
+        $by = if ($pc.wlan[1]) { $pc.wlan[1] } else { "?" }
+        Warn "WLAN-Port $($pc.wlan[0]) ist belegt oder gesperrt (Programm: $by), das Tablet geht nur per USB - siehe docs\install.md, Fehlerbehebung"
+    }
+    if (-not $Update -and ($pc.port -or $pc.proxy)) {
+        # nach Fehlstarts wartet der Wächter bis zu 5 min: beenden, der neue startet den Hub sofort
+        Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
+        @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match '-m bridge\.supervise( |$)') |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
+}
 if (-not $SkipAutostart) {
     & (Join-Path $root "scripts\install-autostart.ps1") -Python $python | ForEach-Object { "   $_" }
     # Update: immer über Restart-Hub, auch ohne laufenden Hub - nach Abstürzen wartet sonst der alte Wächter weiter
@@ -851,7 +873,7 @@ if (-not $Update -and -not $SkipTablet) {
             # warten, bis der Hub wieder antwortet (der Smoke-Test folgt)
             $up = $false
             for ($i = 0; $i -lt 30 -and -not $up; $i++) {
-                try { $c = [Net.Sockets.TcpClient]::new("127.0.0.1", 8765); $c.Close(); $up = $true } catch { Start-Sleep 1 }
+                if ((Run $python -c "import sys; from bridge.supervise import bridge_answers as a; sys.exit(not a())").Code -eq 0) { $up = $true } else { Start-Sleep 1 }
             }
             if ($up) { Ok "Light-Modus für $($target.Seriennummer) eingeschaltet, Bridge neu gestartet" }
             else { Warn "Light-Modus eingetragen, aber die Bridge antwortet nach 30 s nicht - siehe bridge.log / supervise.log" }
