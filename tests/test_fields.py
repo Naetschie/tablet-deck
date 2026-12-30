@@ -141,6 +141,16 @@ class Store(unittest.TestCase):
         self.l.set("spiel", None, None)                          # zurück zur Vorlage gilt ganz
         self.assertEqual(self.shown("a"), (None, []))
 
+    def test_undo_keeps_what_was_changed_on_the_tablet(self):
+        self.l.swap("spiel", "a", "craft", {"zoom": 75})
+        self.l.set("spiel", None, tabs(FARM, main=A))
+        self.l.swap("spiel", "a", "u1", {"layout": C})
+        self.l.set("spiel", None, None, undo=True)               # wieder Vorlage: Rezepte blieben am PC gleich, den Reiter u1 gibt es nicht mehr
+        self.assertEqual(self.shown("a"), (tabs(craft=75), ["craft"]))
+        self.l.set("spiel", "a", tabs(main=B))
+        self.l.set("spiel", "a", None, undo=True)
+        self.assertEqual(self.shown("a"), (tabs(craft=75), ["craft"]))
+
     def test_bad_view_changes_nothing(self):
         self.l.set("spiel", None, tabs(main=A))
         for call in (lambda: self.l.set("spiel", None, {"split": "A"}), lambda: self.l.swap("spiel", "a", "main", []), lambda: self.l.swap("spiel", "a", "main", {"zoom": 60}),

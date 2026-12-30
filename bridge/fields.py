@@ -141,9 +141,9 @@ class Layouts:
             v = {"tabs": [{**t, **here.get(t["id"], {})} for t in (v or view({"tabs": []}))["tabs"]]}
         return {"view": v, "swapped": list(here)}
 
-    def set(self, gid, dev, new):
+    def set(self, gid, dev, new, undo=False):
         """Aus dem Editor, dev None = für alle Tablets, new None = weg damit. Ein am Tablet umgestellter Reiter bleibt es, bis er sich hier
-        ändert. Eigene Ansichten einzelner Tablets bleiben unberührt."""
+        ändert; „weg damit“ gilt ganz, außer es macht nur eine Änderung rückgängig. Eigene Ansichten einzelner Tablets bleiben unberührt."""
         d, new = self.load(gid), view(new) if new is not None else None
         old = d["all"] if dev is None else d["devices"].get(dev) or d["all"]
         if dev is None:
@@ -152,8 +152,9 @@ class Layouts:
             d["devices"][dev] = new
         else:
             d["devices"].pop(dev, None)
+        now = new or (d["all"] if dev is not None else None)
         for k in [k for k in d["tablet"] if (k not in d["devices"] if dev is None else k == dev)]:
-            left = {tab: x for tab, x in d["tablet"][k].items() if new and tab_of(new, tab) and tab_of(new, tab) == tab_of(old, tab)}
+            left = {tab: x for tab, x in d["tablet"][k].items() if (new or undo) and tab_of(now, tab) and tab_of(now, tab) == tab_of(old, tab)}
             if left:
                 d["tablet"][k] = left
             else:

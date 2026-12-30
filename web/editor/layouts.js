@@ -3,7 +3,7 @@
 // erscheint am Tablet. Regeln und Maße: /lib/fields.js, Speichern: bridge/fields.py.
 (function () {
   var api = null, active = false, info = null, game = "", dev = "", wanted = null;      // dev "" = alle Tablets
-  var cur = "main", asked = null, back = {};                         // gewählter Reiter, was vor der laufenden Änderung galt, Schritte zum Rückgängigmachen
+  var cur = "main", asked = [], back = {};                           // gewählter Reiter, was vor den noch unbestätigten Änderungen galt, Schritte zum Rückgängigmachen
   var more = {};                                                     // Felder merken, die eine kleinere Aufteilung weglässt: {"spiel/gerät/reiter": {fields, zoom, height}}
   var STANDARD = [866, 602];                                         // solange kein Tablet seine Größe gemeldet hat
   var $ = function (id) { return document.getElementById(id); };
@@ -32,8 +32,9 @@
 
   function store(v, undo) {
     if (!api.isOpen()) { api.status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); return; }
-    asked = undo ? null : { spot: spot(), was: raw() };
-    api.send({ t: "fields_save", game: game, dev: dev || null, view: v });
+    asked.push(undo ? null : { spot: spot(), was: raw() });
+    if (dev) device(dev).view = v; else info.all = v;                // gleich übernehmen: Der nächste Klick baut darauf auf, auch vor der Antwort
+    api.send({ t: "fields_save", game: game, dev: dev || null, view: v, undo: !!undo });
   }
   function change(what) {                                            // Angaben des gewählten Reiters, null löscht eine
     store({ tabs: view().tabs.map(function (t) {
@@ -139,7 +140,9 @@
     add.title = T("Neuer Reiter");
     add.setAttribute("aria-label", T("Neuer Reiter"));
     add.disabled = full || v.tabs.filter(mine).length >= Fields.OWN_MAX;
+    // In allen Knöpfen gilt der Stand beim Klick, nicht der beim Zeichnen: Dazwischen kann noch ein Name gespeichert worden sein
     add.onclick = function () {
+      var v = view();
       for (var n = 1; v.tabs.some(function (x) { return x.id === "u" + n; });) n++;
       var used = (v.tabs.filter(function (x) { return x.id === "main"; })[0].layout || Fields.template(f)).fields;
       var next = Fields.options(f).filter(function (o) { return o !== "map" && used.indexOf(o) < 0; })[0];
@@ -155,6 +158,7 @@
     named = spot() + "/" + cur;
     name.onchange = function () {
       var text = name.value.trim(), plain = Fields.tabName({ id: cur });
+      var t = entry();
       if (!text && mine(t)) { name.value = t.name; return; }
       if (text !== Fields.tabName(t)) change({ name: !mine(t) && (!text || text === plain) ? null : text });
       if (!text) name.value = plain;
@@ -172,9 +176,8 @@
       is.appendChild(b);
     });
     function move(by) {
-      var all = v.tabs.slice();
-      all.splice(at, 1);
-      all.splice(at + by, 0, t);
+      var all = view().tabs.slice(), at = all.indexOf(entry());
+      all.splice(at + by, 0, all.splice(at, 1)[0]);
       store({ tabs: all });
     }
     $("layLeft").disabled = !at;
@@ -190,7 +193,7 @@
     $("layDel").onclick = function () {
       var id = cur;
       cur = "main";
-      store({ tabs: v.tabs.filter(function (x) { return x.id !== id; }) });
+      store({ tabs: view().tabs.filter(function (x) { return x.id !== id; }) });
     };
   }
   var named = "";                                                    // Reiter, dessen Name im Eingabefeld steht
@@ -317,10 +320,9 @@
   function onMessage(m) {
     if (m.t === "fields") {
       if (m.saved && m.game !== game) return true;                   // in einem anderen Fenster gespeichert, hier steht ein anderes Spiel
-      if (m.mine && asked) {                                         // gespeichert: Der Stand davor lässt sich zurückholen
-        (back[asked.spot] = back[asked.spot] || []).push(asked.was);
-        asked = null;
-      }
+      var done = m.mine && asked.shift();                            // gespeichert: Der Stand davor lässt sich zurückholen
+      if (done) (back[done.spot] = back[done.spot] || []).push(done.was);
+      if (m.mine && asked.length) return true;                       // die nächste Antwort ist schon unterwegs und neuer
       info = m;
       m.facts.boxes = m.facts.boxes.map(function (b, i, all) { return { id: b.id, title: Fields.boxName(b, all) }; });
       game = m.game;
@@ -333,7 +335,7 @@
     if (m.t === "error" && /^fields_/.test(m.req || "")) {
       var save = m.req === "fields_save";
       api.status(save ? T("Nicht gespeichert: {0}", m.msg) : m.msg, "err");
-      if (save) { asked = null; naming = false; }
+      if (save) { asked.shift(); naming = false; }
       if (save) ask();                                               // Auswahl zeigt wieder, was gilt
       return true;
     }
@@ -351,7 +353,7 @@
   function activate() { active = true; ask(); render(); }
   function deactivate() { active = false; }
   function preset(g) { wanted = g; }                                 // vom Tablet geöffnet
-  function onOpen() { if (active) ask(); }
+  function onOpen() { asked = []; if (active) ask(); }
 
   window.LayoutEditor = { init: init, onOpen: onOpen, onMessage: onMessage, activate: activate, deactivate: deactivate, preset: preset };
 })();

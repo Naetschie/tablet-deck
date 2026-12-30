@@ -1654,7 +1654,7 @@ class Bridge:
             raise ValueError("Spiel unbekannt")
         if dev is not None and not (isinstance(dev, str) and self.devices.get(dev)):
             raise ValueError("Gerät unbekannt")
-        self.keep.layouts.set(gid, dev, msg.get("view"))
+        self.keep.layouts.set(gid, dev, msg.get("view"), msg.get("undo") is True)
         log.info("Editor: Layout für %s %s", gid, "gespeichert" if msg.get("view") else "zurückgesetzt")
         await ws.send(json.dumps(dict(self.fields_msg(gid), mine=True)))
         await self.fields_changed(gid, ws)

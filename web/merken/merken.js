@@ -81,7 +81,7 @@
   function entry(id) { return Fields.view(state.view).tabs.filter(function (t) { return t.id === id; })[0]; }
   function first() { return Fields.shown(Fields.view(state.view), facts())[0].id; }
   function made() { return Fields.free(tab); }                                                              // Reiter aus Feldern
-  function chosen() { return entry(made() ? tab : "main").layout || Fields.template(facts()); }
+  function chosen() { return Fields.given(state.view, made() ? tab : "main", facts()); }
   function wish() { return Fields.fill(chosen(), facts()); }                                                // wie eingestellt
   function plan() { return Fields.adapt(wish(), window.innerWidth, window.innerHeight); }                  // so passt es hier
   function shows(id) { return made() && plan().fields.indexOf(id) >= 0; }
@@ -731,7 +731,11 @@
       var having = state.recipes.filter(named), r = having.filter(function (x) { return x.id === found.id; })[0] || having[0];
       if (r) {
         found.id = r.id;
-        box = section(list, "found", T("Fundorte"), 3, T("Zum Rezept"), function () { show(home("craft")); draw(); });
+        box = section(list, "found", T("Fundorte"), 3, T("Zum Rezept"), function () {
+          if (home("craft") === tab) seek(null);        // steht im großen Feld, gerade unter der Karte
+          show(home("craft"));
+          draw();
+        });
         box.appendChild(part(named(r), r.id));
       }
     }
@@ -1020,7 +1024,7 @@
   // Ein Feld über die ganze Breite: Die Spalte wird zur Leiste oben. Was Platz in der Spalte braucht, holt sie so lange zurück.
   function bar() { document.body.classList.toggle("one", made() && plan().split === "C" && !old && !(found && state.map) && $("sheet").hidden); }
   function draw() {
-    if (!entry(tab) || tab === "craft" && !crafts() || tab === "chest" && !chests()) { tab = first(); old = open = false; }
+    if (!entry(tab) || tab === "craft" && !crafts() || tab === "chest" && !chests()) show(first());      // weg, während er offen war
     if (old && !entries(true).length) old = false;
     if (open && !current()) open = false;
     if (!wide() && !current()) { var top = entries(!!old)[0]; pick = top ? top.key : null; page = 0; }

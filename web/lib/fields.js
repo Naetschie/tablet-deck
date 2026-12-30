@@ -67,6 +67,11 @@
       : f.map ? ["quests", "marks"] : ["quests"];
     return { split: side.length > 1 ? "A" : "B", width: "s", height: "auto", fields: ["map"].concat(side), zoom: ["map"].concat(side).map(function () { return 100; }) };
   }
+  // Layout eines Reiters aus Feldern. Ohne eigenes, und wenn es den Reiter gerade nicht mehr gibt, die Vorlage
+  function given(v, id, f) {
+    var t = view(v).tabs.filter(function (x) { return x.id === id; })[0];
+    return t && t.layout || template(f);
+  }
   // Was es bei diesem Spiel nicht gibt, weicht dem ersten freien Baustein. Eine verschwundene Kiste bleibt stehen, die Seite sagt es dazu.
   function fill(l, f) {
     var have = options(f), used = l.fields.filter(function (b) { return have.indexOf(b) >= 0; });
@@ -143,6 +148,6 @@
     return out;
   }
 
-  return { TABS: TABS, ICONS: ICONS, OWN_MAX: OWN_MAX, SHOWN: SHOWN, free: free, view: view, tabName: tabName, tabIcon: tabIcon, exists: exists, shown: shown, COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
+  return { TABS: TABS, ICONS: ICONS, OWN_MAX: OWN_MAX, SHOWN: SHOWN, free: free, view: view, given: given, tabName: tabName, tabIcon: tabIcon, exists: exists, shown: shown, COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
     change: with_, tall: tall, side: side, room: room, parts: parts, trouble: trouble, adapt: adapt };
 });

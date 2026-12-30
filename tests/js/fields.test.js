@@ -135,3 +135,10 @@ test("Reiter: Vorlage, Namen und was gerade zu sehen ist", () => {
   assert.deepEqual([F.tabName({ id: "craft" }), F.tabIcon({ id: "craft" }), F.tabName({ id: "u1", name: "Farmen" }), F.tabIcon({ id: "main", icon: "star" })], ["Rezepte", "hammer", "Farmen", "star"]);
   assert.deepEqual(["main", "u3", "craft", "macros"].map(F.free), [true, true, false, false]);
 });
+
+test("Layout eines Reiters: eigenes, sonst die Vorlage, auch wenn es den Reiter nicht mehr gibt", () => {
+  const own = make(["bag", "quests"]), v = { tabs: [{ id: "main", layout: null }, { id: "u1", layout: own }] };
+  assert.equal(F.given(v, "u1", CRAFT), own);
+  for (const id of ["main", "u2"]) assert.deepEqual(F.given(v, id, RPG), F.template(RPG));
+  assert.deepEqual(F.given(null, "u1", RPG), F.template(RPG));
+});
