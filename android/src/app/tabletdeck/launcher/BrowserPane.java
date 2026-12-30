@@ -49,7 +49,7 @@ public class BrowserPane extends LinearLayout {
      *  Nur bei eingeklappter Seitenleiste durchlässig: ausgeklappt liegen Kategorien der Liste verdeckt darunter. */
     static final String AD_SLOT_JS = "(function(){try{if(!/(^|[.])mapgenie[.]io$/.test(location.hostname)"
             + "||document.getElementById('td-adslots'))return;var s=document.createElement('style');s.id='td-adslots';"
-            + "s.textContent='.sidebar.closed [id^=\"blobby-\"],.sidebar.closed [id^=\"blobby-\"] *{pointer-events:none!important}';"
+            + "s.textContent='#blobby-overlay{display:none!important}.sidebar.closed [id^=\"blobby-\"],.sidebar.closed [id^=\"blobby-\"] *{pointer-events:none!important}';"
             + "(document.head||document.documentElement).appendChild(s);}catch(e){}})()";
     /** Karten-Kachel, Map Genie: beide Seitenleisten starten eingeklappt (sie verdecken sonst den größten Teil der
      *  Karte). Über den eigenen Schalter der Seite, damit die Pfeile zum Aufklappen weiter funktionieren. Der Schalter
@@ -188,7 +188,15 @@ public class BrowserPane extends LinearLayout {
             "outbrainimg.com", "media.net", "lijit.com", "quantserve.com", "quantcount.com", "clarity.ms",
             "intergient.com", "nitropay.com", "playwire.com", "adthrive.com", "ezoic.net", "connatix.com",
             "primis.tech", "vdo.ai", "aniview.com", "33across.com", "sonobi.com", "bidswitch.net", "adform.net",
-            "zdbb.net"};
+            "zdbb.net", "pg.ziffstatic.com", "pg.ignimgs.com", "adsrvr.org", "seedtag.com", "undertone.com", "onetag-sys.com",
+            "btloader.com", "id5-sync.com", "crwdcntrl.net", "imasdk.googleapis.com"};
+
+    /** Werbeskript von Map Genie: liegt beim selben Anbieter wie der Einwilligungs-Dialog (/jst/), der bleiben soll. Ohne das
+     *  Skript fragt die Seite kein Werbenetz an, auch keines, das in AD_HOSTS fehlt. */
+    static boolean isAd(Uri u) {
+        String h = u.getHost(), p = u.getPath();
+        return isAdHost(h) || "cdn.ziffstatic.com".equalsIgnoreCase(h) && p != null && p.startsWith("/pg/");
+    }
 
     static boolean isAdHost(String host) {
         if (host == null) return false;
@@ -351,7 +359,7 @@ public class BrowserPane extends LinearLayout {
                 Uri u = req.getUrl();
                 String s = u.getScheme();
                 // Karten-Kachel: Werbung und Messdienste weglassen (Speicher, Rechenzeit auf schwachen Geräten)
-                if (!chrome && isAdHost(u.getHost())) return new WebResourceResponse("text/plain", "utf-8", 403,
+                if (!chrome && isAd(u)) return new WebResourceResponse("text/plain", "utf-8", 403,
                         "Forbidden", null, new ByteArrayInputStream(new byte[0]));
                 if (allowed(u) || "data".equals(s) || "blob".equals(s)) return null;
                 return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null,
