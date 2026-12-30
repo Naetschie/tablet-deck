@@ -140,8 +140,8 @@ function Copy-UpdateFiles($src, $root, $backup, $was) {
 
 # Sensor-Helfer im Git-Klon geändert, aber nicht eingecheckt (oder nicht feststellbar)? Ohne Git-Klon: nein, wie in install.ps1
 function Test-SensorEdited($root) {
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $false }
-    if ((Invoke-Native git -C $root rev-parse --git-dir).Code -ne 0) { return $false }
+    if (-not (Test-Path -LiteralPath (Join-Path $root ".git"))) { return $false }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return $true }
     $st = Invoke-Native git -C $root status --porcelain -- "scripts/install-sensors.ps1" "scripts/sensors-run.py" "bridge/sensors"
     return $st.Code -ne 0 -or [bool]$st.Out
 }

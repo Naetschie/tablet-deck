@@ -145,6 +145,11 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(ask(), "False")
         write(root, {"bridge/sensors/a.py": "2"})
         self.assertEqual(ask(), "True")
+        self.git(root, "commit", "-qam", "2")
+        self.assertEqual(ask(), "False")
+        with self.subTest("kaputter Klon: nicht feststellbar, also gesperrt"):
+            (root / ".git" / "HEAD").unlink()
+            self.assertEqual(ask(), "True")
 
     def test_old_release_not_loadable(self):
         write(self.tmp / "deck", {"games.json": "alt"})
