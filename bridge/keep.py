@@ -29,7 +29,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import ai_hints, i18n, ocr, quests, reader, recipes, saves, themes
+from . import ai_hints, i18n, ocr, pcview, quests, reader, recipes, saves, themes
 from .fields import Layouts
 from .mapfollow import parse_url
 from .storage import ICON, Storage
@@ -199,7 +199,11 @@ class Keep:
         return (d or self.load(gid))["kind"] or ("survival" if SURVIVAL.search(name) else "rpg")
 
     def msg(self, dev=False):
+        """Stand für ein Gerät: sein Spiel, sein Layout."""
         gid = self.gid(dev)
+        return {**self.stand(gid), **self.fit(gid, dev)}
+
+    def stand(self, gid):
         d = self.load(gid)
         s = self.bridge.profiles.summary(gid) if gid != FREE else {"name": "", "panels": []}
         left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
@@ -220,7 +224,15 @@ class Keep:
                 "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshare"]),
                 "chests": self.chests.view(gid) if self.bridge.mapfollow.installed() else None,
                 "macros": self.bridge.macro_store.buttons(gid),
-                "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None, **self.layouts.of(gid, dev)}
+                "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
+
+    def fit(self, gid, dev):
+        """Was je Gerät anders ist: das Layout, und am Fenster am PC (pcview.py) weder Karte noch Tasten und Makros. Die Karte legt am Tablet
+        die App über die Seite, der Browser kann das nicht; dort öffnet ein Knopf sie in einem eigenen Tab."""
+        out = self.layouts.of(gid, dev)
+        if dev == pcview.DEV:
+            out.update(pc=True, map=False, maplink=next(iter(self.maps(gid).values()), None), keys=False, macros={"game": [], "all": []})
+        return out
 
     def facts(self, gid):
         """Für den Editor: Welche Bausteine gibt es bei diesem Spiel? Gleiche Regeln wie facts() in web/merken/merken.js."""
@@ -551,8 +563,8 @@ class Keep:
         for ws in list(self.subs):
             dev = self.bridge.device_of(ws)
             if (gid := self.gid(dev)) not in out:
-                out[gid] = self.msg(dev)
-            await self.say(ws, json.dumps({**out[gid], **self.layouts.of(gid, dev)}))
+                out[gid] = self.stand(gid)
+            await self.say(ws, json.dumps({**out[gid], **self.fit(gid, dev)}))
 
     async def say(self, ws, data):
         try:

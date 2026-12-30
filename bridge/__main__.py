@@ -17,6 +17,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
@@ -49,7 +50,7 @@ from .starcitizen import Keeper, starbreaker_exe
 from .sctelemetry.client import SCTelemetry, find_roots
 from .sctelemetry.starmap import StarMap
 from . import dashboard
-from . import i18n, themes
+from . import i18n, pcview, themes
 from .voice import Voice
 from .tray import Tray
 from .devices import Devices, valid_id
@@ -89,7 +90,8 @@ EXIT_CONFIG = 78    # Konfigurationsfehler: Neustart würde nichts ändern
 # Hub-Seiten laden nur eigene Inhalte (keine fremden Skripte/Frames; WebSocket nur zum Hub selbst)
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
        "connect-src 'self' ws://localhost:8765 ws://127.0.0.1:8765; frame-src 'none'; object-src 'none'; "
-       "base-uri 'none'; form-action 'self'")
+       "base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
+CSP_PC = CSP.replace("frame-src 'none'", "frame-src 'self'")      # /pc/ zeigt die Seiten des Hubs in Rahmen
 log = logging.getLogger("bridge")
 mimetypes.add_type("audio/wav", ".wav")      # Ansagen; Windows kennt sonst je nach Registry audio/x-wav
 mimetypes.add_type("font/woff2", ".woff2")   # fehlt in Pythons Liste; nosniff verlangt den richtigen Typ
@@ -179,6 +181,7 @@ class Bridge:
         port = int(cfg.get("port", 8765))
         self.allowed_origins = {f"http://localhost:{port}", f"http://127.0.0.1:{port}"}
         self.secret = load_or_create_secret(ROOT / "secret.key")
+        self.pcview = pcview.PcView(self.secret)       # Fenster am PC (web/pc/)
         # Eigener Schlüssel nur fürs Senden von Webseiten (Browser-Erweiterung): erlaubt nichts weiter
         self.send_key = load_or_create_secret(ROOT / "send.key", "Sende-Schlüssel für die Browser-Erweiterung")
         self.last_open = {}   # Tasten-ID -> Zeitpunkt (gegen doppeltes Öffnen)
@@ -647,9 +650,9 @@ class Bridge:
 
     def send_targets(self):
         """Launcher, die gesendete Webseiten bekommen: nur das Hauptgerät, sobald mehrere Geräte gekoppelt
-        sind (kein Ausweichen auf ein anderes). Ein Gerät: alle Launcher wie bisher (auch ohne Kennung)."""
+        sind (kein Ausweichen auf ein anderes). Ein Gerät: alle Launcher wie bisher (auch ohne Kennung). Nie das Fenster am PC."""
         if not self.devices.multi():
-            return list(self.ctl_clients)
+            return pcview.tablets(self)
         main = self.devices.main()
         return [ws for ws in self.ctl_clients if self.ctl_device.get(ws) == main]
 
@@ -844,6 +847,8 @@ class Bridge:
     def hello_msg(self, ws=None):
         msg = {"t": "hello", "mode": self.out.name, "web": f"{web_version()}-{i18n.lang()}",
                "game": self.profiles.summary(self.game) if self.game else None}
+        if ws and self.device_of(ws) == pcview.DEV:
+            msg["pc"] = True                     # Fenster am PC: Die Seiten bieten keine Tasten an
         if ws:                                   # ohne Spiel-Ansicht bleibt es bei den Tasten-Panels
             msg["keep"] = self.game_view(ws)
             last = self.keep.last() if msg["keep"] else None
@@ -912,7 +917,8 @@ class Bridge:
     def tiles_for(self, dev):
         """Kacheln eines Geräts: devices.json tiles (IDs) filtert launcher.json, sonst alle."""
         ids = self.devices.tiles(dev) if dev else None
-        return i18n.labels(self.tiles if ids is None else [t for t in self.tiles if t.get("id") in ids])
+        tiles = pcview.tiles(self.tiles) if dev == pcview.DEV else self.tiles
+        return i18n.labels(tiles if ids is None else [t for t in tiles if t.get("id") in ids])
 
     async def ctl_send(self, msg, to=None):
         """Befehl an alle verbundenen Launcher (z. B. {"t":"mode","mode":"panel"}). Kacheln bekommt jedes Gerät
@@ -948,9 +954,12 @@ class Bridge:
         self.ctl_clients[ws] = None
         dev = device_cookie(ws)
         self.ctl_device[ws] = dev
+        on_pc = dev == pcview.DEV
+        if on_pc:
+            self.devices.see(dev, kind="pc")     # auch nach einer neu angelegten devices.json
         log.info("Launcher verbunden: %s%s", peer, f" ({self.devices.name(dev)})" if dev else "")
         try:
-            if self.tiles:
+            if self.tiles or on_pc:
                 await ws.send(json.dumps({"t": "tiles", "tiles": self.tiles_for(dev)}))
             await ws.send(json.dumps(self.maps_msg()))
             await ws.send(json.dumps(self.mapfollow.state(ws)))
@@ -984,7 +993,7 @@ class Bridge:
             # App-Kachel nicht bei jedem Neuverbinden gestartet wird)
             # Nur nach einer Änderung, die noch kein Launcher bekommen hat - ein Wechsel von Hand bleibt
             # sonst über ein Neuverbinden hinweg bestehen.
-            if self.auto_pending and any(t.get("id") == self.auto_mode and t.get("type") == "web"
+            if self.auto_pending and not on_pc and any(t.get("id") == self.auto_mode and t.get("type") == "web"
                                          for t in self.tiles_for(dev)):
                 await ws.send(json.dumps({"t": "mode", "mode": self.auto_mode}))
                 self.auto_pending = False
@@ -1030,7 +1039,8 @@ class Bridge:
                         # Ansicht gewechselt oder App gestartet ("app:<id>"): Die bisherigen Seiten laufen im
                         # Hintergrund weiter und bekommen kein pointerup mehr - alles Gehaltene freigeben.
                         # (Die neue Ansicht war verdeckt und hält noch nichts.)
-                        if prev is not None:
+                        # Das Fenster am PC hält nie etwas: Dort zu blättern darf am Tablet nichts loslassen.
+                        if prev is not None and not on_pc:
                             await self.release_everything()
                         if dev in self.keep.views:       # Panel und Karten-Kachel zeigen dann verschiedene Spiele
                             await self.keep.send_pins()
@@ -1143,7 +1153,7 @@ class Bridge:
             if not any(m["url"] == url for m in g["maps"]):
                 raise ValueError("Karte erst speichern, dann zeigen")
             targets = [ws for ws, dev in list(self.ctl_device.items())
-                       if any(t2.get("type") == "maps" for t2 in self.tiles_for(dev))]
+                       if dev != pcview.DEV and any(t2.get("type") == "maps" for t2 in self.tiles_for(dev))]
             if not targets:
                 raise ValueError("Kein verbundenes Tablet mit Karten-Kachel")
             data = json.dumps({"t": "map_show", "game": gid, "url": url})
@@ -1238,6 +1248,32 @@ class Bridge:
             return origin in {f"https://{ip}:{self.wlan_port}" for ip in self.wlan_tls.ips}
         return False
 
+    def paired(self, connection, request):
+        """Gekoppelt? Das Geheimnis aus der Einrichtung per ADB, am PC selbst auch das Cookie des Fensters (nur als gamingPC)."""
+        cookies = request.headers.get("Cookie", "")
+        if hmac.compare_digest(cookie_value(cookies, "deck").encode(), self.secret.encode()):
+            return True
+        return self.pc_window(connection, request)
+
+    def pc_window(self, connection, request):
+        cookies = request.headers.get("Cookie", "")
+        return (is_loopback(connection.remote_address) and cookie_value(cookies, "deckdev") == pcview.DEV
+                and self.pcview.valid(cookie_value(cookies, pcview.COOKIE)))
+
+    def pc_login(self, connection, request):
+        """Einmal-Schlüssel der Taskleiste gegen Cookies tauschen."""
+        key = parse_qs(urlsplit(request.path).query).get("k", [""])[0]
+        if not is_loopback(connection.remote_address) or not (self.pcview.redeem(key) or self.pc_window(connection, request)):
+            return connection.respond(403, i18n.tr("Der Link gilt nicht mehr. Öffne das Fenster über das Taskleisten-Symbol.") + "\n")
+        self.devices.see(pcview.DEV, kind="pc")
+        return Response(303, "See Other", Headers([("Location", "/pc/"), *(("Set-Cookie", c) for c in self.pcview.cookies()),
+                                                   ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer"), ("Content-Length", "0")]), b"")
+
+    async def open_pc_view(self):
+        """Taskleiste: Fenster mit der Oberfläche des Tablets öffnen. False ohne Chrome und Edge."""
+        url = f"http://127.0.0.1:{int(self.cfg.get('port', 8765))}/pc/login?k={self.pcview.ticket()}"
+        return await asyncio.get_running_loop().run_in_executor(None, pcview.open_window, url)
+
     def http(self, connection, request):
         path = request.path.split("?", 1)[0]
         # WLAN: begrenzte Zahl gleichzeitiger Verbindungen (ein Gerät im LAN soll den Hub nicht lahmlegen)
@@ -1264,8 +1300,7 @@ class Bridge:
         if path in ("/ws", "/ctl"):
             # Kopplung: Der Launcher sendet das beim Setup per ADB übergebene Geheimnis als Cookie mit.
             # Andere Apps auf dem Tablet (erreichen localhost:8765 ebenfalls) haben es nicht.
-            if self.require_secret and not hmac.compare_digest(
-                    cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode()):
+            if self.require_secret and not self.paired(connection, request):
                 log.warning("WebSocket %s ohne gültige Kopplung abgelehnt", path)
                 return connection.respond(401, "unauthorized\n")
             # Fremde Webseiten (im PC- oder Tablet-Browser) dürfen keine Tasten senden.
@@ -1278,9 +1313,12 @@ class Bridge:
                 log.warning("WebSocket ohne Origin von %s abgelehnt", connection.remote_address)
                 return connection.respond(403, "forbidden\n")
             return None  # WebSocket-Handshake
+        if path == "/pc/login":
+            return self.pc_login(connection, request)
+        if (path + "/").lower().startswith("/pc/") and not self.pc_window(connection, request):
+            return connection.respond(401, i18n.tr("Öffne die Übersicht über das Taskleisten-Symbol.") + "\n")
         if path == "/api/web":
-            if not is_loopback(connection.remote_address) and not hmac.compare_digest(
-                    cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode()):
+            if not is_loopback(connection.remote_address) and not self.paired(connection, request):
                 return connection.respond(401, "unauthorized\n")
             body = json.dumps(self.web.data()).encode()
             headers = Headers([("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(body))),
@@ -1290,8 +1328,7 @@ class Bridge:
         m = re.fullmatch(r"/games/([^/]*)/cover", path)
         if m:
             # Coverbild: Pfad nur aus der Bibliothek (nie aus der Anfrage); über WLAN nur gekoppelt
-            if not is_loopback(connection.remote_address) and not hmac.compare_digest(
-                    cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode()):
+            if not is_loopback(connection.remote_address) and not self.paired(connection, request):
                 return connection.respond(401, "unauthorized\n")
             cov = self.profiles.cover_file(m.group(1))
             try:
@@ -1307,8 +1344,7 @@ class Bridge:
         m = re.fullmatch(r"/holo/([A-Za-z0-9_]{3,80})\.bin", path)
         if m:
             # Schiffsmodell: nur Klassen aus dem Zwischenspeicher; über WLAN nur gekoppelt
-            if not is_loopback(connection.remote_address) and not hmac.compare_digest(
-                    cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode()):
+            if not is_loopback(connection.remote_address) and not self.paired(connection, request):
                 return connection.respond(401, "unauthorized\n")
             f = self.holo.file(m.group(1))
             try:
@@ -1323,8 +1359,7 @@ class Bridge:
             return Response(200, "OK", headers, body)
         if path == "/api/dashboards" or path.startswith("/api/dashboards/"):
             # nur Anzeigedaten (Positionen, Sensor-IDs); über WLAN nur gekoppelt wie die Profile
-            if not is_loopback(connection.remote_address) and not hmac.compare_digest(
-                    cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode()):
+            if not is_loopback(connection.remote_address) and not self.paired(connection, request):
                 return connection.respond(401, "unauthorized\n")
             name = path[len("/api/dashboards/"):] if path != "/api/dashboards" else None
             try:
@@ -1345,8 +1380,7 @@ class Bridge:
             ctype = "application/json; charset=utf-8"
         elif path == "/api/games" or path.startswith("/profiles/"):
             # über WLAN nur gekoppelt (enthält z. B. Programmpfade der "open"-Tasten)
-            if not is_loopback(connection.remote_address) and not hmac.compare_digest(
-                    cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode()):
+            if not is_loopback(connection.remote_address) and not self.paired(connection, request):
                 return connection.respond(401, "unauthorized\n")
             if path == "/api/games":
                 dev = cookie_value(request.headers.get("Cookie", ""), "deckdev")
@@ -1365,8 +1399,7 @@ class Bridge:
             ctype = "application/json"
         elif path.startswith("/gemerkt/"):
             # Bilder vom Bildschirm: nur an gekoppelte Geräte, im WLAN nur, wenn es eingeschaltet ist (game_view)
-            paired = not self.require_secret or hmac.compare_digest(
-                cookie_value(request.headers.get("Cookie", ""), "deck").encode(), self.secret.encode())
+            paired = not self.require_secret or self.paired(connection, request)
             body = self.keep.image(path) if paired and self.game_view(connection) else None
             if body is None:
                 return connection.respond(404, "not found\n")
@@ -1397,7 +1430,7 @@ class Bridge:
             if ctype.startswith("text/") or ctype.endswith(("javascript", "json")):
                 ctype += "; charset=utf-8"
         headers = Headers([("Content-Type", ctype), ("Content-Length", str(len(body))),
-                           ("Cache-Control", "no-cache"), ("Content-Security-Policy", CSP),
+                           ("Cache-Control", "no-cache"), ("Content-Security-Policy", CSP_PC if path.startswith("/pc/") else CSP),
                            ("X-Content-Type-Options", "nosniff")])
         return Response(200, "OK", headers, body)
 
@@ -1413,6 +1446,7 @@ class Bridge:
         peer = ws.remote_address[0] if ws.remote_address else "?"
         held = self.clients[ws] = {}
         pcst = self.pc.new_client()
+        on_pc = self.device_of(ws) == pcview.DEV
         log.info("Client verbunden: %s (%d aktiv)", peer, len(self.clients))
         try:
             self.drop_view(ws)
@@ -1426,8 +1460,8 @@ class Bridge:
                     msg = json.loads(raw)
                 except ValueError:
                     continue
-                if not isinstance(msg, dict):
-                    continue
+                if not isinstance(msg, dict) or on_pc and not pcview.allowed(msg):
+                    continue                 # vom Fenster am PC nie Tasten, Makros, Maus oder Text
                 t, bid = msg.get("t"), msg.get("id")
                 # Panel der Taste: von der Seite mitgeschickt (sicher auch direkt nach einem Neuverbinden),
                 # sonst das zuletzt gemeldete bzw. Standard-Panel
@@ -1645,7 +1679,7 @@ class Bridge:
         d, online = self.keep.layouts.load(gid), {self.device_of(ws) for ws in self.keep.subs}
         return {"t": "fields", "game": gid, "games": [{"id": g, "name": self.profiles.summary(g)["name"]} for g in ids],
                 "facts": self.keep.facts(gid), "all": d["all"],
-                "devices": [{"id": k, "name": self.devices.name(k), "main": bool(v.get("main")), "size": self.devices.size(k), "connected": k in online,
+                "devices": [{"id": k, "name": self.devices.name(k), "main": bool(v.get("main")), "size": self.devices.size(k), "connected": k in online, "pc": k == pcview.DEV,
                              "view": d["devices"].get(k), "swapped": self.keep.layouts.of(gid, k)["swapped"]} for k, v in self.devices.data.items()]}
 
     async def save_fields(self, ws, msg):

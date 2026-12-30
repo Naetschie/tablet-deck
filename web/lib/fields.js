@@ -1,7 +1,8 @@
 "use strict";
 // Reiter und Felder der Spiel-Ansicht: Bausteine, Vorlagen und was auf welches Tablet passt. Ohne DOM, gemeinsam genutzt von der
 // Seite /merken/ und dem Editor-Reiter „Layout“. Aufbau von Ansicht und Layout, Prüfen und Speichern: bridge/fields.py.
-// f (Fakten zum Spiel): {kind: rpg | survival, map: Karte vorhanden, chests: Kisten, crafts: Rezepte, boxes: [{id, title}]}
+// f (Fakten zum Spiel): {kind: rpg | survival, map: Karte vorhanden, chests: Kisten, crafts: Rezepte, boxes: [{id, title}],
+// pc: Fenster am PC, dort gibt es keine Makros}
 // Browser: window.Fields, Node: module.exports (Tests: tests/js/fields.test.js)
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -25,7 +26,7 @@
     return t.name || { main: T("Übersicht"), craft: T("Rezepte"), chest: T("Kisten"), kept: T("Gemerkt"), macros: T("Makros") }[t.id] || t.id;
   }
   function tabIcon(t) { return t.icon || ICON[t.id] || "star"; }
-  function exists(t, f) { return t.id === "craft" ? !!f.crafts : t.id === "chest" ? !!f.chests : true; }      // Rezepte etwa erst, wenn eins gelesen ist
+  function exists(t, f) { return t.id === "craft" ? !!f.crafts : t.id === "chest" ? !!f.chests : t.id === "macros" ? !f.pc : true; }      // Rezepte etwa erst, wenn eins gelesen ist
   function shown(v, f) { return v.tabs.filter(function (t) { return !t.off && exists(t, f); }); }
 
   // Spiele schreiben Titel gern in Großbuchstaben: hier in normaler Schreibweise, das spart Platz und liest sich leichter
@@ -58,7 +59,8 @@
     if (f.map) out.push("marks");
     if (f.chests) out.push("bag", "all");
     if (f.crafts) out.push("craft", "stock");
-    out.push("kept", "macros");
+    out.push("kept");
+    if (!f.pc) out.push("macros");
     if (f.chests) (f.boxes || []).forEach(function (b) { out.push("box:" + b.id); });
     return out;
   }
@@ -79,15 +81,21 @@
     var t = view(v).tabs.filter(function (x) { return x.id === id; })[0];
     return t && t.layout || template(f);
   }
+  // Am PC gibt es ohne Karte, Kisten und Makros nur drei Bausteine: Ein Feld, für das keiner übrig ist, fällt weg.
+  function trim(l) {
+    var on = l.fields.map(function (b, i) { return b || !i; }), pick = function (x, i) { return on[i]; }, fields = l.fields.filter(pick);
+    if (fields.length === l.fields.length) return l;
+    return with_(l, { split: " CB"[fields.length], height: "auto", fields: fields, zoom: l.zoom.filter(pick) });
+  }
   // Was es bei diesem Spiel nicht gibt, weicht dem ersten freien Baustein. Eine verschwundene Kiste bleibt stehen, die Seite sagt es dazu.
   function fill(l, f) {
     var have = options(f), used = l.fields.filter(function (b) { return have.indexOf(b) >= 0; });
-    return with_(l, { fields: l.fields.map(function (b, i) {
+    return trim(with_(l, { fields: l.fields.map(function (b, i) {
       if (have.indexOf(b) >= 0 || sort(b) === "box" && f.chests) return b;
       var free = have.filter(function (x) { return used.indexOf(x) < 0 && (!i || x !== "map"); })[0];
       used.push(free);
       return free;
-    }) });
+    }) }));
   }
   // l wurde aus der Anzeige shown = fill(saved) geändert: Wo nur der Ersatz stehen blieb, bleibt gespeichert, was der Nutzer wollte.
   // Rezepte etwa kommen so mit dem nächsten Rezept zurück.
@@ -112,9 +120,9 @@
     var fields = l.fields.slice(), was = fields[i], j = fields.indexOf(id), zoom = with_(l, {}).zoom, z = zoom[i];
     if (j === i || i && id === "map") return l;
     fields[i] = id;
-    if (j >= 0) fields[j] = j && was === "map" ? options(f).filter(function (x) { return x !== "map" && fields.indexOf(x) < 0; })[0] || was : was;
+    if (j >= 0) fields[j] = j && was === "map" ? options(f).filter(function (x) { return x !== "map" && fields.indexOf(x) < 0; })[0] : was;
     if (j >= 0) { zoom[i] = zoom[j]; zoom[j] = z; }
-    return with_(l, { fields: fields, zoom: zoom });
+    return trim(with_(l, { fields: fields, zoom: zoom }));
   }
   function size(l, i, z) {                                            // Inhalt eines Feldes größer oder kleiner
     var zoom = with_(l, {}).zoom;
@@ -122,6 +130,9 @@
     return with_(l, { zoom: zoom });
   }
   function head(z) { return Math.max(80, Math.min(100, z)); }         // Der Kopf bleibt groß genug zum Tippen
+  function splits(l, f) {                                             // Aufteilungen, für die es genug Bausteine gibt
+    return Object.keys(COUNT).filter(function (s) { return COUNT[s] <= options(f).length - (l.fields[0] === "map" ? 0 : 1); });
+  }
   // Aufteilung wechseln: Ein drittes Feld bekommt den ersten freien Baustein, die Höhen verteilen sich danach wieder nach Inhalt
   function split(l, to, f) {
     var fields = l.fields.slice(0, COUNT[to]);
@@ -155,6 +166,6 @@
     return out;
   }
 
-  return { TABS: TABS, ICONS: ICONS, OWN_MAX: OWN_MAX, SHOWN: SHOWN, free: free, view: view, given: given, moved: moved, tabName: tabName, tabIcon: tabIcon, exists: exists, shown: shown, COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
+  return { TABS: TABS, ICONS: ICONS, OWN_MAX: OWN_MAX, SHOWN: SHOWN, free: free, view: view, given: given, moved: moved, tabName: tabName, tabIcon: tabIcon, exists: exists, shown: shown, COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split, splits: splits,
     change: with_, tall: tall, side: side, room: room, parts: parts, trouble: trouble, adapt: adapt };
 });

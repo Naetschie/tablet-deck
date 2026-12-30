@@ -16,11 +16,15 @@
   }
   function option(value, text) { var o = el("option", "", text); o.value = value; return o; }
   function device(id) { return info.devices.filter(function (d) { return d.id === id; })[0]; }
+  function facts() {                                                 // am PC gibt es weder Karte noch Makros (bridge/pcview.py)
+    var d = dev && device(dev);
+    return d && d.pc ? Object.assign({}, info.facts, { map: false, pc: true }) : info.facts;
+  }
   function raw() { return dev ? device(dev).view : info.all; }        // was für „Alle Tablets“ oder dieses Tablet selbst gespeichert ist, sonst null
   function view() { return Fields.view(raw() || info.all); }
   function entry() { return view().tabs.filter(function (t) { return t.id === cur; })[0]; }
-  function saved() { return entry().layout || Fields.template(info.facts); }
-  function layout() { return Fields.fill(saved(), info.facts); }     // was es gerade nicht gibt, zeigt einen Ersatz
+  function saved() { return entry().layout || Fields.template(facts()); }
+  function layout() { return Fields.fill(saved(), facts()); }     // was es gerade nicht gibt, zeigt einen Ersatz
   function own() { return !!raw(); }
   function spot() { return game + "/" + dev; }
   // Vorschau: gewähltes Tablet, bei „alle“ das Hauptgerät, sonst das erste mit bekannter Größe
@@ -59,7 +63,7 @@
   // Grund, warum es auf diesem Tablet nicht passt. Passt schon das jetzige nicht, ist nichts gesperrt: Sonst käme man nicht mehr heraus.
   function why(l) {
     var bad = !Fields.trouble(layout(), size()[0], size()[1]) && Fields.trouble(l, size()[0], size()[1]);
-    return !bad ? "" : bad.width ? T("Das große Feld würde zu schmal") : T("{0}: braucht mehr Höhe", Fields.label(bad.id, info.facts));
+    return !bad ? "" : bad.width ? T("Das große Feld würde zu schmal") : T("{0}: braucht mehr Höhe", Fields.label(bad.id, facts()));
   }
 
   // Angedeuteter Inhalt im Maßstab der Vorschau: So viele Symbole passen in eine Reihe, so hoch sind die Zeilen (Maße: .thing und .row in merken.css)
@@ -84,7 +88,7 @@
       var c = el("div", "f" + (i === 0 ? " main" : ""));
       c.style.left = x * 100 + "%"; c.style.top = y * 100 + "%"; c.style.width = w * 100 + "%"; c.style.height = h * 100 + "%";
       if (names) {
-        c.appendChild(el("span", "", (texts ? texts[i] : Fields.label(l.fields[i], info.facts)) + (l.zoom[i] === 100 ? "" : " · " + l.zoom[i] + " %")));
+        c.appendChild(el("span", "", (texts ? texts[i] : Fields.label(l.fields[i], facts())) + (l.zoom[i] === 100 ? "" : " · " + l.zoom[i] + " %")));
         if (l.fields[i] !== "map") c.appendChild(mock(l.fields[i], k * l.zoom[i] / 100, i));
       }
       box.appendChild(c);
@@ -134,7 +138,7 @@
     to.textContent = "";
     v.tabs.forEach(function (x) {
       var b = el("button", (x.id === cur ? "on" : "") + (x.off || !Fields.exists(x, f) ? " off" : "")), note = x.off ? T("ausgeblendet")
-        : Fields.exists(x, f) ? "" : x.id === "craft" ? T("ab dem ersten Rezept") : T("ab der ersten Kiste");
+        : Fields.exists(x, f) ? "" : x.id === "macros" ? T("nicht am PC") : x.id === "craft" ? T("ab dem ersten Rezept") : T("ab der ersten Kiste");
       b.type = "button";
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(x.id === cur));
@@ -156,7 +160,7 @@
       var v = view();
       for (var n = 1; v.tabs.some(function (x) { return x.id === "u" + n; });) n++;
       var used = (v.tabs.filter(function (x) { return x.id === "main"; })[0].layout || Fields.template(f)).fields;
-      var next = Fields.options(f).filter(function (o) { return o !== "map" && used.indexOf(o) < 0; })[0];
+      var next = Fields.options(f).filter(function (o) { return o !== "map" && used.indexOf(o) < 0; })[0] || "quests";
       cur = "u" + n;
       naming = true;
       store({ tabs: v.tabs.concat({ id: cur, name: T("Reiter {0}", n), icon: "star", layout: { split: "B", width: "s", height: "auto", fields: ["map", next], zoom: [100, 100] } }) });
@@ -206,7 +210,7 @@
   var naming = false;                                                // neuer Reiter: Der Name lässt sich gleich eintippen
   // Vorschau eines festen Reiters: welche Inhalte dort stehen und wie sie heißen
   function fixed(z) {
-    var on = { craft: ["craft", "stock"], chest: ["all", "kept"], kept: ["map", "kept"], macros: ["map", "macros"] }[cur], f = info.facts;
+    var on = { craft: ["craft", "stock"], chest: ["all", "kept"], kept: ["map", "kept"], macros: ["map", "macros"] }[cur], f = facts();
     var main = view().tabs.filter(function (t) { return t.id === "main"; })[0].layout;
     return { l: { split: "B", width: main ? main.width : "s", height: "auto", fields: on, zoom: on.map(function (b) { return b === "map" ? 100 : z; }) },
       texts: cur === "chest" ? [T("Alles zusammen"), T("Kisten")] : on.map(function (b) { return Fields.label(b, f); }) };
@@ -222,7 +226,7 @@
     late = held;
     if (!info || held) return;
     if (!entry()) cur = "main";
-    var gs = $("layGame"), ds = $("layDev"), f = info.facts, t = entry(), free = Fields.free(cur), s = size(), d = preview();
+    var gs = $("layGame"), ds = $("layDev"), f = facts(), t = entry(), free = Fields.free(cur), s = size(), d = preview();
     var show = free ? { l: layout() } : fixed(t.zoom), l = show.l;
     gs.textContent = ds.textContent = "";
     info.games.forEach(function (g) { gs.appendChild(option(g.id, g.name)); });
@@ -285,7 +289,7 @@
   // Aufteilung, Breite, Höhe und Inhalte eines Reiters aus Feldern
   function picks(l, f, s) {
     var key = spot() + "/" + cur, was = more[key] = more[key] || { fields: [], zoom: [], height: "auto" };
-    choices("laySplit", ["A", "B", "C"], function (v) {
+    choices("laySplit", Fields.splits(l, f), function (v) {
       var n = Fields.split(l, v, f);
       for (var i = Fields.COUNT[l.split]; i < Fields.COUNT[v]; i++) {
         var id = was.fields[i];

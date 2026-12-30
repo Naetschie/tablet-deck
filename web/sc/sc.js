@@ -316,11 +316,14 @@
     U.sent(latched.label, T("aus"));
     setLatch(null);
   }
+  function seeOnly() {                               // Grund, warum hier keine Taste geht
+    return Games.locked ? T("nur ansehen") : lastState && lastState[1].pc ? T("am PC nur Anzeige") : "";
+  }
   function latch(label, action) {
     if (latched) { unlatch(); return; }
     var id = ACT[action];
     if (!SCLive.isDemo) {
-      if (Games.locked) { U.sent(label, T("nur ansehen")); return; }
+      if (seeOnly()) { U.sent(label, seeOnly()); return; }
       if (!layoutOk) { U.sent(label, T("Panel lädt noch")); return; }
       if (!id || UNMAPPED[id]) { U.sent(label, T("keine Taste belegt")); return; }
       // Reagiert das Spiel auf den Tastendruck statt aufs Halten, stimmt die Anzeige nicht mit dem Mikrofon überein
@@ -336,7 +339,7 @@
   function fire(label, action) {
     if (SCLive.isDemo) { SCLive.press(action); U.sent(label, T("Beispiel, nichts gesendet")); return true; }
     var id = ACT[action];
-    if (Games.locked) { U.sent(label, T("nur ansehen")); return; }
+    if (seeOnly()) { U.sent(label, seeOnly()); return; }
     if (!layoutOk) { U.sent(label, T("Panel lädt noch")); return; }
     if (!id || UNMAPPED[id]) { U.sent(label, T("keine Taste belegt")); return; }
     // Ein Tipp = Drücken und Loslassen; Mindestdruck (press_ms) hält der Hub selbst.
@@ -1169,13 +1172,13 @@
     s.appendChild(el("span", "tm " + (info.live || info.demo ? "live" : ""), info.demo ? T("Beispieldaten") :
       !info.connected ? T("keine Verbindung zum PC") : STATUS[info.status] || info.status));
     l.appendChild(s);
-    if (noKey.list.length && !handy && !info.pinned) {   // neben „Von Hand“ ist kein Platz
+    if (noKey.list.length && !handy && !info.pinned && !info.pc) {   // neben „Von Hand“ ist kein Platz
       var nk = el("button", "mini nk", noKey.list.length === 1 ? T("1 Taste fehlt") : T("{0} Tasten fehlen", noKey.list.length));
       nk.type = "button";
       nk.addEventListener("click", function () { logOpen = logOpen === "keys" ? false : "keys"; logSig = ""; renderLog(); });
       l.appendChild(nk);
     }
-    if (!morePanels) return;
+    if (!morePanels || info.pc) return;             // die anderen Panels bestehen aus Tasten
     var pb = el("button", "mini", "Panels");
     pb.type = "button";
     pb.addEventListener("click", panelMenu);

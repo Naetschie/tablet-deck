@@ -1,0 +1,147 @@
+"use strict";
+// Fenster am PC (bridge/pcview.py): Leiste wie am Tablet, die Seiten stehen in Rahmen. window.Deck ist hier, was am Tablet die
+// Launcher-App bereitstellt (DeckJs.java). /ctl.js spricht damit unverändert mit dem Hub.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ICONS = { "/": "grid", "/stats/": "activity", maps: "map", browser: "globe" };
+  var tiles = [], frames = {}, mode = "", colors = "", light = false, maps = { games: [] };
+  function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function icon(id) {
+    var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use");
+    s.setAttribute("class", "ic");
+    u.setAttribute("href", "/lib/icons.svg#" + id);
+    s.appendChild(u);
+    return s;
+  }
+  function tile(id) { return tiles.filter(function (t) { return t.id === id; })[0]; }
+  function page(t) { return !!t && t.type === "web"; }
+
+  // ---------------- Rahmen. Nur das Panel läuft im Hintergrund weiter, die übrigen Seiten beginnen beim nächsten Mal neu
+  function frame(path, title) {
+    var f = document.createElement("iframe");
+    f.title = title;
+    f.addEventListener("load", function () { dress(f); });
+    f.src = path;
+    return f;
+  }
+  function all() {
+    return Object.keys(frames).map(function (id) { return frames[id]; }).concat([].slice.call($("pop").children));
+  }
+  function dress(f) { try { f.contentDocument.documentElement.classList.toggle("deck-light", light); } catch (e) {} }
+  function drop(id) { frames[id].remove(); delete frames[id]; }
+
+  function show(id) {
+    var t = tile(id);
+    if (!page(t)) return;
+    sound(false);
+    Object.keys(frames).forEach(function (k) {
+      if (k !== id && tile(k) && tile(k).path === "/") frames[k].classList.add("away"); else if (k !== id) drop(k);
+    });
+    if (!frames[id]) $("stage").appendChild(frames[id] = frame(t.path, t.title || id));
+    frames[id].classList.remove("away");
+    var was = mode;
+    mode = id;
+    store("pc:mode", id);
+    mark();
+    if (was !== id && window.deckState) window.deckState(id);
+  }
+
+  // ---------------- Karten und Web öffnen einen normalen Browser-Tab
+  function mapUrl() {
+    var g = maps.games.filter(function (x) { return x.id === maps.current; })[0];
+    return g && g.maps && g.maps[0] ? g.maps[0].url : "https://mapgenie.io/";
+  }
+  function out(t) { window.open(t.type === "maps" ? mapUrl() : "/start/", "_blank", "noopener"); }
+
+  function mark() {
+    [].forEach.call($("tiles").children, function (b) {
+      b.classList.toggle("on", b.dataset.id === mode);
+      if (b.dataset.id === mode) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+  }
+  function draw() {
+    $("tiles").textContent = "";
+    tiles.forEach(function (t) {
+      var b = document.createElement("button"), name = document.createElement("span");
+      b.dataset.id = t.id;
+      b.appendChild(icon(ICONS[t.path || t.type] || "monitor"));
+      name.textContent = t.title || t.id;
+      b.appendChild(name);
+      if (!page(t)) {
+        var o = document.createElement("span");
+        o.className = "out";
+        o.textContent = "↗";
+        o.setAttribute("aria-hidden", "true");
+        b.appendChild(o);
+        b.title = T("Öffnet einen Browser-Tab");
+      }
+      b.addEventListener("click", function () { if (page(t)) show(t.id); else out(t); });
+      $("tiles").appendChild(b);
+    });
+    mark();
+  }
+
+  // ---------------- Ton: kleines Feld über der Leiste
+  function sound(on) {
+    if (on === !$("pop").hidden) return;
+    $("pop").hidden = $("back").hidden = !on;
+    $("sound").classList.toggle("on", on);
+    $("sound").setAttribute("aria-expanded", String(on));
+    $("pop").textContent = "";
+    if (on) $("pop").appendChild(frame("/ton/", T("Ton")));
+  }
+  $("sound").addEventListener("click", function () { sound($("pop").hidden); });
+  $("back").addEventListener("click", function () { sound(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") sound(false); });
+
+  function nothing() {}
+  window.Deck = {
+    pc: true,
+    getMode: function () { return mode; },
+    setStatus: function (ok) {
+      $("link").classList.toggle("ok", ok);
+      $("link").title = ok ? T("Verbunden") : T("Keine Verbindung zum Hub");
+    },
+    setTiles: function (json) {
+      if (JSON.stringify(tiles) === json) return;            // nach jedem Neuverbinden dieselben
+      var was = tiles;
+      tiles = JSON.parse(json);
+      Object.keys(frames).forEach(function (id) {            // Kachel weg oder zeigt auf etwas anderes
+        var old = was.filter(function (t) { return t.id === id; })[0];
+        if (!page(tile(id)) || !old || tile(id).path !== old.path) drop(id);
+      });
+      draw();
+      var start = [mode, stored("pc:mode")].concat(tiles.filter(function (t) { return t.start; }).concat(tiles).map(function (t) { return t.id; }));
+      show(start.filter(function (id) { return page(tile(id)); })[0]);
+    },
+    setMode: show,
+    home: function () { show((tiles.filter(function (t) { return page(t) && t.start; })[0] || tiles.filter(page)[0] || {}).id); },
+    setMaps: function (json) { maps = JSON.parse(json); },
+    setVolume: function (v, mute) {
+      $("level").textContent = Math.round(v * 100) + " %";
+      $("sound").querySelector("use").setAttribute("href", "/lib/icons.svg#" + (mute ? "mute" : "vol-up"));
+    },
+    setTheme: function (json) {                              // wie HomeActivity.themePage: offene Seiten umfärben, neue bekommen /lib/theme.css
+      var first = !colors;
+      if (json === colors) return;
+      colors = json;
+      var c = JSON.parse(json);
+      [window].concat(all().map(function (f) { return f.contentWindow; })).forEach(function (w) {
+        try {
+          Object.keys(c).forEach(function (k) { if (/^[A-Za-z0-9-]+$/.test(k)) w.document.documentElement.style.setProperty("--" + k, c[k]); });
+          if (!first && w !== window && w.deckTheme) w.deckTheme();
+        } catch (e) {}
+      });
+    },
+    setLight: function (on) {
+      light = on;
+      document.documentElement.classList.toggle("deck-light", on);
+      all().forEach(dress);
+    },
+    setLang: function (lang) { if (lang !== T.lang) location.reload(); },
+    reload: function () { location.reload(); },
+    openUrl: nothing, setWlan: nothing, power: nothing                // betreffen nur ein Tablet
+  };
+})();

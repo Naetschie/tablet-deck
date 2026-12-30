@@ -30,7 +30,7 @@ window.Hub = (function () {
   setInterval(function () {
     if (!ws || ws.readyState !== 1) return;
     api.send({ t: "ping" });
-    if (Date.now() - lastPong > 6000) ws.close();
+    if (window === window.top && Date.now() - lastPong > 6000) ws.close();       // am PC (Rahmen in /pc/) bremst der Browser verdeckte Fenster, dafür kann dort kein Kabel abgehen
   }, 2000);
 
   api.send = function (o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };

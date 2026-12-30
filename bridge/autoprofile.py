@@ -14,6 +14,8 @@ import csv
 import io
 import logging
 
+from . import pcview
+
 log = logging.getLogger("auto")
 
 
@@ -62,10 +64,11 @@ async def auto_modes(bridge, cfg):
             if mode != bridge.auto_mode:
                 bridge.auto_mode = mode
                 bridge.auto_pending = True   # einmal an den nächsten (neu) verbundenen Launcher
-            if mode and mode != last and bridge.ctl_clients:
+            tablets = pcview.tablets(bridge)     # das Fenster am PC wechselt nur von Hand und beim Spielstart
+            if mode and mode != last and tablets:
                 log.info("Automatik: %s -> Modus '%s'", why or "keine Regel", mode)
-                await bridge.ctl_send({"t": "mode", "mode": mode})
-            if bridge.ctl_clients:   # ohne Launcher nicht als "erledigt" merken
+                await bridge.ctl_send({"t": "mode", "mode": mode}, lambda ws: ws in tablets)
+            if tablets:              # ohne Launcher nicht als "erledigt" merken
                 last = mode
                 bridge.auto_pending = False
         except Exception as e:  # noqa: BLE001

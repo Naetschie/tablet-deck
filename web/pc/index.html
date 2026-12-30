@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/lib/base.css">
+<link rel="stylesheet" href="pc.css">
+<title>Tablet Deck</title>
+</head>
+<body>
+<!-- Oberfläche des Tablets als Fenster am PC (bridge/pcview.py): Leiste und Rahmen, die Seiten sind dieselben wie am Tablet -->
+<nav id="bar" aria-label="Ansichten">
+  <div id="tiles"></div>
+  <button id="sound" aria-haspopup="dialog" aria-expanded="false" aria-label="Ton"><svg class="ic"><use href="/lib/icons.svg#vol-up"/></svg><span id="level">–</span></button>
+  <div id="link" role="status"><i></i><span>PC</span></div>
+</nav>
+<main id="stage"></main>
+<div id="back" hidden></div>
+<div id="pop" role="dialog" aria-label="Ton" hidden></div>
+<script src="/lib/lang.js"></script>
+<script src="/lib/i18n.js"></script>
+<script src="pc.js"></script>
+<script src="/ctl.js"></script>
+</body>
+</html>

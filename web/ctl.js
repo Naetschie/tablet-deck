@@ -73,7 +73,7 @@
   setInterval(function () {
     if (!ws || ws.readyState !== 1) return;
     send({ t: "ping" });
-    if (Date.now() - lastPong > 6000) ws.close();
+    if (!Deck.pc && Date.now() - lastPong > 6000) ws.close();      // am PC (web/pc/) bremst der Browser verdeckte Fenster, dafür kann dort kein Kabel abgehen
   }, 2000);
   connect();
 })();

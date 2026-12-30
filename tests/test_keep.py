@@ -486,6 +486,8 @@ class Access(unittest.IsolatedAsyncioTestCase):
         self.hub.no_marks = lambda: hub.Bridge.no_marks(self.hub)
         self.hub.drop_view, self.hub.map_game = lambda ws: hub.Bridge.drop_view(self.hub, ws), lambda dev: "spiel"
         self.hub.hello_msg = lambda ws=None: hub.Bridge.hello_msg(self.hub, ws)
+        self.hub.paired = lambda con, req: hub.Bridge.paired(self.hub, con, req)
+        self.hub.pc_window = lambda con, req: hub.Bridge.pc_window(self.hub, con, req)
 
     def get(self, host, cookie):
         con = SimpleNamespace(remote_address=(host, 1), respond=lambda code, text: SimpleNamespace(status_code=code))

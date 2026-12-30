@@ -9,7 +9,7 @@ import json
 import logging
 import os
 
-from . import library
+from . import library, pcview
 from .mapfollow import foreground
 from .profiles import EXE, ID
 
@@ -62,10 +62,11 @@ class Choice:
         """Spiele zur Auswahl: die mit Tasten-Panels, dazu für die Spiel-Ansicht die mit Gespeichertem und die übrigen installierten."""
         b, p = self.bridge, self.bridge.profiles
         full, keys, saved, more = b.game_view(ws), [], [], []
+        on_pc = b.device_of(ws) == pcview.DEV
         for gid in p.game_ids():
             s = p.summary(gid)
             e = {"id": gid, "name": s["name"], "cover": s["cover"]}
-            if s["panels"]:
+            if s["panels"] and not on_pc:        # am PC gibt es keine Tasten
                 keys.append(e)
             if full and (b.keep.store / gid).is_dir():
                 saved.append(e)

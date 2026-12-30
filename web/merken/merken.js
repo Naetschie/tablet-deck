@@ -75,7 +75,7 @@
   function src(f) { return "/gemerkt/" + state.game + "/" + f; }
   // ---------------- Layout der Übersicht
   function facts() {
-    return { kind: state.kind, map: !!state.map, chests: chests(), crafts: crafts(),
+    return { kind: state.kind, pc: !!state.pc, map: !!state.map, chests: chests(), crafts: crafts(),
       boxes: (state.chests ? state.chests.boxes : []).filter(function (b) { return !b.own; }).map(function (b) { return { id: b.id, title: boxName(b) }; }) };
   }
   function entry(id) { return Fields.view(state.view).tabs.filter(function (t) { return t.id === id; })[0]; }
@@ -197,6 +197,7 @@
     var read = big.querySelector(".text"), top = read && read.scrollTop, was = read && read.dataset.key;    // vor den Knöpfen: ohne sie ist mehr Platz
     acts.textContent = "";
     pager.textContent = "";
+    if (state.maplink && reader()) acts.appendChild(button(T("Karte im Browser öffnen"), function () { window.open(state.maplink, "_blank", "noopener"); }));
     if (!e && made() && (shows("quests") || !shows("kept"))) {
       empty(state.quests.length ? T("Alle Quests erledigt.") : T("Hier steht nach dem Einlesen, was im Tagebuch zur Quest steht."));
       return;
@@ -934,7 +935,7 @@
       opts.unshift(el("h3", "", T("Größe")));
     }
     if (changed()) opts.push(backToPc());
-    openSheet(i ? T("Was steht in diesem Feld?") : T("Was steht im großen Feld?"), T("Gilt nur auf diesem Tablet."), opts, T("Schließen"));
+    openSheet(i ? T("Was steht in diesem Feld?") : T("Was steht im großen Feld?"), state.pc ? T("Gilt nur in diesem Fenster.") : T("Gilt nur auf diesem Tablet."), opts, T("Schließen"));
   }
   function askMark() {
     var used = labels(), have = used.map(function (n) { return n.label; });

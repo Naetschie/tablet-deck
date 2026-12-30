@@ -29,7 +29,20 @@
     return true;
   }
 
+  // Fenster am PC (bridge/pcview.py): keine Tasten. Star Citizen zeigt Cockpit Live, alles andere die Spiel-Ansicht, ohne Spiel nur die Auswahl
+  var onPc = false;
+  function toPc(g) {
+    if (g && g.id === "star-citizen") { location.replace("/sc/"); return; }
+    if (toKeep(g)) return;
+    gameEl.querySelector(".gn").textContent = T("Spiel wählen");
+    gameEl.querySelector(".cv").textContent = "–";
+    tabsEl.style.display = "none";
+    pageEl.textContent = "";
+    pageEl.appendChild(h("div", "nothing", T("Starte ein Spiel oder wähl oben eins aus. Tasten gibt es in diesem Fenster nicht.")));
+  }
+
   function route(m) {
+    if (onPc) { toPc(m.view || m.game || m.last); return; }
     var g = m.view || m.game || (m.t === "view" ? m.last : null);
     if (toKeep(g) || !g && !wantKeys && toKeep(m.last)) return;
     gameNote(m.view ? null : m.game, keepOk);
@@ -52,11 +65,14 @@
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
         if (m.keep != null) keepOk = m.keep;
+        if (m.pc) { onPc = true; wantKeys = false; }
         // (Neu-)Verbindung: Bridge evtl. mit geänderten Profilen neu gestartet; gewähltes und laufendes Spiel bevorzugen
         route(m);
       } else if (m.t === "view") {
         cancelAll();
         route(m);
+      } else if (onPc) {
+        if (m.t === "game" && m.game) toPc(m.game);
       } else if (m.t === "profiles") {
         loadGames(null);
       } else if (m.t === "game") {
@@ -81,7 +97,7 @@
   setInterval(function () {
     if (!ws || ws.readyState !== 1) return;
     send({ t: "ping" });
-    if (Date.now() - lastPong > 6000) { lastPong = Date.now(); ws.close(); }
+    if (window === window.top && Date.now() - lastPong > 6000) { lastPong = Date.now(); ws.close(); }
   }, 2000);
 
   // ---------------- Tasten ----------------
@@ -96,7 +112,7 @@
   var fsTried = false;  // true nach Fehlschlag - sonst wäre danach jeder Tipp verschluckt
   var inLauncher = /TabletDeck\//.test(navigator.userAgent);  // Launcher-App ist schon Vollbild
   function needFullscreen() {
-    return !inLauncher && !fsTried && !document.fullscreenElement && document.documentElement.requestFullscreen &&
+    return !inLauncher && window === window.top && !fsTried && !document.fullscreenElement && document.documentElement.requestFullscreen &&
       !window.matchMedia("(display-mode: fullscreen)").matches &&
       !window.matchMedia("(display-mode: standalone)").matches;
   }

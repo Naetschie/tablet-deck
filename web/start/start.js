@@ -30,7 +30,11 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  function open(u) { Hub.send({ t: "web_open", url: u }); }
+  var pc = false;                                // Fenster am PC (bridge/pcview.py): Seiten öffnen sich hier statt am Tablet
+  function open(u) {
+    if (!pc) Hub.send({ t: "web_open", url: u });
+    else if (/^https?:/i.test(u)) window.open(u, "_blank", "noopener");
+  }
   function isBookmarked(u) { return data.bookmarks.some(function (b) { return b.url === u; }); }
 
   function renderBookmarks() {
@@ -148,7 +152,7 @@
     b.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
   })();
 
-  Hub.on(function (m) { if (m && m.t === "web") apply(m); });
+  Hub.on(function (m) { if (m && m.t === "web") apply(m); else if (m && m.t === "hello") pc = !!m.pc; });
   Hub.onStatus(function (ok) { if (ok) load(); });
   setInterval(render, 60000); // relative Zeiten auffrischen
   render();

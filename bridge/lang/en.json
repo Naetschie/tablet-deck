@@ -1162,7 +1162,16 @@
   "{0}: Dort wurde dieser Reiter am Tablet umgestellt. Die nächste Änderung hier gilt wieder auch dort.": "{0}: This tab was changed on the tablet itself. The next change here applies there again.",
   "Übersicht": "Overview",
   "Reiter „{0}“": "Tab “{0}”",
-  "Funktions-Panels": "Function panels"
+  "Funktions-Panels": "Function panels",
+  "Starte ein Spiel oder wähl oben eins aus. Tasten gibt es in diesem Fenster nicht.": "Start a game or choose one above. This window has no buttons.",
+  "Gilt nur in diesem Fenster.": "Applies to this window only.",
+  "Karte im Browser öffnen": "Open map in browser",
+  "Keine Verbindung zum Hub": "No connection to the hub",
+  "Ton": "Sound",
+  "Verbunden": "Connected",
+  "Öffnet einen Browser-Tab": "Opens a browser tab",
+  "am PC nur Anzeige": "display only on the PC",
+  "nicht am PC": "not on the PC"
  },
  "html": {
   "Mehr": "More",
@@ -1727,7 +1736,11 @@
   "Makro ungültig": "Invalid macro",
   "Jedes Makro braucht einen Namen (höchstens {0} Zeichen)": "Every macro needs a name (at most {0} characters)",
   "Layout ungültig": "Invalid layout",
-  "Gerät unbekannt": "Unknown device"
+  "Gerät unbekannt": "Unknown device",
+  "Übersicht am PC öffnen": "Open overview on the PC",
+  "Die Übersicht braucht Google Chrome oder Microsoft Edge.": "The overview needs Google Chrome or Microsoft Edge.",
+  "Der Link gilt nicht mehr. Öffne das Fenster über das Taskleisten-Symbol.": "This link has expired. Open the window from the tray icon.",
+  "Öffne die Übersicht über das Taskleisten-Symbol.": "Open the overview from the tray icon."
  },
  "panels": {
   "Geschütz: Platz wechseln": "Turret: change position",

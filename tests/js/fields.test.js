@@ -150,3 +150,21 @@ test("Reiter verschieben, auch solange nichts gespeichert ist", () => {
   assert.equal(ids(F.moved(F.moved(null, "craft", 1), "craft", -1)), ids(F.view(null)));
   for (const [id, by] of [["main", -1], ["macros", 1], ["u9", 1]]) assert.equal(ids(F.moved(null, id, by)), ids(F.view(null)));
 });
+
+test("Fenster am PC: keine Makros, und jedes Layout bleibt gültig", () => {
+  const pc = { ...RPG, map: false, pc: true }, all = F.view(null);
+  assert.deepEqual(F.options(pc), ["map", "quests", "kept"]);
+  assert.deepEqual(F.shown(all, pc).map(t => t.id), ["main", "kept"]);
+  assert.deepEqual(F.fill(make(["map", "quests", "marks"]), pc).fields, ["map", "quests", "kept"]);
+  assert.deepEqual(F.fill(make(["quests", "macros", "kept"]), pc), make(["quests", "kept"]));        // kein Baustein übrig: ein Feld weniger
+  assert.deepEqual(F.splits(make(["map", "quests"]), pc), ["A", "B", "C"]);
+  assert.deepEqual(F.splits(make(["quests", "kept"]), pc), ["B", "C"]);
+  assert.deepEqual(F.put(make(["map", "quests", "kept"]), 0, "quests", pc), make(["quests", "kept"]));
+  for (const f of [pc, { ...CRAFT, map: false, pc: true }]) for (const id of F.options(f)) for (const l of [make(["map", "quests", "kept"]), make(["map", "kept"]), make(["quests"])])
+    for (let i = 0; i < l.fields.length; i++) {
+      const n = F.put(l, i, id, f);
+      assert.equal(n.fields.length, F.COUNT[n.split]);
+      assert.equal(n.zoom.length, n.fields.length);
+      assert.ok(n.fields.every(Boolean) && n.fields.indexOf("map") <= 0 && new Set(n.fields).size === n.fields.length, JSON.stringify([l.fields, i, id, n]));
+    }
+});

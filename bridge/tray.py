@@ -7,7 +7,7 @@ import logging
 import threading
 import webbrowser
 
-from . import i18n
+from . import i18n, pcview
 from .i18n import tr
 
 log = logging.getLogger("tray")
@@ -117,10 +117,13 @@ class Tray:
         import pystray
         b = self.bridge
 
+        def to_tablets(msg):                     # nicht ans Fenster am PC, das hat seine eigene Leiste
+            return b.ctl_send(msg, lambda ws: ws in pcview.tablets(b))
+
         def mode_item(t):
             return pystray.MenuItem(t.get("title", t["id"]),
-                                    lambda: self._do(lambda: b.ctl_send({"t": "mode", "mode": t["id"]})),
-                                    checked=lambda _: t["id"] in b.ctl_clients.values())
+                                    lambda: self._do(lambda: to_tablets({"t": "mode", "mode": t["id"]})),
+                                    checked=lambda _: t["id"] in [b.ctl_clients.get(ws) for ws in pcview.tablets(b)])
 
         tiles = [t for t in i18n.labels(b.tiles) if t.get("type") in ("web", "browser")]
 
@@ -129,10 +132,10 @@ class Tray:
             def item(dev):
                 return pystray.MenuItem(b.devices.name(dev), lambda: self._set_main(dev), radio=True,
                                         checked=lambda _: b.devices.main() == dev)
-            return [item(d) for d in list(b.devices.data)]
+            return [item(d) for d in b.devices.tablets()]
 
         return pystray.Menu(
-            pystray.MenuItem(lambda _: tr("Tablet: verbunden" if b.ctl_clients else "Tablet: nicht verbunden"),
+            pystray.MenuItem(lambda _: tr("Tablet: verbunden" if pcview.tablets(b) else "Tablet: nicht verbunden"),
                              None, enabled=False),
             pystray.Menu.SEPARATOR,
             *[mode_item(t) for t in tiles],
@@ -144,8 +147,9 @@ class Tray:
                              checked=lambda _: b.wlan_games(),
                              visible=lambda _: bool(b.cfg.get("wlan", {}).get("enabled") and b.require_secret)),
             pystray.MenuItem(tr("Schlüssel für Browser-Erweiterung kopieren"), self._copy_send_key),
+            pystray.MenuItem(tr("Übersicht am PC öffnen"), self._pc_view),
             pystray.MenuItem(tr("Panel-Editor öffnen"), lambda: webbrowser.open(b.editor_url), default=True),
-            pystray.MenuItem(tr("Tablet-Seiten neu laden"), lambda: self._do(lambda: b.ctl_send({"t": "reload"}))),
+            pystray.MenuItem(tr("Tablet-Seiten neu laden"), lambda: self._do(lambda: to_tablets({"t": "reload"}))),
             pystray.MenuItem(tr("Bridge beenden"), self._quit),
         )
 
@@ -156,6 +160,17 @@ class Tray:
             err = await self.bridge.send_url(url)
             if err and self.icon:
                 self.icon.notify(tr(f"Nicht gesendet: {err}"), "Tablet Deck")
+        self._do(go)
+
+    def _pc_view(self):
+        async def go():
+            try:
+                ok = await self.bridge.open_pc_view()
+            except OSError as e:
+                log.warning("Übersicht am PC: %s", e.__class__.__name__)
+                ok = False
+            if not ok and self.icon:
+                self.icon.notify(tr("Die Übersicht braucht Google Chrome oder Microsoft Edge."), "Tablet Deck")
         self._do(go)
 
     def _set_main(self, dev):

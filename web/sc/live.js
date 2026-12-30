@@ -260,6 +260,7 @@
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
         if (m.keep != null) keepOk = m.keep;
+        info.pc = !!m.pc;                            // Fenster am PC: nur Anzeige, der Hub nimmt keine Taste an
         if (!DEMO) gameNote(m.view ? null : m.game, keepOk);
         otherGame(m.view || m.game || (DEMO || byHand ? null : m.last));   // während einer Trennung gewechselt; ohne Spiel: das zuletzt gespielte
       } else if (m.t === "view") {   // am Tablet gewählt (games.js)

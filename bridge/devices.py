@@ -4,6 +4,7 @@ Nichts ist fest verdrahtet: Der Hub trägt ein Gerät beim ersten Koppeln selbst
 das erste wird Hauptgerät. Das Hauptgerät bekommt „An Tablet senden“; umstellen per set_main (Taskleiste).
 Pro Gerät optional: name, mode (home/companion), rotation (0-3 oder null), panel ("spiel/panel"),
 light (true/false: Light-Modus für schwache Geräte), theme (Farbschema, siehe themes.py),
+kind ("pc": das Fenster am PC, siehe pcview.py; nie Hauptgerät),
 maker (false: Cockpit Live ohne Farben des Schiffsherstellers), size ([Breite, Höhe] der Spiel-Ansicht, meldet das
 Tablet selbst). Fehlt ein Feld, gilt der Wert aus config.json
 (tablet_modes/tablet_mode, tablet_rotation, tablet_lights, tablet_theme).
@@ -69,9 +70,9 @@ class Devices:
             raise
 
     def _fix_main(self):
-        """Genau ein Hauptgerät, sobald es Geräte gibt (sonst das erste eingetragene)."""
-        mains = [k for k, v in self.data.items() if v.get("main") is True]
-        keep = mains[0] if mains else next(iter(self.data), None)
+        """Genau ein Hauptgerät, sobald es Tablets gibt (sonst das erste eingetragene)."""
+        ids = self.tablets()
+        keep = next((k for k in ids if self.data[k].get("main") is True), ids[0] if ids else None)
         for k, v in self.data.items():
             v["main"] = k == keep
 
@@ -88,8 +89,12 @@ class Devices:
         n = d.get("name")
         return n if isinstance(n, str) and n.strip() else (d.get("model") or dev or "Tablet")
 
+    def tablets(self):
+        """Kennungen ohne das Fenster am PC: Gesendetes, Ansagen und Kamera gehen nur an Tablets."""
+        return [k for k, v in self.data.items() if v.get("kind") != "pc"]
+
     def multi(self):
-        return len(self.data) > 1
+        return len(self.tablets()) > 1
 
     def mode(self, dev, default):
         m = (self.get(dev) or {}).get("mode")
@@ -153,8 +158,8 @@ class Devices:
 
     # ---------------------------------------------------------------- Ändern
 
-    def see(self, dev, model=None):
-        """Gerät beim Koppeln per USB eintragen (einmalig). True, wenn neu."""
+    def see(self, dev, model=None, kind=None):
+        """Gerät beim Koppeln per USB bzw. beim Öffnen am PC (kind="pc") eintragen (einmalig). True, wenn neu."""
         if not valid_id(dev):
             return False
         if dev in self.data:
@@ -162,7 +167,7 @@ class Devices:
                 self.data[dev]["model"] = model
                 self.save()
             return False
-        self.data[dev] = {"name": model or dev, "model": model or "", "main": not self.data}
+        self.data[dev] = {"name": model or dev, "model": model or "", "main": kind != "pc" and not self.tablets(), **({"kind": kind} if kind else {})}
         self.save()
         log.info("Neues Gerät %s (%s)%s", dev, model or "?", " - Hauptgerät" if self.data[dev]["main"] else "")
         return True
@@ -208,7 +213,7 @@ class Devices:
         return True
 
     def set_main(self, dev):
-        if dev not in self.data:
+        if dev not in self.tablets():
             return False
         for k, v in self.data.items():
             v["main"] = k == dev
