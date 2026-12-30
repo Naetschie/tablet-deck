@@ -105,13 +105,17 @@ def browser():
 
 
 def own_profile(home=HOME, root=ROOT):
-    """Schalter für Edge. Die Erweiterung wird jedes Mal frisch zusammengestellt, das Kartenskript gibt es nur einmal, bei der App."""
+    """Schalter für Edge. Die Erweiterung wird jedes Mal frisch zusammengestellt, das Kartenskript gibt es nur einmal, bei der App.
+    Jeder Stand bekommt einen eigenen Ordner und damit in Edge eine neue Kennung: Unter der alten führt es background.js weiter aus dem
+    Zwischenspeicher aus, auch mit neuer Versionsnummer (gemessen). Alte Ordner bleiben liegen, ein offenes Edge liest noch daraus."""
     args = [f"--user-data-dir={Path(home) / 'profil'}", f"--disk-cache-size={CACHE}", "--no-first-run", "--no-default-browser-check",
             *NO_ACCOUNT]
-    ext = Path(home) / "erweiterung"
+    src, script = Path(root) / "extension-map", Path(root) / "android" / "res" / "raw" / "mapfollow.js"
     try:
-        shutil.copytree(Path(root) / "extension-map", ext, dirs_exist_ok=True)
-        shutil.copyfile(Path(root) / "android" / "res" / "raw" / "mapfollow.js", ext / "mapfollow.js")
+        state = hashlib.sha256(b"".join(f.read_bytes() for f in [script, *sorted(p for p in src.rglob("*") if p.is_file())]))
+        ext = Path(home) / "erweiterung" / state.hexdigest()[:12]
+        shutil.copytree(src, ext, dirs_exist_ok=True)
+        shutil.copyfile(script, ext / "mapfollow.js")
     except OSError as e:
         log.warning("Übersicht am PC ohne Position auf der Karte: %s", e.__class__.__name__)
         return args

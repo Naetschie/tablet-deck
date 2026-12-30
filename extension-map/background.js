@@ -17,11 +17,12 @@ async function toWindow(m) {
   for (const t of await chrome.tabs.query({ url: HERE })) send(t, m);
 }
 
-// Beim Start lädt Edge die Übersicht, bevor es die Erweiterung kennt (gemessen: jedes Mal), window.js fehlt dort also. window.js prüft
-// selbst, ob es schon läuft
-chrome.tabs.query({ url: HERE }).then((all) => all.forEach((t) => {
-  chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["window.js"] }).catch(() => {});
-}));
+// Beim Start lädt Edge die Übersicht oft, bevor es die Erweiterung kennt, window.js fehlt dort also. Nachtragen, beim Start und nach jedem
+// Laden: Beim Start hat ihr Tab manchmal noch keine Adresse. window.js prüft selbst, ob es schon läuft
+async function attach() {
+  for (const t of await chrome.tabs.query({ url: HERE })) chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["window.js"] }).catch(() => {});
+}
+attach();
 
 // Klick: Fenster öffnen oder nach vorn holen. Zeigt es dieses Spiel schon, bleibt die Karte: Vielleicht hat man dort weitergeblättert
 async function open(url) {
@@ -59,4 +60,4 @@ async function closed() {
   if (!tab || !isMap(tab.url)) toWindow({ t: "map_closed" });
 }
 chrome.tabs.onRemoved.addListener(closed);
-chrome.tabs.onUpdated.addListener((id, change) => { if (change.status === "complete") closed(); });
+chrome.tabs.onUpdated.addListener((id, change) => { if (change.status === "complete") { attach(); closed(); } });

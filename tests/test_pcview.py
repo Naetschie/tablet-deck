@@ -344,13 +344,27 @@ class Browser(unittest.TestCase):
             with mock.patch.object(pcview, "own_profile", lambda: real(tmp)):
                 self.assertTrue(pcview.open_window("http://127.0.0.1:1/"))
                 self.assertTrue(pcview.open_window("http://127.0.0.1:1/"))       # zweites Öffnen: Ordner ist schon da
-            args, ext = run.call_args[0][0], Path(tmp) / "erweiterung"
+            args, (ext,) = run.call_args[0][0], (Path(tmp) / "erweiterung").iterdir()        # gleicher Stand, gleicher Ordner
             self.assertIn(f"--load-extension={ext}", args)
             self.assertIn(f"--user-data-dir={Path(tmp) / 'profil'}", args)
             self.assertLessEqual({"--disable-features=msImplicitSignin", "--disable-sync"}, set(args))     # kein Konto, keine Passwörter
             manifest = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
             for f in [manifest["background"]["service_worker"]] + [f for c in manifest["content_scripts"] for f in c["js"]]:
                 self.assertTrue((ext / f).is_file(), f)
+
+    def test_a_changed_extension_gets_a_new_folder(self):
+        """Sonst führt Edge das alte background.js aus seinem Zwischenspeicher aus."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root, seen = Path(tmp) / "root", []
+            for f in ("extension-map/background.js", "extension-map/_locales/de/messages.json", "android/res/raw/mapfollow.js"):
+                (root / f).parent.mkdir(parents=True, exist_ok=True)
+                (root / f).write_text("alt")
+            seen.append(pcview.own_profile(tmp, root)[-1])
+            self.assertEqual(pcview.own_profile(tmp, root)[-1], seen[0])
+            for f in ("extension-map/background.js", "extension-map/_locales/de/messages.json", "android/res/raw/mapfollow.js"):
+                (root / f).write_text("neu")
+                seen.append(pcview.own_profile(tmp, root)[-1])
+            self.assertEqual(len(set(seen)), 4)
 
     def test_window_opens_without_the_extension_too(self):
         with mock.patch.object(pcview, "browser", return_value=r"C:\x\msedge.exe"), mock.patch.object(pcview.shutil, "copytree", side_effect=PermissionError), \

@@ -68,6 +68,10 @@ test("die Übersicht war vor der Erweiterung da: window.js wird nachgetragen und
   const b = back(null);
   await tick();
   assert.deepEqual(b.injected, [[1, "window.js"]]);
+  await b.loaded("loading");
+  assert.equal(b.injected.length, 1);
+  await b.loaded("complete");                              // beim Start hatte der Tab vielleicht noch keine Adresse
+  assert.equal(b.injected.length, 2);
   const said = [], on = [], box = { document: { documentElement: { dataset: {} } }, location: { origin: "x" }, postMessage: (m) => said.push(m),
     addEventListener: () => on.push("page"), chrome: { runtime: { onMessage: { addListener: () => on.push("ext") } } } };
   vm.createContext(box);
