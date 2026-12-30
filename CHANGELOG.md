@@ -2,6 +2,37 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## 6.1 – 30.12.2026
+
+Quests, Kisten und Karte werden zuverlässiger gelesen, und die Spiel-Ansicht ist aufgeräumter. Lesen darf jetzt dauern, ohne dass du wartest:
+Es läuft im Hintergrund, und was nicht zu lesen war, steht am Tablet.
+
+### Quests
+- **Genauer lesen:** Neu ist RapidOCR als Texterkennung, offline auf deinem PC. Einmal einrichten mit `.\install.ps1 -Reader` (belegt rund 310 MB).
+  Ohne liest weiter Windows, bei verzierten Schriften mit mehr Fehlern.
+- **Im Hintergrund:** Nach **Fertig** spielst du gleich weiter oder liest das Nächste ein.
+- **Mehr Tagebücher:** auch die von Enshrouded und Hogwarts Legacy, mehrere Reiter wie in Gothic und ausgegraute Einträge wie in Skyrim.
+- **Einklappen:** Ein Tipp auf **Quests** oder **Markierungen** klappt den Bereich zu.
+
+### Kisten
+- **Eigene Kisten mit `#`:** Schreib im Spiel ein `#` in den Namen, etwa `# Waffen 1`. Daran erkennt der Hub deine Kisten, auch wenn Mitspieler umräumen.
+  Kisten ohne `#`, etwa geplünderte Truhen, stehen nur unter **Zuletzt geöffnet**. Kisten, die schon in der Liste waren, bleiben.
+- **Schneller:** Es genügt, rund 0,3 Sekunden auf ein Ding zu zeigen. Bis zu 50 Bilder warten aufs Lesen.
+- Namen werden seltener falsch oder gar nicht gelesen, doppelt angelegte Kisten legt der Hub zusammen.
+
+### Karte springt mit
+- **Schneller:** in Enshrouded meist nach gut 1 Sekunde statt nach knapp 2.
+- **Sicherer:** Die Position stimmt auch weit herausgezoomt, neben Quest-Rauten und wenn ein Mitspieler auf dir steht.
+- Der Hub findet Karten auch, wenn das Spiel bei Map Genie kürzer heißt („Skyrim“). Die schräge 3D-Karte von Skyrim kann er nicht verfolgen.
+
+### Spiel-Ansicht und Hub
+- **Neue Spalte:** Reiter mit Symbolen, unten Uhr, **Merken** und Notiz, dazu ein weicher Übergang zur Karte.
+- **Neu starten:** `python -m bridge.restart` startet den Hub ohne Wartezeit neu.
+
+### Aktualisieren
+- Projektordner aktualisieren (`git pull` oder neues Zip), dann `.\install.ps1 -Reader` mit dem Tablet am USB-Kabel: Die Launcher-App ist neu.
+  Benutzt du Kartenposition und Kisten noch nicht, kommt `-MapFollow` dazu.
+
 ## 6.0 – 29.12.2026
 
 Läuft ein Spiel, wird die Panel-Kachel zum Begleiter: Karte, Quests, Rezepte, Kisten, Bilder und Notizen an einer Stelle. Karte,

@@ -4,6 +4,37 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## 6.1 – December 30, 2026
+
+Quests, chests and the map are read more reliably, and the game view is tidier. Reading may now take a while without making you wait:
+it runs in the background, and the tablet tells you what could not be read.
+
+### Quests
+- **More accurate reading:** RapidOCR is the new text recognition, offline on your PC. Set it up once with `.\install.ps1 -Reader` (takes up about 310 MB).
+  Without it Windows keeps reading, with more mistakes on ornate fonts.
+- **In the background:** after **Done** you play on right away or read the next thing.
+- **More journals:** also those of Enshrouded and Hogwarts Legacy, several tabs as in Gothic and greyed-out entries as in Skyrim.
+- **Collapse:** a tap on **Quests** or **Marks** collapses that section.
+
+### Chests
+- **Your own chests with `#`:** put a `#` in the name in the game, such as `# Weapons 1`. That is how the hub knows your chests, even if other players move
+  things around. Chests without `#`, such as looted ones, only appear under **Recently opened**. Chests that were already in the list stay.
+- **Faster:** pointing at a thing for about 0.3 seconds is enough. Up to 50 pictures wait to be read.
+- Names are misread or missed less often, and the hub merges chests that were created twice.
+
+### The map follows the game
+- **Faster:** in Enshrouded usually after a good second instead of almost two.
+- **More reliable:** the position is also right when zoomed far out, next to quest diamonds and with another player standing on you.
+- The hub also finds maps if Map Genie uses a shorter name for the game ("Skyrim"). It cannot follow Skyrim's tilted 3D map.
+
+### Game view and hub
+- **New column:** tabs with icons, at the bottom the clock, **Keep** and a note, plus a soft transition to the map.
+- **Restart:** `python -m bridge.restart` restarts the hub without a wait.
+
+### Updating
+- Update the project folder (`git pull` or a new zip), then run `.\install.ps1 -Reader` with the tablet on the USB cable: the launcher app is new.
+  If you do not use the map position and chests yet, add `-MapFollow`.
+
 ## 6.0 – December 29, 2026
 
 While a game is running, the panel tile becomes a companion: map, quests, recipes, chests, pictures and notes in one place. Map,
