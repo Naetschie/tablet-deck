@@ -16,7 +16,7 @@ Quests liest bridge/quests.py aus einem Bild des Tagebuchs, das danach gelöscht
 (bridge/ai_hints.py); ans Tablet gehen nur die ersten "shown". "asked" = Tagebuchtext, zu dem sie gehören, "none" = Text, zu dem sich nichts fand.
 Rezepte liest bridge/recipes.py; der Bestand ist die zuletzt gelesene Menge je Material. Die Karte im Panel ist die
 Karten-Kachel des Launchers; die Seite meldet nur, wo Platz für sie ist (keep_map_box -> panel_map).
-Alles bleibt am PC; es sehen nur gekoppelte Tablets per USB, im WLAN erst nach dem Einschalten (Bridge.game_view).
+Alles bleibt am PC; es sehen nur gekoppelte Tablets per USB, im WLAN, solange es am PC nicht ausgeschaltet ist (Bridge.game_view).
 """
 import asyncio
 import json

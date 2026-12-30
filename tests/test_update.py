@@ -180,7 +180,7 @@ class UpdateTest(unittest.TestCase):
             self.assertEqual((files["games.json"], "install.ps1" in files, "6.9" in files["android/AndroidManifest.xml"]), ("alt", False, True))
         with self.subTest("kein Release zu diesem Stand"):
             code, out, files = self.release("v6.10", "6.9", old="Invoke-Missing")
-            self.assertEqual((code, files["games.json"], files["install.ps1"]), (0, "alt", "neu"), out)
+            self.assertEqual((code, files["games.json"], files.get("install.ps1")), (0, "alt", "neu"), out)
             self.assertEqual(files["tools/update/nicht-uebernommen/games.json"], "neu")
 
     def release(self, tag, have, old=""):
@@ -191,8 +191,8 @@ class UpdateTest(unittest.TestCase):
         write(self.tmp / "zip" / "tablet-deck-x", {"android/AndroidManifest.xml": manifest % "6.10", "install.ps1": "neu", "bridge/__main__.py": "neu"})
         code, out = self.ps("Compress-Archive -Force (Join-Path $env:TMP_ 'zip\\*') (Join-Path $env:TMP_ 'x.zip'); "
                             # echte 404-Antwort (WebException) von einem Server auf diesem PC
-                            "function Invoke-Missing { $l = New-Object Net.HttpListener; $p = Get-Random -Min 20000 -Max 60000; "
-                            "$l.Prefixes.Add(\"http://localhost:$p/\"); $l.Start(); $t = $l.GetContextAsync(); "
+                            "function Invoke-Missing { do { $l = New-Object Net.HttpListener; $p = Get-Random -Min 20000 -Max 60000; "
+                            "$l.Prefixes.Add(\"http://localhost:$p/\"); try { $l.Start() } catch {} } until ($l.IsListening); $t = $l.GetContextAsync(); "
                             "$r = [Net.WebRequest]::Create(\"http://localhost:$p/x\"); $r.Proxy = $null; $g = $r.GetResponseAsync(); "
                             "$c = $t.Result.Response; $c.StatusCode = 404; $c.Close(); try { $g.GetAwaiter().GetResult() } "
                             "catch { throw $_.Exception.InnerException } finally { $l.Stop() } }; "

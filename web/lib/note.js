@@ -1,5 +1,5 @@
 "use strict";
-// Spiel läuft, hat keine Tasten-Panels und die Spiel-Ansicht ist hier gesperrt (WLAN ohne Freigabe am PC): sagen, warum nichts
+// Spiel läuft, hat keine Tasten-Panels und die Spiel-Ansicht ist hier gesperrt (WLAN, am PC ausgeschaltet): sagen, warum nichts
 // wechselt. gameNote(spiel oder null, freigegeben); „Schließen“ gilt, solange die Seite steht.
 window.gameNote = (function () {
   var el = null, off = null;

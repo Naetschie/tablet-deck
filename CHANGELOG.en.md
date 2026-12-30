@@ -4,7 +4,9 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Unreleased
+## 6.2 – December 30, 2026
+
+You now put together the overview yourself, and any game can be chosen by hand on the tablet.
 
 ### Overview layout
 - **Put together your own overview:** in the editor on the PC, tab **Layout**. One large field and one or two small ones, for example the map on the left,

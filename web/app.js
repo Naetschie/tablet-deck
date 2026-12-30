@@ -22,7 +22,7 @@
   }
 
   // Andere Spiele beginnen mit Bildern und Notizen (web/merken/), ohne laufendes Spiel gilt das zuletzt gespielte. ?tasten=1: von dort zu den Tasten gewechselt
-  var wantKeys = /[?&]tasten=1/.test(location.search), keepOk = false;   // keepOk: Spiel-Ansicht erlaubt (USB, im WLAN nach dem Einschalten am PC)
+  var wantKeys = /[?&]tasten=1/.test(location.search), keepOk = false;   // keepOk: Spiel-Ansicht erlaubt (USB, im WLAN solange am PC nicht ausgeschaltet)
   function toKeep(g) {
     if (!keepOk || !g || g.id === "star-citizen" || wantKeys && g.panels.length) return false;
     location.replace("/merken/");

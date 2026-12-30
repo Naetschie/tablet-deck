@@ -49,7 +49,7 @@ Below are small icons (long press shows the name):
 
 `"small": true` in `launcher.json` decides which tiles are small. The dot at the bottom shows the connection (**USB** or
 **Wi-Fi**). When a known game is running, the tablet switches to the panel tile by itself (games and program names in `games.json`). Over Wi-Fi, games without
-a button panel only do this once you [allow the game view there](install.en.md#wi-fi-without-cable).
+a button panel only do this as long as you don't [turn off the game view there](install.en.md#wi-fi-without-cable).
 
 ### Web
 ![Web tile with bookmarks, sent pages and history (examples)](bilder/en/tablet-web.png)

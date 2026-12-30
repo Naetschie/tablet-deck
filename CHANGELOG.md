@@ -2,7 +2,9 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Unveröffentlicht
+## 6.2 – 30.12.2026
+
+Die Übersicht stellst du dir jetzt selbst zusammen, und am Tablet lässt sich jedes Spiel von Hand wählen.
 
 ### Layout der Übersicht
 - **Übersicht selbst zusammenstellen:** im Editor am PC, Reiter **Layout**. Ein großes Feld und ein oder zwei kleine, etwa links die Karte, oben rechts der
