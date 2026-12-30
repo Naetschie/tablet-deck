@@ -213,8 +213,9 @@ class Snip:
         finally:
             self.u.AttachThreadInput(me, fg, False)
 
-    def aim(self, exe):
-        """Ziel ist das Fenster des Spiels, auch wenn gerade ein anderes vorn ist (dann nach vorn holen), sonst das vordere."""
+    def aim(self, exe, only=False):
+        """Ziel ist das Fenster des Spiels, auch wenn gerade ein anderes vorn ist (dann nach vorn holen), sonst das vordere.
+        only: nur das Spiel. Vom Fenster am PC aus ist das vordere immer dieses selbst."""
         hit = game_window(self.u, exe) if exe else None
         if hit:
             self.game, self.box = hit
@@ -222,6 +223,8 @@ class Snip:
                 self.raise_(self.game)
                 time.sleep(0.3)                          # bis es gezeichnet ist
             return self.u.GetForegroundWindow() == self.game          # sonst käme das Fenster davor aufs Bild
+        if only:
+            return False
         fg = foreground()
         if fg:
             self.game, self.box = self.u.GetForegroundWindow(), fg[1]
@@ -245,13 +248,13 @@ class Snip:
         return win
 
     # -------- Rahmen
-    def capture(self, exe=None):
+    def capture(self, exe=None, only=False):
         if self.place:
             self.box = self.place
             self.img = Image.effect_mandelbrot((self.box[2] - self.box[0], self.box[3] - self.box[1]),
                                                (-2, -1.5, 1, 1.5), 40).convert("RGB")
             return True
-        if not self.aim(exe):
+        if not self.aim(exe, only):
             return False
         if self.toasts:                                  # eigene Meldung nicht mit aufnehmen
             self.untoast()
@@ -512,7 +515,7 @@ class Snip:
         if job["cmd"] == "note" and not self.place:      # braucht kein Bild, nur einen Platz
             if not self.aim(job.get("exe")):
                 self.game, self.box = None, (0, 0, self.root.winfo_screenwidth(), self.root.winfo_screenheight())
-        elif not self.capture(job.get("exe")):
+        elif not self.capture(job.get("exe"), job.get("only") is True):
             self.tell("error", why="game_back" if job.get("exe") else "kein Fenster vorn")
             return
         self.out, self.share, self.done = job.get("out"), job.get("share"), job.get("done", "Gemerkt")

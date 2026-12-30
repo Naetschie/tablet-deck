@@ -95,7 +95,7 @@ window.Games = (function () {
     if (tasten) group("", list.keys, chooseKeys);
     else {
       group(T("Mit Gespeichertem"), list.saved);
-      group(T("Weitere installierte"), list.more);
+      group(list.pc ? T("Weitere Spiele") : T("Weitere installierte"), list.more);
       if (exe) group(T("Tasten-Panels"), list.keys.filter(function (g) { return !view.some(function (v) { return v.id === g.id; }); }));   // zuordnen geht zu jedem
     }
     if (!view.length && !list.keys.length) box.appendChild(el("p", "", T("Keine Spiele gefunden")));

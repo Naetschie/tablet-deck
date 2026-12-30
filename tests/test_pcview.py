@@ -1,4 +1,5 @@
 """Fenster am PC (bridge/pcview.py): Anmeldung, Gerät „gamingPC“ und dass von dort keine Taste ankommt."""
+import asyncio
 import json
 import os
 import tempfile
@@ -257,13 +258,42 @@ class Hub(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(want, {e["id"] for e in m["saved"] + m["more"]})
 
     async def test_no_picture_of_the_window_itself(self):
-        page = Page("/ws", DEV)
-        self.b.game, self.b.keep.order = None, mock.AsyncMock()
-        for t in ("keep_shot", "keep_frame", "keep_quests", "keep_recipe"):
-            page.sent.clear()
+        page, order = Page("/ws", DEV), mock.AsyncMock()
+        self.b.keep.order = order
+        for game, target in ((None, None), ("spiel", None)):
+            self.b.game, self.b.stats.target = game, target
+            for t in ("keep_shot", "keep_frame", "keep_quests", "keep_recipe"):
+                page.sent.clear()
+                await self.b.keep.on_message(page, {"t": t})
+                self.assertIn("nogame", str(page.sent), t)
+        order.assert_not_called()
+        await self.b.keep.on_message(page, {"t": "keep_quests", "stop": True})       # anhalten geht immer
+        self.assertEqual(order.call_args[0][0]["cmd"], "stop")
+        self.b.stats.target = "spiel.exe"
+        for t in ("keep_shot", "keep_quests", "keep_recipe"):
             await self.b.keep.on_message(page, {"t": t})
-            self.assertIn("nogame", str(page.sent), t)
-        self.b.keep.order.assert_not_called()
+            self.assertIs(order.call_args[0][0].get("only"), True, t)
+        self.b.game = self.b.stats.target = None
+        self.b.keep.last = lambda: "spiel"
+        await self.b.keep.on_message(Page("/ws", "TAB1"), {"t": "keep_shot"})        # am Tablet wie bisher: das Fenster, das vorn ist
+        self.assertNotIn("only", order.call_args[0][0])
+
+    async def test_map_key_is_only_watched_for_a_tablet(self):
+        f, page = self.b.mapfollow, Page("/ctl", DEV)
+        f.installed, f.active = lambda: True, mock.Mock(return_value=None)
+        for dev, watched in ((DEV, False), ("TAB1", True)):
+            self.b.ctl_clients, self.b.ctl_device = {page: None}, {page: dev}
+            task = asyncio.ensure_future(f.run(0.005))
+            await asyncio.sleep(0.05)
+            task.cancel()
+            self.assertEqual(f.active.called, watched, dev)
+
+    async def test_unwritable_device_list_leaves_no_ghost(self):
+        page = Page("/ctl", DEV)
+        with mock.patch.object(self.b.devices, "see", side_effect=OSError):
+            await self.b.ctl_handler(page)
+        self.assertNotIn(page, self.b.ctl_clients)
+        self.assertNotIn(page, self.b.ctl_device)
 
     def test_editor_lists_the_window(self):
         self.b.devices.see(DEV, kind="pc")

@@ -615,6 +615,8 @@ class Frame(unittest.TestCase):
             self.assertFalse(s.aim("spiel.exe"))                          # bleibt hinten: kein Bild vom Fenster davor
             self.assertTrue(s.aim(None))
             self.assertEqual((s.game, s.box), (5, front[1]))
+            self.assertTrue(s.aim("weg.exe"))
+            self.assertFalse(s.aim("weg.exe", True))                      # vom Fenster am PC aus: nie das vordere
 
     def test_reads_along_only_in_the_same_window(self):
         from PIL import Image, ImageDraw

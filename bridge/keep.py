@@ -385,9 +385,10 @@ class Keep:
     async def on_message(self, ws, msg):
         dev = self.bridge.device_of(ws)
         t, gid, nid = msg["t"], self.gid(dev), msg.get("id")
+        only = {"only": True} if dev == pcview.DEV else {}       # nie das vordere Fenster, das wäre die Übersicht selbst
         if t in SCREEN and msg.get("stop") is not True and self.looking(dev):      # vorn ist ein anderes Spiel
             await ws.send(json.dumps({"t": "keep_info", "why": "look"}))
-        elif t in SCREEN and msg.get("stop") is not True and dev == pcview.DEV and not self.bridge.game:
+        elif t in SCREEN and msg.get("stop") is not True and dev == pcview.DEV and not (self.bridge.game and self.bridge.stats.target):
             await ws.send(json.dumps({"t": "keep_info", "why": "nogame"}))       # vorn ist nach dem Klick dieses Fenster selbst
         elif t == "keep_sub":
             self.subs.add(ws)
@@ -424,7 +425,7 @@ class Keep:
                     job["ref"]["id"] = nid       # weitere Seite
                 else:
                     job["ref"]["at"] = self.place(gid)
-            await self.order(job)
+            await self.order({**job, **only})
         elif t == "keep_quests":                 # Tagebuch einlesen; das Bild ist nur Mittel zum Zweck
             if msg.get("stop") is True:
                 await self.order({"cmd": "stop"})
@@ -435,11 +436,11 @@ class Keep:
             d = self.load(gid)
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store), "watch": True,
                               "ref": {"gid": gid, "read": "quests", "id": nid}, "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"),
-                              "done": "Liest die Quests …"})
+                              "done": "Liest die Quests …", **only})
         elif t == "keep_recipe":                 # ohne eigenen Rahmen: ganzer Bildschirm, auch dieses Bild wird gelöscht
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": self.load(gid)["rshare"] or WHOLE,
                               "store": str(self.store), "ref": {"gid": gid, "read": "recipe"},
-                              "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"), "done": "Liest das Rezept …"})
+                              "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"), "done": "Liest das Rezept …", **only})
         elif t == "keep_chest" and isinstance(nid, int):       # Kiste gibt es im Spiel nicht mehr
             if self.chests.drop(gid, nid):
                 await self.store_changed()

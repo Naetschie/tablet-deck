@@ -75,7 +75,7 @@ class Choice:
         for part in (keys, saved, more):
             part.sort(key=lambda e: e["name"].casefold())
         own = [{"exe": x, "name": p.summary(g)["name"]} for x, g in sorted(p.own_exes.items())]
-        return {"t": "view_list", "now": b.keep.gid(b.device_of(ws)), "running": b.game, "keys": keys, "saved": saved, "more": more,
+        return {"t": "view_list", "now": b.keep.gid(b.device_of(ws)), "running": b.game, "keys": keys, "saved": saved, "more": more, "pc": on_pc,
                 "program": await self.program() if full else None, "own": own if full else []}
 
     async def on_message(self, ws, msg):
