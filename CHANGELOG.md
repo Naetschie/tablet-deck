@@ -19,6 +19,11 @@
 - Die Wahl gilt je Tablet bis zum nächsten Spielstart. Läuft ein anderes Spiel, sind Einlesen, Makros und Tasten so lange gesperrt.
 - **Spiel nicht erkannt?** Die Auswahl nennt das Programm, das am PC vorn ist, und ordnet es auf Wunsch dauerhaft einem Spiel zu.
 
+### WLAN
+- **Spiel-Ansicht im WLAN ab Werk an:** Bisher musstest du sie am PC erst einschalten. Zu sehen ist sie weiter nur auf gekoppelten Tablets, verschlüsselt.
+  **Das gilt nach dem Update auch für dich**, wenn du sie nie eingeschaltet oder wieder ausgeschaltet hattest. Ausschalten: Rechtsklick auf das
+  Taskleisten-Symbol → **Spiel-Ansicht auch im WLAN**.
+
 ### Aktualisieren
 - `update.bat` fragt gleich nach dem Download nach dem USB-Kabel, wenn kein Tablet angesteckt ist. Bisher kam nur am Ende ein Hinweis.
 

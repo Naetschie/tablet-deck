@@ -56,6 +56,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
         b.dashboards = SimpleNamespace(save_setting=lambda k, v: b.cfg.pop(k, None) if v is None else b.cfg.update({k: v}))
         b.tiles, b.ctl_clients = [{"id": "karten", "type": "maps"}, {"id": "panel", "type": "web"}], {}
         b.map_game = lambda dev: hub.Bridge.map_game(b, dev)
+        b.wlan_games = lambda: hub.Bridge.wlan_games(b)
         b.game_view = lambda ws: hub.Bridge.game_view(b, ws)
         b.drop_view = lambda ws: hub.Bridge.drop_view(b, ws)
         b.hello_msg = lambda ws=None: hub.Bridge.hello_msg(b, ws)
@@ -127,6 +128,7 @@ class View(Base):
         self.assertEqual((self.keep.views, ws.last("hello")["view"]), ({"a": "anno"}, None))
 
     async def test_reconnect_over_wlan_without_permission(self):
+        self.bridge.cfg["wlan_games"] = False
         ws, usb = self.client("c", "192.0.2.7"), self.a
         self.keep.views.update({"a": "anno", "c": "anno"})
         for x in (ws, usb):
@@ -173,6 +175,7 @@ class View(Base):
         self.assertEqual((self.a.last("keep_info"), self.b.last("keep_info")["why"]), (None, "quests"))
 
     async def test_wlan_without_permission(self):
+        self.bridge.cfg["wlan_games"] = False
         ws = self.client("c", "192.0.2.7")
         (self.dir / "gemerkt" / "anno").mkdir(parents=True)
         self.front = r"D:\x\unbekannt.exe"
@@ -181,7 +184,7 @@ class View(Base):
         self.assertEqual(([g["id"] for g in m["saved"]], m["more"], m["program"], m["own"]), (["sc"], [], None, []))
         await self.say(ws, "view_set", game="anno")
         await self.say(ws, "view_assign", exe="unbekannt.exe", game="anno")
-        self.assertEqual((self.keep.views, self.bridge.cfg), ({}, {}))
+        self.assertEqual((self.keep.views, self.bridge.cfg), ({}, {"wlan_games": False}))
         await self.say(ws, "view_set", game="sc")                 # Tasten-Panels gibt es dort auch so
         self.assertEqual(self.keep.views, {"c": "sc"})
 

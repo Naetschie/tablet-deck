@@ -796,13 +796,17 @@ class Bridge:
             self.on_tiles_changed()      # Taskleiste
 
     def game_view(self, ws):
-        """Darf diese Verbindung die Spiel-Ansicht (Bilder und Texte vom Bildschirm) bekommen? Per USB immer, im WLAN nur,
-        wenn es am PC eingeschaltet ist (config.json wlan_games) und die Kopplung verlangt wird."""
-        return is_loopback(ws.remote_address) or bool(self.require_secret and self.cfg.get("wlan_games") is True)
+        """Darf diese Verbindung die Spiel-Ansicht (Bilder und Texte vom Bildschirm) bekommen? Per USB immer, im WLAN nur
+        mit verlangter Kopplung und solange es am PC nicht ausgeschaltet ist."""
+        return is_loopback(ws.remote_address) or bool(self.require_secret and self.wlan_games())
+
+    def wlan_games(self):
+        """Spiel-Ansicht im WLAN: ab Werk an. Steht etwas Unverständliches in der config.json, bleibt sie zu."""
+        return self.cfg.get("wlan_games") in (None, True)
 
     async def set_wlan_games(self, on):
         """Spiel-Ansicht im WLAN erlauben oder sperren (Taskleiste). Offene Seiten wechseln sofort."""
-        self.dashboards.save_setting("wlan_games", True if on else None)      # zuerst: scheitert das, bleibt alles, wie es war
+        self.dashboards.save_setting("wlan_games", None if on else False)      # zuerst: scheitert das, bleibt alles, wie es war
         log.info("Spiel-Ansicht im WLAN: %s", "an" if on else "aus")
         pages = [w for w in list(self.clients) if not is_loopback(w.remote_address)]
         if not on:                               # alle auf einmal, bevor ein hängendes Gerät die Schleife aufhält

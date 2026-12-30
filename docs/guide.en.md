@@ -134,9 +134,9 @@ Every click is saved at once and visible on the tablet.
   **Done (n)**, where you can restore or delete it; **‹ Back** returns to the list.
 - The **timer** (clock) keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
   Restarting the hub drops a running timer.
-- **Over Wi-Fi** the tile only shows the button panels at first. Turn on the game view at the PC: right-click the tray icon →
-  **Game view over Wi-Fi too**. Pictures and texts from the screen then go to your paired tablets, encrypted, and macros
-  and **Back up** work there too.
+- **Over Wi-Fi** the game view works just the same, including macros and **Back up**. Pictures and texts from the screen go
+  encrypted, and only to your paired tablets. If you don't want that, turn it off at the PC: right-click the tray icon →
+  **Game view over Wi-Fi too**. The tile then only shows the button panels there.
 - No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on your paired
   tablets. In exclusive full screen the game can minimize while you draw the frame; borderless window helps.
 

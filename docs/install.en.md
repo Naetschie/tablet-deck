@@ -356,7 +356,7 @@ reports a different key (self-built app against release), remove the app on the 
 | `spacedesk_silence` | `false` (with `-Spacedesk`: `true`) | hide the dialog "spacedesk Connection Notification", which otherwise appears in the middle of the main monitor every time the tablet is connected |
 | `web` / `web_proxy_port` | `true` / `8766` | web tile: internet for the tablet through a proxy of the bridge (via USB). Only the public internet is reachable, not the home network or the PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | Wi-Fi access with TLS, see below |
-| `wlan_games` | – | `true` = game view (map, quests, chests, pictures) over Wi-Fi too, otherwise only over USB. Switch: tray icon → "Game view over Wi-Fi too" (takes effect at once) |
+| `wlan_games` | – | Game view (map, quests, chests, pictures) over Wi-Fi too, on by default. `false` = only over USB. Switch: tray icon → "Game view over Wi-Fi too" (takes effect at once) |
 | `game_exes` | – | programs you linked to a game on the tablet (**Choose game** → **Assign …**), e.g. `{"mygame.exe": "gothic-1-remake"}` |
 | `auto_modes` / `auto_default` | `[]` / `null` | switch the tablet mode based on running programs, e.g. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | turn off the tablet's screen when Windows shuts down or you sign out. It is woken on the next connection |
@@ -390,8 +390,8 @@ Touchpad, sound, panel, PC stats and the web tile also work via Wi-Fi. spacedesk
   pages can be forged.
 - Without the pairing secret the bridge does not accept a control connection via Wi-Fi. Editor and sending are only
   reachable on the PC itself.
-- Pictures and texts the hub reads from the screen only go over Wi-Fi once you turn it on at the PC (tray icon → "Game view over
-  Wi-Fi too"), and only to paired devices.
+- Over Wi-Fi, pictures and texts the hub reads from the screen only go to paired devices, encrypted. Turn it off at the PC:
+  tray icon → "Game view over Wi-Fi too"; they are then only available over USB.
 - Via Wi-Fi the web tile goes directly to the internet. Devices in the home network (router, NAS, the PC) are blocked
   for the launcher, except for the hub port 8767 (module `hardening`).
 

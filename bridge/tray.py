@@ -141,7 +141,7 @@ class Tray:
             pystray.MenuItem(tr("Webseiten senden an"), pystray.Menu(target_items),
                              visible=lambda _: b.devices.multi()),
             pystray.MenuItem(tr("Spiel-Ansicht auch im WLAN"), self._wlan_games,
-                             checked=lambda _: b.cfg.get("wlan_games") is True,
+                             checked=lambda _: b.wlan_games(),
                              visible=lambda _: bool(b.cfg.get("wlan", {}).get("enabled") and b.require_secret)),
             pystray.MenuItem(tr("Schlüssel für Browser-Erweiterung kopieren"), self._copy_send_key),
             pystray.MenuItem(tr("Panel-Editor öffnen"), lambda: webbrowser.open(b.editor_url), default=True),
@@ -168,7 +168,7 @@ class Tray:
     def _wlan_games(self):
         async def go():
             try:
-                await self.bridge.set_wlan_games(self.bridge.cfg.get("wlan_games") is not True)
+                await self.bridge.set_wlan_games(not self.bridge.wlan_games())
             except (OSError, ValueError) as e:
                 log.warning("Spiel-Ansicht im WLAN nicht gespeichert: %s", e.__class__.__name__)
                 if self.icon:

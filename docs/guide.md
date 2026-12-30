@@ -134,9 +134,9 @@ Jeder Klick ist sofort gespeichert und am Tablet zu sehen.
   **Gemerkt** unter **Erledigt (n)**, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
 - Der **Timer** (Uhr) läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
   Startet der Hub neu, ist ein laufender Timer weg.
-- **Im WLAN** zeigt die Kachel zunächst nur die Tasten-Panels. Die Spiel-Ansicht schaltest du am PC frei: Rechtsklick auf das
-  Taskleisten-Symbol → **Spiel-Ansicht auch im WLAN**. Dann gehen Bilder und Texte vom Bildschirm verschlüsselt an deine gekoppelten Tablets,
-  und Makros und **Sichern** gehen dort auch.
+- **Im WLAN** geht die Spiel-Ansicht genauso, samt Makros und **Sichern**. Bilder und Texte vom Bildschirm gehen dabei verschlüsselt
+  und nur an deine gekoppelten Tablets. Willst du das nicht, schalte es am PC ab: Rechtsklick auf das Taskleisten-Symbol →
+  **Spiel-Ansicht auch im WLAN**. Dann zeigt die Kachel dort nur noch die Tasten-Panels.
 - Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf deinen gekoppelten
   Tablets zu sehen. Im exklusiven Vollbild kann das Spiel beim Rahmenziehen minimieren, dann hilft randloses Fenster.
 

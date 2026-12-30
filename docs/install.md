@@ -361,7 +361,7 @@ einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet e
 | `spacedesk_silence` | `false` (mit `-Spacedesk`: `true`) | den Dialog „spacedesk Connection Notification“ ausblenden, der sonst bei jedem Anstecken mitten auf dem Hauptmonitor erscheint |
 | `web` / `web_proxy_port` | `true` / `8766` | Web-Kachel: Internet für das Tablet über einen Proxy der Bridge (per USB). Erreichbar ist nur das öffentliche Internet, nicht das Heimnetz oder der PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | WLAN-Zugang mit TLS, siehe oben |
-| `wlan_games` | – | `true` = Spiel-Ansicht (Karte, Quests, Kisten, Bilder) auch im WLAN, sonst nur per USB. Schalter: Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“ (wirkt sofort) |
+| `wlan_games` | – | Spiel-Ansicht (Karte, Quests, Kisten, Bilder) auch im WLAN, ab Werk an. `false` = nur per USB. Schalter: Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“ (wirkt sofort) |
 | `game_exes` | – | Programme, die du am Tablet einem Spiel zugeordnet hast (**Spiel wählen** → **Zuordnen …**), z. B. `{"meinspiel.exe": "gothic-1-remake"}` |
 | `auto_modes` / `auto_default` | `[]` / `null` | Tablet-Modus nach laufenden Programmen wechseln, z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | Beim Herunterfahren oder Abmelden von Windows den Tablet-Bildschirm ausschalten. Beim nächsten Verbinden wird es wieder geweckt |
@@ -397,8 +397,8 @@ eigenes WLAN in seiner App.
   Schlüssel lassen sich keine fremden Webseiten fälschen.
 - Ohne Kopplungsgeheimnis nimmt die Bridge über WLAN keine Steuerverbindung an. Editor und Senden bleiben
   nur am PC selbst erreichbar.
-- Bilder und Texte, die der Hub vom Bildschirm liest, gehen erst ins WLAN, wenn du es am PC einschaltest (Taskleisten-Symbol →
-  „Spiel-Ansicht auch im WLAN“), und nur an gekoppelte Geräte.
+- Bilder und Texte, die der Hub vom Bildschirm liest, gehen im WLAN nur verschlüsselt an gekoppelte Geräte. Abschalten am PC:
+  Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“, dann gibt es sie nur noch per USB.
 - Im WLAN geht die Web-Kachel direkt ins Internet. Geräte im Heimnetz (Router, NAS, der PC) sind für
   den Launcher gesperrt, ausgenommen der Hub-Port 8767 (Modul `hardening`).
 

@@ -481,6 +481,7 @@ class Access(unittest.IsolatedAsyncioTestCase):
                                    keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel", subs=set(), views={},
                                                         pins=lambda dev=False, gid=None: {"t": "map_pins", "pins": [1]}))
         self.hub.device_of, self.hub.ctl_device = lambda ws: "tab", {}
+        self.hub.wlan_games = lambda: hub.Bridge.wlan_games(self.hub)
         self.hub.game_view = lambda ws: hub.Bridge.game_view(self.hub, ws)
         self.hub.no_marks = lambda: hub.Bridge.no_marks(self.hub)
         self.hub.drop_view, self.hub.map_game = lambda ws: hub.Bridge.drop_view(self.hub, ws), lambda dev: "spiel"
@@ -492,6 +493,7 @@ class Access(unittest.IsolatedAsyncioTestCase):
         return hub.Bridge.http(self.hub, con, req).status_code
 
     def test_pictures(self):
+        self.hub.cfg["wlan_games"] = False
         self.assertEqual(self.get("127.0.0.1", "deck=geheim"), 200)
         self.assertEqual(self.get("127.0.0.1", "deck=falsch"), 404)
         self.assertEqual(self.get("127.0.0.1", ""), 404)
@@ -500,6 +502,7 @@ class Access(unittest.IsolatedAsyncioTestCase):
     def test_hello(self):
         say = lambda host: hub.Bridge.hello_msg(self.hub, SimpleNamespace(remote_address=(host, 1)))
         self.assertEqual((say("127.0.0.1")["keep"], say("127.0.0.1")["last"]["id"]), (True, "spiel"))
+        self.hub.cfg["wlan_games"] = False
         self.assertEqual((say("192.0.2.7")["keep"], say("192.0.2.7")["last"]), (False, None))
         self.assertNotIn("keep", hub.Bridge.hello_msg(self.hub))      # an alle: jede Seite behält ihren Stand
         self.hub.cfg["wlan_games"] = True
@@ -509,7 +512,9 @@ class Access(unittest.IsolatedAsyncioTestCase):
         self.hub.cfg["wlan_games"] = True
         self.assertEqual(self.get("192.0.2.7", "deck=geheim"), 200)
         self.assertEqual(self.get("192.0.2.7", "deck=falsch"), 404)
-        self.hub.cfg["wlan_games"] = "nein"                           # nur ein echtes true schaltet frei
+        self.hub.cfg["wlan_games"] = None                             # ab Werk an
+        self.assertEqual(self.get("192.0.2.7", "deck=geheim"), 200)
+        self.hub.cfg["wlan_games"] = "nein"                           # Unverständliches schaltet nicht frei
         self.assertEqual(self.get("192.0.2.7", "deck=geheim"), 404)
         self.hub.cfg["wlan_games"], self.hub.require_secret = True, False       # ohne Kopplung nie ins Netz
         self.assertEqual(self.get("192.0.2.7", "deck=geheim"), 404)
@@ -534,7 +539,7 @@ class Access(unittest.IsolatedAsyncioTestCase):
         await hub.Bridge.set_wlan_games(self.hub, False)
         self.assertEqual((self.hub.keep.subs, wlan.sent[-1]["keep"], ctl_wlan.sent[-2:]),
                          ({usb}, False, [{"t": "map_pins", "pins": []}, {"t": "map_find", "find": None}]))
-        self.assertIsNone(self.hub.cfg["wlan_games"])
+        self.assertIs(self.hub.cfg["wlan_games"], False)
         self.hub.dashboards.save_setting = mock.Mock(side_effect=OSError)
         with self.assertRaises(OSError):
             await hub.Bridge.set_wlan_games(self.hub, True)
@@ -546,6 +551,7 @@ class Access(unittest.IsolatedAsyncioTestCase):
         self.hub.ctl_clients, self.hub.ctl_device, self.hub.tiles = {usb: None, wlan: None}, {}, [{"id": "panel"}]
         self.hub.tiles_for = lambda dev: self.hub.tiles
         self.hub.ctl_send = lambda msg, to=None: hub.Bridge.ctl_send(self.hub, msg, to)
+        self.hub.cfg["wlan_games"] = False
         await to_panel(self.hub, {"panels": []})                       # keine Tasten: nur wo es die Spiel-Ansicht gibt
         self.assertEqual((len(usb.sent), len(wlan.sent)), (1, 0))
         await to_panel(self.hub, {"panels": [{"id": "std"}]})
