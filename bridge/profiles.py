@@ -150,6 +150,7 @@ class Profiles:
         self.failed = {}         # "spiel/panel" -> mtime einer fehlerhaften, nicht geladenen Datei (nur einmal melden)
         self._lib = ({}, {}, {}, [])  # (games.json-id -> Bibliothekseintrag, Bibliotheks-id -> Spiel-id, Spiel-id -> Eintrag)
         self.extra_maps = {}     # Spiel-id (nur Bibliothek) -> Karten (Map Genie)
+        self.own_exes = {}       # Programm -> Spiel-id, am Tablet zugeordnet (bridge/choice.py)
         self.user_maps = {}      # Spiel-id -> eigene Kartenliste aus maps.json (ersetzt die Standardliste)
 
     # ---------------- Laden ----------------
@@ -325,6 +326,9 @@ class Profiles:
         e = library.match(lib, exe_paths)
         return lib_gid.get(e["id"]) if e else None
 
+    def is_installed(self, gid):
+        return gid in self._lib[0] or gid in self._lib[2]
+
     def is_extra(self, gid):
         """Spiel nur aus der Bibliothek (kein Eintrag in games.json)."""
         return gid in self._lib[2] and not any(g["id"] == gid for g in self.games)
@@ -388,6 +392,7 @@ class Profiles:
         e = self._lib[0].get(gid) or self._lib[2].get(gid)
         if e:
             names += [os.path.basename(x) for x in (e.get("exes") or [e.get("exe") or ""]) if x]
+        names += [x for x, g in self.own_exes.items() if g == gid]
         return list(dict.fromkeys(names))
 
     def panel_ids(self, gid):
@@ -426,7 +431,10 @@ class Profiles:
         return self.panels.get(key)
 
     def detect(self, procs):
-        """Erstes Spiel aus games.json, dessen Programm läuft (procs: kleingeschriebene Prozessnamen)."""
+        """Spiel, dessen Programm läuft (procs: kleingeschriebene Prozessnamen): von Hand zugeordnet, sonst das erste aus games.json."""
+        for exe, gid in self.own_exes.items():
+            if exe in procs and self.game(gid):
+                return gid
         for g in self.games:
             if any(e in procs for e in g["exe"]):
                 return g["id"]

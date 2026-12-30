@@ -25,6 +25,7 @@
     marks_full: T("Mehr als 500 Markierungen je Spiel gehen nicht"),
     edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
+    look: T("Nur ansehen: Zum Einlesen und für Makros erst zurück zum laufenden Spiel."),
     quests_run: T("Liest die Quests …"),
     quests_more: T("Liest mit"),
     quests_none: T("Keine Quest erkannt. Ist das Tagebuch offen und der Rahmen richtig?"),
@@ -760,7 +761,7 @@
   // Platz für die Karte an den Launcher melden, sobald sich etwas ändert
   function area(id) {
     var r = $(id).getBoundingClientRect(), w = window.innerWidth, h = window.innerHeight;
-    return !state.map || !r.width || !r.height || !w || !h ? null
+    return !state.map || Games.isOpen || !r.width || !r.height || !w || !h ? null
       : [r.left / w, r.top / h, r.width / w, r.height / h].map(function (v) { return Math.min(1, Math.max(0, +v.toFixed(5))); });
   }
   function box() {
@@ -828,7 +829,7 @@
     openSheet(T("Timer"), "", opts, T("Schließen"), " three");
   }
   function askMore() {
-    var opts = [];
+    var opts = [button(T("Spiel wählen"), function () { closeSheet(); Games.open(); }, "act wide")];
     if (state.save) {
       var b = button(T("Backup vom Spielstand"), function () { Hub.send({ t: "keep_backup" }); closeSheet(); }, "act wide");
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
@@ -910,7 +911,7 @@
       });
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), m.lost || m.weak ? "" : "ok", m.lost || m.weak ? 15000 : 4000);
     }
-    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || why === "look" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
   }
@@ -1004,10 +1005,13 @@
     if (on) on.scrollIntoView({ block: "nearest" });
   }
   Hub.onStatus(function (ok) { boxSent = ""; found = null; if (ok) Hub.send({ t: "keep_sub" }); });
+  Games.start({ send: Hub.send, place: $("look"), toggle: box });     // offen: Die Karte läge sonst darüber
   Hub.on(function (m) {
+    Games.on(m);
+    var g = m.view || m.game || (m.t === "view" ? m.last : null);
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN gesperrt: nur Tasten-Panels
-    else if ((m.t === "game" || m.t === "hello") && m.game && m.game.id === "star-citizen") location.replace("/");
-    else if (m.t === "game") { found = null; Hub.send({ t: "keep_sub" }); }      // der Hub zeigt auf der Karte wieder alles
+    else if (/^(game|hello|view)$/.test(m.t) && g && g.id === "star-citizen") location.replace("/");
+    else if (m.t === "game" || m.t === "view") { found = null; Hub.send({ t: "keep_sub" }); }      // der Hub zeigt auf der Karte wieder alles
     else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }
     else if (m.t === "keep") take(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }

@@ -4,6 +4,11 @@
 
 ## Unveröffentlicht
 
+### Spiel wählen
+- **Anderes Spiel ansehen:** drei Punkte → **Spiel wählen**, im Star-Citizen-Cockpit ein Tipp auf den Namen oben rechts. Von dort kam man bisher zu keinem anderen Spiel.
+- Die Wahl gilt je Tablet bis zum nächsten Spielstart. Läuft ein anderes Spiel, sind Einlesen, Makros und Tasten so lange gesperrt.
+- **Spiel nicht erkannt?** Die Auswahl nennt das Programm, das am PC vorn ist, und ordnet es auf Wunsch dauerhaft einem Spiel zu.
+
 ### Aktualisieren
 - `update.bat` fragt gleich nach dem Download nach dem USB-Kabel, wenn kein Tablet angesteckt ist. Bisher kam nur am Ende ein Hinweis.
 

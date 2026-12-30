@@ -80,6 +80,12 @@ The list is on the right. The tabs above it only change the list:
 
 If the game has its own button panel, the three dots open it (**Open buttons**), **Kept** leads back.
 
+**Show another game:** three dots → **Choose game**, in the Star Citizen cockpit and on button panels a tap on the name at the top.
+- The choice only applies to this tablet and ends as soon as the next game starts.
+- While another game is running you can only look: reading, macros and buttons are locked, **Back** leads to the running game.
+- If the hub did not recognize your game, bring it to the front on the PC and open **Choose game**. The program is then shown at the top, **Assign …** links it
+  to a game from the list. You can remove the link again at the very bottom.
+
 The tools are below the list:
 
 | Symbol | Function |
@@ -87,7 +93,7 @@ The tools are below the list:
 | Clock | Start a **timer**, the time left is shown next to it |
 | **Keep** | Keep a book or puzzle from the screen |
 | Pencil | Write a **note** on the PC |
-| Three dots | **New frame** for **Keep** and [saved game backup](#saved-game-backup) |
+| Three dots | **Choose game**, **New frame** for **Keep** and [saved game backup](#saved-game-backup) |
 
 #### Places on the map
 - **Numbers:** if you had the map open in the game no more than 15 minutes before keeping, the entry gets a number at that
@@ -231,7 +237,7 @@ from the table.
 ### Button panels
 ![Star Citizen panel Cockpit Live, Combat page (sample data)](bilder/en/panel-kampf.png)
 
-- At the top is the game (tap the name = another game, if several have panels), next to it the panels of the game (if
+- At the top is the game (tap the name = another game), next to it the panels of the game (if
   there are several) and below that the pages as tabs.
 - Every button shows its function. A tap sends the **real key** from your bindings in the game to the PC; the game
   cannot tell it from the keyboard. The key combination is shown in the editor; on the tablet it only appears below the

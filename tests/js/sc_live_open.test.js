@@ -17,8 +17,8 @@ function load() {
     document: { documentElement: el(), head: el(), createElement: el, getElementById: el, querySelector: el, addEventListener() {} } };
   box.window = box;
   vm.createContext(box);
-  for (const f of ["lib/i18n.js", "sc/live.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web", f), "utf8"), box);
-  return { live: box.SCLive, ws: socks[0] };
+  for (const f of ["lib/i18n.js", "lib/note.js", "lib/games.js", "sc/live.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web", f), "utf8"), box);
+  return { live: box.SCLive, ws: socks[0], box };
 }
 
 test("Anmeldung vor und nach dem Verbinden", () => {
@@ -31,4 +31,20 @@ test("Anmeldung vor und nach dem Verbinden", () => {
   assert.equal(early, 1);
   live.onOpen(() => late++);
   assert.equal(late, 1);
+});
+
+test("Am Tablet gewähltes Spiel geht vor, auch wenn ein anderes läuft", () => {
+  const sc = { id: "star-citizen", name: "Star Citizen", panels: [{}] }, other = { id: "anno", name: "Anno", panels: [] };
+  const goes = (m, keep = true) => {
+    const { ws, box } = load();
+    if (m.t !== "hello") ws.onmessage({ data: JSON.stringify({ t: "hello", keep }) });
+    ws.onmessage({ data: JSON.stringify(Object.assign({ keep, game: null, view: null, last: null }, m)) });
+    return box.location.href || "bleibt";
+  };
+  assert.equal(goes({ t: "hello", view: sc, last: other }), "bleibt");
+  assert.equal(goes({ t: "hello", last: other }), "/");
+  assert.equal(goes({ t: "view", view: other }), "/");
+  assert.equal(goes({ t: "view", last: sc }), "bleibt");
+  assert.equal(goes({ t: "game", game: other }), "/");
+  assert.equal(goes({ t: "view", view: other }, false), "bleibt");           // im WLAN gesperrt: ohne Tasten-Panels gibt es dort nichts
 });

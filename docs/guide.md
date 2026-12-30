@@ -80,6 +80,12 @@ Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 
 Hat das Spiel ein eigenes Tasten-Panel, öffnen es die drei Punkte (**Tasten öffnen**), **Gemerkt** führt wieder zurück.
 
+**Anderes Spiel zeigen:** drei Punkte → **Spiel wählen**, im Star-Citizen-Cockpit und bei den Tasten-Panels ein Tipp auf den Namen oben.
+- Die Wahl gilt nur für dieses Tablet und endet, sobald das nächste Spiel startet.
+- Läuft gerade ein anderes Spiel, kannst du nur ansehen: Einlesen, Makros und Tasten sind gesperrt, **Zurück** führt zum laufenden Spiel.
+- Hat der Hub dein Spiel nicht erkannt, hol es am PC nach vorn und öffne **Spiel wählen**. Oben steht dann das Programm, **Zuordnen …** verbindet es mit
+  einem Spiel aus der Liste. Ganz unten lässt sich die Zuordnung wieder lösen.
+
 Unter der Liste stehen die Werkzeuge:
 
 | Symbol | Funktion |
@@ -87,7 +93,7 @@ Unter der Liste stehen die Werkzeuge:
 | Uhr | **Timer** starten, die laufende Zeit steht daneben |
 | **Merken** | Buch oder Rätsel vom Bildschirm |
 | Stift | **Notiz** am PC schreiben |
-| Drei Punkte | **Neuer Rahmen** für **Merken** und [Backup vom Spielstand](#backup-vom-spielstand) |
+| Drei Punkte | **Spiel wählen**, **Neuer Rahmen** für **Merken** und [Backup vom Spielstand](#backup-vom-spielstand) |
 
 #### Orte auf der Karte
 - **Nummern:** Hattest du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen, bekommt der Eintrag dort eine Nummer.
@@ -232,7 +238,7 @@ wegkopieren, dann den Inhalt der gewünschten Kopie in den Ordner aus der Tabell
 ### Tasten-Panels
 ![Star-Citizen-Panel Cockpit Live, Seite Kampf (Beispieldaten)](bilder/panel-kampf.png)
 
-- Oben stehen das Spiel (Tipp auf den Namen = anderes Spiel, wenn mehrere Panels haben), daneben die Panels
+- Oben stehen das Spiel (Tipp auf den Namen = anderes Spiel), daneben die Panels
   des Spiels (falls es mehrere gibt) und darunter die Seiten als Reiter.
 - Jede Taste zeigt ihre Funktion. Ein Tipp schickt die **echte Taste** aus deiner Belegung im Spiel an den PC;
   das Spiel merkt keinen Unterschied zur Tastatur. Die Tastenkombination steht im Editor; am Tablet erscheint sie

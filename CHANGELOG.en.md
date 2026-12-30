@@ -6,6 +6,11 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+### Choose game
+- **Look at another game:** three dots → **Choose game**, in the Star Citizen cockpit a tap on the name at the top right. Until now there was no way from there to another game.
+- The choice applies per tablet until the next game starts. While another game is running, reading, macros and buttons are locked.
+- **Game not recognized?** The list names the program in front on the PC and links it to a game permanently if you like.
+
 ### Updating
 - `update.bat` asks for the USB cable right after the download if no tablet is connected. Until now there was only a note at the end.
 

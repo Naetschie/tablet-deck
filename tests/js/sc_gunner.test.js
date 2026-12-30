@@ -13,7 +13,7 @@ test("Geschütz -> Pilot im Scan- oder Tankmodus: Seite Flug; Kampf bleibt beim 
     WebSocket: function () { ws = this; this.readyState = 1; this.send = () => {}; } };
   w.window = w;
   vm.createContext(w);
-  for (const f of ["lib/i18n.js", "sc/live.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web", f), "utf8"), w);
+  for (const f of ["lib/i18n.js", "lib/note.js", "lib/games.js", "sc/live.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web", f), "utf8"), w);
   let ctx;
   w.SCLive.on((v, info) => { ctx = info.ctx; });
   const go = (role, op, more) => { ws.onmessage({ data: JSON.stringify({ t: "sc", status: "live",
@@ -33,7 +33,7 @@ test("Karte von Hand: bleibt beim Quantumsprung stehen, weicht dem Kampf", () =>
     WebSocket: function () { ws = this; this.readyState = 1; this.send = () => {}; } };
   w.window = w;
   vm.createContext(w);
-  for (const f of ["lib/i18n.js", "sc/live.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web", f), "utf8"), w);
+  for (const f of ["lib/i18n.js", "lib/note.js", "lib/games.js", "sc/live.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../../web", f), "utf8"), w);
   w.SCLive.on((v, info) => { ctx = info.ctx; });
   const go = (more) => { ws.onmessage({ data: JSON.stringify({ t: "sc", status: "live",
     v: Object.assign({ "game.state": "in_game", "me.move": "seated", "me.role": "pilot", "me.op": "flight" }, more) }) }); return ctx; };

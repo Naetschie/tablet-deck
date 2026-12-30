@@ -1157,7 +1157,12 @@
       h.addEventListener("click", function () { pinNow(autoCtx); });   // Knopf verschwindet dabei: erst beim Loslassen
       l.appendChild(h);
     }
-    var s = el("div", "ship");
+    var s = el(info.demo ? "div" : "button", "ship");
+    if (!info.demo) {                            // sonst käme man vom Cockpit zu keinem anderen Spiel
+      s.type = "button";
+      s.setAttribute("aria-label", T("Spiel wählen"));
+      s.addEventListener("click", Games.open);
+    }
     s.appendChild(el("b", null, v["ship.name"] && info.ctx !== "fuss" ? v["ship.name"] : "Star Citizen"));
     s.appendChild(el("span", "tm " + (info.live || info.demo ? "live" : ""), info.demo ? T("Beispieldaten") :
       !info.connected ? T("keine Verbindung zum PC") : STATUS[info.status] || info.status));

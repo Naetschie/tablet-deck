@@ -54,6 +54,7 @@ from .voice import Voice
 from .tray import Tray
 from .devices import Devices, valid_id
 from .usermaps import UserMaps
+from .choice import Choice
 from .keep import Keep
 from .macros import Macros, rev as macros_rev
 from .saves import Saves
@@ -141,6 +142,7 @@ class Bridge:
                                  legacy_layout=ROOT / cfg.get("layout", "layout.json"),
                                  bundled=ROOT / cfg.get("panels_bundled", "panels"))
         self.game = None       # laufendes Spiel (games.py)
+        self.choice = Choice(self)        # am Tablet gewähltes Spiel, zugeordnete Programme
         self.keep = Keep(self)             # Gemerktes: Bilder und Notizen je Spiel
         self.macro_store = Macros()        # Makros der Seite /merken/ (makros.json)
         self.saves = Saves()               # Kopien der Spielstände (spielstaende.json)
@@ -808,7 +810,7 @@ class Bridge:
                 pass
         for ws in [w for w in list(self.ctl_clients) if not is_loopback(w.remote_address)]:
             try:
-                for msg in [self.keep.pins()] if self.game_view(ws) else self.no_marks():
+                for msg in [self.keep.pins(self.ctl_device.get(ws))] if self.game_view(ws) else self.no_marks():
                     await ws.send(json.dumps(msg))
             except Exception:  # noqa: BLE001 - gerade getrennt
                 pass
@@ -824,6 +826,8 @@ class Bridge:
             msg["keep"] = self.game_view(ws)
             last = self.keep.last() if msg["keep"] else None
             msg["last"] = self.profiles.summary(last) if last else None
+            view = self.keep.gid(dev) if (dev := self.device_of(ws)) in self.keep.views else None     # am Tablet gewählt (choice.py)
+            msg["view"] = self.profiles.summary(view) if view else None
         return msg
 
     async def send_theme(self, dev):
@@ -929,7 +933,7 @@ class Bridge:
             await ws.send(json.dumps(self.maps_msg()))
             await ws.send(json.dumps(self.mapfollow.state(ws)))
             if self.game_view(ws):
-                await ws.send(json.dumps(self.keep.pins()))
+                await ws.send(json.dumps(self.keep.pins(dev)))
                 if dev in self.keep.maps_at:             # die Seite war schneller verbunden als der Launcher
                     await ws.send(json.dumps(self.keep.maps_at[dev]))
                 # Ein alter Filter bleibt sonst auf der Karte, wenn der Hub neu gestartet wurde oder die Nachricht verloren ging
@@ -1415,6 +1419,9 @@ class Bridge:
                     if self.game_view(ws):
                         await self.keep.on_message(ws, msg)
                     continue
+                if isinstance(t, str) and t.startswith("view_"):
+                    await self.choice.on_message(ws, msg)
+                    continue
                 if t == "stats_sub":
                     self.stats.subscribe(ws)
                     continue
@@ -1487,8 +1494,8 @@ class Bridge:
                         held[hk][1] += 1
                     else:
                         prof = self.profiles.get(pk)
-                        if not prof or bid not in prof["buttons"]:
-                            continue
+                        if not prof or bid not in prof["buttons"] or pk.split("/")[0] == self.keep.looking(self.device_of(ws)):
+                            continue             # „nur ansehen“: Die Taste ginge an das andere Spiel
                         # Snapshot: Loslassen nutzt die Belegung vom Drücken, auch nach Profil-Reload
                         snap = button_for_press(prof["buttons"][bid], msg)
                         if snap is None:

@@ -45,10 +45,12 @@ class FakeProfiles:
 class FakeBridge:
     def __init__(self, names=("a",)):
         self.game, self.profiles, self.sent = "spiel", FakeProfiles(names), []
-        self.keep, self.ctl_clients = mock.MagicMock(moved=mock.AsyncMock()), {}
+        self.keep, self.ctl_clients = mock.MagicMock(moved=mock.AsyncMock(), gid=lambda dev: self.shown), {}
+        self.ctl_device, self.shown = {}, "spiel"        # Spiel, das das Tablet zeigt
 
-    async def ctl_send(self, msg):
-        self.sent.append(msg)
+    async def ctl_send(self, msg, to=None):
+        if not to or to(None):
+            self.sent.append(msg)
 
 
 class Rules(unittest.TestCase):
@@ -342,6 +344,12 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         ws = FakeWs()
         await f.on_message(ws, {"t": "map_ready", "url": U + "a"})     # Karte neu geladen
         self.assertEqual(ws.sent, [dict(msg, old=True)])
+
+    async def test_tablet_showing_another_game_stays_there(self):
+        f = self.make()
+        f.look, f._capture, f.bridge.shown = lambda *a: {"map": ("spiel", "a"), "x": 0.5, "y": 0.25, "dir": None, "n": 99}, lambda *a: None, "anderes"
+        self.assertTrue(await f.follow("spiel", {"key": "M", "player": None}, {("spiel", "a"): U + "a"}))
+        self.assertEqual((f.bridge.sent, f.last[1]["lng"]), ([], 0.5))       # gemerkt ist die Stelle trotzdem
 
     async def test_no_position_sends_nothing(self):
         k = ("spiel", "a")

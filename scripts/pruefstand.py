@@ -110,7 +110,7 @@ def fake_keep(store, gid):
     async def nothing(*_a, **_k):
         return None
 
-    async def tell(msg):
+    async def tell(msg, gid=None):
         if msg.get("why") in ("error", "read_off"):      # der Hub meldet das nur, hier wäre es ein leeres Ergebnis
             raise RuntimeError("Lesen gescheitert, siehe Meldung darüber")
     bridge = SimpleNamespace(

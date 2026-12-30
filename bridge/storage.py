@@ -735,7 +735,7 @@ class Storage:
             await self.tell()
 
     async def tell(self):
-        await self.keep.tell(self.keep.msg())
+        await self.keep.refresh()
 
     async def run(self):
         loop, bad, gid, checked, job = asyncio.get_running_loop(), 0, None, float("-inf"), None
@@ -769,7 +769,7 @@ class Storage:
                 if self.lost and time.monotonic() - said > 30:
                     log.warning("Kisten: %d Bilder nicht gelesen (kein Platz mehr oder Lesen gescheitert)", self.lost)
                     self.lost, said = 0, time.monotonic()
-                    await self.keep.tell({"t": "keep_info", "why": "chest_lost"})
+                    await self.keep.tell({"t": "keep_info", "why": "chest_lost"}, self.bridge.game)
                 if self.frames and not job and time.monotonic() >= again:
                     job = asyncio.ensure_future(self.reading())
                 gone.discard(self.bridge.game)

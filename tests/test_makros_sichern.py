@@ -173,7 +173,7 @@ class Page(Temp):
         super().setUp()
         self.started, self.stopped, self.edited = [], [], []
         self.bridge = SimpleNamespace(
-            game="spiel", ctl_device={}, ctl_keep=mock.AsyncMock(), mapfollow=SimpleNamespace(last=None, installed=lambda: True, here=lambda gid: False),
+            game="spiel", ctl_device={}, device_of=lambda ws: "tab", ctl_keep=mock.AsyncMock(), mapfollow=SimpleNamespace(last=None, installed=lambda: True, here=lambda gid: False),
             profiles=SimpleNamespace(game=lambda g: {"id": g, "maps": []}, summary=lambda g: {"name": g, "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=s.Saves(self.dir / "orte.json", self.dir / "sicherungen", 0),
             start_macro=lambda *a: self.started.append(a), cancel_macros=lambda owner: self.stopped.append(owner),

@@ -999,7 +999,7 @@ class Queue(unittest.TestCase):
 class Loop(unittest.IsolatedAsyncioTestCase):
     async def test_errors_do_not_end_the_watch(self):
         keep = mock.Mock(store=Path("."))
-        keep.tell, keep.bridge.game = mock.AsyncMock(), "spiel"
+        keep.refresh, keep.bridge.game = mock.AsyncMock(), "spiel"
         s = storage.Storage(keep)
         s.active = lambda: "spiel"
         s.data["spiel"] = {"things": [], "boxes": []}
@@ -1023,7 +1023,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
             await real(0.3)
             t.cancel()
         self.assertEqual([r.levelname for r in logs.records], ["ERROR", "ERROR", "INFO"])
-        keep.tell.assert_awaited_once()
+        keep.refresh.assert_awaited_once()
 
     async def test_lost_pictures_are_reported(self):
         keep = mock.Mock(store=Path("."))
@@ -1034,7 +1034,7 @@ class Loop(unittest.IsolatedAsyncioTestCase):
             t = asyncio.ensure_future(s.run())
             await real(0.05)
             t.cancel()
-        keep.tell.assert_awaited_once_with({"t": "keep_info", "why": "chest_lost"})
+        keep.tell.assert_awaited_once_with({"t": "keep_info", "why": "chest_lost"}, None)
 
     async def test_last_pictures_are_read_before_the_loot_is_forgotten(self):
         keep = mock.Mock(store=Path("."))

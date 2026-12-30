@@ -47,6 +47,7 @@ SURVIVAL = re.compile(r"^ark\b|\b(?:survival|enshrouded|project zomboid|valheim|
 HOLD = 3                        # so viele Sekunden nach einer unlesbaren Liste muss wieder eine passen, sonst war das Tagebuch zu
 READ_WAIT = 30                  # so viele Sekunden ohne Lebenszeichen vom Fenster-Prozess beim Mitlesen
 KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests", "recipe": "recipes"}
+SCREEN = {"keep_shot", "keep_frame", "keep_quests", "keep_recipe", "keep_macro"}      # braucht das Spiel vorn am PC
 MAX_LABEL = 40
 WHOLE = [0, 0, 1, 1]            # ganzer Bildschirm
 MAX_MARKS = 500                 # je Spiel
@@ -75,6 +76,7 @@ class Keep:
     def __init__(self, bridge, store=STORE):
         self.bridge, self.store = bridge, Path(store)
         self.subs = set()
+        self.views = {}          # Gerät -> dort von Hand gewähltes Spiel (bridge/choice.py), gilt bis zum nächsten Spielstart
         self.proc = self.listener = None
         self.lock = asyncio.Lock()
         self.timer = None        # (Ende monotonic, Task)
@@ -103,7 +105,8 @@ class Keep:
             f.unlink(missing_ok=True)
 
     def played(self, gid):
-        """Spiel gestartet: Ohne laufendes Spiel zeigt das Panel später dessen Gemerktes."""
+        """Spiel gestartet: Es gilt an allen Tablets, und ohne laufendes Spiel zeigt das Panel später dessen Gemerktes."""
+        self.views.clear()
         try:
             self.store.mkdir(parents=True, exist_ok=True)
             (self.store / "zuletzt.txt").write_text(gid, encoding="utf-8")
@@ -118,8 +121,15 @@ class Keep:
             return None
         return gid if re.fullmatch(r"[a-z0-9-]{1,80}", gid) and self.bridge.profiles.game(gid) else None
 
-    def gid(self):
-        return self.bridge.game or self.last() or FREE
+    def gid(self, dev=False):
+        """Spiel, das dieses Gerät zeigt: das dort gewählte, sonst das laufende, sonst das zuletzt gespielte. Ohne dev zählt keine Wahl."""
+        view = self.views.get(dev)
+        return view if view and self.bridge.profiles.game(view) else self.bridge.game or self.last() or FREE
+
+    def looking(self, dev):
+        """Gewähltes Spiel, wenn gerade ein anderes läuft: nur ansehen, nichts einlesen, keine Tasten. Sonst None."""
+        gid = self.gid(dev)
+        return gid if self.bridge.game and gid != self.bridge.game else None
 
     # -------- Ablage
     def load(self, gid):
@@ -186,8 +196,8 @@ class Keep:
         name = self.bridge.profiles.summary(gid)["name"] if gid != FREE else ""
         return (d or self.load(gid))["kind"] or ("survival" if SURVIVAL.search(name) else "rpg")
 
-    def msg(self):
-        gid = self.gid()
+    def msg(self, dev=False):
+        gid = self.gid(dev)
         d = self.load(gid)
         s = self.bridge.profiles.summary(gid) if gid != FREE else {"name": "", "panels": []}
         left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
@@ -272,9 +282,9 @@ class Keep:
                 by[m["label"]] = min(themes.MARKS, key=used.count)       # die erste freie, sonst die seltenste
             m["color"] = by[m["label"]]
 
-    def pins(self):
+    def pins(self, dev=False):
         """Nummern und Marken für die Karte im Launcher. Der Text der Notizen geht nicht mit: Die Kartenseite ist fremd."""
-        gid, out = self.gid(), []
+        gid, out = self.gid(dev), []
         d = self.load(gid)
 
         def add(key, at, **more):
@@ -301,8 +311,8 @@ class Keep:
 
     async def picked(self, dev, msg):
         """Launcher: Auf der Karte im Panel wurde eine Marke oder eine Stelle angetippt."""
-        gid, key = self.gid(), msg.get("id")
-        if isinstance(key, str) and key in {p["id"] for p in self.pins()["pins"]}:
+        gid, key = self.gid(dev), msg.get("id")
+        if isinstance(key, str) and key in {p["id"] for p in self.pins(dev)["pins"]}:
             out = {"t": "keep_pick", "key": key}
         elif at := self.spot(gid, msg):
             out = {"t": "keep_spot", "game": gid, "at": at}
@@ -317,7 +327,7 @@ class Keep:
     async def moved(self):
         """Neue eigene Position: „In der Nähe“ stimmt nicht mehr."""
         if self.subs:
-            await self.tell(self.msg())
+            await self.refresh()
 
     async def box(self, ws, msg):
         """Platz für die Karte auf der Seite (Anteile der Seite) oder keiner. pop: Popup der Seite, dort spart der Launcher die Karte aus."""
@@ -329,22 +339,32 @@ class Keep:
             self.boxes[ws] = dev
         else:
             self.boxes.pop(ws, None)
-        self.maps_at[dev] = {"t": "panel_map", "game": self.gid(), "box": b, "pop": pop, "set": msg.get("set") is True}
+        self.maps_at[dev] = {"t": "panel_map", "game": self.gid(dev), "box": b, "pop": pop, "set": msg.get("set") is True}
         await self.bridge.ctl_keep(self.maps_at[dev], dev)
 
     async def store_changed(self):
-        await self.tell(self.msg())
-        await self.bridge.ctl_keep(self.pins())
+        await self.refresh()
+        await self.send_pins()
+
+    async def send_pins(self):
+        """Nummern und Marken an die Launcher, jedem die des Spiels, das er zeigt."""
+        if not self.views:
+            return await self.bridge.ctl_keep(self.pins())
+        for dev in set(self.bridge.ctl_device.values()):
+            await self.bridge.ctl_keep(self.pins(dev), dev)
 
     # -------- Nachrichten der Tablet-Seite
     async def on_message(self, ws, msg):
-        t, gid, nid = msg["t"], self.gid(), msg.get("id")
-        if t == "keep_sub":
+        dev = self.bridge.device_of(ws)
+        t, gid, nid = msg["t"], self.gid(dev), msg.get("id")
+        if t in SCREEN and msg.get("stop") is not True and self.looking(dev):      # vorn ist ein anderes Spiel
+            await ws.send(json.dumps({"t": "keep_info", "why": "look"}))
+        elif t == "keep_sub":
             self.subs.add(ws)
             self.drafts()
-            await ws.send(json.dumps(self.msg()))
-            await self.bridge.ctl_keep(self.pins())
-            await self.find(self.bridge.device_of(ws), gid, None)      # neue Seite oder anderes Spiel: nichts ist angetippt
+            await ws.send(json.dumps(self.msg(dev)))
+            await self.send_pins()
+            await self.find(dev, gid, None)      # neue Seite oder anderes Spiel: nichts ist angetippt
             self.name_later(gid)                 # Bilder von früher
             async with self.lock:                # Fenster schon bereit, bevor der erste Tipp kommt
                 await self.start()
@@ -379,7 +399,7 @@ class Keep:
                 await self.order({"cmd": "stop"})
                 if not self.trip or self.trip["over"]:       # längst fertig, die Seite hat es nicht mitbekommen
                     busy = self.scans.get("quests")
-                    await self.tell({"t": "keep_info", "why": "quests_rest" if busy and not busy.done() else "quests"})
+                    await self.tell({"t": "keep_info", "why": "quests_rest" if busy and not busy.done() else "quests"}, gid)
                 return
             d = self.load(gid)
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store), "watch": True,
@@ -396,7 +416,7 @@ class Keep:
             self.chests.adopt(gid, nid, msg.get("same"))
             await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet
         elif t == "keep_find":
-            await self.find(self.bridge.device_of(ws), gid, msg.get("name"))
+            await self.find(dev, gid, msg.get("name"))
         elif t == "keep_where":
             await self.where(gid, msg.get("name"))
         elif t == "keep_hint":
@@ -434,7 +454,7 @@ class Keep:
             await self.store_changed()
         elif t == "keep_timer":
             self.set_timer(msg.get("min"))
-            await self.tell(self.msg())
+            await self.refresh()
         elif t == "keep_macro" and isinstance(nid, str):      # vom Tablet kommt nur die Kennung, nie Schritte
             m = self.bridge.macro_store.find(nid, gid)
             if m:
@@ -448,7 +468,7 @@ class Keep:
             self.saving = asyncio.ensure_future(self.backup(gid))    # nicht warten: die Seite schickt weiter Pings
 
     async def backup(self, gid):
-        await self.tell({"t": "keep_info", "why": "save_run"})
+        await self.tell({"t": "keep_info", "why": "save_run"}, gid)
         try:
             await asyncio.get_running_loop().run_in_executor(None, self.bridge.saves.backup, gid)
             why = "saved"
@@ -457,8 +477,8 @@ class Keep:
         except Exception as e:  # noqa: BLE001
             log.error("Sichern %s: %s", gid, e.__class__.__name__)
             why = "save_error"
-        await self.tell(self.msg())
-        await self.tell({"t": "keep_info", "why": why})
+        await self.refresh()
+        await self.tell({"t": "keep_info", "why": why}, gid)
 
     def change(self, gid, kind, nid, delete, on):
         """Eintrag abhaken/zurückholen oder löschen. Gelöscht wird nur Erledigtes; Marken lassen sich nur löschen."""
@@ -485,15 +505,29 @@ class Keep:
         if dev is not False and dev not in self.boxes.values():     # neu geladen: die neue Seite war schneller
             self.maps_at.pop(dev, None)
             if dev in self.finding:
-                await self.find(dev, self.gid(), None)
-            await self.bridge.ctl_keep({"t": "panel_map", "game": self.gid(), "box": None}, dev)
+                await self.find(dev, self.gid(dev), None)
+            await self.bridge.ctl_keep({"t": "panel_map", "game": self.gid(dev), "box": None}, dev)
 
-    async def tell(self, msg):
+    async def tell(self, msg, gid=None):
+        """Nachricht an die Seiten, gid: nur an die, die dieses Spiel zeigen."""
         for ws in list(self.subs):
-            try:
-                await ws.send(json.dumps(msg))
-            except Exception:  # noqa: BLE001 - gerade getrennt
-                self.subs.discard(ws)
+            if gid is None or self.gid(self.bridge.device_of(ws)) == gid:
+                await self.say(ws, json.dumps(msg))
+
+    async def refresh(self):
+        """Neuer Stand für alle Seiten, jede bekommt ihr Spiel."""
+        out = {}
+        for ws in list(self.subs):
+            dev = self.bridge.device_of(ws)
+            if (gid := self.gid(dev)) not in out:
+                out[gid] = json.dumps(self.msg(dev))
+            await self.say(ws, out[gid])
+
+    async def say(self, ws, data):
+        try:
+            await ws.send(data)
+        except Exception:  # noqa: BLE001 - gerade getrennt
+            self.subs.discard(ws)
 
     # -------- Karte
     def place(self, gid):
@@ -522,7 +556,7 @@ class Keep:
     async def ring(self, seconds):
         await asyncio.sleep(seconds)
         self.timer = None
-        await self.tell(self.msg())
+        await self.refresh()
         await self.tell({"t": "keep_info", "why": "timer"})
         await self.order({"cmd": "timer"})
 
@@ -568,10 +602,10 @@ class Keep:
         kind, ref = ev["ev"], ev.get("ref") or {}
         if kind == "open":
             log.info("Fenster offen: %s, Tastatur %s, %s ms", ev["what"], "ja" if ev["focus"] else "NEIN", ev["ms"])
-            await self.tell({"t": "keep_info", "why": ev["what"]})
+            await self.tell({"t": "keep_info", "why": ev["what"]}, ref.get("gid"))
         elif kind == "error":
             log.warning("Merken: %s", ev["why"])
-            await self.tell({"t": "keep_info", "why": "game_back" if ev["why"] == "game_back" else "error"})
+            await self.tell({"t": "keep_info", "why": "game_back" if ev["why"] == "game_back" else "error"}, ref.get("gid"))
         elif kind == "shot" and ref.get("read"):
             runs = {k: t for k, t in self.scans.items() if not t.done()}
             if not (self.trip and not self.trip["over"] or "recipe" in runs):      # sind nur noch alte Bilder zu lesen, geht es schon weiter
@@ -583,7 +617,7 @@ class Keep:
             else:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
                 await self.order({"cmd": "stop"})
-                await self.tell({"t": "keep_info", "why": "read_busy"})
+                await self.tell({"t": "keep_info", "why": "read_busy"}, ref["gid"])
         elif kind in ("look", "looked"):
             mine = self.trip and self.trip["ref"] == ref and not self.trip["over"]
             if mine and kind == "look":
@@ -593,7 +627,7 @@ class Keep:
                 (self.store / ref["gid"] / ev["file"]).unlink(missing_ok=True)
             elif mine:
                 self.trip["over"] = True
-                await self.tell({"t": "keep_info", "why": "quests_rest", "n": self.trip.get("seen", 0)})
+                await self.tell({"t": "keep_info", "why": "quests_rest", "n": self.trip.get("seen", 0)}, ref["gid"])
             if mine:
                 self.trip["wake"].set()
         elif kind in ("shot", "note", "cancel"):
@@ -606,7 +640,7 @@ class Keep:
                 except OSError:
                     save_draft(self.store, ref, ev["text"])
                     raise
-            await self.tell({"t": "keep_info", "why": why})
+            await self.tell({"t": "keep_info", "why": why}, ref["gid"])
             await self.store_changed()
             if kind == "shot":
                 self.name_later(ref["gid"])
@@ -659,14 +693,14 @@ class Keep:
                 if i["id"] in titles:
                     i.setdefault("title", titles[i["id"]])
             self.save(gid, d)
-            await self.tell(self.msg())
+            await self.refresh()
 
     # -------- Quests und Rezepte vom Bildschirm lesen
     async def scan(self, ref, ev, job=None, before=None):
         """Bild lesen, auswerten, löschen. job: Einlesen von Quests, before: das davor, dessen Bilder zuerst an der Reihe sind."""
         gid, path, recipe = ref["gid"], self.store / ref["gid"] / ev["file"], ref["read"] == "recipe"
         trip = quests.start()
-        await self.tell({"t": "keep_info", "why": ref["read"] + "_run"})
+        await self.tell({"t": "keep_info", "why": ref["read"] + "_run"}, gid)
         out = {"t": "keep_info", "why": "error"}
         try:
             if before:
@@ -694,7 +728,7 @@ class Keep:
             out = self.add_up(gid, {"why": "error"} if before.exception() else before.result(), out)
         await self.store_changed()
         if newest:                                           # sonst zeigt das Tablet schon das nächste Einlesen, das meldet dieses mit
-            await self.tell(out)
+            await self.tell(out, gid)
         return out
 
     def add_up(self, gid, first, last):
@@ -738,7 +772,7 @@ class Keep:
             await self.store_changed()
             job["seen"] = len(trip["seen"])
             if self.trip is job:
-                await self.tell({"t": "keep_info", "why": "quests_rest" if job["over"] else "quests_more", "n": job["seen"]})
+                await self.tell({"t": "keep_info", "why": "quests_rest" if job["over"] else "quests_more", "n": job["seen"]}, gid)
             while not job["files"]:
                 if job["over"]:
                     return
@@ -889,13 +923,13 @@ class Keep:
         if not p or gid == FREE or name in d["where"] or (gid, name) in self.asking:
             return
         if not self.free():
-            return await self.tell({"t": "keep_info", "why": "hint_busy"})
+            return await self.tell({"t": "keep_info", "why": "hint_busy"}, gid)
         names = [] if name in d["english"] or not self.maps(gid) else [
             q for q in r["parts"] if q["name"] not in d["english"] and (gid, q["name"]) not in self.asking]
         task = asyncio.ensure_future(self.ask_place(gid, dict(p), names))
         for q in names or [p]:                   # eine Frage für alle: ein zweites Material wartet auf dieselbe Antwort
             self.asking[gid, q["name"]] = task
-        await self.tell(self.msg())
+        await self.refresh()
 
     def free(self):
         """Höchstens drei Fragen an die KI gleichzeitig."""
@@ -930,8 +964,8 @@ class Keep:
         finally:
             for p in names or [part]:
                 self.asking.pop((gid, p["name"]), None)
-        await self.tell(self.msg())
-        await self.tell({"t": "keep_info", "why": why})
+        await self.refresh()
+        await self.tell({"t": "keep_info", "why": why}, gid)
         for tab, now in list(self.finding.items()):               # noch einmal suchen, jetzt mit mehr Wissen
             if not why and self.finding.get(tab) == now and now[0] == gid and now[1] in [p["name"] for p in names or [part]]:
                 await self.find(tab, gid, now[1])
@@ -943,16 +977,16 @@ class Keep:
         if not q or (gid, nid) in self.asking:
             return
         if gid == FREE or (again or not q.get("hints")) and "none" in q and not self.news(q, "none"):      # schon bezahlt und nichts gefunden
-            await self.tell({"t": "keep_info", "why": "hint_none"})
+            await self.tell({"t": "keep_info", "why": "hint_none"}, gid)
         elif q.get("hints") and not (again and self.news(q, "asked")):
             q["shown"] = min(len(q["hints"]), q.get("shown", 0) + 1)
             self.save(gid, d)
-            await self.tell(self.msg())
+            await self.refresh()
         elif self.free():
             self.asking[gid, nid] = asyncio.ensure_future(self.ask_hints(gid, nid, dict(q)))
-            await self.tell(self.msg())
+            await self.refresh()
         else:
-            await self.tell({"t": "keep_info", "why": "hint_busy"})
+            await self.tell({"t": "keep_info", "why": "hint_busy"}, gid)
 
     async def ask_hints(self, gid, nid, quest):
         why = "hint_error"
@@ -977,8 +1011,8 @@ class Keep:
             log.warning("KI-Hinweis: %s", e if type(e) is ValueError else e.__class__.__name__)
         finally:
             self.asking.pop((gid, nid), None)
-        await self.tell(self.msg())
-        await self.tell({"t": "keep_info", "why": why})
+        await self.refresh()
+        await self.tell({"t": "keep_info", "why": why}, gid)
 
     def drafts(self):
         """Notizen nachholen, die beim Speichern oder beim Ende des Hubs liegen geblieben sind."""

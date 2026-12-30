@@ -362,6 +362,7 @@ einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet e
 | `web` / `web_proxy_port` | `true` / `8766` | Web-Kachel: Internet für das Tablet über einen Proxy der Bridge (per USB). Erreichbar ist nur das öffentliche Internet, nicht das Heimnetz oder der PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | WLAN-Zugang mit TLS, siehe oben |
 | `wlan_games` | – | `true` = Spiel-Ansicht (Karte, Quests, Kisten, Bilder) auch im WLAN, sonst nur per USB. Schalter: Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“ (wirkt sofort) |
+| `game_exes` | – | Programme, die du am Tablet einem Spiel zugeordnet hast (**Spiel wählen** → **Zuordnen …**), z. B. `{"meinspiel.exe": "gothic-1-remake"}` |
 | `auto_modes` / `auto_default` | `[]` / `null` | Tablet-Modus nach laufenden Programmen wechseln, z. B. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | Beim Herunterfahren oder Abmelden von Windows den Tablet-Bildschirm ausschalten. Beim nächsten Verbinden wird es wieder geweckt |
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | Macht spacedesk seinen virtuellen Lautsprecher zum Standard, stellt die Bridge auf `prefer` zurück (ohne `prefer` bleibt es, wie es ist), z. B. `"Lautsprecher (Realtek USB Audio)"`. Den Gerätenamen findest du unter Windows-Einstellungen → Sound. Wechselst du selbst auf ein anderes Gerät, bleibt das unberührt |

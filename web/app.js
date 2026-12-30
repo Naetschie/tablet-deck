@@ -7,7 +7,7 @@
 
   var $ = function (s) { return document.querySelector(s); };
   var tabsEl = $("#tabs"), sectionsEl = $("#sections"), pageEl = $("#page"), connEl = $("#conn"), lastEl = $("#last");
-  var gameEl = $("#game"), panelsEl = $("#panels"), pickEl = $("#pick");
+  var gameEl = $("#game"), panelsEl = $("#panels");
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function unstore(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -29,6 +29,13 @@
     return true;
   }
 
+  function route(m) {
+    var g = m.view || m.game || (m.t === "view" ? m.last : null);
+    if (toKeep(g) || !g && !wantKeys && toKeep(m.last)) return;
+    gameNote(m.view ? null : m.game, keepOk);
+    loadGames(g && g.panels.length ? g.id : null);
+  }
+
   var webVer = null;   // Stand der Web-Dateien beim ersten "hello"
   function connect() {
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
@@ -39,15 +46,17 @@
     ws.onmessage = function (ev) {
       lastPong = Date.now();
       var m = JSON.parse(ev.data);
+      Games.on(m);
       if (m.t === "hello") {
         // Web-Dateien seit dem Laden geändert (Update, Hub neu gestartet): Seite neu laden
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
         if (m.keep != null) keepOk = m.keep;
-        if (toKeep(m.game) || !m.game && !wantKeys && toKeep(m.last)) return;
-        gameNote(m.game, keepOk);
-        // (Neu-)Verbindung: Bridge evtl. mit geänderten Profilen neu gestartet; laufendes Spiel bevorzugen
-        loadGames(m.game && m.game.panels.length ? m.game.id : null);
+        // (Neu-)Verbindung: Bridge evtl. mit geänderten Profilen neu gestartet; gewähltes und laufendes Spiel bevorzugen
+        route(m);
+      } else if (m.t === "view") {
+        cancelAll();
+        route(m);
       } else if (m.t === "profiles") {
         loadGames(null);
       } else if (m.t === "game") {
@@ -691,7 +700,6 @@
     var g = gameById(gameId);
     setCover(gameEl.querySelector(".cv"), g);
     gameEl.querySelector(".gn").textContent = g ? g.name : "";
-    gameEl.classList.toggle("multi", games.length > 1);
     panelsEl.innerHTML = "";
     var pics = wantKeys && keepOk && gameId !== "star-citizen";   // zurück zu Bildern und Notizen
     if (pics) {
@@ -713,28 +721,9 @@
     panelsEl.style.display = pics || g && g.panels.length > 1 ? "" : "none";
   }
 
-  // Spielwahl von Hand (nur wenn mehrere Spiele Panels haben)
-  gameEl.addEventListener("click", function () {
-    if (games.length < 2) return;
-    pickEl.innerHTML = "";
-    games.forEach(function (g) {
-      var b = h("button", "chip" + (g.id === gameId ? " on" : ""));
-      var cv = h("span", "cv");
-      setCover(cv, g);
-      b.appendChild(cv);
-      b.appendChild(document.createTextNode(g.name));
-      b.addEventListener("click", function () {
-        pickEl.classList.remove("open");
-        if (g.id === gameId) return;
-        cancelAll();
-        var keep = panelFor(g.id);
-        selectPanel(g.id, (g.panels.filter(function (x) { return x.id === keep; })[0] || g.panels[0]).id);
-      });
-      pickEl.appendChild(b);
-    });
-    pickEl.classList.add("open");
-  });
-  pickEl.addEventListener("click", function (e) { if (e.target === pickEl) pickEl.classList.remove("open"); });
+  // Spielwahl von Hand (games.js); dieselbe Seite bleibt nur bei Spielen mit Tasten-Panels
+  Games.start({ send: send });
+  gameEl.addEventListener("click", Games.open);
 
   function loadLayout() {
     var key = gameId + "/" + panelId;

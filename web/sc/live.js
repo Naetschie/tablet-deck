@@ -236,6 +236,7 @@
     try { localStorage.setItem("game", g.id); } catch (e) {}
     location.href = "/";
   }
+  if (!DEMO) Games.start({ send: send });
   function connect() {
     try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"); }
     catch (e) { setTimeout(connect, 3000); return; }
@@ -258,12 +259,15 @@
         if (m.web && webVer && m.web !== webVer) { location.reload(); return; }
         webVer = m.web || webVer;
         if (m.keep != null) keepOk = m.keep;
-        if (!DEMO) gameNote(m.game, keepOk);
-        otherGame(m.game || (DEMO || byHand ? null : m.last));   // während einer Trennung gewechselt; ohne Spiel: das zuletzt gespielte
+        if (!DEMO) gameNote(m.view ? null : m.game, keepOk);
+        otherGame(m.view || m.game || (DEMO || byHand ? null : m.last));   // während einer Trennung gewechselt; ohne Spiel: das zuletzt gespielte
+      } else if (m.t === "view") {   // am Tablet gewählt (games.js)
+        otherGame(m.view || m.game || m.last);
       } else if (m.t === "game") {
         if (!DEMO) gameNote(m.game, keepOk);
         otherGame(m.game);
       }
+      if (!DEMO) Games.on(m);
       if (m.t !== "sc" || DEMO) return;   // Demo: Beispieldaten bleiben, auch wenn das Spiel läuft
       info.status = m.status;
       if (m.status === "live") {

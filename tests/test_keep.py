@@ -478,8 +478,9 @@ class Access(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.hub = SimpleNamespace(cfg={}, secret="geheim", require_secret=True, wlan_server=None, game=None, out=SimpleNamespace(name="x"),
                                    profiles=SimpleNamespace(summary=lambda g: {"id": g, "panels": []}),
-                                   keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel", subs=set(),
-                                                        pins=lambda: {"t": "map_pins", "pins": [1]}))
+                                   keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel", subs=set(), views={},
+                                                        pins=lambda dev=False: {"t": "map_pins", "pins": [1]}))
+        self.hub.device_of, self.hub.ctl_device = lambda ws: "tab", {}
         self.hub.game_view = lambda ws: hub.Bridge.game_view(self.hub, ws)
         self.hub.no_marks = lambda: hub.Bridge.no_marks(self.hub)
         self.hub.hello_msg = lambda ws=None: hub.Bridge.hello_msg(self.hub, ws)

@@ -357,6 +357,7 @@ reports a different key (self-built app against release), remove the app on the 
 | `web` / `web_proxy_port` | `true` / `8766` | web tile: internet for the tablet through a proxy of the bridge (via USB). Only the public internet is reachable, not the home network or the PC |
 | `wlan` | `{"enabled": true, "port": 8767}` | Wi-Fi access with TLS, see below |
 | `wlan_games` | – | `true` = game view (map, quests, chests, pictures) over Wi-Fi too, otherwise only over USB. Switch: tray icon → "Game view over Wi-Fi too" (takes effect at once) |
+| `game_exes` | – | programs you linked to a game on the tablet (**Choose game** → **Assign …**), e.g. `{"mygame.exe": "gothic-1-remake"}` |
 | `auto_modes` / `auto_default` | `[]` / `null` | switch the tablet mode based on running programs, e.g. `[{"process": "StarCitizen.exe", "mode": "panel"}]` |
 | `tablet_sleep_with_pc` | `true` | turn off the tablet's screen when Windows shuts down or you sign out. It is woken on the next connection |
 | `audio_output` | `{"avoid": "spacedesk", "prefer": null}` | if spacedesk makes its virtual speaker the default, the bridge switches back to `prefer` (without `prefer` it stays as it is), e.g. `"Speakers (Realtek USB Audio)"`. You find the device name in Windows Settings → Sound. If you switch to another device yourself, that is left alone |
