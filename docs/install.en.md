@@ -307,7 +307,7 @@ Check the signature of every part first (`apksigner verify --print-certs`); expe
 
 ## Update
 Connect the tablet via USB and double-click **`update.bat`** (or `.\install.ps1 -Update`). USB is required even if the tablet usually runs via
-Wi-Fi: the app can only be installed that way. If none is connected, the script asks for it first; `s` continues without a tablet. It asks no setup
+Wi-Fi: the app can only be installed that way. If none is connected, the script asks for it after the download; `s` continues without a tablet. It asks no setup
 questions:
 1. **Get the new version.** Git clone: fast-forward (`git fetch`, `merge --ff-only`); if one of your own changes is in the way, it stops without
    changing anything. Unpacked zip: the latest GitHub release if it is newer. Replaced files are then in `tools\update\vorher` (only those of the

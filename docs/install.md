@@ -312,7 +312,7 @@ SHA-256 `69572e37…aa8c48`. Beim ersten Verbinden fragt Android einmal nach der
 
 ## Update
 Tablet per USB anstecken und **`update.bat`** doppelklicken (oder `.\install.ps1 -Update`). USB ist nötig, auch wenn das Tablet sonst im WLAN
-läuft: Die App lässt sich nur so installieren. Hängt keins am Kabel, fragt das Skript zuerst danach; mit `s` geht es ohne Tablet weiter. Fragen zur
+läuft: Die App lässt sich nur so installieren. Hängt keins am Kabel, fragt das Skript nach dem Download danach; mit `s` geht es ohne Tablet weiter. Fragen zur
 Einrichtung kommen keine:
 1. **Neuen Stand holen.** Git-Klon: vorspulen (`git fetch`, `merge --ff-only`); ist eine eigene Änderung im Weg, bricht es ab, ohne etwas
    zu ändern. Entpacktes Zip: das neueste GitHub-Release, wenn es neuer ist. Ersetzte Dateien liegen danach in `tools\update\vorher`

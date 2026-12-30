@@ -7,7 +7,7 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 ## Unreleased
 
 ### Updating
-- `update.bat` asks for the USB cable right at the start if no tablet is connected. Until now there was only a note at the end.
+- `update.bat` asks for the USB cable right after the download if no tablet is connected. Until now there was only a note at the end.
 
 ## 6.1.1 – December 30, 2026
 

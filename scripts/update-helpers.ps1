@@ -138,7 +138,7 @@ function Copy-UpdateFiles($src, $root, $backup, $was) {
     return $todo.Count
 }
 
-# Vor dem Update: Hängt ein Tablet mit Launcher am USB? Sonst fragen, bis eins da ist. Die App lässt sich nur per USB
+# Vor dem Verteilen: Hängt ein Tablet mit Launcher am USB? Sonst fragen, bis eins da ist. Die App lässt sich nur per USB
 # installieren, auch wenn das Tablet sonst im WLAN läuft. Liefert $false für "ohne Tablet weiter" (auch ohne Konsole).
 function Wait-UpdateTablet($serial) {
     while ($true) {
@@ -153,6 +153,7 @@ function Wait-UpdateTablet($serial) {
             Note "Kabel abziehen und wieder anstecken; hilft das nicht: am Tablet USB-Debugging aus- und wieder einschalten."
         } elseif ($all) {
             Warn "Auf dem angesteckten Gerät ist Tablet Deck noch nicht eingerichtet - dafür einrichten.bat starten"
+            Note "Fährt es gerade hoch? Dann kurz warten und Enter drücken."
         } else {
             Warn "Kein Tablet per USB gefunden."
             Note "Bitte jetzt anstecken, auch wenn es sonst im WLAN läuft: Die App lässt sich nur per USB aktualisieren."

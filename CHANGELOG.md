@@ -5,7 +5,7 @@
 ## Unveröffentlicht
 
 ### Aktualisieren
-- `update.bat` fragt gleich zu Beginn nach dem USB-Kabel, wenn kein Tablet angesteckt ist. Bisher kam nur am Ende ein Hinweis.
+- `update.bat` fragt gleich nach dem Download nach dem USB-Kabel, wenn kein Tablet angesteckt ist. Bisher kam nur am Ende ein Hinweis.
 
 ## 6.1.1 – 30.12.2026
 

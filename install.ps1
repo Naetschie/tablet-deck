@@ -345,13 +345,6 @@ if ($Update) {
     $taskDir = if ($task) { "$($task.Actions[0].WorkingDirectory)".TrimEnd('\') }
     if ($taskDir -and $taskDir -ne $root.TrimEnd('\')) { throw (Tr "Der Hub läuft aus einem anderen Ordner - update.bat dort starten: $taskDir") }
     if (-not $PSBoundParameters.ContainsKey("UpdateFrom")) {
-        if (-not $SkipTablet -and (Test-Path $adb)) {
-            Step "Tablet verbinden"
-            if (-not (Wait-UpdateTablet $Serial)) {
-                $SkipTablet = $true
-                Warn "Ohne Tablet: nur der PC wird aktualisiert. Für die App später anstecken und update.bat erneut starten"
-            }
-        }
         Step "Neuen Stand holen"
         $before = Get-LauncherVersion $root
         if ($SkipDownload) { Ok "übersprungen" }
@@ -363,6 +356,14 @@ if ($Update) {
         if ($Serial) { $rest += "-Serial", $Serial }; if ($Apk) { $rest += "-Apk", $Apk }; if ($Language) { $rest += "-Language", $Language }
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root "install.ps1") @rest
         exit $LASTEXITCODE
+    }
+    # erst hier, nicht vor dem Holen: So fragt schon das neue Skript, auch beim Update von einer älteren Version
+    if (-not $SkipTablet -and (Test-Path $adb)) {
+        Step "Tablet verbinden"
+        if (-not (Wait-UpdateTablet $Serial)) {
+            $SkipTablet = $true
+            Warn "Ohne Tablet: nur der PC wird aktualisiert. Für die App später anstecken und update.bat erneut starten"
+        }
     }
     # nur nachziehen, was es hier schon gibt: nichts Neues einrichten
     if (-not (Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue)) { $SkipSensors = $true }
