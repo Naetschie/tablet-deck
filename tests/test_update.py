@@ -191,7 +191,7 @@ class UpdateTest(unittest.TestCase):
         write(self.tmp / "zip" / "tablet-deck-x", {"android/AndroidManifest.xml": manifest % "6.10", "install.ps1": "neu", "bridge/__main__.py": "neu"})
         code, out = self.ps("Compress-Archive -Force (Join-Path $env:TMP_ 'zip\\*') (Join-Path $env:TMP_ 'x.zip'); "
                             # echte 404-Antwort (WebException) von einem Server auf diesem PC
-                            "function Invoke-Missing { do { $l = New-Object Net.HttpListener; $p = Get-Random -Min 20000 -Max 60000; "
+                            "function Invoke-Missing { $n = 0; do { if (++$n -gt 20) { throw 'kein freier Port' }; $l = New-Object Net.HttpListener; $p = Get-Random -Min 20000 -Max 60000; "
                             "$l.Prefixes.Add(\"http://localhost:$p/\"); try { $l.Start() } catch {} } until ($l.IsListening); $t = $l.GetContextAsync(); "
                             "$r = [Net.WebRequest]::Create(\"http://localhost:$p/x\"); $r.Proxy = $null; $g = $r.GetResponseAsync(); "
                             "$c = $t.Result.Response; $c.StatusCode = 404; $c.Close(); try { $g.GetAwaiter().GetResult() } "
