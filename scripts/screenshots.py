@@ -325,7 +325,7 @@ async def shoot(shots, lang, out_dir, bridge):
             if name in GAME_VIEWS:             # die Karte zeichnet am Tablet der Launcher hinter die Seite
                 await page("Runtime.evaluate", expression=GAME_VIEWS[name] + f""";
                     document.getElementById("mapbox").textContent = "";
-                    document.getElementById("mapbox").style.background = "url(/gemerkt/{demo_game.GAME}/karte.jpg) left top / cover";""")
+                    document.getElementById("mapbox").style.background = "linear-gradient(to left, var(--bg), transparent 48px), url(/gemerkt/{demo_game.GAME}/karte.jpg) left top / cover";""")
                 await page.wait(1)
             if name == "editor-automatisch":
                 await page("Runtime.evaluate", expression=AUTO)

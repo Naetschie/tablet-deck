@@ -21,16 +21,21 @@
   <div id="asked" hidden></div>
 </main>
 <aside id="side">
-  <nav id="tabs"><button data-tab="main">Übersicht</button><button data-tab="craft" hidden>Rezepte</button><button data-tab="chest" hidden>Kisten</button><button data-tab="kept">Gemerkt</button><button data-tab="macros">Makros</button></nav>
+  <nav id="tabs">
+    <button data-tab="main"><svg class="ic"><use href="/lib/icons.svg#quest"/></svg><span>Übersicht</span></button>
+    <button data-tab="craft" hidden><svg class="ic"><use href="/lib/icons.svg#hammer"/></svg><span>Rezepte</span></button>
+    <button data-tab="chest" hidden><svg class="ic"><use href="/lib/icons.svg#chest"/></svg><span>Kisten</span></button>
+    <button data-tab="kept"><svg class="ic"><use href="/lib/icons.svg#bookmark"/></svg><span>Gemerkt</span></button>
+    <button data-tab="macros"><svg class="ic"><use href="/lib/icons.svg#keyboard"/></svg><span>Makros</span></button>
+  </nav>
   <div id="list"></div>
   <div id="sheet" hidden></div>
-  <button id="clock" hidden></button>
   <div id="info" aria-live="polite"></div>
   <footer>
-    <button class="tool main" data-do="keep_shot" aria-label="Merken"><svg class="ic"><use href="/lib/icons.svg#save"/></svg></button>
-    <button class="tool" data-do="keep_frame" aria-label="Rahmen neu ziehen"><svg class="ic"><use href="/lib/icons.svg#frame"/></svg></button>
+    <button id="clock" aria-label="Timer"><svg class="ic"><use href="/lib/icons.svg#timer"/></svg><b></b></button>
+    <button class="tool main" data-do="keep_shot">Merken</button>
     <button class="tool" data-do="keep_note" aria-label="Notiz"><svg class="ic"><use href="/lib/icons.svg#pencil"/></svg></button>
-    <button class="tool" id="more" aria-label="Timer und mehr"><svg class="ic"><use href="/lib/icons.svg#more"/></svg></button>
+    <button class="tool" id="more" aria-label="Mehr"><svg class="ic"><use href="/lib/icons.svg#more"/></svg></button>
   </footer>
 </aside>
 <script src="/lib/lang.js"></script>

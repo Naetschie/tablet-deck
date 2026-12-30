@@ -83,10 +83,10 @@ The tools are below the list:
 
 | Symbol | Function |
 |---|---|
-| Floppy disk | **Keep** a book or puzzle from the screen |
-| Square | Draw a new frame for it |
+| Clock | Start a **timer**, the time left is shown next to it |
+| **Keep** | Keep a book or puzzle from the screen |
 | Pencil | Write a **note** on the PC |
-| Three dots | Timer and [saved game backup](#saved-game-backup) |
+| Three dots | **New frame** for **Keep** and [saved game backup](#saved-game-backup) |
 
 #### Places on the map
 - **Numbers:** if you had the map open in the game no more than 15 minutes before keeping, the entry gets a number at that
@@ -104,8 +104,8 @@ The tools are below the list:
   your notes or your pictures.
 
 #### Keeping and notes
-- **Keep:** open a book, puzzle or map in the game and tap the floppy disk on the tablet. The first time you draw a frame on the
-  PC with the mouse; after that every tap captures the same area right away. The square changes it, Esc cancels. The
+- **Keep:** open a book, puzzle or map in the game and tap **Keep** on the tablet. The first time you draw a frame on the
+  PC with the mouse; after that every tap captures the same area right away. **New frame** behind the three dots changes it, Esc cancels. The
   frame is stored per game. The first line of the picture becomes the title: the text recognition of Windows reads it on
   the PC, without internet. It does not always read ornate fonts correctly.
 - **+ Page** adds the next page of a book to the entry shown; the list shows the number of pages. Swipe or use the arrows
@@ -114,7 +114,7 @@ The tools are below the list:
   texts can be scrolled. **Edit** opens it on the PC again.
 - **Done** takes the opened entry off the list, **Undo** brings it right back. Later you find it in **Kept** under
   **Done (n)**, where you can restore or delete it; **‹ Back** returns to the list.
-- The **timer** (three dots) keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
+- The **timer** (clock) keeps running on the PC even if the tablet shows something else, and reports with a sound on top of the game.
   Restarting the hub drops a running timer.
 - Over Wi-Fi the tile shows the button panels instead.
 - No keys are taken on the PC. Everything is stored in the `gemerkt` folder on the PC and is only visible on tablets

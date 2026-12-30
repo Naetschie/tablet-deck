@@ -83,10 +83,10 @@ Unter der Liste stehen die Werkzeuge:
 
 | Symbol | Funktion |
 |---|---|
-| Diskette | **Merken:** Buch oder Rätsel vom Bildschirm |
-| Viereck | Rahmen dafür neu ziehen |
+| Uhr | **Timer** starten, die laufende Zeit steht daneben |
+| **Merken** | Buch oder Rätsel vom Bildschirm |
 | Stift | **Notiz** am PC schreiben |
-| Drei Punkte | Timer und [Backup vom Spielstand](#backup-vom-spielstand) |
+| Drei Punkte | **Neuer Rahmen** für **Merken** und [Backup vom Spielstand](#backup-vom-spielstand) |
 
 #### Orte auf der Karte
 - **Nummern:** Hattest du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen, bekommt der Eintrag dort eine Nummer.
@@ -104,8 +104,8 @@ Unter der Liste stehen die Werkzeuge:
   deiner Notizen oder Bilder.
 
 #### Merken und Notizen
-- **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf die Diskette tippen. Beim ersten Mal ziehst du am PC
-  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. Das Viereck ändert ihn, Esc bricht ab.
+- **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf **Merken** tippen. Beim ersten Mal ziehst du am PC
+  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Neuer Rahmen** hinter den drei Punkten ändert ihn, Esc bricht ab.
   Der Rahmen gilt je Spiel. Als Titel dient die erste Zeile des Bildes: Die Texterkennung von Windows liest sie auf dem PC,
   ohne Internet. Verzierte Schriften liest sie nicht immer fehlerfrei.
 - **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; in der Liste steht die Seitenzahl. Wischen oder die Pfeile
@@ -114,7 +114,7 @@ Unter der Liste stehen die Werkzeuge:
   dann im Popup, lange Texte lassen sich schieben. **Ändern** öffnet sie wieder am PC.
 - **Erledigt** nimmt den geöffneten Eintrag aus der Liste, **Rückgängig** holt ihn gleich wieder. Später findest du ihn in
   **Gemerkt** unter **Erledigt (n)**, kannst ihn zurückholen oder löschen; **‹ Zurück** führt zur Liste.
-- Der **Timer** (drei Punkte) läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
+- Der **Timer** (Uhr) läuft am PC weiter, auch wenn das Tablet etwas anderes zeigt, und meldet sich mit Ton über dem Spiel.
   Startet der Hub neu, ist ein laufender Timer weg.
 - Im WLAN zeigt die Kachel stattdessen die Tasten-Panels.
 - Am PC werden dafür keine Tasten belegt. Alles liegt im Ordner `gemerkt` am PC und ist nur auf per USB verbundenen

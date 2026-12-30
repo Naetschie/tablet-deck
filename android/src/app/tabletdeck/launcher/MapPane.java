@@ -44,6 +44,8 @@ public class MapPane extends FrameLayout {
     android.graphics.Rect hole;  // Fläche des Popups der Panel-Seite, in Koordinaten von content; null = keins
     final TextView pillTitle, pillSub, pillCover;
     final View scrim;
+    static final int EDGE = 48;                            // Breite des weichen Übergangs zur Spalte
+    final View edge;
     final ScrollView drawer;
     final LinearLayout drawerBox;
     final SharedPreferences prefs;
@@ -88,6 +90,14 @@ public class MapPane extends FrameLayout {
         browser = new BrowserPane(a, false);
         browser.follow = follow = new MapFollow(a, this);
         addView(browser, new LayoutParams(-1, -1));
+
+        // Im Panel läuft die Karte rechts weich in die Spalte aus. Durchsichtig für Berührungen, die Knöpfe liegen darüber
+        edge = new View(a);
+        int[] fade = {255, 214, 158, 101, 53, 18, 0};
+        for (int i = 0; i < fade.length; i++) fade[i] = fade[i] << 24 | HomeActivity.BG & 0xFFFFFF;
+        edge.setBackground(new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, fade));
+        edge.setVisibility(GONE);
+        addView(edge, new LayoutParams(a.dp(EDGE), -1, Gravity.END));
 
         // oben links: aktuelle Karte
         left = new LinearLayout(a);
@@ -473,6 +483,8 @@ public class MapPane extends FrameLayout {
         setLayoutParams(p);
         grow.setVisibility(r != null && a.mapsTile() != null ? VISIBLE : GONE);
         again.setVisibility(r != null ? VISIBLE : GONE);
+        View around = (View) getParent();                  // hochkant liegt die Spalte unter der Karte
+        edge.setVisibility(r != null && around != null && r.right < around.getWidth() ? VISIBLE : GONE);
     }
 
     /** Neu laden. Steht noch die Karte eines anderen Spiels, die gewählte; eine in der Seite gewechselte Karte desselben Spiels bleibt. */

@@ -181,7 +181,7 @@ def state(lang):
     recipes = [{"id": 1, "title": "Werkbank Stufe 2" if de else "Workbench level 2", "ts": NOW, "parts": [part(0, 12, 20, wood, "226"), part(2, 3, 8, smith, "28"), part(8, 2, 2, shore)]},
                {"id": 2, "title": "Großer Heiltrank" if de else "Large healing potion", "ts": NOW, "parts": [part(4, 9, 5, shore, "34"), part(7, 0, 1, mine, "11"), part(5, 21, 10, wood, "12")]}]
     box = [("Rucksack", "Backpack"), ("Vorratskiste", "Storage chest"), ("Werkstatt", "Workshop")]
-    return {"t": "keep", "game": GAME, "name": "Beispielspiel" if de else "Sample game", "keys": False, "left": 0, "map": True, "here": None, "kind": "survival",
+    return {"t": "keep", "game": GAME, "name": "Beispielspiel" if de else "Sample game", "keys": False, "left": None, "map": True, "here": None, "kind": "survival",
             "items": [], "notes": [], "hide": [], "quests": quests, "framed": True, "recipes": recipes, "rframed": True,
             "marks": [{"id": i, "label": label, "color": color} for i, (label, color) in enumerate(
                 [("Erz" if de else "Ore", "#ff9f43")] * 2 + [("Lager" if de else "Camp", "#4fc3f7")])],

@@ -348,10 +348,10 @@
   }
   function drawStock(list) {
     list.appendChild(el("h2", "", T("Bestand")));
-    list.appendChild(el("p", "hint", state.stock.length ? T("So viel zeigte das Spiel beim letzten Lesen.") : T("Füllt sich mit jedem geprüften Rezept.")));
+    list.appendChild(el("p", "hint", state.stock.length ? T("Gelesen {0}", when(state.stock[0].ts)) : T("Füllt sich mit jedem geprüften Rezept.")));
     state.stock.forEach(function (s) {
       var r = el("div", "stock"), words = el("span", "", s.name);
-      words.appendChild(el("small", "", when(s.ts)));
+      if (s.ts !== state.stock[0].ts) words.appendChild(el("small", "", when(s.ts)));
       r.appendChild(words);
       r.appendChild(el("span", "count", s.n));
       list.appendChild(r);
@@ -464,9 +464,9 @@
   function drawBoxes(list) {
     if (!state.chests.boxes.length && !looted().length) return;
     var pickBox = function (id, name, note, items) {
-      var r = el("button", "row" + (chest === id ? " on" : "")), words = el("span", "words");
+      var r = el("button", "row box" + (id ? "" : " all") + (chest === id ? " on" : "")), words = el("span", "words");
       words.appendChild(el("b", "", name));
-      words.appendChild(el("small", "", note));
+      if (note) words.appendChild(el("small", "", note));
       r.appendChild(words);
       (items || []).slice(0, 3).forEach(function (i) {
         var im = el("img", "mini");
@@ -474,23 +474,27 @@
         im.alt = "";
         r.appendChild(im);
       });
+      r.appendChild(el("span", "sum", id ? items.length : state.chests.all.length));
       r.addEventListener("click", function () { chest = id; chestAt = $("chest").scrollTop = 0; sure = null; draw(); });
       list.appendChild(r);
     };
     if (chest && !boxed()) chest = 0;
-    pickBox(0, T("Alles zusammen"), T("{0} verschiedene Dinge", state.chests.all.length));
-    state.chests.boxes.forEach(function (b) { pickBox(b.id, boxName(b), b.twice ? T("Name doppelt vergeben") : b.items.length ? T("{0} verschiedene Dinge", b.items.length) : T("Leer.")); });
+    pickBox(0, T("Alles zusammen"), "");
     var b = boxed(), loot = looted();
-    if (b && loot.indexOf(b) < 0) {
-      if (b.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", calm(b.title))));
-      list.appendChild(el("p", "hint", T("Zuletzt geändert: {0}", when(b.ts))));
-      if (!b.own) {
-        var del = button(T("Aus der Liste nehmen"), function () {
-          twice("k" + b.id, del, function () { Hub.send({ t: "keep_chest", id: b.id }); chest = 0; });
-        }, "act wide");
-        list.appendChild(del);
+    state.chests.boxes.forEach(function (x) {
+      pickBox(x.id, boxName(x), x.twice ? T("Name doppelt vergeben") : "", x.items);
+      if (x !== b) return;
+      var more = el("div", "keep line");
+      more.appendChild(el("p", "hint", T("Geändert {0}", when(x.ts))));
+      if (!x.own) {
+        var del = button(T("Entfernen"), function () {
+          twice("k" + x.id, del, function () { Hub.send({ t: "keep_chest", id: x.id }); chest = 0; });
+        }, "quiet");
+        more.appendChild(del);
       }
-    }
+      list.appendChild(more);
+      if (x.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", calm(x.title))));
+    });
     if (loot.length) list.appendChild(el("h2", "", T("Zuletzt geöffnet")));
     loot.forEach(function (x) {
       pickBox(x.id, calm(x.title), when(x.ts), x.items);
@@ -581,6 +585,8 @@
     }
     if (t) r.appendChild(t);
     r.appendChild(words);
+    var todo = e.kind === "quest" ? (x.text || "").match(/^[☐☑]/gm) || [] : [];       // so viele Aufgaben sind erledigt
+    if (todo.length > 1) r.appendChild(el("span", "sum", todo.filter(function (c) { return c === "☑"; }).length + "/" + todo.length));
     if (x.n) r.appendChild(el("span", "num", x.n));
     r.addEventListener("click", function () {
       if (pick !== e.key) page = 0;
@@ -618,7 +624,7 @@
   }
   function drawKept(list, done) {
     var all = entries(false);
-    if (!all.length) list.appendChild(el("p", "hint", T("Noch nichts gemerkt. Unten: Die Diskette nimmt ein Buch oder Rätsel vom Bildschirm auf, das Viereck zieht den Rahmen dafür neu, der Stift schreibt eine Notiz.")));
+    if (!all.length) list.appendChild(el("p", "hint", T("Noch nichts gemerkt. Unten: „Merken“ nimmt ein Buch oder Rätsel vom Bildschirm auf, der Stift schreibt eine Notiz.")));
     else if (!state.here) rows(list, state.name, all);
     else {
       var close = all.filter(function (e) { return e.x.near != null; }).sort(function (a, b) { return a.x.near - b.x.near; });
@@ -810,18 +816,23 @@
     }, "act wide");
     openSheet(m.label, "", [del], T("Schließen"));
   }
-  function askMore() {
-    var opts = [el("h3", "", T("Timer"))];
+  function askTimer() {
+    var opts = [];
     [1, 5, 10, 15, 30, 60].forEach(function (m) {
       opts.push(button(T("{0} min", m), function () { Hub.send({ t: "keep_timer", min: m }); closeSheet(); }));
     });
     if (ends != null) opts.push(button(T("Timer stoppen"), function () { Hub.send({ t: "keep_timer", min: 0 }); closeSheet(); }, "act wide"));
+    openSheet(T("Timer"), "", opts, T("Schließen"), " three");
+  }
+  function askMore() {
+    var opts = [];
     if (state.save) {
       var b = button(T("Backup vom Spielstand"), function () { Hub.send({ t: "keep_backup" }); closeSheet(); }, "act wide");
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
     if (state.framed) opts.push(el("h3", "", T("Quests")), button(T("Neuer Rahmen"), function () { show("main"); draw(); readQuests(true); }, "act wide"));
+    opts.push(el("h3", "", T("Merken")), button(T("Neuer Rahmen"), function () { closeSheet(); Hub.send({ t: "keep_frame" }); }, "act wide"));
     var kinds = el("div", "grid wide");
     opts.push(el("h3", "", T("Art des Spiels")), kinds);
     [["rpg", T("Rollenspiel")], ["survival", T("Survival")]].forEach(function (k) {
@@ -857,8 +868,6 @@
     $("craft").hidden = tab !== "craft";
     document.querySelector("[data-tab=craft]").hidden = !crafts();
     document.querySelector("[data-tab=chest]").hidden = !chests();
-    $("tabs").classList.toggle("four", crafts() || chests());
-    $("side").classList.toggle("wide", crafts() && chests());
     $("view").hidden = !visible();
     $("view").className = !state.map ? "" : e && e.kind === "item" ? "pop pic" : "pop";
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
@@ -909,10 +918,8 @@
   }
   function clock() {
     var left = ends == null ? null : Math.max(0, Math.round((ends - Date.now()) / 1000));
-    $("clock").hidden = left == null;
-    if (left == null) return;
-    $("clock").textContent = T("Timer");
-    $("clock").appendChild(el("b", "", Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2)));
+    $("clock").classList.toggle("run", left != null);
+    $("clock").querySelector("b").textContent = left == null ? "" : Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2);
   }
   setInterval(clock, 500);
 
@@ -934,7 +941,7 @@
     });
   });
   $("more").addEventListener("click", function () { if (placing) place1(null); askMore(); });
-  $("clock").addEventListener("click", function () { if (placing) place1(null); askMore(); });
+  $("clock").addEventListener("click", function () { if (placing) place1(null); askTimer(); });
   $("info").addEventListener("click", function () { say(""); });
   $("close").addEventListener("click", shut);
 
