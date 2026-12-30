@@ -51,6 +51,22 @@ test("Aufteilung wechseln füllt das dritte Feld", () => {
   assert.equal(F.split(make(["map", "craft", "quests"], { height: "2" }), "A", CRAFT).height, "2");
 });
 
+test("Speichern behält, was es gerade nicht gibt", () => {
+  const saved = make(["map", "craft", "quests"]), shown = F.fill(saved, RPG);        // gerade kein Rezept
+  assert.deepEqual(shown.fields, ["map", "marks", "quests"]);
+  assert.deepEqual(F.keep(saved, shown, F.change(shown, { width: "m" })), F.change(saved, { width: "m" }));
+  assert.deepEqual(F.keep(saved, shown, F.size(shown, 2, 60)).fields, ["map", "craft", "quests"]);
+  assert.deepEqual(F.keep(saved, shown, F.put(shown, 1, "kept", RPG)).fields, ["map", "kept", "quests"]);
+  assert.deepEqual(F.keep(saved, shown, F.put(shown, 1, "quests", RPG)).fields, ["map", "quests", "marks"]);
+  assert.deepEqual(F.keep(saved, shown, F.split(shown, "B", RPG)).fields, ["map", "craft"]);
+  assert.deepEqual(F.keep(saved, saved, F.split(saved, "B", CRAFT)).fields, ["map", "craft"]);
+});
+
+test("Gleichnamige Kisten bekommen eine Nummer", () => {
+  const all = [{ id: 1, title: "HOLZ" }, { id: 2, title: "Erz" }, { id: 3, title: "HOLZ" }];
+  assert.deepEqual(all.map(b => F.boxName(b, all)), ["Holz 1", "Erz", "Holz 2"]);
+});
+
 test("Größen: was nicht passt, nennt den Grund und wird angepasst", () => {
   assert.equal(F.trouble(make(["map", "bag", "quests"], { height: "1" }), ...LENOVO), null);
   assert.deepEqual(F.trouble(make(["map", "craft", "quests"], { height: "1" }), ...LENOVO), { id: "craft" });

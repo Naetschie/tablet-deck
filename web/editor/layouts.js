@@ -16,7 +16,8 @@
   function option(value, text) { var o = el("option", "", text); o.value = value; return o; }
   function device(id) { return info.devices.filter(function (d) { return d.id === id; })[0]; }
   function shared() { return info.all || Fields.template(info.facts); }
-  function layout() { var d = dev && device(dev); return Fields.fill(d && d.layout || shared(), info.facts); }
+  function saved() { var d = dev && device(dev); return d && d.layout || shared(); }
+  function layout() { return Fields.fill(saved(), info.facts); }     // was es gerade nicht gibt, zeigt einen Ersatz
   function own() { var d = dev && device(dev); return !!(d ? d.layout : info.all); }
   // Vorschau: gewähltes Tablet, bei „alle“ das Hauptgerät, sonst das erste mit bekannter Größe
   function preview() {
@@ -27,7 +28,7 @@
 
   function save(l) {
     if (!api.isOpen()) { api.status(T("Keine Verbindung zur Bridge – nicht gespeichert"), "err"); return; }
-    api.send({ t: "fields_save", game: game, dev: dev || null, layout: l });
+    api.send({ t: "fields_save", game: game, dev: dev || null, layout: l && Fields.keep(saved(), layout(), l) });
   }
   // Grund, warum es auf diesem Tablet nicht passt. Passt schon das jetzige nicht, ist nichts gesperrt: Sonst käme man nicht mehr heraus.
   function why(l) {
@@ -172,6 +173,7 @@
     if (m.t === "fields") {
       if (m.saved && m.game !== game) return true;                   // in einem anderen Fenster gespeichert, hier steht ein anderes Spiel
       info = m;
+      m.facts.boxes = m.facts.boxes.map(function (b, i, all) { return { id: b.id, title: Fields.boxName(b, all) }; });
       game = m.game;
       wanted = null;
       if (dev && !device(dev)) dev = "";
@@ -180,8 +182,9 @@
       return true;
     }
     if (m.t === "error" && /^fields_/.test(m.req || "")) {
-      api.status(T("Nicht gespeichert: {0}", m.msg), "err");
-      ask();                                                         // Auswahl zeigt wieder, was gilt
+      var save = m.req === "fields_save";
+      api.status(save ? T("Nicht gespeichert: {0}", m.msg) : m.msg, "err");
+      if (save) ask();                                               // Auswahl zeigt wieder, was gilt
       return true;
     }
     return false;

@@ -347,7 +347,8 @@ Der Editor läuft im Browser am PC: Taskleisten-Symbol des Hubs → **Panel-Edit
 
 Gespeichert wird in `profiles/<spiel>/<panel>.json`; das Tablet übernimmt Änderungen sofort.
 
-Der Reiter **Makros** verwaltet die [Makros](#makros) der Kachel **Panel**: Name, Spiel (oder alle) und Schritte.
+Der Reiter **Makros** verwaltet die [Makros](#makros) der Kachel **Panel**: Name, Spiel (oder alle) und Schritte. Der Reiter **Layout** stellt die
+[Übersicht](#layout) derselben Kachel zusammen.
 
 ## 6. Panel automatisch erzeugen
 **Automatisch …** im Editor baut ein Panel aus einer Vorlage und deiner echten Tastenbelegung.

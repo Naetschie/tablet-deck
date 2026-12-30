@@ -13,6 +13,21 @@
   var MIN = { bag: 146, all: 146, box: 146, stock: 116, craft: 220, quests: 116, marks: 104, kept: 116, macros: 136 };
   var LEFT = 380;                                                     // so breit bleibt das große Feld mindestens
 
+  // Spiele schreiben Titel gern in Großbuchstaben: hier in normaler Schreibweise, das spart Platz und liest sich leichter
+  function calm(text) {
+    var big = (text.match(/\p{Lu}/gu) || []).length, small = (text.match(/\p{Ll}/gu) || []).length;
+    if (big < 3 || big < 3 * small) return text;
+    var n = 0;
+    return text.replace(/[\p{L}\p{M}'’]+/gu, function (w) {
+      if (n++ && /^(of|the|a|an|and|or|in|on|to|at|for|from|by|with|der|die|das|den|dem|des|ein|eine|einen|einem|einer|und|oder|im|am|zu|zum|zur|von|vom|für|mit|auf|aus|bei|nach)$/i.test(w)) return w.toLowerCase();
+      if (/^[IVX]+$/.test(w) && w !== "I") return w;                 // Teil II
+      return w[0] + w.slice(1).toLowerCase();
+    });
+  }
+  function boxName(b, boxes) {                                        // gleichnamige Kisten bekommen eine Nummer
+    var same = boxes.filter(function (x) { return x.title === b.title; }), n = same.indexOf(b);
+    return calm(b.title) + (same.length > 1 && n >= 0 ? " " + (n + 1) : "");
+  }
   function sort(id) { return id.split(":")[0]; }
   function label(id, f) {
     if (sort(id) === "box") {
@@ -45,6 +60,14 @@
       var free = have.filter(function (x) { return used.indexOf(x) < 0 && (!i || x !== "map"); })[0];
       used.push(free);
       return free;
+    }) });
+  }
+  // l wurde aus der Anzeige shown = fill(saved) geändert: Wo nur der Ersatz stehen blieb, bleibt gespeichert, was der Nutzer wollte.
+  // Rezepte etwa kommen so mit dem nächsten Rezept zurück.
+  function keep(saved, shown, l) {
+    return with_(l, { fields: l.fields.map(function (b, i) {
+      var was = saved.fields[i];
+      return b === shown.fields[i] && was && was !== b && l.fields.indexOf(was) < 0 ? was : b;
     }) });
   }
   function with_(l, more) {
@@ -100,6 +123,6 @@
     return out;
   }
 
-  return { COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, put: put, size: size, head: head, split: split,
+  return { COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, keep: keep, calm: calm, boxName: boxName, put: put, size: size, head: head, split: split,
     change: with_, tall: tall, side: side, room: room, parts: parts, trouble: trouble, adapt: adapt };
 });

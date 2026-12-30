@@ -474,8 +474,10 @@ class Keep:
         elif t == "keep_layout":                 # ein Feld am Tablet umgestellt, gilt nur dort. None = wieder wie am PC
             try:
                 self.layouts.swap(gid, dev, msg.get("layout"))
-            except ValueError as e:
-                log.warning("Layout vom Tablet verworfen: %s", e)
+            except (ValueError, OSError) as e:
+                log.warning("Layout vom Tablet verworfen: %s", e.__class__.__name__ if isinstance(e, OSError) else e)
+                await ws.send(json.dumps({"t": "keep_info", "why": "error"}))
+                return
             await self.refresh()
             await self.bridge.fields_changed(gid)
         elif t == "keep_layout_edit":

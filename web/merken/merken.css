@@ -17,6 +17,7 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 /* Text so hoch wie nötig, Bilder so groß wie möglich. Rundung wie MapPane.draw im Launcher */
 #view.pop { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); max-height: 70%; overflow: hidden;
   border-radius: 12px; }
+#view.pop { z-index: 1; }                /* über den Symbolen im großen Feld */
 #view.pop.pic { top: var(--sp-3); max-height: none; }
 #close { position: absolute; right: 0; top: 0; width: var(--hit); height: var(--hit); display: flex; align-items: center;
   justify-content: center; border-radius: 12px; background: var(--bgVeil); }

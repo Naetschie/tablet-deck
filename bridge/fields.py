@@ -64,8 +64,14 @@ class Layouts:
         os.replace(tmp, p)
 
     def of(self, gid, dev):
-        """Für die Seite: {"layout": was dort gilt oder None = Vorlage, "swapped": am Tablet umgestellt?}"""
-        d, dev = self.load(gid), dev or ""
+        """Für die Seite: {"layout": was dort gilt oder None = Vorlage, "swapped": am Tablet umgestellt?}. Ist die Datei gerade gesperrt,
+        gilt so lange die Vorlage; geändert wird dann nichts (set und swap scheitern)."""
+        dev = dev or ""
+        try:
+            d = self.load(gid)
+        except OSError as e:
+            log.warning("Layout von %s gerade nicht lesbar: %s", gid, e.__class__.__name__)
+            return {"layout": None, "swapped": False}
         here = d["tablet"].get(dev)
         return {"layout": here or d["devices"].get(dev) or d["all"], "swapped": bool(here)}
 

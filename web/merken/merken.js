@@ -51,17 +51,7 @@
     save_error: T("Kein Backup: Fehler beim Kopieren (Einzelheiten im Log am PC)")
   };
 
-  // Spiele schreiben Titel gern in Großbuchstaben: hier in normaler Schreibweise, das spart Platz und liest sich leichter
-  function calm(text) {
-    var big = (text.match(/\p{Lu}/gu) || []).length, small = (text.match(/\p{Ll}/gu) || []).length;
-    if (big < 3 || big < 3 * small) return text;
-    var n = 0;
-    return text.replace(/[\p{L}\p{M}'’]+/gu, function (w) {
-      if (n++ && /^(of|the|a|an|and|or|in|on|to|at|for|from|by|with|der|die|das|den|dem|des|ein|eine|einen|einem|einer|und|oder|im|am|zu|zum|zur|von|vom|für|mit|auf|aus|bei|nach)$/i.test(w)) return w.toLowerCase();
-      if (/^[IVX]+$/.test(w) && w !== "I") return w;                 // Teil II
-      return w[0] + w.slice(1).toLowerCase();
-    });
-  }
+  var calm = Fields.calm;
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -389,10 +379,7 @@
     });
   }
   // Reiter „Kisten“: links der Inhalt wie ein Inventar, in der Spalte die Auswahl
-  function boxName(b) {                               // gleichnamige bekommen eine Nummer
-    var same = state.chests.boxes.filter(function (x) { return x.title === b.title && !x.own; }), n = same.indexOf(b);
-    return calm(b.title) + (same.length > 1 && n >= 0 ? " " + (n + 1) : "");
-  }
+  function boxName(b) { return Fields.boxName(b, state.chests.boxes.filter(function (x) { return !x.own; })); }
   $("asked").addEventListener("click", function (e) { if (e.target === $("asked")) { asked = null; drawAsked(); } });      // daneben getippt
   function amount(i) { return (i.n || (i.more ? "?" : 0)) + (i.more && i.n ? "+" : ""); }         // + = eine Menge war nicht zu lesen
   function drawAsked() {                              // Popup: in welchen Kisten liegt das Ding, und wie viel?
@@ -629,6 +616,7 @@
     if (x.n) r.appendChild(el("span", "num", x.n));
     r.addEventListener("click", function () {
       if (pick !== e.key) page = 0;
+      if (!x.done) old = false;                       // im großen Feld stehen offene Einträge auch neben „Erledigt“
       open = !(open && pick === e.key);               // noch ein Tipp schließt das Popup
       pick = tapped = e.key;
       lit = null;
@@ -891,11 +879,11 @@
     $("list").hidden = false;
   }
   function askField(i) {
-    var f = facts(), l = wish();                        // passt die Höhe nicht, verteilt plan() sie hier neu
+    var f = facts(), l = wish(), was = state.layout || l;                        // passt die Höhe nicht, verteilt plan() sie hier neu
     var opts = Fields.options(f).filter(function (id) { return !i || id !== "map"; }).map(function (id) {
       var next = Fields.put(l, i, id, f), b = button(Fields.label(id, f), function () {
         closeSheet();
-        if (Hub.connected) Hub.send({ t: "keep_layout", layout: next }); else info("error");
+        if (Hub.connected) Hub.send({ t: "keep_layout", layout: Fields.keep(was, l, next) }); else info("error");
       });
       b.setAttribute("aria-pressed", String(l.fields[i] === id));
       return b;
@@ -905,7 +893,7 @@
       Fields.ZOOMS.forEach(function (z) {
         var next = Fields.size(l, i, z), b = button(z + " %", function () {
           closeSheet();
-          if (Hub.connected) Hub.send({ t: "keep_layout", layout: next }); else info("error");
+          if (Hub.connected) Hub.send({ t: "keep_layout", layout: Fields.keep(was, l, next) }); else info("error");
         });
         b.setAttribute("aria-pressed", String(l.zoom[i] === z));
         sizes.appendChild(b);
@@ -972,7 +960,7 @@
   }
 
   function show(name) {
-    if (tab === "macros" && name !== "macros") Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
+    if (name !== tab && name !== "macros" && (tab === "macros" || shows("macros"))) Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
     if (name !== "main" && state.map) seek(null);
     if (tab === "craft" && name !== "craft") craftAt = $("craft").scrollTop;
     if (tab === "chest" && name !== "chest") chestAt = $("chest").scrollTop;
@@ -1077,7 +1065,7 @@
 
   // Neues Bild oder neue bzw. geänderte Notiz seit dem letzten Stand: diesen Eintrag zeigen
   function take(m) {
-    var same = m.game === state.game, first = !known, marks = {}, fresh = null;
+    var same = m.game === state.game, first = !known, marks = {}, fresh = null, ran = shows("macros");
     m.items.forEach(function (i) {
       i.files.forEach(function (f, n) {
         marks[f] = true;
@@ -1119,6 +1107,7 @@
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
+    if (ran && tab === "main" && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt
     ends = m.left == null ? null : Date.now() + m.left * 1000;
     saved = !m.save || m.save.last == null ? null : Date.now() - m.save.last * 1000;
     clock();

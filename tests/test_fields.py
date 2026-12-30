@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from bridge import fields
 from bridge.devices import Devices
@@ -91,6 +92,16 @@ class Store(unittest.TestCase):
                 call()
         self.assertEqual(self.shown("a"), (A, False))
 
+    def test_locked_file_loses_nothing(self):
+        self.l.set("spiel", None, A)
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError):
+            with self.assertLogs("merken", "WARNING"):
+                self.assertEqual(self.shown("a"), (None, False))
+            for call in (lambda: self.l.set("spiel", "b", B), lambda: self.l.swap("spiel", "a", C)):
+                with self.assertRaises(OSError):
+                    call()
+        self.assertEqual([self.shown(d) for d in ("a", "b")], [(A, False)] * 2)
+
     def test_broken_file_is_kept_aside(self):
         for text in ("{", '{"all": {"split": "Z"}}', '{"devices": []}', "[]", '{"tablet": {"a": 1}}'):
             (self.dir / "spiel").mkdir(exist_ok=True)
@@ -159,6 +170,10 @@ class Messages(unittest.IsolatedAsyncioTestCase):
         for bad in ({"split": "A"}, "x", lay("quests", "map", "bag")):
             with self.assertLogs("merken", "WARNING"):
                 await self.keep.on_message(a, {"t": "keep_layout", "layout": bad})
+            self.assertEqual(a.last("keep_info")["why"], "error")
+        self.assertIsNone(a.last("keep")["layout"])
+        with mock.patch.object(self.keep.layouts, "save", side_effect=PermissionError), self.assertLogs("merken", "WARNING"):
+            await self.keep.on_message(a, {"t": "keep_layout", "layout": A})      # Verbindung bleibt
         self.assertIsNone(a.last("keep")["layout"])
 
     async def test_size_is_remembered_per_device(self):

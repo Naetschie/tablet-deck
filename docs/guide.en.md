@@ -343,7 +343,8 @@ The editor runs in the browser on the PC: tray icon of the hub → **Open panel 
 
 Panels are saved in `profiles/<game>/<panel>.json`; the tablet applies changes immediately.
 
-The **Macros** tab manages the [macros](#macros) of the **Panel** tile: name, game (or all) and steps.
+The **Macros** tab manages the [macros](#macros) of the **Panel** tile: name, game (or all) and steps. The **Layout** tab puts together the
+[overview](#layout) of the same tile.
 
 ## 6. Generating a panel automatically
 **Automatic …** in the editor builds a panel from a template and your real key bindings.
