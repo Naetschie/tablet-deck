@@ -1,6 +1,7 @@
 "use strict";
 // Panel zum laufenden Spiel: Karte, Bilder, Notizen und Makros (bridge/keep.py). Rahmen und Text entstehen am PC.
 // Links steht die Karte, die Reiter wechseln nur die Spalte. Ein angetippter Eintrag öffnet sich als Popup darüber.
+// Die „Übersicht“ besteht aus Feldern mit frei wählbaren Bausteinen (Layout: /lib/fields.js, eingestellt im Editor am PC).
 // Nur „Rezepte“ und „Kisten“ nehmen auch den Platz der Karte: links Rezepte oder Inhalt, in der Spalte der Bestand oder die Kisten.
 // Die Karte zeichnet nicht diese Seite: Sie meldet nur, wo Platz ist (keep_map_box), der Launcher legt dort seine
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
@@ -16,6 +17,7 @@
   var asked = null;                           // angetipptes Ding: Popup „In welcher Kiste?“
   var shutSecs = {};                          // zugeklappte Bereiche der Übersicht, je Spiel am Tablet gemerkt: {"spiel/quests": 1}
   try { shutSecs = JSON.parse(localStorage.getItem("shut")) || {}; } catch (e) {}
+  var peek = false;                           // „Zum Ort“: Karte zeigen, obwohl im großen Feld etwas anderes steht
   var ends = null, saved = null, sure = null, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
@@ -24,6 +26,8 @@
     game_back: T("Das Spiel ließ sich nicht nach vorn holen. Klick kurz hinein und tipp noch einmal."),
     marks_full: T("Mehr als 500 Markierungen je Spiel gehen nicht"),
     edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
+    layout: T("Am PC öffnet sich der Editor, Reiter „Layout“"),
+    layout_hint: T("Einstellen am PC: Editor über das Symbol in der Taskleiste, Reiter „Layout“"),
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
     look: T("Nur ansehen: Zum Einlesen und für Makros erst zurück zum laufenden Spiel."),
     quests_run: T("Liest die Quests …"),
@@ -77,9 +81,24 @@
     return s;
   }
   function src(f) { return "/gemerkt/" + state.game + "/" + f; }
-  // Übersicht: Quests. Gemerkt: Bilder und Notizen, neueste zuerst
+  // ---------------- Layout der Übersicht
+  function facts() {
+    return { kind: state.kind, map: !!state.map, chests: chests(), crafts: crafts(),
+      boxes: (state.chests ? state.chests.boxes : []).filter(function (b) { return !b.own; }).map(function (b) { return { id: b.id, title: boxName(b) }; }) };
+  }
+  function wish() { var f = facts(); return Fields.fill(state.layout || Fields.template(f), f); }          // wie eingestellt
+  function plan() { return Fields.adapt(wish(), window.innerWidth, window.innerHeight); }                  // so passt es hier
+  function shows(id) { return tab === "main" && plan().fields.indexOf(id) >= 0; }
+  function front() { return tab === "main" ? plan().fields[0] : "map"; }                                    // Baustein im großen Feld
+  function mapped() { return !!state.map && !wide() && (front() === "map" || !!found || !!placing || peek); }
+  function reader() { return !state.map && !wide() && front() === "map"; }                                  // ohne Karte steht dort der gewählte Eintrag
+
+  // Übersicht: Quests (und Gemerktes, wenn es dort steht). Gemerkt: Bilder und Notizen, neueste zuerst
   function entries(done) {
-    if (tab === "main") return quests(done);
+    if (tab !== "main") return things(done);
+    return !done && shows("kept") ? quests(done).concat(things(done)) : quests(done);
+  }
+  function things(done) {
     return state.items.map(function (x) { return { key: "p" + x.id, kind: "item", ms: x.ms, x: x }; })
       .concat(state.notes.map(function (x) { return { key: "n" + x.id, kind: "note", ms: x.id, x: x }; }))
       .filter(function (e) { return !!e.x.done === done; })
@@ -162,7 +181,7 @@
 
   // ---------------- Bild, Notiz oder Quest: Popup über der Karte, ohne Karte links
   function wide() { return tab === "craft" || tab === "chest"; }                       // Reiter ohne Karte
-  function visible() { return !wide() && (open || !state.map); }
+  function visible() { return !wide() && (open || reader()); }
   function chests() { return !!state.chests && (state.kind === "survival" || !!state.chests.boxes.length); }
   function crafts() { return state.kind === "survival" || !!state.recipes.length; }    // Reiter „Rezepte“: immer oder sobald eins gelesen ist
   function empty(text) {
@@ -271,7 +290,7 @@
   }
   function readQuests(frame) {                        // ein offener Eintrag bekommt weitergeblätterten Text ohne Überschrift
     var e = tab === "main" && visible() && current();
-    Hub.send({ t: "keep_quests", frame: frame, id: e && e.key === tapped ? e.x.id : null });
+    Hub.send({ t: "keep_quests", frame: frame, id: e && e.kind === "quest" && e.key === tapped ? e.x.id : null });
   }
   function readRecipe(frame) { Hub.send({ t: "keep_recipe", frame: frame }); }
   function doneRecipe(r) {
@@ -298,14 +317,22 @@
     if (tab !== "craft") return;
     var check = button(T("Rezept prüfen"), function () { readRecipe(false); }, "act check");
     if (!state.recipes.length) {
-      var none = el("div", "empty", T("Öffne im Spiel ein Rezept und tipp auf „Rezept prüfen“. Dann steht hier, was da ist und was fehlt."));
+      var none = el("div", "empty", NO_RECIPE);
       none.appendChild(check);
       box.appendChild(none);
       return;
     }
-    var head = el("div", "head"), cards = el("div", "cards");
+    var head = el("div", "head");
     head.appendChild(el("h1", "", T("Rezepte")));
     head.appendChild(check);
+    box.appendChild(head);
+    drawCards(box);
+    box.scrollTop = at;
+  }
+  var NO_RECIPE = T("Öffne im Spiel ein Rezept und tipp auf „Rezept prüfen“. Dann steht hier, was da ist und was fehlt.");
+  function drawCards(to) {
+    var cards = el("div", "cards");
+    if (!state.recipes.length) return to.appendChild(el("p", "hint", NO_RECIPE));
     state.recipes.forEach(function (r) {
       var card = el("section", "card"), top = el("div", "head"), words = el("div", "words");
       var miss = r.parts.filter(function (p) { return p.have < p.need; }), rest = r.parts.filter(function (p) { return p.have >= p.need; });
@@ -317,9 +344,7 @@
       miss.concat(rest).forEach(function (p) { card.appendChild(part(p, r.id)); });
       cards.appendChild(card);
     });
-    box.appendChild(head);
-    box.appendChild(cards);
-    box.scrollTop = at;
+    to.appendChild(cards);
   }
   function part(p, id) {
     var on = found && found.name === p.name && found.id === id, less = p.have < p.need, box = el("div", "part" + (on ? " on" : ""));
@@ -333,6 +358,8 @@
       if (state.map && tab === "craft") show("main");  // die Fundorte stehen auf der Karte
       seek(on ? null : p, id);
       shut();
+      var now = document.querySelector(".part.on");       // die Angaben dazu stehen darunter
+      if (now) now.scrollIntoView({ block: "nearest" });
     });
     box.appendChild(b);
     if (!on) return box;
@@ -349,9 +376,9 @@
     }
     return box;
   }
-  function drawStock(list) {
+  function drawStock(list, title) {
     var last = Math.max.apply(null, state.stock.map(function (s) { return s.ts; }));
-    list.appendChild(el("h2", "", T("Bestand")));
+    if (title) list.appendChild(el("h2", "", title));
     list.appendChild(el("p", "hint", state.stock.length ? T("Gelesen {0}", when(last)) : T("Füllt sich mit jedem geprüften Rezept.")));
     state.stock.forEach(function (s) {
       var r = el("div", "stock"), words = el("span", "", s.name);
@@ -371,9 +398,13 @@
   function drawAsked() {                              // Popup: in welchen Kisten liegt das Ding, und wie viel?
     var pop = $("asked"), old = pop.querySelector(".places"), at = old ? old.scrollTop : 0, all = asked && state.chests && state.chests.all.filter(function (i) {
       return i.key === asked.key || i.img === asked.img; })[0];             // das Bild: Eben noch ohne Namen, jetzt hat es einen
-    pop.hidden = tab !== "chest" || !all;
-    if (tab !== "chest" || !all) { asked = null; return; }
+    var here = tab === "chest" || tab === "main";
+    pop.hidden = !here || !all;
+    if (!here || !all) { asked = null; return; }
     asked = all;
+    var r = mapped() ? $("side").getBoundingClientRect() : null;
+    pop.style.left = r ? r.left + "px" : "";
+    pop.style.top = r ? r.top + "px" : "";
     pop.textContent = "";
     var card = el("div", "box"), head = el("div", "head"), im = el("img"), words = el("div", "words");
     card.setAttribute("role", "dialog");
@@ -395,7 +426,7 @@
         var r = el("button", "row");
         r.appendChild(el("b", "", boxName(x.b)));
         r.appendChild(el("span", "count", amount(x.i)));
-        r.addEventListener("click", function () { asked = null; chest = x.b.id; wanted = ""; if ($("wanted")) $("wanted").value = ""; $("chest").scrollTop = 0; draw(); });
+        r.addEventListener("click", function () { asked = null; show("chest"); chest = x.b.id; chestAt = 0; wanted = ""; if ($("wanted")) $("wanted").value = ""; $("chest").scrollTop = 0; draw(); });
         rows.appendChild(r);
       });
     card.appendChild(rows);
@@ -433,7 +464,12 @@
     }
     page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
     page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Nenn sie im Spiel etwa „# Holz 1“") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
-    var grid = page.lastChild, word = wanted.trim().toLowerCase(), nameless = 0;
+    drawThings(page.lastChild, items, wanted.trim().toLowerCase());
+    if (typing) find.focus();
+    page.scrollTop = at;
+  }
+  function drawThings(grid, items, word) {
+    var nameless = 0;
     grid.textContent = "";
     items.forEach(function (i) {
       if (!i.name) nameless++;
@@ -450,8 +486,6 @@
     });
     if (!grid.firstChild) grid.appendChild(el("p", "hint", word ? T("Nichts gefunden.") : T("Leer.")));
     else if (nameless && !word) grid.appendChild(el("p", "hint", T("{0} ohne Namen. Zeig im Spiel kurz mit der Maus darauf, dann steht der Name hier.", nameless)));
-    if (typing) find.focus();
-    page.scrollTop = at;
   }
   function keepBox(x) {                               // eine nur geöffnete Kiste: behalten, oder ist es eine bekannte mit neuem Inhalt?
     var acts = el("div", "keep"), send = function (same) { return function () {
@@ -508,6 +542,7 @@
   function placeButtons(to, kind, x) {
     if (!state.map) return;
     if (x.at) to.appendChild(button(T("Zum Ort"), function () {
+      peek = front() !== "map";
       shut();
       Hub.send({ t: "keep_map", id: x.id });
     }));
@@ -606,28 +641,29 @@
     if (title) to.appendChild(el("h2", "", title));
     all.forEach(function (e) { to.appendChild(row(e)); });
   }
-  function doneFold(to, done) {
-    if (done.length) fold(to, "▸ " + T("Erledigt ({0})", done.length), function () { old = true; open = false; pick = null; draw(); });
+  function doneFold(to, done, name) {
+    if (done.length) fold(to, "▸ " + T("Erledigt ({0})", done.length), function () { if (tab !== name) show(name); old = true; open = false; pick = null; draw(); });
   }
   function drawList() {
-    var list = $("list"), done = entries(true), at = {};
-    function scrollers() { return [list].concat([].slice.call(list.querySelectorAll(".body"))); }
+    var list = $("list"), big = $("field"), at = {};
+    function scrollers() { return [list].concat([].slice.call(document.querySelectorAll("#list .body, #field .body"))); }
     scrollers().forEach(function (s) { at[s.dataset.sec || ""] = s.scrollTop; });
-    list.textContent = "";
+    list.textContent = big.textContent = "";
+    if (!big.hidden) drawField(big, 0, front());
     list.classList.toggle("split", tab === "main" && !old);
     if (tab === "macros") drawMacros(list);
-    else if (tab === "craft") drawStock(list);
+    else if (tab === "craft") drawStock(list, T("Bestand"));
     else if (tab === "chest") drawBoxes(list);
     else if (old) {
       fold(list, T("‹ Zurück"), function () { old = open = false; pick = null; draw(); });
-      rows(list, T("Erledigt"), done);
-    } else if (tab === "main") drawMain(list, done);
-    else drawKept(list, done);
+      rows(list, T("Erledigt"), entries(true));
+    } else if (tab === "main") drawMain(list);
+    else drawKept(list);
     fit();
     scrollers().forEach(function (s) { s.scrollTop = at[s.dataset.sec || ""] || 0; });
   }
-  function drawKept(list, done) {
-    var all = entries(false);
+  function drawKept(list) {
+    var all = things(false);
     if (!all.length) list.appendChild(el("p", "hint", T("Noch nichts gemerkt. Unten: „Merken“ nimmt ein Buch oder Rätsel vom Bildschirm auf, der Stift schreibt eine Notiz.")));
     else if (!state.here) rows(list, state.name, all);
     else {
@@ -642,39 +678,46 @@
         if (far) rows(list, "", rest);
       }
     }
-    doneFold(list, done);
+    doneFold(list, things(true), "kept");
   }
-  // Übersicht: Quests und Markierungen (nur mit Karte), bei Survival umgekehrt, darüber das gesuchte Material. share: Anteil, wenn der Platz nicht reicht
-  // n: Zahl hinter dem Titel, dann klappt ein Tipp auf den Titel den Bereich zu und die anderen bekommen den Platz
-  function section(list, name, title, share, act, fn, n) {
+  // Übersicht: je Feld ein Bereich, darüber das gesuchte Material. share: Anteil, wenn der Platz nicht reicht
+  // field: Nummer des Feldes, sonst null. Ein Tipp auf seinen Titel wechselt den Baustein, der Pfeil davor klappt ein Feld der Spalte zu
+  function section(list, name, title, share, act, fn, n, field) {
     var s = el("section", "sec"), head = el("div", "head"), body = el("div", "body");
     s.dataset.share = share;
     body.dataset.sec = name;
-    var h = el("h2", "", n == null ? title : ""), slot = state.game + "/" + name;
-    if (n != null) {
+    var h = el("h2", "", field == null ? title : ""), slot = state.game + "/" + name;
+    if (field != null) s.dataset.field = field;
+    if (field) {
       var b = button("", function () {
         if (shutSecs[slot]) delete shutSecs[slot]; else shutSecs[slot] = 1;
         try { localStorage.setItem("shut", JSON.stringify(shutSecs)); } catch (e) {}
         draw();
       }, "flip");
       b.appendChild(icon("chevron-down"));
-      b.appendChild(el("span", "", title));
-      if (n) b.appendChild(el("small", "", n));
+      b.setAttribute("aria-label", shutSecs[slot] ? T("Aufklappen") : T("Zuklappen"));
       b.setAttribute("aria-expanded", String(!shutSecs[slot]));
-      h.appendChild(b);
+      head.appendChild(b);
       body.hidden = !!shutSecs[slot];
+    }
+    if (field != null) {
+      var pickOne = button("", function () { shut(); askField(field); }, "name");
+      pickOne.appendChild(el("span", "", title));
+      if (n) pickOne.appendChild(el("small", "", n));
+      pickOne.appendChild(icon("swap"));
+      h.appendChild(pickOne);
     }
     head.appendChild(h);
     if (typeof act === "string") head.appendChild(button(act, fn));
-    else { act.addEventListener("click", fn); head.appendChild(act); }
+    else if (act) { act.addEventListener("click", fn); head.appendChild(act); }
     s.appendChild(head);
     s.appendChild(body);
     list.appendChild(s);
     return body;
   }
-  function drawMain(list, done) {
-    var all = entries(false), names = labels(), groups = [], box;
-    if (found && state.map) {                          // aus „Rezepte“ angetippt: Die Karte zeigt nur dieses Material
+  function drawMain(list) {
+    var l = plan(), box;
+    if (found && state.map && l.fields.indexOf("craft") < 1) {      // aus „Rezepte“ angetippt: Die Karte zeigt nur dieses Material
       var named = function (r) { return r.parts.filter(function (x) { return x.name === found.name; })[0]; };
       var having = state.recipes.filter(named), r = having.filter(function (x) { return x.id === found.id; })[0] || having[0];
       if (r) {
@@ -683,34 +726,67 @@
         box.appendChild(part(named(r), r.id));
       }
     }
-    if (state.kind === "survival") { drawMarks(list, names); drawQuests(list, all, groups, done); }
-    else { drawQuests(list, all, groups, done); drawMarks(list, names); }
+    l.fields.slice(1).forEach(function (id, i) { drawField(list, i + 1, id); });
   }
-  function drawQuests(list, all, groups, done) {
-    var act = button(!reading ? T("Einlesen") : ending ? T("Moment …") : T("Fertig##lesen"), null);
-    act.disabled = reading && ending;
-    var box = section(list, "quests", T("Quests"), 3, act, function () {
-      if (!reading) return readQuests(false);
-      ending = true;                                   // was schon aufgenommen ist, liest der Hub noch
-      clearTimeout(endTimer);
-      endTimer = setTimeout(function () { if (ending) { ending = false; draw(); } }, 15000);      // Hub weg: nicht gesperrt bleiben
-      Hub.send({ t: "keep_quests", stop: true });
-      draw();
-      say(T("Liest noch den Rest …"));
-    }, all.length);
+  // Ein Baustein in seinem Feld: Kopf mit Titel, Anzahl und Knopf, darunter der Inhalt
+  function drawField(to, i, id) {
+    var title = Fields.label(id, facts()), kind = id.split(":")[0], act = null, fn = null, n = 0, share = kind === "marks" ? 2 : 3, box, b;
+    if (kind === "quests") {
+      n = quests(false).length;
+      act = button(!reading ? T("Einlesen") : ending ? T("Moment …") : T("Fertig##lesen"), null);
+      act.disabled = reading && ending;
+      fn = tapRead;
+    } else if (kind === "marks") {
+      n = state.marks.length;
+      act = button("", null);
+      act.setAttribute("aria-label", T("Markierung setzen"));
+      act.appendChild(icon("plus"));
+      fn = function () { shut(); askMark(); };
+    } else if (kind === "craft") {
+      n = state.recipes.length;
+      act = T("Prüfen");
+      fn = function () { readRecipe(false); };
+    } else if (kind === "kept") n = things(false).length;
+    else if (kind === "bag" || kind === "box") {
+      b = state.chests.boxes.filter(function (x) { return kind === "bag" ? x.own : "box:" + x.id === id; })[0];
+      n = b ? b.items.length : 0;
+    } else if (kind === "all") n = state.chests.all.length;
+    box = section(to, id, title, share, act, fn, n, i);
+    var z = plan().zoom[i];                             // Symbole, Text und Abstände zusammen: kleiner heißt auch mehr je Reihe
+    box.style.zoom = z / 100;
+    box.parentNode.firstChild.style.zoom = Fields.head(z) / 100;
+    if (kind === "quests") drawQuests(box);
+    else if (kind === "marks") drawMarks(box);
+    else if (kind === "craft") drawCards(box);
+    else if (kind === "stock") drawStock(box);
+    else if (kind === "macros") drawMacros(box);
+    else if (kind === "kept") drawKept(box);
+    else if (kind === "all" || b) {
+      var grid = el("div", "stuff");
+      drawThings(grid, b ? b.items : state.chests.all, "");
+      box.appendChild(grid);
+    } else box.appendChild(el("p", "hint", kind === "bag" ? T("Öffne im Spiel dein Inventar, dann steht hier, was darin ist.")
+      : T("Diese Kiste gibt es nicht mehr. Tipp oben auf den Titel und wähl etwas anderes.")));
+  }
+  function tapRead() {
+    if (!reading) return readQuests(false);
+    ending = true;                                     // was schon aufgenommen ist, liest der Hub noch
+    clearTimeout(endTimer);
+    endTimer = setTimeout(function () { if (ending) { ending = false; draw(); } }, 15000);      // Hub weg: nicht gesperrt bleiben
+    Hub.send({ t: "keep_quests", stop: true });
+    draw();
+    say(T("Liest noch den Rest …"));
+  }
+  function drawQuests(box) {
+    var all = quests(false), groups = [];
     if (!state.quests.length) box.appendChild(el("p", "hint", T("Öffne im Spiel das Tagebuch und tipp auf Einlesen. Beim ersten Mal ziehst du am PC einen Rahmen darum.")));
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
     groups.forEach(function (g) { rows(box, calm(g), all.filter(function (e) { return e.x.group === g; })); });
-    doneFold(box, done);
+    doneFold(box, quests(true), "main");
   }
-  function drawMarks(list, names) {
-    if (!state.map) return;
-    var add = button("", null);
-    add.setAttribute("aria-label", T("Markierung setzen"));
-    add.appendChild(icon("plus"));
-    var box = section(list, "marks", T("Markierungen"), 2, add, function () { shut(); askMark(); }, state.marks.length);
+  function drawMarks(box) {
+    var names = labels(), chips = el("div", "marks");
     if (!names.length) return;
-    var chips = el("div", "marks");
     names.forEach(function (n) {
       var off = state.hide.indexOf(n.label) >= 0, b = markName(n, "button");
       b.setAttribute("aria-pressed", String(!off));
@@ -722,11 +798,24 @@
     box.appendChild(chips);
   }
   // Jeder Bereich so hoch wie sein Inhalt. Reicht der Platz nicht, teilen sich nur die zu großen den Rest nach share.
+  // Mit fester Höhe im Layout gilt stattdessen dessen Verhältnis, solange beide Felder offen sind.
   function fit() {
     var todo = [].slice.call($("list").querySelectorAll(".sec")), rest = $("list").clientHeight;
     var at = todo.map(function (s) { return s.lastChild.scrollTop; }), all = todo;
     todo.forEach(function (s) { s.style.height = ""; });
     todo = todo.map(function (s) { return { s: s, need: s.offsetHeight, share: +s.dataset.share }; });
+    var l = plan(), two = todo.filter(function (x) { return x.s.dataset.field && !x.s.lastChild.hidden; });
+    if (l.split === "A" && l.height !== "auto" && two.length === 2) {
+      todo.forEach(function (x) {
+        if (two.indexOf(x) >= 0) return;
+        var h = Math.min(x.need, Math.floor(rest * .4));
+        x.s.style.height = h + "px";
+        rest -= h;
+      });
+      two[0].s.style.height = Math.floor(rest * Fields.PART[l.height]) + "px";
+      two[1].s.style.height = Math.floor(rest * (1 - Fields.PART[l.height])) + "px";
+      todo = [];
+    }
     while (todo.length) {
       var sum = todo.reduce(function (n, x) { return n + x.share; }, 0);
       var part = function (x) { return rest * x.share / sum; }, least = function (x) { return Math.min(x.need, 116); };    // Kopf und eine Zeile
@@ -740,6 +829,7 @@
     all.forEach(function (s, i) { s.lastChild.scrollTop = at[i]; });
   }
   new ResizeObserver(fit).observe($("list"));
+  if (document.fonts) document.fonts.ready.then(fit);       // mit der Ersatzschrift gemessen, brechen Zeilen anders um
   function labels() {                                 // Namen der Marken, häufigste zuerst
     var by = {};
     state.marks.forEach(function (m) {
@@ -780,7 +870,7 @@
         : what.n ? T("„{0}“: {1} gesetzt. Tipp weiter oder auf Fertig.", what.mark, what.n)
           : T("Jeder Tipp setzt eine Markierung „{0}“.", what.mark), [], what.n ? T("Fertig##marke") : T("Abbrechen"));
     } else openSheet(T("Tipp auf die Karte"), T("Genau dort bekommt der Eintrag seine Nummer."), [], T("Abbrechen"));
-    box();
+    if (front() !== "map") draw(); else box();          // die Karte erscheint nur zum Antippen
   }
 
   // ---------------- Auswahl an Stelle der Liste
@@ -799,6 +889,32 @@
     if (sure != null) { sure = null; drawBig(); }
     $("sheet").hidden = true;
     $("list").hidden = false;
+  }
+  function askField(i) {
+    var f = facts(), l = wish();                        // passt die Höhe nicht, verteilt plan() sie hier neu
+    var opts = Fields.options(f).filter(function (id) { return !i || id !== "map"; }).map(function (id) {
+      var next = Fields.put(l, i, id, f), b = button(Fields.label(id, f), function () {
+        closeSheet();
+        if (Hub.connected) Hub.send({ t: "keep_layout", layout: next }); else info("error");
+      });
+      b.setAttribute("aria-pressed", String(l.fields[i] === id));
+      return b;
+    });
+    if (l.fields[i] !== "map") {                        // die Karte zoomt man mit zwei Fingern
+      var sizes = el("div", "sizes wide");
+      Fields.ZOOMS.forEach(function (z) {
+        var next = Fields.size(l, i, z), b = button(z + " %", function () {
+          closeSheet();
+          if (Hub.connected) Hub.send({ t: "keep_layout", layout: next }); else info("error");
+        });
+        b.setAttribute("aria-pressed", String(l.zoom[i] === z));
+        sizes.appendChild(b);
+      });
+      opts.unshift(sizes, el("h3", "", T("Inhalt")));
+      opts.unshift(el("h3", "", T("Größe")));
+    }
+    if (state.swapped) opts.push(button(T("Wieder wie am PC eingestellt"), function () { closeSheet(); Hub.send({ t: "keep_layout", layout: null }); }, "act wide"));
+    openSheet(i ? T("Was steht in diesem Feld?") : T("Was steht im großen Feld?"), T("Gilt nur auf diesem Tablet."), opts, T("Schließen"));
   }
   function askMark() {
     var used = labels(), have = used.map(function (n) { return n.label; });
@@ -830,6 +946,10 @@
   }
   function askMore() {
     var opts = [button(T("Spiel wählen"), function () { closeSheet(); Games.open(); }, "act wide")];
+    if (state.map && plan().fields.indexOf("marks") < 0) opts.push(button(T("Markierung setzen"), function () { closeSheet(); askMark(); }, "act wide"));
+    opts.push(el("h3", "", T("Layout der Übersicht")),
+      button(T("Großes Feld: {0}", Fields.label(wish().fields[0], facts())), function () { show("main"); draw(); askField(0); }, "act wide"),
+      button(T("Am PC einstellen"), function () { closeSheet(); Hub.send({ t: "keep_layout_edit" }); }, "act wide"));
     if (state.save) {
       var b = button(T("Backup vom Spielstand"), function () { Hub.send({ t: "keep_backup" }); closeSheet(); }, "act wide");
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
@@ -857,6 +977,7 @@
     if (tab === "craft" && name !== "craft") craftAt = $("craft").scrollTop;
     if (tab === "chest" && name !== "chest") chestAt = $("chest").scrollTop;
     if (name !== tab) old = open = false;
+    peek = false;
     tab = name;
     if (placing) place1(null); else closeSheet();
   }
@@ -866,14 +987,16 @@
     if (!wide() && !current()) { var first = entries(old)[0]; pick = first ? first.key : null; page = 0; }
     if (tab === "craft" && !crafts() || tab === "chest" && !chests()) tab = "main";
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
-    var e = current();
-    $("mapbox").hidden = !state.map || wide();
+    var e = current(), l = plan();
+    document.body.style.setProperty("--side", Fields.side(window.innerWidth, l.width) + "px");
+    $("mapbox").hidden = !mapped();
+    $("field").hidden = tab !== "main" || front() === "map" || mapped();
     $("chest").hidden = tab !== "chest";
     $("craft").hidden = tab !== "craft";
     document.querySelector("[data-tab=craft]").hidden = !crafts();
     document.querySelector("[data-tab=chest]").hidden = !chests();
     $("view").hidden = !visible();
-    $("view").className = !state.map ? "" : e && e.kind === "item" ? "pop pic" : "pop";
+    $("view").className = reader() ? "" : e && e.kind === "item" ? "pop pic" : "pop";
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
     drawList();
     drawCraft();
@@ -913,7 +1036,7 @@
     }
     var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || why === "look" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
-      ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit)/.test(why) ? 5000 : good ? 2500 : 0);
+      ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit|layout)/.test(why) ? 5000 : good ? 2500 : 0);
   }
   function age() {
     if (saved == null) return T("noch nie");
@@ -977,7 +1100,7 @@
       open = old = false;
       fresh = null;
       state = m;
-      show("craft");
+      if (!shows("craft")) show("craft");
       $("craft").scrollTop = craftAt = 0;
     }
     if (!same) {
@@ -1004,14 +1127,23 @@
     var on = fresh && $("list").querySelector(".on");
     if (on) on.scrollIntoView({ block: "nearest" });
   }
-  Hub.onStatus(function (ok) { boxSent = ""; found = null; if (ok) Hub.send({ t: "keep_sub" }); });
+  Hub.onStatus(function (ok) { boxSent = ""; found = null; if (ok) sub(); });
+  // Fläche der Seite für die Vorschau im Editor. Beim Tippen verkleinert die Bildschirmtastatur sie, das zählt nicht.
+  function size() { return /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName) ? null : [window.innerWidth, window.innerHeight]; }
+  function sub() { Hub.send({ t: "keep_sub", size: size() }); }
+  var sizeTimer = 0;
+  window.addEventListener("resize", function () {
+    draw();
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(function () { if (size()) Hub.send({ t: "keep_size", size: size() }); }, 1000);
+  });
   Games.start({ send: Hub.send, place: $("look"), toggle: box });     // offen: Die Karte läge sonst darüber
   Hub.on(function (m) {
     Games.on(m);
     var g = m.view || m.game || (m.t === "view" ? m.last : null);
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN gesperrt: nur Tasten-Panels
     else if (/^(game|hello|view)$/.test(m.t) && g && g.id === "star-citizen") location.replace("/");
-    else if (m.t === "game" || m.t === "view") { found = null; Hub.send({ t: "keep_sub" }); }      // der Hub zeigt auf der Karte wieder alles
+    else if (m.t === "game" || m.t === "view") { found = null; sub(); }      // der Hub zeigt auf der Karte wieder alles
     else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }
     else if (m.t === "keep") take(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }

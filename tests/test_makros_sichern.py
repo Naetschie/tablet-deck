@@ -177,7 +177,7 @@ class Page(Temp):
             profiles=SimpleNamespace(game=lambda g: {"id": g, "maps": []}, summary=lambda g: {"name": g, "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=s.Saves(self.dir / "orte.json", self.dir / "sicherungen", 0),
             start_macro=lambda *a: self.started.append(a), cancel_macros=lambda owner: self.stopped.append(owner),
-            open_macro_editor=lambda gid: self.edited.append(gid) or True)
+            open_editor=lambda tab, gid: self.edited.append((tab, gid)) or True)
         self.keep, self.ws = k.Keep(self.bridge, self.dir / "gemerkt"), FakeWs()
         self.keep.subs.add(self.ws)
 
@@ -193,7 +193,7 @@ class Page(Temp):
         self.assertEqual(len(self.started), 1)
         await self.send("keep_macro_stop")
         await self.send("keep_macro_edit")
-        self.assertEqual((self.stopped, self.edited, self.ws.sent[-1]["why"]), ([self.ws], ["spiel"], "edit"))
+        self.assertEqual((self.stopped, self.edited, self.ws.sent[-1]["why"]), ([self.ws], [("macros", "spiel")], "edit"))
         self.assertNotIn("macro\"", json.dumps(self.keep.msg()["macros"]))
 
     async def test_backup_button_only_with_known_place(self):
@@ -266,11 +266,11 @@ class Hub(Temp):
 
     async def test_editor_opens_on_the_pc_once(self):
         me = SimpleNamespace(editor_url=None, editor_opened=-1e9)
-        self.assertFalse(hub.Bridge.open_macro_editor(me, "spiel"))
+        self.assertFalse(hub.Bridge.open_editor(me, "macros", "spiel"))
         me.editor_url = "http://localhost:1/editor/#k=x"
         with mock.patch.object(hub, "open_on_pc") as opened:
-            self.assertTrue(hub.Bridge.open_macro_editor(me, "spiel"))
-            self.assertTrue(hub.Bridge.open_macro_editor(me, "spiel"))
+            self.assertTrue(hub.Bridge.open_editor(me, "macros", "spiel"))
+            self.assertTrue(hub.Bridge.open_editor(me, "macros", "spiel"))
             await asyncio.sleep(.2)
         opened.assert_called_once_with("http://localhost:1/editor/#k=x&tab=macros&game=spiel")
 

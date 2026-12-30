@@ -6,6 +6,16 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+### Overview layout
+- **Put together your own overview:** in the editor on the PC, tab **Layout**. One large field and one or two small ones, for example the map on the left,
+  the backpack at the top right and the quests at the bottom right. Width, height and content size have fixed buttons with a preview, and every change shows on the tablet at once.
+- **Size per field:** 60 to 125 %. Smaller means more icons per row. The map stays as it is.
+- **Per game and, if you like, per tablet:** the preview has the shape of the tablet. If one is too small, it picks the next size that fits by itself.
+- **Quickly on the tablet:** a tap on the title of a field changes its content and size, there only. The arrow in front of it now folds it away.
+- **New default:** survival games show backpack and quests in the overview instead of marks and quests.
+- “No connection to the PC” no longer covers the tabs in the game view.
+- Fixed: the game view could stay empty after loading if the connection was up faster than the page.
+
 ### Choose game
 - **Look at another game:** three dots → **Choose game**, in the Star Citizen cockpit a tap on the name at the top right. Until now there was no way from there to another game.
 - The choice applies per tablet until the next game starts. While another game is running, reading, macros and buttons are locked.

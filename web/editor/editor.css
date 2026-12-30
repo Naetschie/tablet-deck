@@ -106,7 +106,7 @@ table.rep tr.weg td { color: var(--dim); text-decoration: line-through; }
 .banner { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--warn); background: var(--warnSoft); border-radius: 8px; font-size: 13px; }
 .banner[hidden] { display: none; }
 #panelBanner { margin: 6px 12px 0; }
-body[data-tab="dash"] #panelBanner, body[data-tab="maps"] #panelBanner { display: none; }
+body[data-tab]:not([data-tab="panels"]) #panelBanner { display: none; }
 #panelSel option.bundled { font-style: italic; }
 .banner span { flex: 1; }
 #dashErr:empty { display: none; }
@@ -293,6 +293,25 @@ button.recording { border-color: var(--danger); color: var(--danger); }
 #mapsFound .hint { margin: 0; }
 #viewMaps .gap { margin-top: 12px; }
 #mapsEdit .row.end { justify-content: flex-end; } #mapsEdit .row.end > * { flex: none; }
+
+/* Reiter „Layout“ */
+.laycol { display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); gap: 32px; align-content: start; }
+.laycol h2 { margin-top: 20px; } .laycol > div > h2:first-child { margin-top: 0; }
+#viewLayout .gap { margin-top: 12px; } #viewLayout aside button { margin: 8px 8px 0 0; } #viewLayout [hidden] { display: none; }
+#layFields { margin-top: 0; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.pickl { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; padding: 8px; border-color: var(--line); background: var(--bg); color: var(--tx); font-size: 13px; }
+.pickl.on { border-color: var(--ac); background: var(--acSoft); }
+.pickl small { color: var(--dim); font-size: 11px; line-height: 1.3; }
+.lay { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--s1); }
+.lay.big { max-width: 100%; border-radius: 10px; }
+.lay .f { position: absolute; box-sizing: border-box; border: 1px solid var(--bg); background: var(--s3); }
+.lay .f.main { background: var(--s2); }
+.lay.big .f { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px 3px; border-width: 2px; border-radius: 8px; text-align: center; font-weight: 600; overflow: hidden; }
+.lay .mock { flex: 1; align-self: stretch; min-height: 0; overflow: hidden; display: flex; flex-direction: column; opacity: .5; }
+.lay .mock i { flex: none; border-radius: 3px; background: var(--dim); }
+.lay .mock.things { display: grid; align-content: start; } .lay .mock.things i { aspect-ratio: 1; }
+#layFields .sizes { display: flex; gap: 6px; margin: -2px 0 10px; } #layFields .sizes button { flex: 1; } #layFields .sizes .on { border-color: var(--ac); background: var(--acSoft); color: var(--tx); }
 
 /* Einstellungen: Farbschema je Gerät (Fläche als Auswahl, Akzent als Farbpunkte auf der gewählten Fläche) */
 #devList li { flex-wrap: wrap; }

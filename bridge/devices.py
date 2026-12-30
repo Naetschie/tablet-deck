@@ -4,7 +4,8 @@ Nichts ist fest verdrahtet: Der Hub trägt ein Gerät beim ersten Koppeln selbst
 das erste wird Hauptgerät. Das Hauptgerät bekommt „An Tablet senden“; umstellen per set_main (Taskleiste).
 Pro Gerät optional: name, mode (home/companion), rotation (0-3 oder null), panel ("spiel/panel"),
 light (true/false: Light-Modus für schwache Geräte), theme (Farbschema, siehe themes.py),
-maker (false: Cockpit Live ohne Farben des Schiffsherstellers). Fehlt ein Feld, gilt der Wert aus config.json
+maker (false: Cockpit Live ohne Farben des Schiffsherstellers), size ([Breite, Höhe] der Spiel-Ansicht, meldet das
+Tablet selbst). Fehlt ein Feld, gilt der Wert aus config.json
 (tablet_modes/tablet_mode, tablet_rotation, tablet_lights, tablet_theme).
 
 Die Kennung (Seriennummer) schickt der Hub per ADB an den Launcher; der setzt sie als Cookie "deckdev",
@@ -145,6 +146,11 @@ class Devices:
         log.error("devices.json %s: tiles=%r ungültig (Liste von Kachel-IDs) - zeige alle", dev, t)
         return None
 
+    def size(self, dev):
+        """Nutzbare Fläche der Spiel-Ansicht, wie das Tablet sie zuletzt gemeldet hat, oder None."""
+        s = (self.get(dev) or {}).get("size")
+        return s if isinstance(s, list) and len(s) == 2 and all(type(v) is int and v > 0 for v in s) else None
+
     # ---------------------------------------------------------------- Ändern
 
     def see(self, dev, model=None):
@@ -189,6 +195,16 @@ class Devices:
             self.data[dev]["maker"] = on
             self.save()
             log.info("Hersteller-Look %s: %s", self.name(dev), "an" if on else "aus")
+        return True
+
+    def set_size(self, dev, size):
+        """Fläche eines bekannten Geräts merken. True bei Erfolg."""
+        if dev not in self.data or self.broken:
+            return False
+        if self.data[dev].get("size") != size:
+            self.data[dev]["size"] = list(size)
+            self.save()
+            log.info("Spiel-Ansicht %s: %d x %d", self.name(dev), *size)
         return True
 
     def set_main(self, dev):

@@ -355,6 +355,10 @@ class Bridge:
                         await ws.send(json.dumps(self.macros_msg()))
                     elif t == "macros_save":
                         await self.save_macros(ws, msg)
+                    elif t == "fields_get":
+                        await ws.send(json.dumps(self.fields_msg(msg.get("game"))))
+                    elif t == "fields_save":
+                        await self.save_fields(ws, msg)
                     elif t == "games":
                         await ws.send(json.dumps({"t": "games", "games": self.games_info(),
                                                   "current": self.game}))
@@ -1599,13 +1603,13 @@ class Bridge:
             self.macros[mk] = (task, owner)
             task.add_done_callback(lambda t, i=mk: self._macro_done(i, t))
 
-    def open_macro_editor(self, gid):
-        """„+ Neu“ am Tablet: Editor am PC im Reiter „Makros“ öffnen. Das Tablet erfährt Adresse und Token nicht."""
+    def open_editor(self, tab, gid):
+        """Vom Tablet aus: Editor am PC in diesem Reiter öffnen. Das Tablet erfährt Adresse und Token nicht."""
         if not self.editor_url:
             return False
         if time.monotonic() - self.editor_opened >= 5:
             self.editor_opened = time.monotonic()
-            asyncio.get_running_loop().run_in_executor(None, open_on_pc, f"{self.editor_url}&tab=macros&game={gid}")
+            asyncio.get_running_loop().run_in_executor(None, open_on_pc, f"{self.editor_url}&tab={tab}&game={gid}")
         return True
 
     async def save_macros(self, ws, msg):
@@ -1626,6 +1630,39 @@ class Bridge:
         return {"t": "macros", "macros": items, "rev": macros_rev(items), "current": self.game or self.keep.last(),
                 "games": [{"id": g, "name": self.profiles.summary(g)["name"]} for g in dict.fromkeys(ids) if g],
                 "keys": sorted(set(SCANCODES) | set(ALIASES)), "media": sorted(MEDIA_VK)}
+
+    def fields_msg(self, gid=None):
+        """Editor, Reiter „Layout“: Felder der Übersicht für ein Spiel, dazu die Tablets mit ihrer Fläche."""
+        now = self.game or self.keep.last()
+        ids = [g for g in dict.fromkeys([now, *self.profiles.game_ids()]) if g and g != "star-citizen"]      # hat sein eigenes Cockpit
+        gid = next((g for g in (gid, now) if g in ids), ids[0] if ids else None)
+        if not gid:
+            raise ValueError("Spiel unbekannt")
+        d, online = self.keep.layouts.load(gid), {self.device_of(ws) for ws in self.keep.subs}
+        return {"t": "fields", "game": gid, "games": [{"id": g, "name": self.profiles.summary(g)["name"]} for g in ids],
+                "facts": self.keep.facts(gid), "all": d["all"],
+                "devices": [{"id": k, "name": self.devices.name(k), "main": bool(v.get("main")), "size": self.devices.size(k), "connected": k in online,
+                             "layout": d["devices"].get(k), "swapped": k in d["tablet"]} for k, v in self.devices.data.items()]}
+
+    async def save_fields(self, ws, msg):
+        gid, dev = msg.get("game"), msg.get("dev")
+        if not isinstance(gid, str) or gid == "star-citizen" or not self.profiles.game(gid):
+            raise ValueError("Spiel unbekannt")
+        if dev is not None and not (isinstance(dev, str) and self.devices.get(dev)):
+            raise ValueError("Gerät unbekannt")
+        self.keep.layouts.set(gid, dev, msg.get("layout"))
+        log.info("Editor: Layout für %s %s", gid, "gespeichert" if msg.get("layout") else "zurückgesetzt")
+        await ws.send(json.dumps(dict(self.fields_msg(gid), mine=True)))
+        await self.fields_changed(gid, ws)
+        await self.keep.refresh()
+
+    async def fields_changed(self, gid, but=None):
+        """Andere Editor-Fenster zeigen den neuen Stand, wenn sie dieses Spiel offen haben."""
+        for e in self.editors - {but}:
+            try:
+                await e.send(json.dumps(dict(self.fields_msg(gid), saved=True)))
+            except Exception:  # noqa: BLE001 - Editor gerade geschlossen
+                pass
 
     def cancel_macros(self, owner=None):
         """Laufende Makros abbrechen (alle oder nur die eines Clients). Ein key-Schritt drückt und lässt

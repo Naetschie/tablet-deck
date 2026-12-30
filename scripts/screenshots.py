@@ -32,7 +32,7 @@ from websockets.asyncio.server import serve as ws_serve
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from bridge import __main__ as hub, i18n, starcitizen, themes  # noqa: E402
+from bridge import __main__ as hub, i18n, keep, starcitizen, themes  # noqa: E402
 from bridge.generate import draft  # noqa: E402
 import demo_game  # noqa: E402
 
@@ -250,6 +250,7 @@ def make_hub(root, lang):
     games["games"].append({"id": "dayz", "name": "DayZ", "exe": ["DayZ_x64.exe"]})
     (root / "games.json").write_text(json.dumps(games), encoding="utf-8")
     hub.ROOT = root
+    hub.Keep = lambda bridge: keep.Keep(bridge, root / "gemerkt")       # sonst räumt er beim Start im echten Ordner auf
     b = hub.Bridge({"output": "keyboard", "port": HUB_PORT, "language": lang})
     b.request_theme = lambda request: HUD if "deck" in request.path or "default" in request.path else themes.DEFAULT
     return b

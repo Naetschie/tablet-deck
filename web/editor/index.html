@@ -16,6 +16,7 @@
     <button id="tabBtnDash" data-tab="dash" role="tab">Dashboards</button>
     <button id="tabBtnMaps" data-tab="maps" role="tab">Karten</button>
     <button id="tabBtnMacros" data-tab="macros" role="tab">Makros</button>
+    <button id="tabBtnLayout" data-tab="layout" role="tab">Layout</button>
   </nav>
   <span class="grow"></span>
   <span id="status"></span>
@@ -216,6 +217,35 @@
     </div>
   </section>
 </main>
+<main id="viewLayout" class="workspace mapsview" hidden>
+  <aside class="col">
+    <h2>Layout der Übersicht</h2>
+    <div class="props">
+      <label>Spiel <select id="layGame"></select></label>
+      <label>Tablet <select id="layDev"></select></label>
+    </div>
+    <p id="layState" class="gap"></p>
+    <button id="layOwn" class="ghost small" hidden>Eigenes Layout für dieses Tablet</button>
+    <button id="layReset" class="ghost small"></button>
+    <p class="hint gap">Was am Tablet in der Kachel „Panel“ unter „Übersicht“ steht. Jede Änderung ist sofort gespeichert und dort zu sehen.</p>
+  </aside>
+  <section class="col laycol">
+    <div>
+      <h2>Aufteilung</h2>
+      <div id="laySplit" class="picks"></div>
+      <div id="layWidthRow"><h2>Breite rechts</h2><div id="layWidth" class="picks"></div></div>
+      <div id="layHeightRow"><h2>Höhe oben : unten</h2><div id="layHeight" class="picks"></div></div>
+      <h2>Inhalt</h2>
+      <div id="layFields" class="props"></div>
+    </div>
+    <div>
+      <h2>Vorschau</h2>
+      <div id="layPreview"></div>
+      <p id="layInfo" class="hint gap"></p>
+      <div id="layNotes"></div>
+    </div>
+  </section>
+</main>
 <dialog id="genDlg">
   <h2>Panel automatisch erzeugen</h2>
   <p class="hint" id="genSource"></p>
@@ -332,6 +362,8 @@
 <script src="panellib.js"></script>
 <script src="panel.js"></script>
 <script src="macros.js"></script>
+<script src="/lib/fields.js"></script>
+<script src="layouts.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

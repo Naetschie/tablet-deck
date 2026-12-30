@@ -30,6 +30,7 @@ import zlib
 from pathlib import Path
 
 from . import ai_hints, i18n, ocr, quests, reader, recipes, saves, themes
+from .fields import Layouts
 from .mapfollow import parse_url
 from .storage import ICON, Storage
 
@@ -76,6 +77,7 @@ class Keep:
     def __init__(self, bridge, store=STORE):
         self.bridge, self.store = bridge, Path(store)
         self.subs = set()
+        self.layouts = Layouts(self.store)       # Felder der Übersicht je Spiel und Gerät
         self.views = {}          # Gerät -> dort von Hand gewähltes Spiel (bridge/choice.py), gilt bis zum nächsten Spielstart
         self.proc = self.listener = None
         self.lock = asyncio.Lock()
@@ -218,7 +220,21 @@ class Keep:
                 "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshare"]),
                 "chests": self.chests.view(gid) if self.bridge.mapfollow.installed() else None,
                 "macros": self.bridge.macro_store.buttons(gid),
-                "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
+                "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None, **self.layouts.of(gid, dev)}
+
+    def facts(self, gid):
+        """Für den Editor: Welche Bausteine gibt es bei diesem Spiel? Gleiche Regeln wie facts() in web/merken/merken.js."""
+        d = self.load(gid)
+        kind, view = self.kind(gid, d), self.chests.view(gid) if self.bridge.mapfollow.installed() else None
+        boxes = view["boxes"] if view else []
+        return {"kind": kind, "map": bool(self.maps(gid)), "chests": view is not None and (kind == "survival" or bool(boxes)),
+                "crafts": kind == "survival" or any(not r.get("done") for r in d["recipes"]),
+                "boxes": [{"id": b["id"], "title": b["title"]} for b in boxes if not b["own"]]}
+
+    def sized(self, dev, size):
+        """Die Seite meldet ihre Fläche: Danach richten sich Vorschau und erlaubte Größen im Editor."""
+        if dev and isinstance(size, list) and len(size) == 2 and all(type(v) is int and 200 <= v <= 10000 for v in size):
+            self.bridge.devices.set_size(dev, size)
 
     def shown(self, gid, q):
         """Quest fürs Tablet: Noch nicht freigegebene Hinweise bleiben am PC."""
@@ -361,6 +377,7 @@ class Keep:
             await ws.send(json.dumps({"t": "keep_info", "why": "look"}))
         elif t == "keep_sub":
             self.subs.add(ws)
+            self.sized(dev, msg.get("size"))
             self.drafts()
             await ws.send(json.dumps(self.msg(dev)))
             await self.send_pins()
@@ -452,6 +469,18 @@ class Keep:
             d["kind"] = msg["kind"]
             self.save(gid, d)
             await self.store_changed()
+        elif t == "keep_size":
+            self.sized(dev, msg.get("size"))
+        elif t == "keep_layout":                 # ein Feld am Tablet umgestellt, gilt nur dort. None = wieder wie am PC
+            try:
+                self.layouts.swap(gid, dev, msg.get("layout"))
+            except ValueError as e:
+                log.warning("Layout vom Tablet verworfen: %s", e)
+            await self.refresh()
+            await self.bridge.fields_changed(gid)
+        elif t == "keep_layout_edit":
+            opened = self.bridge.open_editor("layout", "" if gid == FREE else gid)
+            await ws.send(json.dumps({"t": "keep_info", "why": "layout" if opened else "layout_hint"}))
         elif t == "keep_timer":
             self.set_timer(msg.get("min"))
             await self.refresh()
@@ -462,7 +491,7 @@ class Keep:
         elif t == "keep_macro_stop":
             self.bridge.cancel_macros(owner=ws)
         elif t == "keep_macro_edit":
-            opened = self.bridge.open_macro_editor("" if gid == FREE else gid)
+            opened = self.bridge.open_editor("macros", "" if gid == FREE else gid)
             await ws.send(json.dumps({"t": "keep_info", "why": "edit" if opened else "edit_hint"}))
         elif t == "keep_backup" and self.bridge.saves.source(gid) and not (self.saving and not self.saving.done()):
             self.saving = asyncio.ensure_future(self.backup(gid))    # nicht warten: die Seite schickt weiter Pings
@@ -520,8 +549,8 @@ class Keep:
         for ws in list(self.subs):
             dev = self.bridge.device_of(ws)
             if (gid := self.gid(dev)) not in out:
-                out[gid] = json.dumps(self.msg(dev))
-            await self.say(ws, out[gid])
+                out[gid] = self.msg(dev)
+            await self.say(ws, json.dumps({**out[gid], **self.layouts.of(gid, dev)}))
 
     async def say(self, ws, data):
         try:

@@ -64,15 +64,14 @@ zuletzt gespielte. Star Citizen behält sein Cockpit (siehe unten).
 
 ![Spiel-Ansicht, Reiter Übersicht: Karte mit eigener Position, Nummern und Markierungen (erfundenes Spiel)](bilder/spiel-uebersicht.png)
 
-Links steht immer die Karte, dieselbe wie in der Kachel **Karten**, und sie [springt auch hier mit](#karte-springt-mit). Der Knopf
+Links steht die Karte, dieselbe wie in der Kachel **Karten**, und sie [springt auch hier mit](#karte-springt-mit). Der Knopf
 unten links öffnet sie groß, der Trichter oben öffnet und schließt die Filter von Map Genie. Ein Tipp auf einen Eintrag öffnet ihn als
 Popup über der Karte, das **X** oder ein zweiter Tipp schließt es. Hat das Spiel keine Map-Genie-Karte, steht der Eintrag groß links.
 
 Rechts steht die Liste. Die Reiter darüber wechseln nur sie:
 
-- **Übersicht:** oben die [Quests](#quests) aus dem Tagebuch des Spiels, darunter deine **Markierungen** auf der Karte, bei
-  Survival-Spielen umgekehrt. Jeder Bereich ist so hoch wie sein Inhalt; wird es eng, scrollt jeder für sich.
-  Ein Tipp auf den Titel **Quests** oder **Markierungen** klappt den Bereich zu, der andere bekommt den Platz. Das Tablet merkt sich das je Spiel.
+- **Übersicht:** die Felder, die du unter [Layout](#layout) einstellst. Ab Werk: bei Survival-Spielen **Rucksack** und [Quests](#quests), sonst
+  Quests und deine **Markierungen** auf der Karte. Der Pfeil vor dem Titel klappt ein Feld zu, das andere bekommt den Platz.
 - [**Rezepte**](#rezepte): bei Survival-Spielen immer da, sonst sobald du ein Rezept gelesen hast.
 - [**Kisten**](#kisten): nur bei Survival-Spielen. Rezepte und Kisten nehmen auch den Platz der Karte.
 - **Gemerkt:** deine Bilder und Notizen, in der Nähe Liegendes zuerst, ganz unten **Erledigt (n)**.
@@ -94,6 +93,18 @@ Unter der Liste stehen die Werkzeuge:
 | **Merken** | Buch oder Rätsel vom Bildschirm |
 | Stift | **Notiz** am PC schreiben |
 | Drei Punkte | **Spiel wählen**, **Neuer Rahmen** für **Merken** und [Backup vom Spielstand](#backup-vom-spielstand) |
+
+#### Layout
+Was in der **Übersicht** steht, stellst du am PC im Editor ein, Reiter **Layout** (am Tablet: drei Punkte → **Am PC einstellen**).
+Jeder Klick ist sofort gespeichert und am Tablet zu sehen.
+- **Aufteilung:** ein großes Feld und daneben ein oder zwei kleine, dazu Breite und Höhe der kleinen Felder.
+- **Inhalt:** Karte (nur im großen Feld), Rucksack, alle Kisten, eine bestimmte Kiste, Rezepte, Bestand, Quests, Markierungen, Gemerktes oder
+  Makros, je nachdem, was es bei dem Spiel gibt.
+- **Größe:** 60, 75, 100 oder 125 % je Feld. Kleiner heißt auch mehr Symbole je Reihe. Die Karte bleibt, wie sie ist.
+- **Je Tablet:** Das Layout gilt für alle Tablets, oder du wählst links ein Tablet und gibst ihm ein eigenes. Die Vorschau zeigt es im Format
+  dieses Tablets; dafür muss die Kachel **Panel** dort einmal offen gewesen sein. Was gesperrt ist, passt dort nicht, der Grund steht dabei.
+- **Schnell am Tablet:** Ein Tipp auf den Titel eines Felds wechselt Inhalt und Größe, nur auf diesem Tablet. Für das große Feld mit der Karte:
+  drei Punkte → **Großes Feld**. **Wieder wie am PC eingestellt** nimmt es zurück, ebenso die nächste Änderung am PC.
 
 #### Orte auf der Karte
 - **Nummern:** Hattest du höchstens 15 Minuten vor dem Merken die Karte im Spiel offen, bekommt der Eintrag dort eine Nummer.

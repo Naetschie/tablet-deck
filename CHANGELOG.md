@@ -4,6 +4,16 @@
 
 ## Unveröffentlicht
 
+### Layout der Übersicht
+- **Übersicht selbst zusammenstellen:** im Editor am PC, Reiter **Layout**. Ein großes Feld und ein oder zwei kleine, etwa links die Karte, oben rechts der
+  Rucksack, unten rechts die Quests. Breite, Höhe und Größe des Inhalts über feste Knöpfe mit Vorschau, jede Änderung ist sofort am Tablet zu sehen.
+- **Größe je Feld:** 60 bis 125 %. Kleiner heißt mehr Symbole je Reihe. Die Karte bleibt, wie sie ist.
+- **Je Spiel und auf Wunsch je Tablet:** Die Vorschau hat das Format des Tablets. Ist eines zu klein, nimmt es von selbst die nächste passende Größe.
+- **Schnell am Tablet:** Tipp auf den Titel eines Felds wechselt Inhalt und Größe, nur dort. Zugeklappt wird jetzt mit dem Pfeil davor.
+- **Ab Werk neu:** Bei Survival-Spielen stehen Rucksack und Quests in der Übersicht statt Markierungen und Quests.
+- „Keine Verbindung zum PC“ verdeckt in der Spiel-Ansicht nicht mehr die Reiter.
+- Behoben: Die Spiel-Ansicht konnte nach dem Laden leer bleiben, wenn die Verbindung schneller stand als die Seite.
+
 ### Spiel wählen
 - **Anderes Spiel ansehen:** drei Punkte → **Spiel wählen**, im Star-Citizen-Cockpit ein Tipp auf den Namen oben rechts. Von dort kam man bisher zu keinem anderen Spiel.
 - Die Wahl gilt je Tablet bis zum nächsten Spielstart. Läuft ein anderes Spiel, sind Einlesen, Makros und Tasten so lange gesperrt.

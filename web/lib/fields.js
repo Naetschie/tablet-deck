@@ -1,0 +1,105 @@
+"use strict";
+// Layout der Übersicht (Spiel-Ansicht): Bausteine, Vorlagen und was auf welches Tablet passt. Ohne DOM, gemeinsam genutzt von der
+// Seite /merken/ und dem Editor-Reiter „Layout“. Aufbau eines Layouts und Speichern: bridge/fields.py.
+// f (Fakten zum Spiel): {kind: rpg | survival, map: Karte vorhanden, chests: Kisten, crafts: Rezepte, boxes: [{id, title}]}
+// Browser: window.Fields, Node: module.exports (Tests: tests/js/fields.test.js)
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Fields = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  var COUNT = { A: 3, B: 2 }, WIDTHS = ["s", "m", "l"], HEIGHTS = ["auto", "1", "2", "3"], ZOOMS = [60, 75, 100, 125];
+  var PART = { "1": 1 / 3, "2": 1 / 2, "3": 2 / 3 };                 // Anteil des oberen Feldes
+  // Kleinste brauchbare Höhe eines Feldes in der Spalte: Kopf (56) und eine Zeile Inhalt
+  var MIN = { bag: 146, all: 146, box: 146, stock: 116, craft: 220, quests: 116, marks: 104, kept: 116, macros: 136 };
+  var LEFT = 380;                                                     // so breit bleibt das große Feld mindestens
+
+  function sort(id) { return id.split(":")[0]; }
+  function label(id, f) {
+    if (sort(id) === "box") {
+      var b = (f.boxes || []).filter(function (x) { return "box:" + x.id === id; })[0];
+      return b ? b.title : T("Kiste");
+    }
+    return { map: f.map ? T("Karte") : T("Gewählter Eintrag"), bag: T("Rucksack"), all: T("Alle Kisten"), stock: T("Bestand"), craft: T("Rezepte"),
+      quests: T("Quests"), marks: T("Markierungen"), kept: T("Gemerkt"), macros: T("Makros") }[id];
+  }
+  // Bausteine, die es bei diesem Spiel gibt
+  function options(f) {
+    var out = ["map", "quests"];
+    if (f.map) out.push("marks");
+    if (f.chests) out.push("bag", "all");
+    if (f.crafts) out.push("craft", "stock");
+    out.push("kept", "macros");
+    if (f.chests) (f.boxes || []).forEach(function (b) { out.push("box:" + b.id); });
+    return out;
+  }
+  function template(f) {
+    var side = f.kind === "survival" ? (f.chests ? ["bag", "quests"] : f.map ? ["marks", "quests"] : ["quests"])
+      : f.map ? ["quests", "marks"] : ["quests"];
+    return { split: side.length > 1 ? "A" : "B", width: "s", height: "auto", fields: ["map"].concat(side), zoom: ["map"].concat(side).map(function () { return 100; }) };
+  }
+  // Was es bei diesem Spiel nicht gibt, weicht dem ersten freien Baustein. Eine verschwundene Kiste bleibt stehen, die Seite sagt es dazu.
+  function fill(l, f) {
+    var have = options(f), used = l.fields.filter(function (b) { return have.indexOf(b) >= 0; });
+    return with_(l, { fields: l.fields.map(function (b, i) {
+      if (have.indexOf(b) >= 0 || sort(b) === "box" && f.chests) return b;
+      var free = have.filter(function (x) { return used.indexOf(x) < 0 && (!i || x !== "map"); })[0];
+      used.push(free);
+      return free;
+    }) });
+  }
+  function with_(l, more) {
+    var out = { split: l.split, width: l.width, height: l.height, fields: l.fields.slice() };
+    Object.keys(more).forEach(function (k) { out[k] = more[k]; });
+    var zoom = more.zoom || l.zoom || [];                            // Größe des Inhalts je Feld in Prozent, die Karte bleibt immer bei 100
+    out.zoom = out.fields.map(function (b, i) { return b === "map" ? 100 : zoom[i] || 100; });
+    return out;
+  }
+  // Baustein in ein Feld setzen. Steht er schon woanders, tauschen die beiden samt Größe; die Karte kann aber nur ins große Feld.
+  function put(l, i, id, f) {
+    var fields = l.fields.slice(), was = fields[i], j = fields.indexOf(id), zoom = with_(l, {}).zoom, z = zoom[i];
+    if (j === i || i && id === "map") return l;
+    fields[i] = id;
+    if (j >= 0) fields[j] = j && was === "map" ? options(f).filter(function (x) { return x !== "map" && fields.indexOf(x) < 0; })[0] || was : was;
+    if (j >= 0) { zoom[i] = zoom[j]; zoom[j] = z; }
+    return with_(l, { fields: fields, zoom: zoom });
+  }
+  function size(l, i, z) {                                            // Inhalt eines Feldes größer oder kleiner
+    var zoom = with_(l, {}).zoom;
+    zoom[i] = z;
+    return with_(l, { zoom: zoom });
+  }
+  function head(z) { return Math.max(80, Math.min(100, z)); }         // Der Kopf bleibt groß genug zum Tippen
+  // Aufteilung wechseln: Ein drittes Feld bekommt den ersten freien Baustein, die Höhen verteilen sich danach wieder nach Inhalt
+  function split(l, to, f) {
+    var fields = l.fields.slice(0, COUNT[to]);
+    while (fields.length < COUNT[to]) fields.push(options(f).filter(function (x) { return x !== "map" && fields.indexOf(x) < 0; })[0]);
+    return with_(l, { split: to, height: to === l.split ? l.height : "auto", fields: fields });
+  }
+
+  // ---------------- Maße. w, h: Fläche der Seite, so wie das Tablet sie meldet
+  function tall(w, h) { return h > w; }                               // hochkant steht die Spalte unten (merken.css)
+  function side(w, width) { return width === "s" ? 312 : Math.round(width === "m" ? Math.max(356, w * .4) : Math.max(412, w * .48)); }
+  function room(w, h) { return (tall(w, h) ? h * .52 : h) - 150; }    // Höhe der Felder in der Spalte, ohne Reiter und Werkzeuge
+  function parts(l, w, h) {                                           // Höhen der Felder in der Spalte
+    var all = room(w, h), p = l.split === "B" ? 1 : PART[l.height] || .5;
+    return l.split === "B" ? [all] : [all * p, all * (1 - p)];
+  }
+  // Warum das so nicht geht, oder null: {width: true} oder {id: Baustein, dem die Höhe fehlt}
+  function trouble(l, w, h) {
+    if (!tall(w, h) && l.width !== "s" && w - side(w, l.width) < LEFT) return { width: true };
+    if (l.split === "B" || l.height === "auto") return null;          // „auto“ verteilt nach Inhalt, jedes Feld scrollt für sich
+    var hs = parts(l, w, h), z = with_(l, {}).zoom;
+    var bad = l.fields.slice(1).filter(function (b, i) { return hs[i] < (56 * head(z[i + 1]) + (MIN[sort(b)] - 56) * z[i + 1]) / 100; })[0];
+    return bad ? { id: bad } : null;
+  }
+  // Nächste passende Größe für dieses Tablet
+  function adapt(l, w, h) {
+    var out = with_(l, {});
+    while (!tall(w, h) && out.width !== "s" && w - side(w, out.width) < LEFT) out.width = WIDTHS[WIDTHS.indexOf(out.width) - 1];
+    if (trouble(out, w, h)) out.height = trouble(with_(out, { height: "2" }), w, h) ? "auto" : "2";
+    return out;
+  }
+
+  return { COUNT: COUNT, WIDTHS: WIDTHS, HEIGHTS: HEIGHTS, ZOOMS: ZOOMS, PART: PART, label: label, options: options, template: template, fill: fill, put: put, size: size, head: head, split: split,
+    change: with_, tall: tall, side: side, room: room, parts: parts, trouble: trouble, adapt: adapt };
+});

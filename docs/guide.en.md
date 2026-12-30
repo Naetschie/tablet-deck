@@ -64,15 +64,14 @@ played counts. Star Citizen keeps its cockpit (see below).
 
 ![Game view, Overview tab: map with your own position, numbers and marks (made-up game)](bilder/en/spiel-uebersicht.png)
 
-The map always stays on the left. It is the same one as in the **Maps** tile, and it [follows the game](#the-map-follows-the-game) here too.
+The map is on the left. It is the same one as in the **Maps** tile, and it [follows the game](#the-map-follows-the-game) here too.
 The button at the bottom left opens it large, the funnel at the top opens and closes the filters of Map Genie. A tap on an entry opens it
 as a popup on top of the map; the **X** or a second tap closes it. If the game has no Map Genie map, the entry fills the left side.
 
 The list is on the right. The tabs above it only change the list:
 
-- **Overview:** the [quests](#quests) from the journal of the game, below them your **marks** on the map, the other way
-  round for survival games. Every area is as high as its content; when space gets tight, each one scrolls on its own.
-  A tap on the title **Quests** or **Marks** folds the area away and gives its space to the other one. The tablet remembers this per game.
+- **Overview:** the fields you set up under [Layout](#layout). By default: **Backpack** and [quests](#quests) for survival games, otherwise
+  quests and your **marks** on the map. The arrow in front of the title folds a field away and gives its space to the other one.
 - [**Recipes**](#recipes): always there for survival games, otherwise once you have read a recipe.
 - [**Chests**](#chests): only for survival games. Recipes and chests also take the place of the map.
 - **Kept:** your pictures and notes, those near you first, **Done (n)** at the very bottom.
@@ -94,6 +93,18 @@ The tools are below the list:
 | **Keep** | Keep a book or puzzle from the screen |
 | Pencil | Write a **note** on the PC |
 | Three dots | **Choose game**, **New frame** for **Keep** and [saved game backup](#saved-game-backup) |
+
+#### Layout
+You choose what the **Overview** shows in the editor on the PC, tab **Layout** (on the tablet: three dots → **Set up on the PC**).
+Every click is saved at once and visible on the tablet.
+- **Split:** one large field and one or two small ones beside it, plus the width and height of the small fields.
+- **Content:** map (large field only), backpack, all chests, one particular chest, recipes, stock, quests, marks, kept items or macros,
+  depending on what the game has.
+- **Size:** 60, 75, 100 or 125 % per field. Smaller also means more icons per row. The map stays as it is.
+- **Per tablet:** the layout applies to all tablets, or you pick a tablet on the left and give it its own. The preview has the shape of that
+  tablet; the **Panel** tile must have been open there once. Whatever is locked does not fit there, with the reason next to it.
+- **Quickly on the tablet:** a tap on the title of a field changes its content and size, on this tablet only. For the large field with the map:
+  three dots → **Large field**. **Back to the PC setting** undoes it, and so does the next change on the PC.
 
 #### Places on the map
 - **Numbers:** if you had the map open in the game no more than 15 minutes before keeping, the entry gets a number at that
