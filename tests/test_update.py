@@ -132,6 +132,26 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual((self.git(root, "rev-parse", "HEAD"), self.git(root, "stash", "list")), (before, ""))
         self.assertEqual(read(root), {"a.txt": "meins\n", "b.txt": "1\n"})
 
+    def wait(self, *rounds, answers=(), serial=""):
+        """Wait-UpdateTablet: je Runde die angesteckten Geräte "Seriennummer,Zustand,Launcher", dazu die Antworten."""
+        code, out = self.ps("$script:n = -1; $script:a = -1; function Note($t) { Write-Host \"note: $t\" }; function Ok($t) { Write-Host \"ok: $t\" }; "
+                            "function Get-AdbDevices { $script:n++; foreach ($d in ($env:ROUNDS -split '/')[$script:n] -split ' ' | Where-Object { $_ }) { "
+                            "$x = $d -split ','; [pscustomobject]@{ Seriennummer = $x[0]; Zustand = $x[1]; Launcher = $x[2]; Modell = \"M$($x[0])\" } } }; "
+                            "function Wait-Enter($q) { $script:a++; Write-Host \"frage\"; ($env:ANSWERS -split '/')[$script:a] }; "
+                            "\"= $(Wait-UpdateTablet $env:SER)\"", ROUNDS="/".join(rounds), ANSWERS="/".join(answers), SER=serial)
+        self.assertEqual(code, 0, out)
+        return [ln.strip() for ln in out.splitlines() if ln.strip() and not ln.startswith("note")]
+
+    def test_asks_for_the_cable_only_without_tablet(self):
+        self.assertEqual(self.wait("A,device,ja B,device,ja"), ["ok: MA, MB", "= True"])
+        missing = "warn: Kein Tablet per USB gefunden."
+        # WLAN-adb zählt nicht; nach dem Anstecken fragt das Tablet erst um Erlaubnis
+        self.assertEqual(self.wait("192.168.0.5:5555,device,ja", "A,unauthorized,", "A,device,ja", answers=("", "")),
+                         [missing, "frage", "warn: Das Tablet fragt nach der Erlaubnis für diesen PC.", "frage", "ok: MA", "= True"])
+        self.assertEqual(self.wait("", answers=("s",)), [missing, "frage", "= False"])
+        self.assertEqual(self.wait("A,device,ja", answers=("s",), serial="B"), [missing, "frage", "= False"])
+        self.assertIn("noch nicht eingerichtet", self.wait("A,device,nein", answers=("s",))[0])
+
     def test_sensor_helper_edited(self):
         root = self.tmp / "deck"
         write(root, {"bridge/sensors/a.py": "1", "andere.py": "1"})

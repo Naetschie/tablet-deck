@@ -345,6 +345,13 @@ if ($Update) {
     $taskDir = if ($task) { "$($task.Actions[0].WorkingDirectory)".TrimEnd('\') }
     if ($taskDir -and $taskDir -ne $root.TrimEnd('\')) { throw (Tr "Der Hub läuft aus einem anderen Ordner - update.bat dort starten: $taskDir") }
     if (-not $PSBoundParameters.ContainsKey("UpdateFrom")) {
+        if (-not $SkipTablet -and (Test-Path $adb)) {
+            Step "Tablet verbinden"
+            if (-not (Wait-UpdateTablet $Serial)) {
+                $SkipTablet = $true
+                Warn "Ohne Tablet: nur der PC wird aktualisiert. Für die App später anstecken und update.bat erneut starten"
+            }
+        }
         Step "Neuen Stand holen"
         $before = Get-LauncherVersion $root
         if ($SkipDownload) { Ok "übersprungen" }

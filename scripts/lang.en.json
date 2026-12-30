@@ -335,6 +335,10 @@
  "Update abgebrochen: {0}\nNicht zurückgeholt, bitte aus {1} kopieren: {2}": "Update cancelled: {0}\nNot restored, please copy from {1}: {2}",
  "Sensor-Helfer nicht aktualisiert (nicht eingecheckte Änderungen oder git status fehlgeschlagen): prüfen, dann install.ps1 -AllowLocalChanges": "Sensor helper not updated (uncommitted changes or git status failed): check, then install.ps1 -AllowLocalChanges",
  "Die Launcher-App ist nicht auf allen angesteckten Tablets sicher aktuell (siehe oben)": "The launcher app may not be up to date on all connected tablets (see above)",
+ "Auf dem angesteckten Gerät ist Tablet Deck noch nicht eingerichtet - dafür einrichten.bat starten": "Tablet Deck is not set up on the connected device yet - start einrichten.bat for that",
+ "Kein Tablet per USB gefunden.": "No tablet found via USB.",
+ "Bitte jetzt anstecken, auch wenn es sonst im WLAN läuft: Die App lässt sich nur per USB aktualisieren.": "Please connect it now, even if it usually runs via Wi-Fi: the app can only be updated via USB.",
+ "Ohne Tablet: nur der PC wird aktualisiert. Für die App später anstecken und update.bat erneut starten": "Without a tablet: only the PC is updated. For the app, connect it later and start update.bat again",
  "Es läuft noch der alte Hub (siehe oben)": "The old hub is still running (see above)",
  "Fertig. Version {0}": "Done. Version {0}",
  "Fertig. Version {0} -> {1}, was neu ist: CHANGELOG.md": "Done. Version {0} -> {1}, what is new: CHANGELOG.en.md"

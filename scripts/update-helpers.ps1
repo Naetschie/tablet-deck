@@ -138,6 +138,29 @@ function Copy-UpdateFiles($src, $root, $backup, $was) {
     return $todo.Count
 }
 
+# Vor dem Update: Hängt ein Tablet mit Launcher am USB? Sonst fragen, bis eins da ist. Die App lässt sich nur per USB
+# installieren, auch wenn das Tablet sonst im WLAN läuft. Liefert $false für "ohne Tablet weiter" (auch ohne Konsole).
+function Wait-UpdateTablet($serial) {
+    while ($true) {
+        $all = @(Get-AdbDevices | Where-Object { $_.Seriennummer -notmatch ':|_adb-tls|^adb-' -and (-not $serial -or $_.Seriennummer -eq $serial) })
+        $ready = @($all | Where-Object Launcher -eq "ja")
+        if ($ready) { Ok "$(@($ready | ForEach-Object { $_.Modell }) -join ', ')"; return $true }
+        if ($all | Where-Object Zustand -eq "unauthorized") {
+            Warn "Das Tablet fragt nach der Erlaubnis für diesen PC."
+            Note "Am Tablet erscheint 'USB-Debugging zulassen?': Haken bei 'Von diesem Computer immer zulassen', dann OK."
+        } elseif ($all | Where-Object Zustand -eq "offline") {
+            Warn "Das Tablet ist angesteckt, antwortet aber nicht (offline)."
+            Note "Kabel abziehen und wieder anstecken; hilft das nicht: am Tablet USB-Debugging aus- und wieder einschalten."
+        } elseif ($all) {
+            Warn "Auf dem angesteckten Gerät ist Tablet Deck noch nicht eingerichtet - dafür einrichten.bat starten"
+        } else {
+            Warn "Kein Tablet per USB gefunden."
+            Note "Bitte jetzt anstecken, auch wenn es sonst im WLAN läuft: Die App lässt sich nur per USB aktualisieren."
+        }
+        if ("$(Wait-Enter 'Enter = erneut prüfen, s = ohne Tablet weiter')".Trim() -match '^s') { return $false }
+    }
+}
+
 # Sensor-Helfer im Git-Klon geändert, aber nicht eingecheckt (oder nicht feststellbar)? Ohne Git-Klon: nein, wie in install.ps1
 function Test-SensorEdited($root) {
     if (-not (Test-Path -LiteralPath (Join-Path $root ".git"))) { return $false }

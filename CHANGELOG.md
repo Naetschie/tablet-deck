@@ -2,6 +2,11 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Unveröffentlicht
+
+### Aktualisieren
+- `update.bat` fragt gleich zu Beginn nach dem USB-Kabel, wenn kein Tablet angesteckt ist. Bisher kam nur am Ende ein Hinweis.
+
 ## 6.1.1 – 30.12.2026
 
 Die Spiel-Ansicht geht jetzt auch im WLAN, und das Tablet wechselt bei jedem Spiel von selbst dorthin.
