@@ -44,7 +44,7 @@ Sensor-Helfer nicht. 2942 gehört zum Spiel, 4242 zu opentrack.
 
 | Port | Dienst | Schutz |
 |---|---|---|
-| 8765 | Hub: Seiten, `/ws`, `/ctl`, `/edit`, `/send` | `/ws`, `/ctl`: Kopplungs-Cookie und Herkunft; `/edit`, `/send`: eigener Schlüssel; Seiten und Panels lesen: am PC und über das Kabel offen |
+| 8765 | Hub: Seiten, `/ws`, `/ctl`, `/edit`, `/send`, `/pc/` | `/ws`, `/ctl`: Kopplungs-Cookie und Herkunft; `/edit`, `/send`: eigener Schlüssel; Seiten und Panels lesen: am PC und über das Kabel offen |
 | 8766 | Web-Proxy fürs Tablet | nur öffentliche Adressen, Ports 80 und 443 |
 | 8767 | Hub im WLAN (abschaltbar) | TLS mit eigenem Zertifikat; Daten und Tasten nur mit Kopplungs-Cookie |
 | 8768 | Sensor-Helfer | Token |
@@ -53,5 +53,9 @@ Sensor-Helfer nicht. 2942 gehört zum Spiel, 4242 zu opentrack.
 | 4242 (UDP) | opentrack | keiner durch Tablet Deck |
 
 Im WLAN geht das Tablet für Web und Karten direkt ins Internet, der Web-Proxy wird dann nicht benutzt.
+
+**Fenster am PC** (`/pc/`, `bridge/pcview.py`): Die Taskleiste öffnet es mit einem Schlüssel, der einmal und eine Minute lang gilt. Der Hub tauscht
+ihn gegen ein eigenes Cookie, das nur am PC selbst und nur für das Gerät „gamingPC“ gilt; das Kopplungsgeheimnis kommt nicht in den Browser. Von diesem
+Gerät nimmt der Hub nur Anzeige, Spielwahl, Spiel-Ansicht und Ton an, nie Tasten, Makros, Maus oder Text.
 
 Die Bilder erzeugt `python scripts/architecture.py` in beiden Sprachen.

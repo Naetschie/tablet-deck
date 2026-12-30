@@ -43,7 +43,7 @@ cable (`adb reverse`) the tablet reaches 8765, 8766 and 8769 of these, plus the 
 
 | Port | Service | Protection |
 |---|---|---|
-| 8765 | Hub: pages, `/ws`, `/ctl`, `/edit`, `/send` | `/ws`, `/ctl`: pairing cookie and origin; `/edit`, `/send`: their own key; reading pages and panels: open on the PC and over the cable |
+| 8765 | Hub: pages, `/ws`, `/ctl`, `/edit`, `/send`, `/pc/` | `/ws`, `/ctl`: pairing cookie and origin; `/edit`, `/send`: their own key; reading pages and panels: open on the PC and over the cable |
 | 8766 | Web proxy for the tablet | public addresses only, ports 80 and 443 |
 | 8767 | Hub on Wi-Fi (can be turned off) | TLS with its own certificate; data and keys only with the pairing cookie |
 | 8768 | Sensor helper | token |
@@ -52,5 +52,9 @@ cable (`adb reverse`) the tablet reaches 8765, 8766 and 8769 of these, plus the 
 | 4242 (UDP) | opentrack | none by Tablet Deck |
 
 On Wi-Fi the tablet goes straight to the internet for web and maps; the web proxy is not used then.
+
+**Window on the PC** (`/pc/`, `bridge/pcview.py`): the tray opens it with a key that works once and for one minute. The hub exchanges it for a cookie of
+its own that is only valid on the PC itself and only for the device "gamingPC"; the pairing secret never reaches the browser. From this device the hub only
+accepts display, game choice, game view and sound, never keys, macros, mouse or text.
 
 The pictures are generated in both languages by `python scripts/architecture.py`.

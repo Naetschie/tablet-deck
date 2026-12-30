@@ -51,6 +51,19 @@ Below are small icons (long press shows the name):
 **Wi-Fi**). When a known game is running, the tablet switches to the panel tile by itself (games and program names in `games.json`). Over Wi-Fi, games without
 a button panel only do this as long as you don't [turn off the game view there](install.en.md#wi-fi-without-cable).
 
+### Window on the PC
+The tablet's interface is also available as a window on the PC, for example on a second screen: right-click the tray icon →
+**Open overview on the PC**. You don't need a tablet for it, but you do need Google Chrome or Microsoft Edge (part of Windows).
+
+- **Panel** shows the [overview](#layout) of the game, for Star Citizen the cockpit. When a game starts, the window switches there by itself.
+- **PC stats** and **sound** work as on the tablet.
+- **Maps** and **Web** (↗) open a normal browser tab. In the overview, the selected entry takes the place of the map; the button
+  **Open map in browser** shows the map next to it. Numbers, markers and your position only exist on the map on the tablet.
+- **No buttons or macros:** a click into the window takes the focus away from the game, so the key would never arrive there. The cockpit is display only.
+
+In the editor the window is called **gamingPC**. Set its color scheme and light mode under **⚙ Settings** → Devices, its tabs and fields under
+**Layout**. It only runs on the PC itself, not on the network.
+
 ### Web
 ![Web tile with bookmarks, sent pages and history (examples)](bilder/en/tablet-web.png)
 

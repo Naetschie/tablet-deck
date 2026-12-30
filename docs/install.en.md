@@ -209,6 +209,8 @@ effective after a restart of the hub:
 {"devices": {"<serial number>": {"name": "Phone HOTAS", "main": false, "mode": "companion", "rotation": 0,
                                  "tiles": ["touchpad", "panel"], "panel": "star-citizen/std--live"}}}
 ```
+The [window on the PC](guide.en.md#window-on-the-pc) appears there as `gamingPC` (`"kind": "pc"`) once it has been opened. It never becomes the main device;
+`name`, `light`, `theme` and `tiles` apply to it too.
 In portrait the launcher's bar is at the bottom instead of on the left.
 The launcher receives the serial number when connected via USB and uses it via Wi-Fi as well; so connect a new device
 or a new app version via USB once.
@@ -324,7 +326,7 @@ Also possible: `-SkipDownload` (only roll out what is in the folder), `-SkipTabl
 reports a different key (self-built app against release), remove the app on the tablet first, then set it up again with `einrichten.bat`.
 
 ## After installation
-- Tray icon: choose the mode on the tablet, allow the game view over Wi-Fi, open the panel editor, quit.
+- Tray icon: choose the mode on the tablet, allow the game view over Wi-Fi, open the [window on the PC](guide.en.md#window-on-the-pc) and the panel editor, quit.
 - Update: double-click **`update.bat`**, see [Update](#update).
 - Restart the hub (after changes to `config.json` or to the code in `bridge/`): `python -m bridge.restart` in the project folder. The tablet
   is connected again after a few seconds. This only works with autostart, otherwise quit and start it again.

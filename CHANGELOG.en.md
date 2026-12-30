@@ -4,6 +4,14 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Next version
+
+### Window on the PC
+- **The tablet's interface on the PC:** right-click the tray icon → **Open overview on the PC**. Game overview, Star Citizen cockpit, PC stats and
+  sound in one window, even without a tablet. Needs Chrome or Edge.
+- **Its own device in the editor:** "gamingPC" has its own layout, color scheme and light mode, like any tablet.
+- Maps and Web open a normal browser tab. There are no buttons or macros, they would not reach the game.
+
 ## 6.2 – December 30, 2026
 
 You now put together the game view yourself, with tabs of your own, and any game can be chosen by hand on the tablet.

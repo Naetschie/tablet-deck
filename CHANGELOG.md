@@ -2,6 +2,14 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Fenster am PC
+- **Oberfläche des Tablets am PC:** Rechtsklick auf das Taskleisten-Symbol → **Übersicht am PC öffnen**. Übersicht des Spiels, Star-Citizen-Cockpit, PC-Werte und
+  Ton in einem Fenster, auch ganz ohne Tablet. Braucht Chrome oder Edge.
+- **Eigenes Gerät im Editor:** „gamingPC“ hat wie jedes Tablet sein eigenes Layout, Farbschema und seinen Light-Modus.
+- Karten und Web öffnen einen normalen Browser-Tab. Tasten und Makros gibt es dort nicht, sie kämen im Spiel nicht an.
+
 ## 6.2 – 30.12.2026
 
 Die Spiel-Ansicht stellst du dir jetzt selbst zusammen, auch mit eigenen Reitern, und am Tablet lässt sich jedes Spiel von Hand wählen.

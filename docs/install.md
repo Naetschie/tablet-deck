@@ -210,6 +210,8 @@ Gerät geht vor, bis dort wieder das Start-Panel angetippt wird) setzen; wirksam
 {"devices": {"<Seriennummer>": {"name": "Handy HOTAS", "main": false, "mode": "companion", "rotation": 0,
                                 "tiles": ["touchpad", "panel"], "panel": "star-citizen/std--live"}}}
 ```
+Das [Fenster am PC](guide.md#fenster-am-pc) steht dort als `gamingPC` (`"kind": "pc"`), sobald es einmal offen war. Hauptgerät wird es nie; `name`, `light`,
+`theme` und `tiles` gelten auch dort.
 Hochkant steht die Leiste des Launchers unten statt links.
 Die Seriennummer bekommt der Launcher beim Anstecken per USB und meldet sich damit auch im WLAN; ein neues Gerät
 oder eine neue App-Version also einmal per USB anstecken.
@@ -329,7 +331,7 @@ Dazu möglich: `-SkipDownload` (nur den Stand im Ordner verteilen), `-SkipTablet
 einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet erst entfernen, dann mit `einrichten.bat` neu einrichten.
 
 ## Nach der Installation
-- Taskleisten-Symbol: Modus am Tablet wählen, Spiel-Ansicht im WLAN erlauben, Panel-Editor öffnen, beenden.
+- Taskleisten-Symbol: Modus am Tablet wählen, Spiel-Ansicht im WLAN erlauben, [Fenster am PC](guide.md#fenster-am-pc) und Panel-Editor öffnen, beenden.
 - Aktualisieren: **`update.bat`** doppelklicken, siehe [Update](#update).
 - Hub neu starten (nach Änderungen an `config.json` oder am Code in `bridge/`): `python -m bridge.restart` im Projektordner. Das Tablet ist
   nach wenigen Sekunden wieder verbunden. Geht nur mit Autostart, sonst beenden und neu starten.
