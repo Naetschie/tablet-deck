@@ -699,13 +699,15 @@ class Keep:
 
     def add_up(self, gid, first, last):
         """Zwei Einlesen hintereinander, gemeldet wird einmal: Was beim ersten neu war, fehlte oder schiefging, darf nicht untergehen."""
-        good = [o for o in (first, last) if o["why"] == "quests"]
-        if not good:
-            return last
+        both = first, last
+        bad = [o for o in both if o["why"] in ("error", "read_off")]
+        if not any(o["why"] == "quests" for o in both):
+            return (bad or [last])[-1]
         done = {q["id"] for q in self.load(gid)["quests"] if q["done"]}      # stand sie beim zweiten Mal wieder da, ist sie es nicht mehr
-        return {"t": "keep_info", "why": "quests", "new": sum(o.get("new", 0) for o in good), "changed": sum(o.get("changed", 0) for o in good),
-                "gone": [i for o in good for i in o.get("gone", []) if i in done], "weak": any(o.get("weak") for o in good),
-                "lost": sum(o.get("lost", 0) for o in good) + 2 - len(good)}       # nichts davon gelesen: mindestens ein Bild
+        return {"t": "keep_info", "why": "quests", "new": sum(o.get("new", 0) for o in both), "changed": sum(o.get("changed", 0) for o in both),
+                "gone": [i for o in both for i in o.get("gone", []) if i in done], "weak": any(o.get("weak") for o in both),
+                "untitled": any(o["why"] == "quests_lost" or o.get("untitled") for o in both),
+                "lost": sum(o.get("lost", 0) for o in both) + len(bad)}       # nichts davon gelesen: mindestens ein Bild
 
     async def stop_reading(self):
         """Hub endet, solange das Tablet noch zuhört: Was gerade gelesen wird, fehlt danach."""
@@ -715,7 +717,7 @@ class Keep:
         log.warning("Hub endet mitten im Lesen, %d Durchgänge abgebrochen", len(runs))
         if self.trip:
             self.trip["over"] = True                         # sonst startet der Fenster-Prozess noch einmal
-        reader.close()
+        reader.stop()
         for t in runs:
             t.cancel()
         await asyncio.wait(runs, timeout=2)

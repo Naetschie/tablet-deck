@@ -136,6 +136,7 @@ class Storage:
         self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
         self.lost = 0                            # so viele Bilder passten nicht mehr dazu oder waren nicht zu lesen, das Tablet meldet es
         self.failed = False                      # das letzte Lesen ist gescheitert
+        self.told = None                         # beim laufenden Lesen schon eingetragen: Namen (dann: letztes Symbol bekannt?, sonst sein Name) oder "all"
         self.spare = None                        # überholtes Bild wie in frames, falls das neuere unlesbar ist
         self.base = None                         # (Spiel, visit, kleines Bild, Hinweisfenster darin): zuletzt ganz gelesen und eingetragen
         self.unsaved = False
@@ -633,14 +634,17 @@ class Storage:
         todo = self.pull()
         if not todo:
             return None
+        self.told = None
         try:
             gid = self.enter(todo)
         except Exception:                        # einmal noch versuchen, dann aufgeben und es sagen
+            if self.told == "all":               # nur das Speichern ging schief, das holt unsaved nach
+                raise
             if self.failed:
                 self.lost += len(todo)
             else:
-                with self.gate:
-                    self.frames = todo + self.frames
+                with self.gate:                  # schon eingetragene Namen zählen nicht noch einmal, sonst bestätigte sich ein Lesefehler selbst
+                    self.frames = [f if self.told is None else (*f[:3], self.told) for f in todo] + self.frames
             self.failed = not self.failed
             raise
         self.failed = False
@@ -648,29 +652,36 @@ class Storage:
 
     def enter(self, todo):
         cv, np = self.bridge.mapfollow.libs
+        news = [len(f) < 4 for f in todo]        # sonst steht dahinter self.told vom ersten Versuch
+        hit, tail = next((f[3] for f in todo if len(f) > 3), (False, []))
+        if news[-1]:                             # inzwischen kam ein neueres Bild dazu
+            self.hints += [(todo[0][0], *f) for f in tail]
+            hit, tail = False, []
         todo = [(*f[:2], cv.imdecode(f[2], cv.IMREAD_COLOR) if f[2].ndim < 3 else f[2]) for f in todo]
         gid, visit, img = todo[-1]
         folder = self.folder(gid)
         folder.mkdir(parents=True, exist_ok=True)
         slots = self.slots[3] if self.slots and self.slots[:2] == (gid, visit) else None
-        area, changed, hit = None, False, False
+        area, changed = None, False
         if slots:
             xs, ys, d = [s[0] for s in slots], [s[1] for s in slots], slots[0][2]        # das Fenster steht ein Stück über
             area = max(0, int(min(xs) - 3 * d)), max(0, int(min(ys) - 1.5 * d)), int(max(xs) + 10 * d), int(max(ys) + 8 * d)
-        pics = [f[2] for f in (todo if slots else todo[:-1])]        # noch nie gelesen: Das letzte Bild wird gleich ganz gelesen
+        pics = [f[2] for f, new in zip(todo if slots else todo[:-1], news) if new]        # noch nie gelesen: Das letzte Bild wird gleich ganz gelesen
         found, over, last = chests.hints(cv, np, pics, self.read, folder, area, self.slots[4] if slots else ()) if pics else ([], [], False)
         if slots and found:
             with self.lock:
-                changed, hit, found = self.learn(cv, np, gid, found)
-                hit = hit and last
+                changed, known, found = self.learn(cv, np, gid, found)
+                if last and news[-1]:
+                    hit, tail = known, [] if known else [found.pop()]
+                self.told, self.hints = (hit, tail), self.hints + [(gid, *f) for f in found]
+                found = []
                 if changed:
                     self.save(gid)
             if changed and self.loop:            # gleich zeigen, das ganze Fenster zu lesen dauert länger
                 asyncio.run_coroutine_threadsafe(self.tell(), self.loop)
                 changed = False
         if self.waiting(gid, visit):             # schon wieder etwas anderes zu sehen: Dieses Bild ist überholt, sein Hinweisfenster nicht
-            if not slots:
-                found += chests.hints(cv, np, [img], self.read, folder)[0]
+            found += tail if slots else chests.hints(cv, np, [img], self.read, folder)[0]
             self.spare = gid, visit, img
             self.hints += [(gid, *f) for f in found]
             return gid if changed else None
@@ -678,8 +689,6 @@ class Storage:
         if slots and (hit or not over) and self.base and self.base[:2] == (gid, visit) and not self.moved(cv, np, img, over):
             self.spare = None
             return gid if changed else None
-        if slots and last and not hit:           # liest das ganze Fenster gleich noch einmal, sonst zählte es zweimal
-            found = found[:-1]
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
             if got := chests.read(cv, np, img, self.read, folder):
                 break
@@ -688,6 +697,9 @@ class Storage:
             if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal
                 n, q, name = got["tip"]
                 found.append((got["panels"][n]["cells"][q][0], name))
+                if img is todo[-1][2]:           # derselbe Hinweis wie tail
+                    tail = []
+        found += tail
         if self.waiting(gid, visit):
             self.spare = gid, visit, img
             self.hints += [(gid, *f) for f in found]
@@ -707,7 +719,7 @@ class Storage:
             fresh = self.learn(cv, np, gid, found)[0] or fresh
             self.prune(gid)
             if fresh or self.unsaved:
-                self.unsaved = True              # bleibt so, wenn das Speichern scheitert
+                self.unsaved, self.told = True, "all"            # bleibt so, wenn das Speichern scheitert
                 self.save(gid)
                 self.unsaved = False
         return gid if changed or fresh else None
@@ -752,7 +764,7 @@ class Storage:
                     if lost in (1, 20):
                         log.error("Kisten lesen: %s: %s", e.__class__.__name__, e)
                 if self.lost and time.monotonic() - said > 30:
-                    log.warning("Kisten: %d Bilder nicht gelesen, höchstens %d können warten", self.lost, FRAMES)
+                    log.warning("Kisten: %d Bilder nicht gelesen (kein Platz mehr oder Lesen gescheitert)", self.lost)
                     self.lost, said = 0, time.monotonic()
                     await self.keep.tell({"t": "keep_info", "why": "chest_lost"})
                 if self.frames and not job and time.monotonic() >= again:

@@ -21,6 +21,7 @@ IDLE = 60                       # so viele Sekunden wartet der Prozess auf das n
 START, EACH = 60, 20            # höchstens so viele Sekunden für den Start und je Bild
 FOREIGN = re.compile(r"[\u2e80-\u9fff\uac00-\ud7ff\uff00-\uffef]+")       # als solche Zeichen liest das Modell Symbole
 lock, worker, busy = threading.Lock(), None, None     # busy: liest gerade
+over = False                    # Hub endet: nichts mehr lesen
 weak = 0                        # so viele Bilder musste Windows lesen, obwohl RapidOCR eingerichtet ist
 
 
@@ -36,6 +37,8 @@ def read_text(paths):
     try:
         pages = ask([str(Path(p).resolve()) for p in paths])
     except (ocr.Failed, ocr.Unavailable) as e:
+        if over:
+            return [None] * len(paths)
         log.warning("Gründliches Lesen ging nicht (%s), Windows liest", e)
         weak += len(paths)
         return ocr.read_text(paths)
@@ -47,6 +50,8 @@ def ask(paths):
     if not paths:
         return []
     with lock:                                   # nur ein Prozess, sonst fehlt dem Spiel Rechenzeit
+        if over:
+            raise ocr.Failed("Hub endet")
         if worker:
             worker.timer.cancel()
             if worker.p.poll() is not None:
@@ -77,6 +82,13 @@ def retire(old):
             return
         worker = None
     old.close()
+
+
+def stop():
+    """Hub endet: Auch wer gerade auf den Prozess wartet, liest nicht mehr, sonst dauert das Beenden so lange wie die Bilder."""
+    global over
+    over = True
+    close()
 
 
 @atexit.register

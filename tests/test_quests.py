@@ -1349,6 +1349,11 @@ class Hub(Base):
         with self.assertLogs("merken", "WARNING"):
             m = await self.two(ocr.Failed("x"), ocr.Failed("x"))
         self.assertEqual([x["why"] for x in m], ["error"])
+        with self.assertLogs("merken", "WARNING"):
+            m = await self.two(ocr.Failed("x"), [])          # der Fehler zählt mehr als „keine Quests“
+        self.assertEqual([x["why"] for x in m], ["error"])
+        m = await self.two(PAGE[2:], one)                    # lesbar, nur ohne Überschrift
+        self.assertEqual([(x["why"], x["lost"], x["untitled"]) for x in m], [("quests", 0, True)])
 
     async def test_end_of_the_hub_while_reading_is_reported(self):
         await self.keep.stop_reading()                       # liest nichts: keine Meldung
@@ -1363,7 +1368,7 @@ class Hub(Base):
             await asyncio.sleep(0.02)
             if name == "a":
                 await self.keep.event({"ev": "looked", "ref": ref})
-        with self.assertLogs("merken", "WARNING"):
+        with self.assertLogs("merken", "WARNING"), mock.patch("bridge.reader.stop"):
             await self.keep.stop_reading()
         go.set()
         self.assertEqual((self.ws.sent[-1]["why"], self.keep.reads, list(folder.glob("lesen*"))), ("read_stopped", set(), []))

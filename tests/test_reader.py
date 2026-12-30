@@ -58,15 +58,18 @@ class Read(unittest.TestCase):
             self.assertEqual(reader.read_text(["x.png"]), ["Windows"])
 
     def test_end_of_the_hub_does_not_wait_for_a_picture(self):
-        with mock.patch.object(reader, "COMMAND", [sys.executable, "-c", "import time; time.sleep(30)"]), self.assertLogs("merken", "WARNING"):
+        with mock.patch.object(reader, "COMMAND", [sys.executable, "-c", "import time; time.sleep(30)"]):
             got, t = [], threading.Thread(target=lambda: got.append(reader.read_text([self.picture()])))
             t.start()
             while not reader.busy:
                 time.sleep(0.01)
             start = time.monotonic()
-            reader.close()
-            t.join(5)
-        self.assertEqual((got, reader.worker, reader.busy), ([["Windows"]], None, None))
+            late = threading.Thread(target=lambda: got.append(reader.read_text([self.picture()])))
+            late.start()                                     # wartet auf denselben Prozess
+            self.addCleanup(setattr, reader, "over", False)
+            reader.stop()
+            t.join(5), late.join(5)
+        self.assertEqual((got, reader.worker, reader.busy), ([[None], [None]], None, None))
         self.assertLess(time.monotonic() - start, 3)
 
     def test_box_shrinks_to_the_letters(self):

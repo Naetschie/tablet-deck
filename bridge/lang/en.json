@@ -77,6 +77,7 @@
   "{0} nicht mehr im Tagebuch, liegt unter Erledigt": "{0} no longer in the journal, moved to Done",
   "Fertig##lesen": "Done",
   "Moment …": "One moment …",
+  "bei einem Text fehlte die Überschrift": "one text had no heading",
   "Der Hub wurde beendet, bevor alles gelesen war. Lies es noch einmal ein.": "The hub was closed before everything was read. Please read it again.",
   "Der Rest läuft im Hintergrund, du kannst weiterspielen.": "The rest runs in the background, you can keep playing.",
   "Nicht alles aus der Kiste gelesen. Fahr im Spiel noch einmal über die Dinge ohne Namen.": "Not everything in the chest was read. Move over the things without a name in the game once more.",

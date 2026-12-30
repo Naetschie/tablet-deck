@@ -904,7 +904,7 @@
     if (why === "quests_more") return say(T("{0} Quests gelesen. Scroll im Spiel weiter oder wähl Quests an, ich lese mit.", m.n));
     if (why === "quests") {
       var n = [m.new ? T("{0} neu", m.new) : "", m.changed ? T("Text ergänzt") : "", m.lost ? T("{0} Bilder nicht lesbar, lies sie am besten noch einmal ein", m.lost) : "",
-        m.weak ? T("ungenauer als sonst, RapidOCR lief nicht") : ""].filter(Boolean).join(" · "), gone = m.gone || [];
+        m.untitled ? T("bei einem Text fehlte die Überschrift") : "", m.weak ? T("ungenauer als sonst, RapidOCR lief nicht") : ""].filter(Boolean).join(" · "), gone = m.gone || [];
       if (gone.length) return say((n ? n + " · " : "") + T("{0} nicht mehr im Tagebuch, liegt unter Erledigt", gone.length), "ok", 12000, function () {
         gone.forEach(function (id) { Hub.send({ t: "keep_done", kind: "quest", id: id, on: false }); });
       });

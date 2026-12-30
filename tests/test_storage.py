@@ -953,6 +953,30 @@ class Queue(unittest.TestCase):
             self.assertEqual([h[2] for h in self.s.hints], [f"Ding {i}" for i in range(n - 1)], n)      # das letzte Bild wird ganz gelesen
             self.hinted.clear(), self.full.clear(), self.s.hints.clear()
 
+    def test_repeated_reading_counts_a_name_once(self):
+        """Erst ein zweites, gleiches Hinweisfenster ändert einen Namen: Derselbe Blick, wegen eines Fehlers wiederholt, ist keines."""
+        self.s.slots, seen = ("spiel", 1, 9, [(1, 1, 1)], [(1, 1)]), []
+        for known, tips in ((True, []), (False, ["Ding 1"])):
+            self.hinted.clear(), seen.clear(), self.s.hints.clear()
+
+            def learn(_cv, _np, _gid, found, known=known):
+                seen.extend(n for _, n in found)
+                return False, known, [] if known else list(found)
+            self.push(2)
+            with mock.patch.object(self.s, "learn", learn), mock.patch.object(storage.chests, "read", side_effect=OSError), self.assertRaises(OSError):
+                self.s.digest()
+            with mock.patch.object(self.s, "learn", learn), mock.patch.object(storage.chests, "read", return_value=None):
+                self.s.digest()
+            self.assertEqual((self.hinted, seen), ([0, 1], ["Ding 0", "Ding 1"]))
+            self.assertEqual([h[2] for h in self.s.hints], [] if known else ["Ding 0", "Ding 1"])
+
+    def test_name_is_kept_if_the_window_cannot_be_read(self):
+        self.s.slots = ("spiel", 1, 9, [(1, 1, 1)], [(1, 1)])
+        self.push(1)
+        with mock.patch.object(self.s, "learn", lambda _cv, _np, _gid, found: (False, False, list(found))):
+            self.s.digest()
+        self.assertEqual([h[2] for h in self.s.hints], ["Ding 0"])
+
     def test_failed_reading_is_repeated_once_then_reported(self):
         self.push(8)
         with mock.patch.object(storage.chests, "hints", side_effect=OSError):
