@@ -450,7 +450,7 @@
       page.appendChild(el("div", "stuff"));
     }
     page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
-    page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Nenn sie im Spiel etwa „# Holz 1“") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
+    page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Nenn sie im Spiel etwa „# Holz 1“, jeder Name nur einmal") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
     drawThings(page.lastChild, items, wanted.trim().toLowerCase());
     if (typing) find.focus();
     page.scrollTop = at;
