@@ -32,6 +32,7 @@ Es läuft im Hintergrund, und was nicht zu lesen war, steht am Tablet.
 ### Aktualisieren
 - Projektordner aktualisieren (`git pull` oder neues Zip), dann `.\install.ps1 -Reader` mit dem Tablet am USB-Kabel: Die Launcher-App ist neu.
   Benutzt du Kartenposition und Kisten noch nicht, kommt `-MapFollow` dazu.
+- Danach den PC einmal neu starten, sonst läuft der alte Hub weiter.
 
 ## 6.0 – 29.12.2026
 

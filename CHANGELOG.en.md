@@ -34,6 +34,7 @@ it runs in the background, and the tablet tells you what could not be read.
 ### Updating
 - Update the project folder (`git pull` or a new zip), then run `.\install.ps1 -Reader` with the tablet on the USB cable: the launcher app is new.
   If you do not use the map position and chests yet, add `-MapFollow`.
+- Then restart the PC once, otherwise the old hub keeps running.
 
 ## 6.0 – December 29, 2026
 
