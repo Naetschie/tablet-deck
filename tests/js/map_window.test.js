@@ -54,15 +54,29 @@ test("verdeckt liest sie nichts ein und sagt es", () => {
 
 // popup: Adresse des Kartenfensters (null: keins); tab 1 ist die Übersicht, 7 das Kartenfenster
 function back(popup, pending) {
-  const did = [], on = {}, ev = (n) => ({ addListener: (f) => { on[n] = f; } });
+  const did = [], injected = [], on = {}, ev = (n) => ({ addListener: (f) => { on[n] = f; } });
   vm.runInNewContext(read("background.js"), { URL, chrome: {
-    runtime: { onMessage: ev("message") },
+    runtime: { onMessage: ev("message") }, scripting: { executeScript: async (o) => { injected.push([o.target.tabId, ...o.files]); } },
     windows: { getAll: async () => (popup ? [{ tabs: [{ id: 7, windowId: 3, url: popup, pendingUrl: pending }] }] : []), create: async (o) => { did.push(["create", o.url]); }, update: async (id) => { did.push(["focus", id]); } },
     tabs: { onRemoved: ev("removed"), onUpdated: ev("updated"), query: async () => [{ id: 1 }], update: async (id, o) => { did.push(["go", id, o.url]); }, sendMessage: async (id, m) => { did.push(["send", id, m.t]); } } } });
-  return { did, pc: async (m) => { on.message(m, { origin: "http://127.0.0.1:8765", tab: { id: 1 } }); await tick(); return did; },
+  return { did, injected, pc: async (m) => { on.message(m, { origin: "http://127.0.0.1:8765", tab: { id: 1 } }); await tick(); return did; },
     map: async (m, id) => { on.message(m, { origin: "https://mapgenie.io", tab: { id } }); await tick(); return did; }, gone: async () => { on.removed(); await tick(); return did; },
     loaded: async (status) => { on.updated(5, { status }); await tick(); return did; } };
 }
+
+test("die Übersicht war vor der Erweiterung da: window.js wird nachgetragen und läuft nur einmal", async () => {
+  const b = back(null);
+  await tick();
+  assert.deepEqual(b.injected, [[1, "window.js"]]);
+  const said = [], on = [], box = { document: { documentElement: { dataset: {} } }, location: { origin: "x" }, postMessage: (m) => said.push(m),
+    addEventListener: () => on.push("page"), chrome: { runtime: { onMessage: { addListener: () => on.push("ext") } } } };
+  vm.createContext(box);
+  vm.runInContext(read("window.js"), box);
+  vm.runInContext(read("window.js"), box);
+  assert.equal(box.document.documentElement.dataset.map, "1");
+  assert.deepEqual(on, ["page", "ext"]);
+  assert.equal(JSON.stringify(said), '[{"mapHere":true}]');
+});
 
 test("Position öffnet nichts, holt nichts nach vorn und stört keine Anmeldung", async () => {
   const pos = { t: "pos", url: U + "a" };

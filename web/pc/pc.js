@@ -53,7 +53,9 @@
   function follows() { return document.documentElement.dataset.map === "1"; }
   function toMap(m) { if (follows()) window.postMessage({ toMap: m }, location.origin); }
   window.addEventListener("message", function (e) {
-    if (e.source === window && e.data && e.data.fromMap && window.deckMap) window.deckMap(JSON.stringify(e.data.fromMap));
+    if (e.source !== window || !e.data) return;
+    if (e.data.mapHere) { draw(); toMap({ t: "hello" }); }      // Die Erweiterung kommt beim Start erst nach der Seite
+    if (e.data.fromMap && window.deckMap) window.deckMap(JSON.stringify(e.data.fromMap));
   });
   window.openMap = function (url) {
     if (follows() && /^https:\/\/(www\.)?mapgenie\.io\//.test(url)) toMap({ t: "open", url: url });

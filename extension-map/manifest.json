@@ -4,6 +4,7 @@
   "default_locale": "en",
   "version": "1.0",
   "description": "__MSG_description__",
+  "permissions": ["scripting"],
   "host_permissions": [
     "http://127.0.0.1/*",
     "https://mapgenie.io/*"

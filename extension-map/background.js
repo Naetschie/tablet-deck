@@ -17,6 +17,12 @@ async function toWindow(m) {
   for (const t of await chrome.tabs.query({ url: HERE })) send(t, m);
 }
 
+// Beim Start lädt Edge die Übersicht, bevor es die Erweiterung kennt (gemessen: jedes Mal), window.js fehlt dort also. window.js prüft
+// selbst, ob es schon läuft
+chrome.tabs.query({ url: HERE }).then((all) => all.forEach((t) => {
+  chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["window.js"] }).catch(() => {});
+}));
+
 // Klick: Fenster öffnen oder nach vorn holen. Zeigt es dieses Spiel schon, bleibt die Karte: Vielleicht hat man dort weitergeblättert
 async function open(url) {
   const tab = await mapTab();
