@@ -955,10 +955,10 @@ class Bridge:
         dev = device_cookie(ws)
         self.ctl_device[ws] = dev
         on_pc = dev == pcview.DEV
-        if on_pc:
-            self.devices.see(dev, kind="pc")     # auch nach einer neu angelegten devices.json
-        log.info("Launcher verbunden: %s%s", peer, f" ({self.devices.name(dev)})" if dev else "")
         try:
+            if on_pc:
+                self.devices.see(dev, kind="pc")     # auch nach einer neu angelegten devices.json
+            log.info("Launcher verbunden: %s%s", peer, f" ({self.devices.name(dev)})" if dev else "")
             if self.tiles or on_pc:
                 await ws.send(json.dumps({"t": "tiles", "tiles": self.tiles_for(dev)}))
             await ws.send(json.dumps(self.maps_msg()))
@@ -1315,8 +1315,6 @@ class Bridge:
             return None  # WebSocket-Handshake
         if path == "/pc/login":
             return self.pc_login(connection, request)
-        if (path + "/").lower().startswith("/pc/") and not self.pc_window(connection, request):
-            return connection.respond(401, i18n.tr("Öffne die Übersicht über das Taskleisten-Symbol.") + "\n")
         if path == "/api/web":
             if not is_loopback(connection.remote_address) and not self.paired(connection, request):
                 return connection.respond(401, "unauthorized\n")
@@ -1325,6 +1323,7 @@ class Bridge:
                                ("Cache-Control", "no-store"), ("Content-Security-Policy", CSP),
                                ("X-Content-Type-Options", "nosniff")])
             return Response(200, "OK", headers, body)
+        on_pc = False                                # Datei aus web/pc/
         m = re.fullmatch(r"/games/([^/]*)/cover", path)
         if m:
             # Coverbild: Pfad nur aus der Bibliothek (nie aus der Anfrage); über WLAN nur gekoppelt
@@ -1419,6 +1418,9 @@ class Bridge:
             if "\\" in rel or ":" in rel or ".." in rel.split("/"):
                 return connection.respond(404, "not found\n")
             f = (WEB / rel).resolve()
+            on_pc = f == WEB / "pc" or WEB / "pc" in f.parents       # am Ziel geprüft: „//pc/“ und „/pc./“ führen auch dorthin
+            if on_pc and not self.pc_window(connection, request):
+                return connection.respond(401, i18n.tr("Öffne die Übersicht über das Taskleisten-Symbol.") + "\n")
             if WEB not in f.parents or not f.is_file():
                 return connection.respond(404, "not found\n")
             body = f.read_bytes()
@@ -1430,7 +1432,7 @@ class Bridge:
             if ctype.startswith("text/") or ctype.endswith(("javascript", "json")):
                 ctype += "; charset=utf-8"
         headers = Headers([("Content-Type", ctype), ("Content-Length", str(len(body))),
-                           ("Cache-Control", "no-cache"), ("Content-Security-Policy", CSP_PC if path.startswith("/pc/") else CSP),
+                           ("Cache-Control", "no-cache"), ("Content-Security-Policy", CSP_PC if on_pc else CSP),
                            ("X-Content-Type-Options", "nosniff")])
         return Response(200, "OK", headers, body)
 

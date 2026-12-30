@@ -33,7 +33,7 @@ from urllib.parse import urlparse
 
 from websockets.exceptions import ConnectionClosed
 
-from . import mapgenie
+from . import mapgenie, pcview
 
 log = logging.getLogger("karte")
 ROOT = Path(__file__).resolve().parent.parent
@@ -1025,7 +1025,7 @@ class MapFollow:
             try:
                 now = time.monotonic()
                 if now - checked > 2:
-                    checked, act = now, self.active() if self.installed() and self.bridge.ctl_clients else None
+                    checked, act = now, self.active() if self.installed() and pcview.tablets(self.bridge) else None
                     if act and not self.libs and not await self.work(self._libs):   # vor dem ersten Druck bereit
                         act, checked = None, now + 600
                 if not act:

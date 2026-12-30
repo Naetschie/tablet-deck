@@ -1,5 +1,6 @@
 """Fenster am PC (bridge/pcview.py): Anmeldung, Gerät „gamingPC“ und dass von dort keine Taste ankommt."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -173,7 +174,7 @@ class Hub(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.get("/ws", f"deckdev={DEV}").status_code, 401)
         self.assertEqual(self.get("/api/games", self.window(), host="192.0.2.5").status_code, 401)
         self.assertEqual(self.get("/pc/", self.window()).status_code, 200)
-        for path in ("/pc/", "/pc", "/PC/index.html"):
+        for path in ("/pc/", "/pc", "//pc/index.html", "/./pc/pc.js") + (("/PC/index.html", "/pc./index.html") if os.name == "nt" else ()):
             self.assertEqual(self.get(path).status_code, 401, path)
 
     def test_only_the_window_may_frame(self):
@@ -243,6 +244,26 @@ class Hub(unittest.IsolatedAsyncioTestCase):
         pc = Page("/ctl", DEV)
         self.b.ctl_clients, self.b.ctl_device = {pc: None}, {pc: DEV}
         self.assertEqual(await self.b.send_url("https://example.com/"), "Tablet nicht verbunden")
+
+    async def test_games_with_panels_stay_selectable(self):
+        """Am PC fehlt die Liste der Tasten-Panels: Ein Spiel, das nur dort stünde, ließe sich sonst nicht wählen."""
+        page = Page("/ws", DEV)
+        self.b.choice.program = mock.AsyncMock(return_value=None)
+        with mock.patch.object(self.b.profiles, "is_installed", return_value=False):
+            m = await self.b.choice.listing(page)
+        want = {g for g in self.b.profiles.game_ids() if self.b.profiles.summary(g)["panels"]}
+        self.assertTrue(want)
+        self.assertEqual(m["keys"], [])
+        self.assertLessEqual(want, {e["id"] for e in m["saved"] + m["more"]})
+
+    async def test_no_picture_of_the_window_itself(self):
+        page = Page("/ws", DEV)
+        self.b.game, self.b.keep.order = None, mock.AsyncMock()
+        for t in ("keep_shot", "keep_frame", "keep_quests", "keep_recipe"):
+            page.sent.clear()
+            await self.b.keep.on_message(page, {"t": t})
+            self.assertIn("nogame", str(page.sent), t)
+        self.b.keep.order.assert_not_called()
 
     def test_editor_lists_the_window(self):
         self.b.devices.see(DEV, kind="pc")

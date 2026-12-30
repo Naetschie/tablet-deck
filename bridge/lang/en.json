@@ -1171,7 +1171,8 @@
   "Verbunden": "Connected",
   "Öffnet einen Browser-Tab": "Opens a browser tab",
   "am PC nur Anzeige": "display only on the PC",
-  "nicht am PC": "not on the PC"
+  "nicht am PC": "not on the PC",
+  "Das geht am PC nur, während das Spiel läuft.": "On the PC this only works while the game is running."
  },
  "html": {
   "Mehr": "More",
@@ -1415,7 +1416,8 @@
   "Tasten-Panels": "Button panels",
   "Reiter und Felder der Spiel-Ansicht (Kachel „Panel“)": "Tabs and fields of the game view (“Panel” tile)",
   "Tasten-Panels bearbeiten": "Edit button panels",
-  "Seiten mit eigenen Tasten für ein Spiel, zum Beispiel das Cockpit von Star Citizen.": "Pages with buttons of your own for a game, for example the Star Citizen cockpit."
+  "Seiten mit eigenen Tasten für ein Spiel, zum Beispiel das Cockpit von Star Citizen.": "Pages with buttons of your own for a game, for example the Star Citizen cockpit.",
+  "Ansichten": "Views"
  },
  "hub": {
   "Liest das Rezept …": "Reading the recipe …",

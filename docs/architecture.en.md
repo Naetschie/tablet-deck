@@ -54,7 +54,9 @@ cable (`adb reverse`) the tablet reaches 8765, 8766 and 8769 of these, plus the 
 On Wi-Fi the tablet goes straight to the internet for web and maps; the web proxy is not used then.
 
 **Window on the PC** (`/pc/`, `bridge/pcview.py`): the tray opens it with a key that works once and for one minute. The hub exchanges it for a cookie of
-its own that is only valid on the PC itself and only for the device "gamingPC"; the pairing secret never reaches the browser. From this device the hub only
+its own that is only valid on the PC itself and only for the device "gamingPC"; the pairing secret never reaches the browser. Browsers send a
+cookie to every port of 127.0.0.1, so another service on this PC could use it to read the game view and control the sound, but not to press anything.
+A new `secret.key` makes it invalid. From this device the hub only
 accepts display, game choice, game view and sound, never keys, macros, mouse or text.
 
 The pictures are generated in both languages by `python scripts/architecture.py`.

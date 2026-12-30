@@ -387,6 +387,8 @@ class Keep:
         t, gid, nid = msg["t"], self.gid(dev), msg.get("id")
         if t in SCREEN and msg.get("stop") is not True and self.looking(dev):      # vorn ist ein anderes Spiel
             await ws.send(json.dumps({"t": "keep_info", "why": "look"}))
+        elif t in SCREEN and msg.get("stop") is not True and dev == pcview.DEV and not self.bridge.game:
+            await ws.send(json.dumps({"t": "keep_info", "why": "nogame"}))       # vorn ist nach dem Klick dieses Fenster selbst
         elif t == "keep_sub":
             self.subs.add(ws)
             self.sized(dev, msg.get("size"))

@@ -27,10 +27,10 @@
   function layout() { return Fields.fill(saved(), facts()); }     // was es gerade nicht gibt, zeigt einen Ersatz
   function own() { return !!raw(); }
   function spot() { return game + "/" + dev; }
-  // Vorschau: gewähltes Tablet, bei „alle“ das Hauptgerät, sonst das erste mit bekannter Größe
+  // Vorschau: gewähltes Tablet, bei „alle“ das Hauptgerät, sonst das erste Tablet mit bekannter Größe
   function preview() {
     var known = info.devices.filter(function (d) { return d.size; });
-    return dev ? device(dev) : known.filter(function (d) { return d.main; })[0] || known[0] || null;
+    return dev ? device(dev) : known.filter(function (d) { return d.main; })[0] || known.filter(function (d) { return !d.pc; })[0] || null;
   }
   function size() { var d = preview(); return d && d.size || STANDARD; }
 

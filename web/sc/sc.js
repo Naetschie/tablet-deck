@@ -1151,7 +1151,7 @@
       else if (!auto && t.small) { t.small.remove(); t.small = null; }
     });
     var now = JSON.stringify([handy, !!info.pinned, info.auto, info.ctx === "fuss", v["ship.name"], info.live, info.demo, info.connected,
-      info.status, noKey.list.length, morePanels]);
+      info.status, noKey.list.length, morePanels, !!info.pc]);
     if (now === linkSig) return;
     linkSig = now;
     var l = $("link");

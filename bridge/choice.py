@@ -70,7 +70,7 @@ class Choice:
                 keys.append(e)
             if full and (b.keep.store / gid).is_dir():
                 saved.append(e)
-            elif full and p.is_installed(gid):
+            elif full and (p.is_installed(gid) or on_pc and s["panels"]):      # sonst fehlte es am PC ganz
                 more.append(e)
         for part in (keys, saved, more):
             part.sort(key=lambda e: e["name"].casefold())

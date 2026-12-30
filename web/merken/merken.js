@@ -31,6 +31,7 @@
     layout: T("Am PC öffnet sich der Editor, Reiter „Layout“"),
     layout_hint: T("Einstellen am PC: Editor über das Symbol in der Taskleiste, Reiter „Layout“"),
     edit_hint: T("Anlegen am PC: Editor über das Symbol in der Taskleiste, Reiter „Makros“"),
+    nogame: T("Das geht am PC nur, während das Spiel läuft."),
     look: T("Nur ansehen: Zum Einlesen und für Makros erst zurück zum laufenden Spiel."),
     quests_run: T("Liest die Quests …"),
     quests_more: T("Liest mit"),
@@ -1076,7 +1077,7 @@
       });
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), m.lost || m.weak ? "" : "ok", m.lost || m.weak ? 15000 : 4000);
     }
-    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || why === "look" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || why === "look" || why === "nogame" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit|layout)/.test(why) ? 5000 : good ? 2500 : 0);
   }
