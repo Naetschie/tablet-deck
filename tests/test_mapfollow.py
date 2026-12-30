@@ -54,6 +54,32 @@ class FakeBridge:
             self.sent.append(msg)
 
 
+class Window(unittest.IsolatedAsyncioTestCase):
+    """Kartenfenster am PC (extension-map/)."""
+    async def asyncSetUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.ws, self.f = FakeWs(), m.MapFollow(FakeBridge(("a", "b")), store=self.tmp)
+        self.f.bridge.ctl_device = {self.ws: m.pcview.DEV}
+        self.f._libs = lambda: (1, 2)
+
+    async def test_hidden_window_does_not_start_reading(self):
+        await self.f.handle(self.ws, ("spiel", "a"), {"t": "map_ready", "url": U + "a", "hidden": True})
+        self.assertEqual((self.ws.sent, self.f.shots), ([], {}))
+        await self.f.handle(self.ws, ("spiel", "a"), {"t": "map_ready", "url": U + "a", "hidden": False})
+        self.assertEqual([x["t"] for x in self.ws.sent], ["map_scan"])
+        self.f.gone(self.ws)
+
+    async def test_reads_only_the_open_map(self):
+        self.f.active = lambda: ("spiel", None, {("spiel", n): U + n for n in "ab"})
+        await self.f.tour(self.ws, ("spiel", "a"), U + "a")
+        self.assertEqual(self.ws.sent, [])
+        self.f.bridge.ctl_device = {self.ws: "TAB1"}             # am Tablet geht es mit der nächsten weiter
+        await self.f.tour(self.ws, ("spiel", "a"), U + "a")
+        self.assertEqual([x["url"] for x in self.ws.sent if x["t"] == "map_open"], [U + "b"])
+        self.f.gone(self.ws)
+
+
 class Rules(unittest.TestCase):
     def test_bundled(self):
         r = m.validate_rules(json.loads((ROOT / "mapfollow.json").read_text(encoding="utf-8")))

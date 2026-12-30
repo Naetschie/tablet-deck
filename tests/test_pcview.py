@@ -278,15 +278,25 @@ class Hub(unittest.IsolatedAsyncioTestCase):
         await self.b.keep.on_message(Page("/ws", "TAB1"), {"t": "keep_shot"})        # am Tablet wie bisher: das Fenster, das vorn ist
         self.assertNotIn("only", order.call_args[0][0])
 
-    async def test_map_key_is_only_watched_for_a_tablet(self):
+    async def test_map_key_is_only_watched_for_a_tablet_or_an_open_map(self):
         f, page = self.b.mapfollow, Page("/ctl", DEV)
-        f.installed, f.active = lambda: True, mock.Mock(return_value=None)
-        for dev, watched in ((DEV, False), ("TAB1", True)):
+        f.installed, f.active, f._libs = lambda: True, mock.Mock(return_value=None), lambda: None
+        self.addCleanup(f.gone, page)
+        url = "https://mapgenie.io/spiel/maps/welt"
+        for dev, t, watched in ((DEV, None, False), (DEV, "map_ready", True), (DEV, "map_closed", False), ("TAB1", None, True)):
             self.b.ctl_clients, self.b.ctl_device = {page: None}, {page: dev}
+            if t:
+                f.submit(page, {"t": t, "url": url})
+            f.active.reset_mock()
             task = asyncio.ensure_future(f.run(0.005))
             await asyncio.sleep(0.05)
             task.cancel()
-            self.assertEqual(f.active.called, watched, dev)
+            self.assertEqual(f.active.called, watched, (dev, t))
+
+    async def test_map_window_reports_over_the_control_connection(self):
+        with mock.patch.object(self.b.mapfollow, "submit") as submit:
+            await self.b.ctl_handler(Page("/ctl", DEV, [{"t": t} for t in ("map_ready", "map_shot", "map_scanned", "map_closed", "map_missing", "map_pick", "map_found")]))
+        self.assertEqual([c[0][1]["t"] for c in submit.call_args_list], ["map_ready", "map_shot", "map_scanned", "map_closed"])
 
     async def test_control_connection_takes_only_the_view(self):
         with mock.patch.object(self.b.web, "add_history", return_value=False) as add, mock.patch.object(self.b.devices, "set_light", return_value=False) as light:
@@ -326,6 +336,31 @@ class Browser(unittest.TestCase):
             self.assertTrue(pcview.open_window("http://127.0.0.1:1/pc/login?k=GEHEIM"))
         self.assertIn("--app=http://127.0.0.1:1/pc/login?k=GEHEIM", run.call_args[0][0])
         self.assertNotIn("GEHEIM", " ".join(logs.output))
+
+    def test_edge_gets_its_own_profile_and_the_map_script(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(pcview, "browser", return_value=r"C:\x\msedge.exe"), \
+                mock.patch.object(pcview.subprocess, "Popen") as run:
+            real = pcview.own_profile
+            with mock.patch.object(pcview, "own_profile", lambda: real(tmp)):
+                self.assertTrue(pcview.open_window("http://127.0.0.1:1/"))
+                self.assertTrue(pcview.open_window("http://127.0.0.1:1/"))       # zweites Öffnen: Ordner ist schon da
+            args, ext = run.call_args[0][0], Path(tmp) / "erweiterung"
+            self.assertIn(f"--load-extension={ext}", args)
+            self.assertIn(f"--user-data-dir={Path(tmp) / 'profil'}", args)
+            manifest = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
+            for f in [manifest["background"]["service_worker"]] + [f for c in manifest["content_scripts"] for f in c["js"]]:
+                self.assertTrue((ext / f).is_file(), f)
+
+    def test_window_opens_without_the_extension_too(self):
+        with mock.patch.object(pcview, "browser", return_value=r"C:\x\msedge.exe"), mock.patch.object(pcview, "own_profile", side_effect=PermissionError), \
+                mock.patch.object(pcview.subprocess, "Popen") as run, self.assertLogs("bridge", "WARNING"):
+            self.assertTrue(pcview.open_window("http://127.0.0.1:1/"))
+        self.assertEqual(len(run.call_args[0][0]), 3)
+
+    def test_chrome_keeps_the_users_profile(self):
+        with mock.patch.object(pcview, "browser", return_value=r"C:\x\chrome.exe"), mock.patch.object(pcview.subprocess, "Popen") as run:
+            pcview.open_window("http://127.0.0.1:1/")
+        self.assertFalse([a for a in run.call_args[0][0] if "user-data-dir" in a])
 
     def test_without_chrome_and_edge(self):
         with mock.patch.object(pcview, "browser", return_value=None):

@@ -16,7 +16,7 @@
   window.deckMap = function (json) {
     var m;
     try { m = JSON.parse(json); } catch (e) { return; }
-    if (m && /^map_(ready|shot|scanned|missing|pick|found)$/.test(m.t)) send(m);
+    if (m && /^map_(ready|shot|scanned|missing|pick|found|closed)$/.test(m.t)) send(m);
   };
 
   // vom Launcher: Kamera-Knopf in der Leiste (Headtracking)

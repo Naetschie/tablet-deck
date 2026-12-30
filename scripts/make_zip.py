@@ -26,6 +26,7 @@ APK = "android/build/tablet-deck.apk"
 EXCLUDE_DIRS = {"secrets", "tls", "tools", "dist", "__pycache__", ".git", ".gradle", ".idea", ".vscode",
                 ".papierkorb", "graphify-out",
                 "mapfollow",   # Vergleichsdaten der Karten (aus Map Genie abgeleitet)
+                "fenster",     # Edge-Profil des Fensters am PC (Anmeldungen)
                 "gemerkt",     # Bilder und Notizen des Nutzers (bridge/keep.py)
                 "sicherungen",  # Kopien der Spielstände (bridge/saves.py)
                 "eigene"}   # dashboards/eigene/: eigene Dashboards bleiben beim Nutzer

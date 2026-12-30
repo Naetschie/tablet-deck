@@ -7,17 +7,26 @@ andere Dienste am PC. Statt seiner steht im Cookie ein daraus abgeleiteter Wert.
 
 Tasten gibt es hier nicht, auch nicht auf Wunsch: Ein Klick ins Fenster nimmt dem Spiel den Fokus, die Taste landete im Browser.
 Der Hub nimmt von diesem Gerät deshalb nur an, was in allowed() steht, über /ctl nur CTL.
+
+Karte: Edge bekommt ein eigenes Profil und darin die Erweiterung extension-map/ mit dem Kartenskript der App. Sie zeigt die eigene
+Position in einem Fenster von Map Genie; einbetten lässt sich die Seite nicht. Chrome nimmt beim Start keine Erweiterung mehr an, dort
+öffnen Karten einen normalen Tab. Profil und Kopie der Erweiterung liegen in fenster/ (nie im Git: Anmeldung bei Map Genie).
 """
 import hashlib
 import hmac
 import logging
 import os
 import secrets
+import shutil
 import subprocess
 import time
+from pathlib import Path
 
 log = logging.getLogger("bridge")
 
+ROOT = Path(__file__).resolve().parent.parent
+HOME = ROOT / "fenster"
+CACHE = 200 * 1024 * 1024        # so viel darf Edge dort zwischenspeichern
 DEV = "gamingPC"                 # Kennung und Name in devices.json
 COOKIE = "deckpc"
 TICKET_S = 60
@@ -29,7 +38,7 @@ STANDARD = [{"id": "panel", "title": "Panel", "type": "web", "path": "/"},
 ALLOWED = {"ping", "panel", "stats_sub", "stats_unsub", "callouts", "callouts_set", "sc_sub", "sc_unsub", "sc_map", "sc_map_on",
            "sc_stick_forget", "web_bookmark", "web_clear", "media", "volume", "mute", "app_volume", "app_mute", "output"}
 
-CTL = ("ping", "state")          # mehr sendet web/pc/ über /ctl nicht
+CTL = ("ping", "state", "map_ready", "map_shot", "map_scanned", "map_closed")          # mehr sendet web/pc/ über /ctl nicht
 
 
 def allowed(msg):
@@ -76,9 +85,9 @@ class PcView:
 
 
 def browser():
-    """Chrome, sonst Edge (gehört zu Windows), oder None."""
+    """Edge (gehört zu Windows), sonst Chrome, oder None."""
     import winreg                # nur Windows; die Tests laufen auch woanders
-    for exe, folder in (("chrome.exe", r"Google\Chrome\Application"), ("msedge.exe", r"Microsoft\Edge\Application")):
+    for exe, folder in (("msedge.exe", r"Microsoft\Edge\Application"), ("chrome.exe", r"Google\Chrome\Application")):
         for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
             try:
                 path = winreg.QueryValue(root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}").strip('"')
@@ -93,12 +102,27 @@ def browser():
     return None
 
 
+def own_profile(home=HOME, root=ROOT):
+    """Erweiterung frisch zusammenstellen -> Schalter für Edge. Das Kartenskript gibt es nur einmal, bei der App."""
+    ext = Path(home) / "erweiterung"
+    shutil.copytree(Path(root) / "extension-map", ext, dirs_exist_ok=True)
+    shutil.copyfile(Path(root) / "android" / "res" / "raw" / "mapfollow.js", ext / "mapfollow.js")
+    return [f"--user-data-dir={Path(home) / 'profil'}", f"--load-extension={ext}", f"--disk-cache-size={CACHE}",
+            "--no-first-run", "--no-default-browser-check"]
+
+
 def open_window(url):
     """Fenster ohne Adresszeile. False, wenn es weder Chrome noch Edge gibt. Die Adresse enthält den Schlüssel: nie ins Log."""
     exe = browser()
     if not exe:
         return False
-    subprocess.Popen([exe, f"--app={url}", "--window-size=1200,760"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    own = []
+    if os.path.basename(exe).lower() == "msedge.exe":
+        try:
+            own = own_profile()
+        except OSError as e:
+            log.warning("Übersicht am PC ohne Position auf der Karte: %s", e.__class__.__name__)
+    subprocess.Popen([exe, *own, f"--app={url}", "--window-size=1200,760"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, close_fds=True)
     log.info("Übersicht am PC geöffnet (%s)", os.path.basename(exe))
     return True

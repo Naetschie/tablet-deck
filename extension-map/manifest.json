@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "default_locale": "en",
+  "version": "1.0",
+  "description": "__MSG_description__",
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://mapgenie.io/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/pc/*"],
+      "js": ["window.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://mapgenie.io/*"],
+      "js": ["relay.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://mapgenie.io/*"],
+      "js": ["mapfollow.js", "follow.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}

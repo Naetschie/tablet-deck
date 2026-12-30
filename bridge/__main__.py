@@ -1015,7 +1015,7 @@ class Bridge:
                         await ws.send(json.dumps(self.light_msg(dev)))
                 elif msg.get("t") == "camera":
                     self.head.submit(ws, msg, self.camera_allowed(ws, dev))
-                elif msg.get("t") in ("map_ready", "map_shot", "map_scanned", "map_missing"):
+                elif msg.get("t") in ("map_ready", "map_shot", "map_scanned", "map_missing", "map_closed"):
                     self.mapfollow.submit(ws, msg)
                 elif msg.get("t") == "map_pick":
                     await self.keep.picked(dev, msg)

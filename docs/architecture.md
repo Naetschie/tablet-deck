@@ -59,6 +59,10 @@ ihn gegen ein eigenes Cookie, das nur am PC selbst und nur für das Gerät „ga
 ein Cookie an alle Ports von 127.0.0.1. Ein anderer Dienst auf diesem PC könnte damit also dasselbe wie das Fenster: die Spiel-Ansicht lesen und ändern
 (auch löschen und Bilder vom Spiel aufnehmen), Spiele zuordnen, Lesezeichen und Web-Verlauf ändern, Ansagen einstellen und den Ton bedienen, aber keine Spieltasten drücken.
 Ein neues `secret.key` macht es ungültig. Von diesem
-Gerät nimmt der Hub nur Anzeige, Spielwahl, Spiel-Ansicht und Ton an, nie Tasten, Makros, Maus oder Text.
+Gerät nimmt der Hub nur Anzeige, Spielwahl, Spiel-Ansicht, Kartenbilder und Ton an, nie Tasten, Makros, Maus oder Text.
+
+Das Kartenfenster steuert die Erweiterung `extension-map/`. Edge lädt sie beim Öffnen in ein eigenes Profil (`fenster/`, nie im Git: Dort liegt auch deine
+Anmeldung bei Map Genie). Sie spricht nur mit dem Fenster am PC, nicht mit dem Hub, und darf nur auf `127.0.0.1` und `mapgenie.io` zugreifen. Das
+Kartenskript ist dasselbe wie am Tablet (`mapfollow.js`).
 
 Die Bilder erzeugt `python scripts/architecture.py` in beiden Sprachen.

@@ -58,6 +58,10 @@ its own that is only valid on the PC itself and only for the device "gamingPC"; 
 cookie to every port of 127.0.0.1, so another service on this PC could use it for whatever the window can do: read and change the game view
 (including deleting entries and capturing pictures of the game), assign games, change bookmarks and the web history, set callouts and control the sound, but not press any game keys.
 A new `secret.key` makes it invalid. From this device the hub only
-accepts display, game choice, game view and sound, never keys, macros, mouse or text.
+accepts display, game choice, game view, map pictures and sound, never keys, macros, mouse or text.
+
+The map window is controlled by the extension `extension-map/`. Edge loads it into a profile of its own when the window opens (`fenster/`, never in Git: your
+Map Genie sign-in is stored there too). It only talks to the window on the PC, not to the hub, and may only access `127.0.0.1` and `mapgenie.io`. The map
+script is the same as on the tablet (`mapfollow.js`).
 
 The pictures are generated in both languages by `python scripts/architecture.py`.

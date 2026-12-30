@@ -50,6 +50,8 @@ config.json
 launcher.json
 # Vergleichsdaten der Karten (bridge/mapfollow.py, aus Map Genie abgeleitet)
 /mapfollow/
+# Eigenes Edge-Profil des Fensters am PC (bridge/pcview.py)
+/fenster/
 # Eigene Kartenlisten (Editor, Reiter „Karten“)
 maps.json
 

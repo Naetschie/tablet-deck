@@ -4,6 +4,11 @@
 
 ## Nächste Version
 
+### Fenster am PC
+- **Deine Position auf der Karte, auch ohne Tablet:** **Karten** öffnet Map Genie in einem zweiten Fenster, das der Karte im Spiel folgt.
+- Das Fenster läuft jetzt in Edge mit eigenem Profil, getrennt von deinem normalen Browser. Bei Map Genie meldest du dich dort einmal neu an. Ohne Edge
+  nimmt es Chrome wie bisher, dann ohne Position.
+
 ### Spiel wählen
 - **Tasten-Panels ohne Spieleintrag** lassen sich wieder öffnen, der Tipp darauf tat nichts. Auch ihr Layout lässt sich im Editor speichern.
 - **Star Citizen** steht am Tablet nur noch unter „Tasten-Panels“, eine Spiel-Ansicht hat es nicht. Im Cockpit öffnet sich die Auswahl gleich dort.

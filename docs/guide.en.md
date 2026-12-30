@@ -53,12 +53,17 @@ a button panel only do this as long as you don't [turn off the game view there](
 
 ### Window on the PC
 The tablet's interface is also available as a window on the PC, for example on a second screen: right-click the tray icon →
-**Open overview on the PC**. You don't need a tablet for it, but you do need Google Chrome or Microsoft Edge (part of Windows).
+**Open overview on the PC**. You don't need a tablet for it, but you do need Microsoft Edge (part of Windows) or Google Chrome.
 
 - **Panel** shows the [overview](#layout) of the game, for Star Citizen the cockpit. When a game starts, the window switches there by itself.
 - **PC stats** and **sound** work as on the tablet.
-- **Maps** and **Web** (↗) open a normal browser tab. In the overview, the selected entry takes the place of the map; the button
-  **Open map in browser** shows the map next to it. Numbers, markers and your position only exist on the map on the tablet.
+- **Maps** (↗) opens Map Genie in a second window. When you open the map in the game, it jumps to the same place and shows your
+  [position](#9-maps), even without a tablet. It reads a new map once; the window has to be visible for a moment for that. This only works with Edge; with
+  Chrome and for other map sites a normal tab opens.
+- In the overview, the selected entry takes the place of the map; the button **Open map in browser** shows the map next to it. Numbers and markers only
+  exist on the map on the tablet.
+- **Web** (↗) opens a new tab.
+- **Its own Edge profile:** the window shares nothing with your normal browser. Sign in to Map Genie there once.
 - **No buttons or macros:** a click into the window takes the focus away from the game, so the key would never arrive there. The cockpit is display only.
 - **Capturing and reading** (quests, recipes) work while the game is running. The hub brings it to the front for that.
 

@@ -198,7 +198,7 @@
     var read = big.querySelector(".text"), top = read && read.scrollTop, was = read && read.dataset.key;    // vor den Knöpfen: ohne sie ist mehr Platz
     acts.textContent = "";
     pager.textContent = "";
-    if (state.maplink && reader()) acts.appendChild(button(T("Karte im Browser öffnen"), function () { window.open(state.maplink, "_blank", "noopener"); }));
+    if (state.maplink && reader()) acts.appendChild(button(T("Karte im Browser öffnen"), function () { (window.parent.openMap || window.open)(state.maplink, "_blank", "noopener"); }));
     if (!e && made() && (shows("quests") || !shows("kept"))) {
       empty(state.quests.length ? T("Alle Quests erledigt.") : T("Hier steht nach dem Einlesen, was im Tagebuch zur Quest steht."));
       return;

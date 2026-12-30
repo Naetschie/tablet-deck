@@ -4,7 +4,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var ICONS = { "/": "grid", "/stats/": "activity", maps: "map", browser: "globe" };
-  var tiles = [], frames = {}, mode = "", colors = "", light = false, maps = { games: [] };
+  var tiles = [], frames = {}, mode = "", colors = "", light = false, maps = { games: [] }, seen = null;
   function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
@@ -48,12 +48,23 @@
     if (was !== id && window.deckState) window.deckState(id);
   }
 
-  // ---------------- Karten und Web öffnen einen normalen Browser-Tab
+  // ---------------- Karten und Web öffnen einen normalen Browser-Tab. Mit der Erweiterung (extension-map/, nur in Edge) bekommt Map Genie
+  // ein eigenes Fenster, das der Position im Spiel folgt: Es steht hinter toMap(), was am Tablet MapFollow.java ist
+  function follows() { return document.documentElement.dataset.map === "1"; }
+  function toMap(m) { if (follows()) window.postMessage({ toMap: m }, location.origin); }
+  window.addEventListener("message", function (e) {
+    if (e.source === window && e.data && e.data.fromMap && window.deckMap) window.deckMap(JSON.stringify(e.data.fromMap));
+  });
+  window.openMap = function (url) {
+    if (follows() && /^https:\/\/(www\.)?mapgenie\.io\//.test(url)) toMap({ t: "open", url: url });
+    else window.open(url, "_blank", "noopener");
+  };
   function mapUrl() {
+    if (seen && seen.game === maps.current) return seen.url;      // Karte, auf der man zuletzt war
     var g = maps.games.filter(function (x) { return x.id === maps.current; })[0];
     return g && g.maps && g.maps[0] ? g.maps[0].url : "https://mapgenie.io/";
   }
-  function out(t) { window.open(t.type === "maps" ? mapUrl() : "/start/", "_blank", "noopener"); }
+  function out(t) { if (t.type === "maps") window.openMap(mapUrl()); else window.open("/start/", "_blank", "noopener"); }
 
   function mark() {
     [].forEach.call($("tiles").children, function (b) {
@@ -75,7 +86,7 @@
         o.textContent = "↗";
         o.setAttribute("aria-hidden", "true");
         b.appendChild(o);
-        b.title = T("Öffnet einen Browser-Tab");
+        b.title = follows() && t.type === "maps" ? T("Öffnet die Karte in einem eigenen Fenster") : T("Öffnet einen Browser-Tab");
       }
       b.addEventListener("click", function () { if (page(t)) show(t.id); else out(t); });
       $("tiles").appendChild(b);
@@ -102,6 +113,7 @@
     getMode: function () { return mode; },
     setStatus: function (ok) {
       $("link").classList.toggle("ok", ok);
+      if (ok) toMap({ t: "hello" });                       // der Hub weiß nach einem Neustart nichts mehr von der Karte
       $("link").title = ok ? T("Verbunden") : T("Keine Verbindung zum Hub");
     },
     setTiles: function (json) {
@@ -119,6 +131,11 @@
     setMode: show,
     home: function () { show((tiles.filter(function (t) { return page(t) && t.start; })[0] || tiles.filter(page)[0] || {}).id); },
     setMaps: function (json) { maps = JSON.parse(json); },
+    mapPos: function (json) {
+      var m = seen = JSON.parse(json);
+      toMap({ t: "pos", id: m.id, url: m.url, lng: m.lng, lat: m.lat, dir: m.dir, view: m.view });
+    },
+    mapScan: function (url, fine) { toMap({ t: "scan", url: url, fine: fine, label: T("Karte wird einmalig eingelesen …") }); },
     setVolume: function (v, mute) {
       $("level").textContent = Math.round(v * 100) + " %";
       $("sound").querySelector("use").setAttribute("href", "/lib/icons.svg#" + (mute ? "mute" : "vol-up"));

@@ -654,6 +654,7 @@ class MapFollow:
         self.later = {}         # ws -> Task: unterbrochenes Einlesen fortsetzen, wenn Ruhe ist
         self.queues = {}        # ws -> (Warteschlange, Task): der Steuerkanal selbst wartet nie auf Bilder
         self.last = None        # (Zeitpunkt, map_pos-Nachricht)
+        self.windows = set()    # Fenster am PC (pcview.py), die gerade eine Karte offen haben
         try:
             self.rules = validate_rules(json.loads(Path(rules).read_text(encoding="utf-8")))
         except (OSError, ValueError) as e:
@@ -699,6 +700,10 @@ class MapFollow:
     # -------- Nachrichten der Karten-Kachel
     def submit(self, ws, msg):
         """Vom Steuerkanal: einreihen, der Reihe nach abarbeiten."""
+        if msg["t"] == "map_closed":
+            return self.gone(ws)
+        if self.on_pc(ws) and parse_url(msg.get("url")):
+            self.windows.add(ws)
         if ws not in self.queues:
             q = asyncio.Queue(QUEUE)
             self.queues[ws] = q, asyncio.ensure_future(self._serve(ws, q))
@@ -706,6 +711,13 @@ class MapFollow:
             self.queues[ws][0].put_nowait(msg)
         except asyncio.QueueFull:
             log.warning("Karte: zu viele Nachrichten, verworfen")      # fällt am Ende auf: Anzahl der Bilder stimmt nicht
+
+    def on_pc(self, ws):
+        return self.bridge.ctl_device.get(ws) == pcview.DEV
+
+    def watching(self):
+        """Zeigt jemand die Position? Jedes Tablet, das Fenster am PC nur mit offener Karte."""
+        return bool(pcview.tablets(self.bridge) or self.windows)
 
     async def _serve(self, ws, q):
         while True:
@@ -816,6 +828,8 @@ class MapFollow:
                 self.tours.pop(ws, None)
                 return
             if await self.work(self._ref, key) is None:
+                if msg.get("hidden") is True:            # verdecktes Fenster am PC: meldet sich wieder, sobald es zu sehen ist
+                    return
                 if self.fails.get(key, 0) < MAX_FAILS:
                     self.shots[ws] = {"key": key, "parts": [], "at": time.monotonic()}
                     self.watch(ws, self.shots[ws])
@@ -878,6 +892,8 @@ class MapFollow:
         """Eine Karte ist eingelesen: die übrigen des laufenden Spiels laden, am Ende zurück zur ersten."""
         t = self.tours.get(ws)
         if t is None:
+            if self.on_pc(ws):                           # am PC nur die Karte, die offen ist
+                return
             act = self.active()
             if not act or act[0] in self.hand or key not in act[2] or len(act[2]) > TOUR_MAX:
                 return
@@ -918,6 +934,7 @@ class MapFollow:
         return True
 
     def gone(self, ws):
+        self.windows.discard(ws)
         if ws in self.queues:
             self.queues.pop(ws)[1].cancel()
         self.shots.pop(ws, None)
@@ -1025,7 +1042,7 @@ class MapFollow:
             try:
                 now = time.monotonic()
                 if now - checked > 2:
-                    checked, act = now, self.active() if self.installed() and pcview.tablets(self.bridge) else None
+                    checked, act = now, self.active() if self.installed() and self.watching() else None
                     if act and not self.libs and not await self.work(self._libs):   # vor dem ersten Druck bereit
                         act, checked = None, now + 600
                 if not act:

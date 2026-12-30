@@ -53,12 +53,17 @@ solange du die [Spiel-Ansicht dort nicht ausschaltest](install.md#wlan-betrieb-o
 
 ### Fenster am PC
 Die Oberfläche des Tablets gibt es auch als Fenster am PC, etwa für den zweiten Bildschirm: Rechtsklick auf das Taskleisten-Symbol →
-**Übersicht am PC öffnen**. Ein Tablet braucht es dafür nicht, wohl aber Google Chrome oder Microsoft Edge (gehört zu Windows).
+**Übersicht am PC öffnen**. Ein Tablet braucht es dafür nicht, wohl aber Microsoft Edge (gehört zu Windows) oder Google Chrome.
 
 - **Panel** zeigt die [Übersicht](#layout) des Spiels, bei Star Citizen das Cockpit. Beim Spielstart wechselt das Fenster von selbst dorthin.
 - **PC-Werte** und **Ton** funktionieren wie am Tablet.
-- **Karten** und **Web** (↗) öffnen einen normalen Browser-Tab. In der Übersicht steht an Stelle der Karte der gewählte Eintrag, der Knopf
-  **Karte im Browser öffnen** zeigt sie daneben. Nummern, Marken und deine Position gibt es nur auf der Karte am Tablet.
+- **Karten** (↗) öffnet Map Genie in einem zweiten Fenster. Öffnest du im Spiel die Karte, springt es zur selben Stelle und zeigt deine
+  [Position](#9-karten), auch ohne Tablet. Eine neue Karte liest es einmal ein, dafür muss das Fenster kurz zu sehen sein. Das geht nur mit Edge; mit
+  Chrome und bei anderen Kartenseiten öffnet sich ein normaler Tab.
+- In der Übersicht steht an Stelle der Karte der gewählte Eintrag, der Knopf **Karte im Browser öffnen** zeigt sie daneben. Nummern und Marken gibt es
+  nur auf der Karte am Tablet.
+- **Web** (↗) öffnet einen neuen Tab.
+- **Eigenes Edge-Profil:** Das Fenster teilt sich nichts mit deinem normalen Browser. Bei Map Genie meldest du dich dort einmal neu an.
 - **Keine Tasten und Makros:** Ein Klick ins Fenster nimmt dem Spiel den Fokus, die Taste käme dort nie an. Das Cockpit zeigt deshalb nur an.
 - **Merken und Einlesen** (Quests, Rezepte) gehen, solange das Spiel läuft. Der Hub holt es dafür nach vorn.
 

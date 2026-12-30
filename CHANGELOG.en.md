@@ -6,6 +6,11 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
 ## Next version
 
+### Window on the PC
+- **Your position on the map, even without a tablet:** **Maps** opens Map Genie in a second window that follows the map in the game.
+- The window now runs in Edge with a profile of its own, separate from your normal browser. Sign in to Map Genie there once. Without Edge it uses Chrome
+  as before, but without the position.
+
 ### Choose game
 - **Button panels without a game entry** open again, tapping them did nothing. Their layout can be saved in the editor too.
 - On the tablet, **Star Citizen** is now listed under "Button panels" only, it has no game view. In the cockpit the selection opens right there.
