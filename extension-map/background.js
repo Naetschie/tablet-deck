@@ -9,7 +9,8 @@ const isMap = (url) => /^\/[^/]+\/maps\/[^/]+$/.test(path(url));
 // Das Kartenfenster hat keine Tableiste. Tabs, in denen jemand selbst bei Map Genie liest, bleiben unberührt
 async function mapTab() {
   const all = await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] });
-  return all.flatMap((w) => w.tabs).find((t) => (t.url || "").startsWith(MAPS));
+  // pendingUrl: Seite, die gerade erst lädt. Sonst öffnete ein zweiter Klick ein zweites Fenster
+  return all.flatMap((w) => w.tabs).map((t) => ({ id: t.id, windowId: t.windowId, url: t.pendingUrl || t.url || "" })).find((t) => t.url.startsWith(MAPS));
 }
 const send = (tab, m) => { if (tab) chrome.tabs.sendMessage(tab.id, m).catch(() => {}); };       // Seite lädt gerade
 async function toWindow(m) {

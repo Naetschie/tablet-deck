@@ -53,14 +53,15 @@ test("verdeckt liest sie nichts ein und sagt es", () => {
 });
 
 // popup: Adresse des Kartenfensters (null: keins); tab 1 ist die Übersicht, 7 das Kartenfenster
-function back(popup) {
+function back(popup, pending) {
   const did = [], on = {}, ev = (n) => ({ addListener: (f) => { on[n] = f; } });
   vm.runInNewContext(read("background.js"), { URL, chrome: {
     runtime: { onMessage: ev("message") },
-    windows: { getAll: async () => (popup ? [{ tabs: [{ id: 7, windowId: 3, url: popup }] }] : []), create: async (o) => { did.push(["create", o.url]); }, update: async (id) => { did.push(["focus", id]); } },
+    windows: { getAll: async () => (popup ? [{ tabs: [{ id: 7, windowId: 3, url: popup, pendingUrl: pending }] }] : []), create: async (o) => { did.push(["create", o.url]); }, update: async (id) => { did.push(["focus", id]); } },
     tabs: { onRemoved: ev("removed"), onUpdated: ev("updated"), query: async () => [{ id: 1 }], update: async (id, o) => { did.push(["go", id, o.url]); }, sendMessage: async (id, m) => { did.push(["send", id, m.t]); } } } });
   return { did, pc: async (m) => { on.message(m, { origin: "http://127.0.0.1:8765", tab: { id: 1 } }); await tick(); return did; },
-    map: async (m, id) => { on.message(m, { origin: "https://mapgenie.io", tab: { id } }); await tick(); return did; }, gone: async () => { on.removed(); await tick(); return did; } };
+    map: async (m, id) => { on.message(m, { origin: "https://mapgenie.io", tab: { id } }); await tick(); return did; }, gone: async () => { on.removed(); await tick(); return did; },
+    loaded: async (status) => { on.updated(5, { status }); await tick(); return did; } };
 }
 
 test("Position öffnet nichts, holt nichts nach vorn und stört keine Anmeldung", async () => {
@@ -76,6 +77,13 @@ test("Klick öffnet oder holt nach vorn, nur Map Genie", async () => {
   assert.deepEqual(await back(U + "b").pc({ t: "open", url: U + "a" }), [["focus", 3]]);
   assert.deepEqual(await back("https://mapgenie.io/anderes/maps/x").pc({ t: "open", url: U + "a" }), [["go", 7, U + "a"], ["focus", 3]]);
   assert.deepEqual(await back(null).pc({ t: "open", url: "https://example.com/" }), []);
+});
+
+test("eine Karte, die noch lädt, zählt schon", async () => {
+  assert.deepEqual(await back("about:blank", U + "a").pc({ t: "open", url: U + "a" }), [["focus", 3]]);
+  assert.deepEqual(await back("about:blank", U + "a").loaded("complete"), []);
+  assert.deepEqual(await back("https://mapgenie.io/login").loaded("loading"), []);
+  assert.deepEqual(await back("https://mapgenie.io/login").loaded("complete"), [["send", 1, "map_closed"]]);
 });
 
 test("nur das Kartenfenster meldet sich beim Hub, zu heißt zu", async () => {
