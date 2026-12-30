@@ -56,7 +56,7 @@ On Wi-Fi the tablet goes straight to the internet for web and maps; the web prox
 **Window on the PC** (`/pc/`, `bridge/pcview.py`): the tray opens it with a key that works once and for one minute. The hub exchanges it for a cookie of
 its own that is only valid on the PC itself and only for the device "gamingPC"; the pairing secret never reaches the browser. Browsers send a
 cookie to every port of 127.0.0.1, so another service on this PC could use it for whatever the window can do: read and change the game view
-(including deleting entries and capturing pictures of the game), assign games, change bookmarks and the web history, set callouts and control the sound, but not press any game keys.
+(including deleting entries and capturing pictures of the game), assign games, change bookmarks and the web history, set callouts, read in maps and control the sound, but not press any game keys.
 A new `secret.key` makes it invalid. From this device the hub only
 accepts display, game choice, game view, map pictures and sound, never keys, macros, mouse or text.
 

@@ -63,7 +63,8 @@ The tablet's interface is also available as a window on the PC, for example on a
 - In the overview, the selected entry takes the place of the map; the button **Open map in browser** shows the map next to it. Numbers and markers only
   exist on the map on the tablet.
 - **Web** (↗) opens a new tab.
-- **Its own Edge profile:** the window shares nothing with your normal browser. Sign in to Map Genie there once.
+- **Its own Edge profile:** the window shares nothing with your normal browser and does not sign in with your Microsoft account. Sign in to Map Genie there once.
+  After an update, close all its windows once, otherwise the old map code stays loaded.
 - **No buttons or macros:** a click into the window takes the focus away from the game, so the key would never arrive there. The cockpit is display only.
 - **Capturing and reading** (quests, recipes) work while the game is running. The hub brings it to the front for that.
 

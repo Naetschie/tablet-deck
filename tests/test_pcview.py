@@ -347,15 +347,18 @@ class Browser(unittest.TestCase):
             args, ext = run.call_args[0][0], Path(tmp) / "erweiterung"
             self.assertIn(f"--load-extension={ext}", args)
             self.assertIn(f"--user-data-dir={Path(tmp) / 'profil'}", args)
+            self.assertLessEqual({"--disable-features=msImplicitSignin", "--disable-sync"}, set(args))     # kein Konto, keine Passwörter
             manifest = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
             for f in [manifest["background"]["service_worker"]] + [f for c in manifest["content_scripts"] for f in c["js"]]:
                 self.assertTrue((ext / f).is_file(), f)
 
     def test_window_opens_without_the_extension_too(self):
-        with mock.patch.object(pcview, "browser", return_value=r"C:\x\msedge.exe"), mock.patch.object(pcview, "own_profile", side_effect=PermissionError), \
+        with mock.patch.object(pcview, "browser", return_value=r"C:\x\msedge.exe"), mock.patch.object(pcview.shutil, "copytree", side_effect=PermissionError), \
                 mock.patch.object(pcview.subprocess, "Popen") as run, self.assertLogs("bridge", "WARNING"):
             self.assertTrue(pcview.open_window("http://127.0.0.1:1/"))
-        self.assertEqual(len(run.call_args[0][0]), 3)
+        args = " ".join(run.call_args[0][0])
+        self.assertIn("--user-data-dir=", args)                  # nie das Profil des Nutzers
+        self.assertNotIn("--load-extension", args)
 
     def test_chrome_keeps_the_users_profile(self):
         with mock.patch.object(pcview, "browser", return_value=r"C:\x\chrome.exe"), mock.patch.object(pcview.subprocess, "Popen") as run:

@@ -26,6 +26,8 @@ log = logging.getLogger("bridge")
 
 ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / "fenster"
+# Sonst meldet Edge neue Profile selbst mit dem Windows-Konto an und holt Lesezeichen und Passwörter dorthin (gemessen mit Edge 159)
+NO_ACCOUNT = ["--disable-features=msImplicitSignin", "--disable-sync"]
 CACHE = 200 * 1024 * 1024        # so viel darf Edge dort zwischenspeichern
 DEV = "gamingPC"                 # Kennung und Name in devices.json
 COOKIE = "deckpc"
@@ -103,12 +105,17 @@ def browser():
 
 
 def own_profile(home=HOME, root=ROOT):
-    """Erweiterung frisch zusammenstellen -> Schalter für Edge. Das Kartenskript gibt es nur einmal, bei der App."""
+    """Schalter für Edge. Die Erweiterung wird jedes Mal frisch zusammengestellt, das Kartenskript gibt es nur einmal, bei der App."""
+    args = [f"--user-data-dir={Path(home) / 'profil'}", f"--disk-cache-size={CACHE}", "--no-first-run", "--no-default-browser-check",
+            *NO_ACCOUNT]
     ext = Path(home) / "erweiterung"
-    shutil.copytree(Path(root) / "extension-map", ext, dirs_exist_ok=True)
-    shutil.copyfile(Path(root) / "android" / "res" / "raw" / "mapfollow.js", ext / "mapfollow.js")
-    return [f"--user-data-dir={Path(home) / 'profil'}", f"--load-extension={ext}", f"--disk-cache-size={CACHE}",
-            "--no-first-run", "--no-default-browser-check"]
+    try:
+        shutil.copytree(Path(root) / "extension-map", ext, dirs_exist_ok=True)
+        shutil.copyfile(Path(root) / "android" / "res" / "raw" / "mapfollow.js", ext / "mapfollow.js")
+    except OSError as e:
+        log.warning("Übersicht am PC ohne Position auf der Karte: %s", e.__class__.__name__)
+        return args
+    return [*args, f"--load-extension={ext}"]
 
 
 def open_window(url):
@@ -116,12 +123,7 @@ def open_window(url):
     exe = browser()
     if not exe:
         return False
-    own = []
-    if os.path.basename(exe).lower() == "msedge.exe":
-        try:
-            own = own_profile()
-        except OSError as e:
-            log.warning("Übersicht am PC ohne Position auf der Karte: %s", e.__class__.__name__)
+    own = own_profile() if os.path.basename(exe).lower() == "msedge.exe" else []
     subprocess.Popen([exe, *own, f"--app={url}", "--window-size=1200,760"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, close_fds=True)
     log.info("Übersicht am PC geöffnet (%s)", os.path.basename(exe))

@@ -70,6 +70,26 @@ class Window(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([x["t"] for x in self.ws.sent], ["map_scan"])
         self.f.gone(self.ws)
 
+    async def test_covered_while_reading_is_no_failure(self):
+        ready = {"t": "map_ready", "url": U + "a"}
+        await self.f.handle(self.ws, ("spiel", "a"), ready)
+        job = self.f.shots[self.ws]
+        await self.f.handle(self.ws, ("spiel", "a"), dict(ready, hidden=True))
+        job["at"] -= m.LOAD_S
+        with mock.patch.object(m, "LOAD_S", 0.01):
+            self.f.watch(self.ws, job)
+            await asyncio.sleep(0.05)
+        self.assertEqual((self.f.shots, self.f.fails), ({}, {}))
+
+    async def test_follows_the_running_game_whatever_the_overview_shows(self):
+        b, sent = self.f.bridge, []
+        b.shown, b.ctl_send = "anderes", mock.AsyncMock(side_effect=lambda msg, to: sent.append(to(self.ws)))
+        self.f.look, self.f._capture = lambda *a: {"map": ("spiel", "a"), "x": 1, "y": 1, "dir": None, "n": 30}, lambda *a: None
+        for windows in (set(), {self.ws}):
+            self.f.windows = windows
+            await self.f.follow("spiel", None, {("spiel", "a"): U + "a"})
+        self.assertEqual(sent, [False, True])
+
     async def test_reads_only_the_open_map(self):
         self.f.active = lambda: ("spiel", None, {("spiel", n): U + n for n in "ab"})
         await self.f.tour(self.ws, ("spiel", "a"), U + "a")

@@ -1031,7 +1031,7 @@ class MapFollow:
         self.last = (time.monotonic(), msg)
         await self.bridge.keep.moved()
         log.info("Position auf %s nach %.1f s (%d Punkte)", hit["map"][1], time.monotonic() - t0, hit["n"])
-        await self.bridge.ctl_send(msg, lambda ws: self.bridge.map_game(self.bridge.ctl_device.get(ws)) == gid)     # nicht, wo ein anderes Spiel gewählt ist
+        await self.bridge.ctl_send(msg, lambda ws: ws in self.windows or self.bridge.map_game(self.bridge.ctl_device.get(ws)) == gid)     # nicht, wo ein anderes Spiel gewählt ist
         return True
 
     async def run(self, interval=0.03):

@@ -6,14 +6,14 @@
   var MAX_TAKES = 2000;                                    // Einlesen: spätestens nach gut 8 min aufgeben
 
   function here(url) { try { return new URL(url).pathname.replace(/\/+$/, "") === location.pathname.replace(/\/+$/, ""); } catch (e) { return false; } }
-  function say(m) {
-    m.url = location.origin + location.pathname;
-    postMessage({ fromMap: m }, location.origin);
-  }
+  function say(m) { postMessage({ fromMap: m }, location.origin); }      // die Adresse setzt relay.js
+  function there() { say({ t: "map_ready", hidden: document.hidden }); }
   function hello() {
     if (!ready) return;
-    if (scanning) { again = true; map.abort(); }           // der Hub kennt den Anfang nicht mehr: von vorn
-    else say({ t: "map_ready", hidden: document.hidden });
+    if (!scanning) return there();
+    again = true;                                          // der Hub kennt den Anfang nicht mehr, oder das Fenster ist verdeckt: von vorn
+    map.abort();
+    if (document.hidden) there();                          // gleich sagen, sonst zählt der Hub es als vergeblichen Versuch
   }
 
   function take() {
@@ -28,7 +28,8 @@
     setTimeout(take, s === "wait" ? 250 : 20);
   }
   function scan(m) {
-    if (!ready || scanning || document.hidden || !here(m.url)) return;
+    if (!ready || scanning || !here(m.url)) return;
+    if (document.hidden) return there();
     takes = 0;
     scanning = map.scan(String(m.label), Math.max(0, Math.min(2, +m.fine || 0))) === true;
     if (scanning) take();
@@ -45,9 +46,7 @@
     }
   });
   // Verdeckt zeichnet der Browser die Karte nicht: Einlesen geht nur, solange sie zu sehen ist
-  document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) hello(); else if (scanning) map.abort();
-  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden || scanning) hello(); });
   var wait = setInterval(function () {
     if (document.hidden || !map.ready()) return;
     clearInterval(wait);
