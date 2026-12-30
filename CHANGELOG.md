@@ -4,15 +4,19 @@
 
 ## 6.2 – 30.12.2026
 
-Die Übersicht stellst du dir jetzt selbst zusammen, und am Tablet lässt sich jedes Spiel von Hand wählen.
+Die Spiel-Ansicht stellst du dir jetzt selbst zusammen, auch mit eigenen Reitern, und am Tablet lässt sich jedes Spiel von Hand wählen.
 
-### Layout der Übersicht
+### Layout und eigene Reiter
 - **Übersicht selbst zusammenstellen:** im Editor am PC, Reiter **Layout**. Ein großes Feld und ein oder zwei kleine, etwa links die Karte, oben rechts der
   Rucksack, unten rechts die Quests. Breite, Höhe und Größe des Inhalts über feste Knöpfe mit Vorschau, jede Änderung ist sofort am Tablet zu sehen.
-- **Größe je Feld:** 60 bis 125 %. Kleiner heißt mehr Symbole je Reihe. Die Karte bleibt, wie sie ist.
+- **Eigene Reiter:** etwa „Farmen“ mit Karte, Rezepten und Rucksack. Name, Symbol und Reihenfolge wählst du selbst, auch bei den mitgelieferten
+  Reitern. Was du nicht brauchst, blendest du aus. Fünf Reiter passen nebeneinander, **Rückgängig** nimmt jeden Schritt zurück.
+- **Ein Feld über die ganze Breite:** zum Beispiel nur die Karte oder alle Kisten. Reiter und Werkzeuge stehen dann als Leiste darüber.
+- **Größe je Feld:** 60 bis 125 %, auch für Rezepte, Kisten, Gemerkt und Makros. Kleiner heißt mehr Symbole je Reihe. Die Karte bleibt, wie sie ist.
 - **Je Spiel und auf Wunsch je Tablet:** Die Vorschau hat das Format des Tablets. Ist eines zu klein, nimmt es von selbst die nächste passende Größe.
 - **Schnell am Tablet:** Tipp auf den Titel eines Felds wechselt Inhalt und Größe, nur dort. Zugeklappt wird jetzt mit dem Pfeil davor.
 - **Ab Werk neu:** Bei Survival-Spielen stehen Rucksack und Quests in der Übersicht statt Markierungen und Quests.
+- **Editor aufgeräumt:** Er öffnet jetzt mit **Layout**. „Panels“ heißt **Tasten-Panels** und steht ganz hinten.
 - „Keine Verbindung zum PC“ verdeckt in der Spiel-Ansicht nicht mehr die Reiter.
 - Behoben: Die Spiel-Ansicht konnte nach dem Laden leer bleiben, wenn die Verbindung schneller stand als die Seite.
 

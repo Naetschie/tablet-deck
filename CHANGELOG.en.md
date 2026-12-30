@@ -6,15 +6,19 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
 ## 6.2 – December 30, 2026
 
-You now put together the overview yourself, and any game can be chosen by hand on the tablet.
+You now put together the game view yourself, with tabs of your own, and any game can be chosen by hand on the tablet.
 
-### Overview layout
+### Layout and your own tabs
 - **Put together your own overview:** in the editor on the PC, tab **Layout**. One large field and one or two small ones, for example the map on the left,
   the backpack at the top right and the quests at the bottom right. Width, height and content size have fixed buttons with a preview, and every change shows on the tablet at once.
-- **Size per field:** 60 to 125 %. Smaller means more icons per row. The map stays as it is.
+- **Tabs of your own:** for example “Farming” with map, recipes and backpack. You choose name, icon and order, for the built-in tabs too. Hide what
+  you do not need. Five tabs fit side by side, **Undo** takes back every step.
+- **One field across the full width:** for example just the map or all chests. Tabs and tools then sit in a bar above it.
+- **Size per field:** 60 to 125 %, also for recipes, chests, kept items and macros. Smaller means more icons per row. The map stays as it is.
 - **Per game and, if you like, per tablet:** the preview has the shape of the tablet. If one is too small, it picks the next size that fits by itself.
 - **Quickly on the tablet:** a tap on the title of a field changes its content and size, there only. The arrow in front of it now folds it away.
 - **New default:** survival games show backpack and quests in the overview instead of marks and quests.
+- **Tidier editor:** it now opens with **Layout**. “Panels” is called **Button panels** and comes last.
 - “No connection to the PC” no longer covers the tabs in the game view.
 - Fixed: the game view could stay empty after loading if the connection was up faster than the page.
 
