@@ -702,7 +702,7 @@ class Keep:
         both = first, last
         bad = [o for o in both if o["why"] in ("error", "read_off")]
         if not any(o["why"] == "quests" for o in both):
-            return (bad or [last])[-1]
+            return (bad or [o for o in both if o["why"] == "quests_lost"] or [last])[-1]
         done = {q["id"] for q in self.load(gid)["quests"] if q["done"]}      # stand sie beim zweiten Mal wieder da, ist sie es nicht mehr
         return {"t": "keep_info", "why": "quests", "new": sum(o.get("new", 0) for o in both), "changed": sum(o.get("changed", 0) for o in both),
                 "gone": [i for o in both for i in o.get("gone", []) if i in done], "weak": any(o.get("weak") for o in both),

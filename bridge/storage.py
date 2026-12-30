@@ -639,6 +639,7 @@ class Storage:
             gid = self.enter(todo)
         except Exception:                        # einmal noch versuchen, dann aufgeben und es sagen
             if self.told == "all":               # nur das Speichern ging schief, das holt unsaved nach
+                self.failed = False
                 raise
             if self.failed:
                 self.lost += len(todo)
@@ -676,7 +677,9 @@ class Storage:
                 self.told, self.hints = (hit, tail), self.hints + [(gid, *f) for f in found]
                 found = []
                 if changed:
+                    was, self.unsaved = self.unsaved, True
                     self.save(gid)
+                    self.unsaved = was
             if changed and self.loop:            # gleich zeigen, das ganze Fenster zu lesen dauert länger
                 asyncio.run_coroutine_threadsafe(self.tell(), self.loop)
                 changed = False
@@ -686,7 +689,7 @@ class Storage:
             self.hints += [(gid, *f) for f in found]
             return gid if changed else None
         # Zeigt ein Fenster etwas, das so nicht zu lesen war, hilft vielleicht das gründliche Lesen
-        if slots and (hit or not over) and self.base and self.base[:2] == (gid, visit) and not self.moved(cv, np, img, over):
+        if slots and not tail and (hit or not over) and self.base and self.base[:2] == (gid, visit) and not self.moved(cv, np, img, over):
             self.spare = None
             return gid if changed else None
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare

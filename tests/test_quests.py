@@ -1352,6 +1352,7 @@ class Hub(Base):
         with self.assertLogs("merken", "WARNING"):
             m = await self.two(ocr.Failed("x"), [])          # der Fehler zählt mehr als „keine Quests“
         self.assertEqual([x["why"] for x in m], ["error"])
+        self.assertEqual([x["why"] for x in await self.two(PAGE[2:], [])], ["quests_lost"])
         m = await self.two(PAGE[2:], one)                    # lesbar, nur ohne Überschrift
         self.assertEqual([(x["why"], x["lost"], x["untitled"]) for x in m], [("quests", 0, True)])
 

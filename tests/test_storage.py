@@ -970,6 +970,16 @@ class Queue(unittest.TestCase):
             self.assertEqual((self.hinted, seen), ([0, 1], ["Ding 0", "Ding 1"]))
             self.assertEqual([h[2] for h in self.s.hints], [] if known else ["Ding 0", "Ding 1"])
 
+    def test_name_survives_a_repeat_without_changes(self):
+        self.s.slots, self.s.base = ("spiel", 1, 9, [(1, 1, 1)], [(1, 1)]), ("spiel", 1, None, [])
+        self.push(1)
+        with mock.patch.object(self.s, "learn", lambda _cv, _np, _gid, found: (False, False, list(found))), mock.patch.object(self.s, "moved", lambda *_: False):
+            storage.chests.hints = lambda *_: ([("Bild", "Ding 0")], [(1, 1, 2, 2)], True)
+            with mock.patch.object(storage.chests, "read", side_effect=OSError), self.assertRaises(OSError):
+                self.s.digest()
+            self.s.digest()
+        self.assertEqual([h[2] for h in self.s.hints], ["Ding 0"])
+
     def test_name_is_kept_if_the_window_cannot_be_read(self):
         self.s.slots = ("spiel", 1, 9, [(1, 1, 1)], [(1, 1)])
         self.push(1)
