@@ -40,7 +40,7 @@ class Steam:
         if self.fail:
             raise self.fail
         if url == s.SEARCH:
-            return {"items": [{"type": "app", "name": n, "id": i} for n, i in self.shop.items()]}
+            return {"items": [{"type": t, "name": n, "id": i} for n, i in self.shop.items() for t, i in (("sub", i + 1000), ("app", i))]}
         if url == s.TAGS:
             return [{"tagid": n, "name": t} for n, t in enumerate(NAMES)]
         appid = json.loads(params["input_json"])["ids"][0]["appid"]
@@ -147,10 +147,28 @@ class Kinds(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.ask("frost"))
         self.now = s.RETRY_S
         self.assertEqual(await self.ask("frost"), "strategy")
+        self.steam.fail = OSError()
+        await self.ask("craft")
+        self.steam.fail = None
+        self.kinds.retry()                                  # am Schalter: sofort wieder
+        self.assertEqual(await self.ask("craft"), "survival")
+
+    async def test_strange_answer_only_rests_this_game(self):
+        good = self.steam
+        self.kinds.get = lambda url, params=None: {"response": {}} if url == s.ITEMS else good(url, params)
+        self.kinds.of("craft")
+        self.kinds.of("frost")
+        await self.kinds.step()
+        self.assertEqual((self.kinds.queue, self.kinds.data), (["frost"], {}))      # leer ist nicht „hat keine Tags“
+        self.kinds.get = good
+        self.assertEqual(await self.ask("frost"), "strategy")
+        self.assertIsNone(await self.ask("craft"))
+        self.now = s.BAD_S
+        self.assertEqual(await self.ask("craft"), "survival")
 
     async def test_broken_or_locked_file(self):
         p = self.dir / "spielarten.json"
-        for text in ("{kaputt", "[]", '{"frost": 5, "craft": {"kind": "quatsch"}}'):
+        for text in ("{kaputt", "[]", '{"frost": 5, "craft": {"kind": "quatsch"}, "weg": {"appid": 1}}'):
             p.write_text(text, encoding="utf-8")
             self.assertEqual(self.make().data, {}, text)
         with mock.patch.object(s.os, "replace", side_effect=PermissionError):
@@ -223,6 +241,7 @@ class Switch(unittest.IsolatedAsyncioTestCase):
         await hub.Bridge.set_steam_kinds(b, False)
         self.assertEqual(cfg, {"steam_kinds": False})
         await hub.Bridge.set_steam_kinds(b, True)
+        self.assertEqual(b.keep.steam.retry.call_count, 2)
         self.assertEqual((cfg, b.keep.refresh.await_count), ({}, 2))
         with self.assertRaises(ValueError):
             await hub.Bridge.set_steam_kinds(b, None)

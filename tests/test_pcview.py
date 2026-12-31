@@ -152,6 +152,17 @@ class Hub(unittest.IsolatedAsyncioTestCase):
     def window(self):
         return f"{pcview.COOKIE}={self.b.pcview.value}; deckdev={DEV}"
 
+    async def test_new_kind_from_steam_reaches_the_window(self):
+        """bridge/steamkind.py meldet über den Hub: Spiel-Ansicht und Layout-Editor bekommen den neuen Stand."""
+        page, editor = mock.Mock(send=mock.AsyncMock()), mock.Mock(send=mock.AsyncMock())
+        self.b.keep.subs.add(page)
+        self.b.editors.add(editor)
+        self.b.keep.steam.data["spiel"] = {"appid": 1, "kind": "survival"}
+        with mock.patch.object(self.b, "device_of", return_value=DEV):
+            await self.b.keep.steam.on_change("spiel")
+        self.assertEqual(json.loads(page.send.await_args.args[0])["kind"], "survival")
+        self.assertEqual(json.loads(editor.send.await_args.args[0])["facts"]["kind"], "survival")
+
     def test_login_swaps_the_ticket_for_cookies_once(self):
         path = "/pc/login?k=" + self.b.pcview.ticket()
         r = self.get(path)

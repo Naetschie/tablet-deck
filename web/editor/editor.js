@@ -86,6 +86,7 @@
         status(m.msg, "err"); send({ t: "devices" });   // Auswahl wieder auf den echten Stand
       } else if (m.t === "steam_kinds") {
         $("steamKinds").checked = m.on;
+        LayoutEditor.refresh();                                      // andere Art, andere Felder
       } else if (m.t === "error" && m.req === "steam_kinds_set") {
         status(m.msg, "err"); send({ t: "steam_kinds" });
       } else if (m.t === "callouts") {

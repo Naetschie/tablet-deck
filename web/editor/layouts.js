@@ -367,5 +367,5 @@
   function preset(g) { wanted = g; }                                 // vom Tablet geöffnet
   function onOpen() { while (asked.length) failed(asked.pop()); if (active) ask(); }
 
-  window.LayoutEditor = { init: init, onOpen: onOpen, onMessage: onMessage, activate: activate, deactivate: deactivate, preset: preset };
+  window.LayoutEditor = { init: init, onOpen: onOpen, onMessage: onMessage, activate: activate, deactivate: deactivate, preset: preset, refresh: function () { if (active) ask(); } };
 })();

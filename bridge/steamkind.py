@@ -5,6 +5,7 @@ keep.py. Bei Steam-Spielen geht nur die App-ID hinaus, sonst der Name. Abschalte
 Ablage: gemerkt/spielarten.json {"<spiel>": {"name", "appid", "kind", "tags", "t"}}, "kind": null = bei Steam nicht gefunden oder ohne Tags.
 Im Netz ist nur run() unterwegs (Task des Hubs), lookup() blockiert und läuft deshalb im Hilfs-Thread."""
 import asyncio
+import http.client
 import json
 import logging
 import os
@@ -25,7 +26,8 @@ BUILD = {"Strategy", "City Builder", "Colony Sim"}
 CRAFT, SURVIVE = "Open World Survival Craft", "Survival"
 FIRST = 5                       # so viele der stärksten Tags zählen
 MAX_BODY = 4 * 1024 * 1024
-RETRY_S = 1800                  # nach einem Fehler: so lange ruht die Suche
+RETRY_S = 1800                  # ohne Netz: so lange ruht die Suche
+BAD_S = 86400                   # unverständliche Antwort: so lange ruht nur dieses Spiel, sonst hielte es alle anderen auf
 PAUSE_S = 2                     # zwischen zwei Spielen
 
 
@@ -71,7 +73,7 @@ def tag_names(get=fetch):
 def tags_of(appid, names, get=fetch):
     """Tags eines Spiels, der stärkste zuerst; leer, wenn Steam es nicht (mehr) kennt."""
     ask = {"ids": [{"appid": appid}], "context": {"language": "english", "country_code": "DE"}, "data_request": {"include_tag_count": 20}}
-    items = get(ITEMS, {"input_json": json.dumps(ask)})["response"].get("store_items", [])
+    items = get(ITEMS, {"input_json": json.dumps(ask)})["response"]["store_items"]
     tags = next((x.get("tags", []) for x in items if x.get("appid") == appid), [])
     return [names.get(t["tagid"], f"#{t['tagid']}") for t in sorted(tags, key=lambda t: -t["weight"])]
 
@@ -82,13 +84,14 @@ class SteamKinds:
         self.on_change = None    # async (spiel): Antwort ist da
         self.queue, self.wake = [], asyncio.Event()
         self.quiet = float("-inf")               # nach einem Fehler bis dahin nichts fragen
+        self.bad = {}            # Spiel -> bis dahin nicht fragen
         self.names = None        # Tag-Nummer -> Name, einmal je Lauf des Hubs
         self.data = self.load()
 
     def load(self):
         try:
             d = json.loads(self.path.read_text(encoding="utf-8"))
-            return {g: e for g, e in d.items() if isinstance(e, dict) and e.get("kind") in (None, *KINDS)}
+            return {g: e for g, e in d.items() if isinstance(e, dict) and e.get("kind", "") in (None, *KINDS)}
         except FileNotFoundError:
             pass
         except (OSError, ValueError, AttributeError) as e:
@@ -116,7 +119,7 @@ class SteamKinds:
         e, appid = self.data.get(gid), g.get("steam")
         if e and (not appid or appid == e.get("appid")):
             return e["kind"]
-        if gid not in self.queue and self.clock() >= self.quiet:
+        if gid not in self.queue and self.clock() >= max(self.quiet, self.bad.get(gid, self.quiet)):
             self.queue.append(gid)
             self.wake.set()
         return e["kind"] if e else None
@@ -148,11 +151,14 @@ class SteamKinds:
                 self.data[gid] = e
                 self.save()
                 log.info("Spielart %s: %s", gid, e["kind"] or "bei Steam nicht gefunden")
-        except Exception as e:  # noqa: BLE001 - kein Netz, Steam gestört oder geändert
+        except (OSError, http.client.HTTPException) as e:      # kein Netz, Steam gestört
             log.info("Steam (%s): %s, nächster Versuch in %d min", gid, e.__class__.__name__, RETRY_S // 60)
             self.quiet = self.clock() + RETRY_S
             self.queue.clear()
             return
+        except Exception as e:  # noqa: BLE001 - Antwort anders als erwartet
+            log.warning("Steam (%s): Antwort nicht verstanden (%s)", gid, e.__class__.__name__)
+            self.bad[gid], g = self.clock() + BAD_S, None
         self.queue[:1] = []
         if g and self.on_change:
             try:
@@ -163,3 +169,4 @@ class SteamKinds:
     def retry(self):
         """Gerade eingeschaltet: nicht auf das Ende der Ruhezeit warten."""
         self.quiet = float("-inf")
+        self.bad.clear()
