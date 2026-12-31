@@ -46,6 +46,7 @@ SERIAL = re.compile(r"(?:Tablet|Gerät|Hauptgerät:) ((?=\w*\d)[A-Za-z0-9]{6,}|[
 CODE = re.compile(r"(?<!\w)(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{10,}(?!\w)")               # Seriennummern ohne „Tablet“ davor
 TOKEN = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[A-Za-z0-9_]{24,}[\w-]*|(?<![\w-])sk-[\w-]{16,}")
 DASHED = re.compile(r"(?<![\w-])[\w-]{24,}")    # Schlüssel mit Bindestrich, siehe random()
+WORD = re.compile(r"[A-Z]?[a-z]+(?:[A-Z][a-z]+)*\d{0,4}|[A-Z]+\d{0,4}|\d{0,8}")
 SOUND = re.compile(r"(Audio-Ausgabe zurück auf |Ausgabegerät )(.+?)( \(statt .*| wechseln| nicht wählbar|$)", re.M)
 LOST = re.compile(r"(Audio-Ausgabe ')([^\r\n]{1,200}?)(' nicht gefunden, bleibe bei )([^\r\n]+)")
 SOURCE = re.compile(r'(?m)^  File "[^"\r\n]*", line \d+[^\r\n]*\n( {4}.*)$')       # Quellzeile in einem Traceback: „log.info(“ ist keine Adresse
@@ -54,9 +55,8 @@ PLAIN = {"tablet", "gamingpc", "handy", "bridge", "hub", "user", "admin", "pc"} 
 
 
 def random(m):
-    """Zufällig oder ein Name („Stanton-Microtech-NewBabbage-2“)? Zufälliges wechselt oft zwischen Buchstaben und Ziffern, nur klein und mit Ziffern ist auch eine UUID."""
-    mixed = re.search("[a-z]", m[0]) and re.search("[A-Z]", m[0])
-    return "<Schlüssel>" if mixed and len(re.findall(r"(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])", m[0])) >= 3 else m[0]
+    """Zufällig oder ein Name („Stanton-Microtech-NewBabbage-2“)? In einem Namen ist jedes Stück ein Wort oder eine kurze Zahl."""
+    return m[0] if all(WORD.fullmatch(w) for w in re.split("[-_]", m[0])) else "<Schlüssel>"
 
 
 class Clean:
@@ -176,7 +176,7 @@ class Reports:
         self.drafts = {}                        # Nummer -> (wann, {Dateiname: Bytes}, Bild oder None)
         self.jobs = set()
         self.running, self.done = set(), {}     # wird gerade gesendet; Nummer -> Antwort (die Seite fragt nach einem Abriss noch einmal)
-        self.late = {}                          # Gerät -> (wann, Antwort), noch von keiner Seite bestätigt
+        self.late = {}                          # (Gerät, Nummer) -> (wann, Antwort), noch von keiner Seite bestätigt
 
     @property
     def on(self):
@@ -276,14 +276,14 @@ class Reports:
         """Antwort aufheben, bis eine Seite des Geräts sie bestätigt: Auf einer halb abgerissenen Verbindung geht sie ohne Fehler verloren."""
         now = self.clock()
         self.late = {d: v for d, v in self.late.items() if now - v[0] < LATE_S}
-        self.late[dev] = now, out
+        self.late[dev, out.get("id")] = now, out
 
     def waiting(self, dev):
-        at, out = self.late.get(dev, (0, None))
-        return out if out and self.clock() - at < LATE_S else None
+        return [out for (d, _), (at, out) in self.late.items() if d == dev and self.clock() - at < LATE_S]
 
-    def seen(self, dev):
-        self.late.pop(dev, None)
+    def seen(self, dev, n):
+        if n is None or isinstance(n, str):
+            self.late.pop((dev, n), None)
 
     @staticmethod
     def pack(files, text, shot):

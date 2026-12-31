@@ -684,9 +684,10 @@ class Bridge:
                 out = await self.report.prepare(gid, names, about, lambda exe: self.mapfollow._is_game(gid, exe))
             else:
                 out = await self.report.send(msg.get("id"), msg.get("text"), msg.get("picture"))
+                out = out and {**out, "id": msg.get("id")}
         except Exception:                       # noqa: BLE001 - die Seite wartet auf eine Antwort
             log.exception("Problem melden")
-            out = {"t": "report_done", "why": "error"}
+            out = {"t": "report_done", "why": "error", "id": msg.get("id")}
         if not out:
             return
         to = {ws}
@@ -1575,11 +1576,11 @@ class Bridge:
                 if isinstance(t, str) and t.startswith("keep_"):
                     if self.game_view(ws):
                         await self.keep.on_message(ws, msg)
-                        if t == "keep_sub" and (late := self.report.waiting(self.device_of(ws))):
+                        for late in self.report.waiting(self.device_of(ws)) if t == "keep_sub" else ():
                             await self.report_tell(ws, late)
                     continue
                 if t == "report_seen":
-                    self.report.seen(self.device_of(ws))
+                    self.report.seen(self.device_of(ws), msg.get("id"))
                     continue
                 if t in ("report_open", "report_send"):
                     if self.game_view(ws) and self.report.on:       # eigene Aufgabe: Das Senden dauert, und losgelassene Tasten dürfen nicht warten

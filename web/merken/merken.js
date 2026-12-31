@@ -9,9 +9,9 @@
 (function () {
   var report = false;                       // „Problem melden“ ist am PC eingeschaltet
   var sent = null, sentTimer = 0;           // unterwegs, die Antwort fehlt noch
-  function wrote(text) {                    // Text dazu: bleibt, bis die Meldung sicher liegt, auch beim Wechsel auf die Tasten und zurück
+  function wrote(text, id) {                // Text dazu: bleibt, bis die Meldung sicher liegt, auch beim Wechsel auf die Tasten und zurück. id: genau so abgeschickt
     try {
-      if (text !== undefined) sessionStorage.setItem("meldung", text);
+      if (text !== undefined) { sessionStorage.setItem("meldung", text); sessionStorage.setItem("meldung-id", id || ""); }
       return sessionStorage.getItem("meldung") || "";
     } catch (e) { return ""; }
   }
@@ -1202,9 +1202,10 @@
     opts.push(button(m.server ? T("Senden") : T("Als ZIP speichern"), function () {
       if (!Hub.connected) { say(T("Keine Verbindung zum PC"), "fail", 6000); return; }
       closeSheet(); say(m.server ? T("Sendet …") : T("Speichert …"));
+      wrote(words.value, m.id);
       sent = { t: "report_send", id: m.id, text: words.value, picture: !!pic && !img.hidden };
       clearTimeout(sentTimer);
-      sentTimer = setTimeout(function () { reported({ why: "late" }); }, 120000);
+      sentTimer = setTimeout(function () { reported({ why: "late", id: m.id }); }, 120000);
       Hub.send(sent);
     }, "act go wide"), el("h3", "", T("Das wird gesendet. Dein Name, deine Geräte und Adressen sind ersetzt, Namen aus dem Spiel bleiben. Tippen zeigt den Text")));
     m.files.forEach(function (f) {
@@ -1223,8 +1224,10 @@
       : T("Du bist mit keinem Koop-Server verbunden. Die Meldung wird am PC gespeichert, schick sie dann selbst weiter."), opts, T("Abbrechen"), " long");
   }
   function reported(m) {
-    if ((m.number || m.file) && (!sent || sent.text === wrote())) wrote("");      // nicht, was schon für die nächste getippt ist
-    clearTimeout(sentTimer); sent = null;
+    try {
+      if ((m.number || m.file) && m.id && m.id === sessionStorage.getItem("meldung-id")) wrote("");      // nicht, was schon für die nächste getippt ist
+    } catch (e) { /* kein Speicher: dann ist auch kein Text da */ }
+    if (sent && m.id === sent.id) { clearTimeout(sentTimer); sent = null; }
     if (m.number) say(T("Danke! Deine Meldung hat die Nummer {0}.", m.number), "ok", 12000);
     else if (m.file) say((m.msg ? m.msg + " " : "") + T("Am PC gespeichert: {0}", m.file), m.msg ? "fail" : "ok", 20000);
     else say(m.why === "old" ? T("Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal.") + (wrote() ? " " + T("Dein Text ist noch da.") : "")
@@ -1436,7 +1439,7 @@
     else if (m.t === "keep") take(m);
     else if (m.t === "report_on") report = m.on;
     else if (m.t === "report") askReport(m);
-    else if (m.t === "report_done") { reported(m); Hub.send({ t: "report_seen" }); }
+    else if (m.t === "report_done") { reported(m); Hub.send({ t: "report_seen", id: m.id }); }
     else if (m.t === "keep_lesson") onLesson(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && !placing) {      // auf der Karte angetippt

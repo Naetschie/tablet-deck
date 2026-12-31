@@ -42,6 +42,8 @@ class Cleaning(unittest.TestCase):
         for bad in ("Lena", "LENA", "Brien", "Musterfirma", "nas:", "muster", "12345678", "7656119", "77.5", "ghi456", "hIj4"):
             self.assertNotIn(bad, out)
         self.assertIn("' weg", out)
+        for key in ("-".join(("xoxb", "123456789012", "1234567890123", "AbCdEfGhIjKlMnOpQrStUvWx")), "aB-cdEFghIJklMNopQRstUVwxYZ-abcd", "a1b2-c3d4e5f6-A7b8C9d0E1f2-g3h4"):
+            self.assertNotIn(key[-12:], R.Clean()("Zugang " + key))
 
     def test_code_and_program_files_stay(self):
         text = "\n".join(("Traceback (most recent call last):", '  File "P:\\deck\\bridge\\keep.py", line 12, in x', "    log.info(m.at, x[::2])", "x[::2]", "VictorGameSteam-Win64-Shipping.exe",
@@ -153,7 +155,7 @@ class Sending(test_koop.Hub):
 
     async def test_answer_finds_the_device_after_a_cut(self):
         """USB weg, WLAN da: Die alte Seite gibt es nicht mehr, die neue bekommt die Antwort."""
-        r, done = self.reports(SimpleNamespace(account=None)), {"t": "report_done", "number": 7}
+        r, done = self.reports(SimpleNamespace(account=None)), {"t": "report_done", "number": 7, "id": "n1"}
         got, lost = [], []
 
         async def send(data):
@@ -169,16 +171,19 @@ class Sending(test_koop.Hub):
             hub = SimpleNamespace(report=r, clients={old: {}, keys: {}, other: {}}, keep=SimpleNamespace(subs={old, other}), device_of=lambda ws: ws.dev)
             hub.report_tell = lambda ws, out, hub=hub: Bridge.report_tell(hub, ws, out)
             with mock.patch.object(r, "send", mock.AsyncMock(return_value=done)):
-                await Bridge.report_problem(hub, old, {"t": "report_send"})
-                self.assertEqual((got, r.waiting("b"), r.waiting("a"), r.waiting("a")), ([], None, done, done))      # die Tasten-Seite bekommt nichts, die Antwort wartet
+                await Bridge.report_problem(hub, old, {"t": "report_send", "id": "n1"})
+                self.assertEqual((got, r.waiting("b"), r.waiting("a"), r.waiting("a")), ([], [], [done], [done]))      # die Tasten-Seite bekommt nichts, die Antwort wartet
                 hub.keep.subs.add(new)
-                await Bridge.report_problem(hub, old, {"t": "report_send"})
-            r.seen("a")
-            self.assertEqual((got, r.waiting("a")), ([done], None))
+                await Bridge.report_problem(hub, old, {"t": "report_send", "id": "n1"})
+            r.keep("a", {"id": "n2"})
+            r.seen("a", "n1")                   # nur diese eine
+            self.assertEqual((got, r.waiting("a")), ([done], [{"id": "n2"}]))
+            r.seen("a", [])
+            r.seen("a", "n2")
             got.clear()
         r.keep("a", done)
         r.clock = lambda: time.monotonic() + R.LATE_S
-        self.assertIsNone(r.waiting("a"))
+        self.assertEqual(r.waiting("a"), [])
 
     async def test_off_and_old(self):
         r = self.reports(SimpleNamespace(account=None))
