@@ -78,6 +78,16 @@ class Merging(Base):
             self.assertEqual([b["cells"] for b in d["boxes"]][0 if ts > 1 else -1], want)
             self.assertEqual(len(d["boxes"]), 2 if ts > 1 else 1)
 
+    def test_playing_alone_forgets_only_what_was_deleted_there(self):
+        self.things(*range(1, 9))
+        self.r.map = {i: i for i in range(1, 9)}
+        self.put(*((k, k.title(), [[n, 0, i, 1] for n, i in enumerate((1, 2, 3))], 9000, False) for k in ("aa", "bb")))
+        self.r.drops = {"früher": 994_000, "dort": 996_000}
+        self.assertEqual(self.r.unsent([box(t, [[n, 0, i, 1] for n, i in enumerate((6, 7, 8))], 995_000 + i, i) for i, t in enumerate(("Aa", "Bb"))]), [])
+        self.assertTrue(self.r.hold)
+        self.r.switch(False)
+        self.assertEqual(list(self.r.drops), ["früher"])
+
     def test_one_common_thing_proves_no_common_world(self):
         self.things(*range(1, 9))
         self.r.map = {i: i for i in range(1, 9)}

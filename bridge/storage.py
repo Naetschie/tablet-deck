@@ -521,9 +521,7 @@ class Storage:
                 box.pop("loot", None)
             if box.get("loot") and self.open["ids"].get(n) != box["id"]:
                 box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
-            other = bool(self.share and mark and self.share.foreign(gid, box))      # die vorige Lesung stammt aus einer anderen Welt: nichts davon übernehmen
-            if self.share and mark and not p["hidden"]:
-                self.share.looked(gid, p["title"], now)          # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
+            other = bool(self.share and mark and self.share.foreign(gid, box))      # die vorige Lesung stammt vielleicht aus einer anderen Welt
             if half := box.pop("half", None):
                 if half := [q for q in half if tuple(q) in p["hidden"]]:
                     box["half"] = half
@@ -544,8 +542,8 @@ class Storage:
                 box.pop("maybe")
                 if mark:
                     self.settled(d, box, cells)
-            old = {} if other else {(c[0], c[1]): c for c in box["cells"]}
-            if other and p["hidden"]:
+            old = {(c[0], c[1]): c for c in box["cells"]}
+            if other and p["hidden"]:            # was darunter liegt, war in dieser Welt noch nie zu sehen: Es bleibt in der eigenen Liste, geteilt wird erst danach
                 box["half"] = sorted(map(list, p["hidden"]))
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
                 if c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
@@ -556,6 +554,8 @@ class Storage:
                 box["cells"] = cells
             if json.dumps(box) != seen:
                 box["ts"] = now
+            if self.share and mark and not box.get("half") and (not p["hidden"] or box["ts"] == now):
+                self.share.looked(gid, box["title"], now)        # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
             if not p["own"] and not box.get("loot") and not p["hidden"]:
                 double = [b for b in d["boxes"] if b is not box and b["id"] not in self.open["ids"].values() and twin(b, box)]
                 if any(b.get("fixed") for b in double):
@@ -591,7 +591,6 @@ class Storage:
         """Nichts mehr offen. Was noch zu lesen ist, wird fertig gelesen."""
         if self.before is not None:
             self.visit += 1
-            self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: int(time.time() * 1000)}
         self.last = self.before = None
         self.past, self.still = [], 0
         if self.held:                            # schnell noch zurückgeräumt und geschlossen: Das ist der letzte Stand
@@ -617,6 +616,8 @@ class Storage:
                 self.closed()
             return
         self.missed = 0
+        if self.before is None:                  # eben aufgegangen
+            self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: int(time.time() * 1000)}
         now, before, seen = time.monotonic(), self.before, small(SEE_H)
         f = seen.shape[0] / GATE_H
         rects = set()                            # nur das Innere der Felder: Der Rahmen des gewählten pulsiert, daneben flackert vielleicht ein Feuer

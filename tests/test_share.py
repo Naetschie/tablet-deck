@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from bridge import share as S
-from bridge import storage
+from bridge import rounds, storage
 from bridge.storage import shape
 from tests import test_koop as tk
 
@@ -346,6 +346,7 @@ class Sharing(tk.Hub):
         a.chests.take(GAME, [panel], None, int(time.time() * 1000))
         a.sharer.poke()
         self.assertEqual(await self.quiet(b), [{"Holz": ["Ding 1", "Ding 2"]}])       # halb gesehen: noch nicht
+        self.assertEqual([c[2] for c in a.chests.load(GAME)["boxes"][0]["cells"]], [1, 7])      # in der eigenen Liste geht nichts verloren
         a.chests.take(GAME, [{**panel, "hidden": set(), "cells": {(0, 0): (1, 9), (1, 0): (3, 1)}}], None, int(time.time() * 1000))
         a.sharer.poke()
         await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 3"]})
@@ -382,6 +383,37 @@ class Sharing(tk.Hub):
             await a.choose(GAME, None)
             await a.choose(GAME, self.round)
         await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1"]})
+
+    async def test_covered_reading_belongs_after_switching(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1, 2)
+        await b.until(lambda: self.sees(b))
+        with mock.patch.object(tk.K, "connect", side_effect=OSError):
+            await a.ws.close()
+            await a.until(lambda: not a.account)
+            await asyncio.sleep(0.02)
+            a.chests.take(GAME, [{"title": "#Holz", "own": False, "hidden": {(1, 0)}, "cells": {(0, 0): (1, 99)}}], None, int(time.time() * 1000))
+            await a.choose(GAME, None)
+            await a.choose(GAME, self.round)
+        await b.until(lambda: [c[3] for c in b.sharer.active(GAME).boxes[shape("Holz")]["cells"]][:1] == [99])
+
+    async def test_no_room_for_a_thing_keeps_the_chest_back(self):
+        """Ohne das Ding wäre die Kiste für die anderen falsch. Ist wieder Platz, kommt sie ganz."""
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1)
+        await b.until(lambda: self.sees(b))
+
+        def room(_self, reserve=0):
+            if not reserve:
+                raise tk.k.Refused("full")
+        with mock.patch.object(tk.k.Store, "room_left", room), self.assertLogs("koop", "WARNING"):
+            self.read(a, "Holz", 1, 2)
+            await a.until(lambda: a.sharer.info(GAME)["full"])
+            self.assertEqual(await self.quiet(b), [{"Holz": ["Ding 1"]}])
+        with mock.patch.object(rounds, "RETRY_MS", -1):
+            a.sharer.poke()
+            await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 2"]})
+        self.assertFalse(a.sharer.info(GAME)["full"])
 
     async def test_already_open_when_switched_on(self):
         a = await self.hub("A")

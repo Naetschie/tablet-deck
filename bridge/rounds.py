@@ -35,6 +35,7 @@ MAYBE = 0.2                     # dazwischen 19 Paare, 2 falsch: nachfragen
 MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16      # wie der Server
 MAX_VOTES = 64                  # je Ding, auch von früheren Mitspielern
 MAX_ICON = 10 * 1024
+FULL = "too_many", "full"       # abgelehnt, weil dort kein Platz ist
 RETRY_MS = 600_000              # Abgelehntes nach so langer Zeit noch einmal versuchen
 SLACK_MS = 2000                 # so viel jünger wirkt eine Lesung durch den Weg über den Server: Die eigene käme sonst als neuere zurück
 ROUND = re.compile(r"[\w-]{1,40}", re.A)
@@ -117,6 +118,7 @@ class Round:
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, {}, []
         self.still, self.looked, self.lang = False, {}, None
+        self.strayed = 0
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
         self.edits, self.last = 0, None         # zählt Änderungen an Dingen und map; letzter Vergleich
         self.me, self.odd, self.hold, self.sure = 0, set(), False, False       # eigene Person; Kisten, die nicht zur Runde passen; angehalten; vom Nutzer bestätigt
@@ -297,7 +299,7 @@ class Round:
         """Eingeschaltet oder aus. Nur was dazwischen gelesen wird, geht hinaus."""
         if on != bool(self.start):
             if self.hold and not on:                # „Nein, ich spiele allein“: Auch, was er dabei löschte, war nicht für die Runde
-                self.drops = {}
+                self.drops = {k: at for k, at in self.drops.items() if at < self.strayed}
             self.start, self.odd, self.hold, self.sure = self.now() if on else None, set(), False, False
             if self.dir.is_dir() or on:
                 self.save()
@@ -361,7 +363,7 @@ class Round:
             elif not theirs & ours:
                 self.odd.add(k)
         if len(self.odd) >= 2 and not self.hold:
-            self.hold = True
+            self.hold, self.strayed = True, min(out[k]["at"] if k in out else self.now() for k in self.odd)      # seit wann er in der anderen Welt ist
             log.info("Koop: Zwei Kisten passen nicht zur Runde, es wird nichts gesendet, bis der Nutzer die Welt bestätigt")
         return [] if self.hold else [b for k, b in out.items() if k not in self.odd]
 
@@ -399,7 +401,7 @@ class Round:
     @locked
     def full(self):
         """Hat etwas von uns dort keinen Platz mehr?"""
-        return any(w in ("too_many", "full") for w in [v[1] for v in self.refused.values()] + [v[0] for v in self.nothing.values()])
+        return any(w in FULL for w in [v[1] for v in self.refused.values()] + [v[0] for v in self.nothing.values()])
 
     @locked
     def strange(self):

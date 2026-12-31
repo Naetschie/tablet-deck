@@ -3,13 +3,14 @@ import asyncio
 import json
 import random
 import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from bridge import chests as c
-from bridge import mapfollow, storage
+from bridge import mapfollow, rounds, share, storage
 
 LIBS = mapfollow.libs()
 
@@ -1115,6 +1116,50 @@ class Picture(unittest.TestCase):
                 self.assertEqual(look(off), 0)                          # zurückgeräumt und gleich geschlossen
                 empty = np.zeros_like(off)
                 self.assertEqual(look(empty, empty, empty), 1)
+
+    def test_round_counts_what_was_opened_after_switching_on(self):
+        """Vom Bild bis zum Senden: Schon offen beim Einschalten zählt noch nicht, jede danach geöffnete gleich beim ersten Mal, auch unverändert."""
+        cv, np = LIBS
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp))
+            keep.bridge.mapfollow.libs = LIBS
+            keep.bridge.mapfollow._is_game = lambda gid, exe: True
+            s, cam, clock, r = storage.Storage(keep), mock.Mock(), [0.0], rounds.Round(Path(tmp) / "runde")
+            sh = s.share = mock.Mock(active=lambda gid: r)
+            for f in ("when", "foreign", "looked"):
+                setattr(sh, f, getattr(share.Share, f).__get__(sh))
+            img = cv.cvtColor(self.bare([(340, 300, {(0, 0): 1}), (1355, 336, {(0, 0): 5, (1, 0): 6})]), cv.COLOR_BGR2BGRA)
+
+            def look(i):
+                time.sleep(0.005)
+                for _ in range(3):
+                    cam.grab.return_value = i
+                    clock[0] += 0.3
+                    s.watch("spiel")
+                s.digest()
+                return [b["title"] for b in r.unsent(s.load("spiel")["boxes"])]
+
+            def switch(on):
+                time.sleep(0.005)
+                r.switch(on)
+            s.read = self.heads(("Brunhild", 340 + 363), ("# Lager", 1355 + 363))
+            with mock.patch.object(storage, "foreground", lambda: ("spiel.exe", (0, 0, 9, 9))), \
+                    mock.patch.object(storage, "Grabber", lambda np: cam), mock.patch.object(storage.time, "monotonic", lambda: clock[0]):
+                look(img)
+                self.assertEqual([b["title"] for b in s.load("spiel")["boxes"] if b.get("mark")], ["Lager"])
+                look(np.zeros_like(img))
+                switch(True)
+                self.assertEqual(look(img), ["Lager"])
+                look(np.zeros_like(img))
+                switch(False)
+                r.given.clear()
+                for _ in range(3):                                      # jetzt offen, erst danach eingeschaltet und gelesen
+                    cam.grab.return_value = img
+                    clock[0] += 0.3
+                    s.watch("spiel")
+                switch(True)
+                s.digest()
+                self.assertEqual(r.unsent(s.load("spiel")["boxes"]), [])
 
     def test_name_is_shown_before_everything_is_read(self):
         """Wer auf etwas zeigt, soll nicht auf das ganze Fenster warten; bewegt sich sonst nichts, wird es gar nicht gelesen."""
