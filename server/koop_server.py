@@ -9,6 +9,7 @@ Anmelden, als erste Nachricht
   login   v, key: neues Gerät. key denkt sich der Hub aus und speichert ihn vorher. Antwort login mit url (im Browser öffnen) und code (im Hub anzeigen),
           nach dem Anmelden account. Geht das verloren: hello mit demselben key versuchen
   hello   v, key: bekanntes Gerät. Antwort account oder error denied
+          Bis account und nach enter bis ready nichts weiter schicken, sonst nie mehr als 100 Nachrichten ohne Antwort
   account name, person, devices (Zahl der Geräte), limit, own (eigene Runden), rounds [{id, name, game, lead, players}]. Kommt von selbst wieder, wenn sich daran etwas ändert
 Runden verwalten
   create  name, game -> ok mit round und invite. Die Einladung kennt danach nur noch der Hub, der Server speichert eine Prüfsumme
@@ -24,7 +25,8 @@ Mitspielen, je Verbindung in höchstens einer Runde
   away    Runde verlassen, ohne auszutreten. closed (vom Server): Runde gelöscht oder entfernt worden
   thing   icon (JPEG, Base64), seen: höchste rev eines Dings, die der Hub kennt. Kennt er nicht alle, kommt "stale": erst vergleichen, dann noch einmal
   same    a, b: zwei Dinge sind dasselbe
-  box     key, title, cells [[Spalte, Zeile, Ding, Menge oder null]], age: Alter der Lesung in ms (die Uhren der PCs gehen verschieden)
+  box     key, title, cells [[Spalte, Zeile, Ding, Menge oder null]], age: Alter der Lesung in ms (die Uhren der PCs gehen verschieden).
+          Zurück kommt außerdem by: Nummer der Person. Ihr Name steht in players, fehlt sie dort, war es ein früherer Mitspieler
   drop    key, age: Kiste gibt es nicht mehr
   vote    thing, name, hand: So heißt das Ding in der Sprache des Spielers; hand = von Hand bestätigt.
           Stimmen zählen nur, wenn der Spieler in players steht und dort dieselbe Sprache hat
@@ -48,7 +50,7 @@ import sqlite3
 import time
 from http import HTTPStatus
 
-from websockets.asyncio.server import broadcast, serve
+from websockets.asyncio.server import ServerConnection, broadcast, serve
 from websockets.datastructures import Headers
 from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
@@ -74,6 +76,10 @@ BURST, PER_S = 2500, 10         # Nachrichten: so viele auf einmal (erster Abgle
 MAX_AGE = 30 * 24 * 3600 * 1000
 GONE_S = 5                      # so oft wird nachgesehen, ob ein Spieler entfernt wurde
 CLOSE_S = 3
+MAX_BUFFERS = 64 * 1024 * 1024  # alle Rückstände zusammen. Darüber fliegen die, die mehr als SMALL zurückliegen
+SMALL = 256 * 1024
+MAX_UNREAD = 200                # so viele Nachrichten darf ein Hub vorausschicken, ohne auf Antworten zu warten; vor dem Anmelden MAX_EARLY
+MAX_EARLY = 4
 TELL_S = 1                      # Änderungen an Runden und Mitspielern so lange sammeln
 SEND_S = 60                     # so lange darf ein Hub eine Nachricht liegen lassen
 REPLACED = 4001
@@ -151,6 +157,20 @@ def number(v, low, high, what):
     if type(v) is not int or not low <= v <= high:          # bool ist auch int
         raise Refused("bad_" + what)
     return v
+
+
+class Conn(ServerConnection):
+    """Zwei Grenzen, die der Bibliothek fehlen: Viele winzige Nachrichten aus einem Paket landen dort alle im Speicher, und Antworten auf Pings
+    stauen sich ohne Ende, wenn die Gegenseite nicht liest."""
+    known = False                                # angemeldet
+
+    def data_received(self, data):
+        super().data_received(data)
+        unread = getattr(self, "recv_messages", None)
+        if unread and len(unread.frames) > (MAX_UNREAD if self.known else MAX_EARLY) or self.transport.get_write_buffer_size() > (MAX_BEHIND if self.known else SMALL):
+            while unread and len(unread.frames) > 1:                 # sonst liegt alles da, bis der Handler fertig ist. Auf eine wartet vielleicht gerade jemand
+                unread.frames.queue.pop()
+            self.transport.abort()
 
 
 class Store:
@@ -236,6 +256,10 @@ class Store:
 
     def in_round(self, rnd):
         return {m["person"] for m in self.all("SELECT person FROM members WHERE round = ?", rnd)}
+
+    def near(self, person):
+        """Die Person und alle, die mit ihr in einer Runde sind."""
+        return {person} | {m["person"] for m in self.all("SELECT DISTINCT person FROM members WHERE round IN (SELECT round FROM members WHERE person = ?)", person)}
 
     # -------- Runden verwalten, je -> (Antwort, wen es betrifft)
     def mine(self, me, msg, lead=True):
@@ -357,8 +381,9 @@ class Store:
         p = self.one("SELECT name FROM persons WHERE id = ?", person)
         return p["name"] if p else ""            # hat sich gelöscht
 
-    def box(self, r):
-        return {"key": r["key"], "title": r["title"], "cells": json.loads(r["cells"]), "age": max(0, now() - r["ts"]), "by": self.name(r["by"]), "gone": bool(r["gone"])}
+    @staticmethod
+    def box(r):
+        return {"key": r["key"], "title": r["title"], "cells": json.loads(r["cells"]), "age": max(0, now() - r["ts"]), "by": r["by"], "gone": bool(r["gone"])}
 
     @staticmethod
     def vote(r):
@@ -504,7 +529,7 @@ class Server:
     def account(self, me):
         rounds = self.store.all("SELECT r.* FROM rounds r JOIN members m ON m.round = r.id WHERE m.person = ? ORDER BY r.created, r.id", me["id"])
         devices = self.store.one("SELECT COUNT(*) n FROM devices WHERE person = ?", me["id"])["n"]
-        return {"t": "account", "person": me["id"], "name": me["name"], "devices": devices, "limit": self.store.limit(me["id"]), "own": sum(r["lead"] == me["id"] for r in rounds),
+        return {"t": "account", "person": me["id"], "name": self.store.name(me["id"]), "devices": devices, "limit": self.store.limit(me["id"]), "own": sum(r["lead"] == me["id"] for r in rounds),
                 "rounds": [{"id": r["id"], "name": r["name"], "game": r["game"], "lead": r["lead"] == me["id"], "players": self.players(r["id"])} for r in rounds]}
 
     def changed(self, persons):
@@ -532,11 +557,14 @@ class Server:
         except sqlite3.Error as e:
             log.error("Neuer Stand nicht lesbar: %s", e)
 
-    @staticmethod
-    def give(hubs, msg):
+    def behind(self, ws):
+        size = ws.transport.get_write_buffer_size()
+        return size > MAX_BEHIND or size > SMALL and sum(w.transport.get_write_buffer_size() for w in self.who) > MAX_BUFFERS
+
+    def give(self, hubs, msg):
         """Schicken, ohne auf langsame zu warten. Wer zu weit zurückliegt, wird getrennt und holt es beim nächsten Verbinden nach."""
         hubs = list(hubs)
-        for ws in [w for w in hubs if w.transport.get_write_buffer_size() > MAX_BEHIND]:
+        for ws in [w for w in hubs if self.behind(w)]:
             ws.transport.abort()
             hubs.remove(ws)
         broadcast(hubs, json.dumps(msg))
@@ -574,6 +602,8 @@ class Server:
                 if not KEY.fullmatch(key := text(msg, "key", 80)):
                     raise Refused("bad_key")
                 found = await self.login(ws, key) if msg["t"] == "login" else self.store.device(key)
+                if msg["t"] == "login":          # neues Gerät, vielleicht neuer Name: Die anderen Hubs und die Mitspieler erfahren es
+                    self.changed(self.store.near(found["id"]))
                 if len(self.live) >= MAX_LIVE and found["device"] not in self.live:
                     raise Refused("full")
             except Refused as e:
@@ -593,7 +623,7 @@ class Server:
             if old := self.live.get(found["device"]):
                 self.close(old, REPLACED, "replaced")
             me = {**found, "room": None}
-            self.live[me["device"]], self.who[ws] = ws, me
+            self.live[me["device"]], self.who[ws], ws.known = ws, me, True
             await send(ws, self.account(me))
             await self.serve(ws, me)
         except (ConnectionClosed, Gone):
@@ -761,6 +791,7 @@ class Server:
         if version != self.version:
             self.version = version
             self.changed({me["id"] for me in self.who.values()})
+        self.logins.tidy()
         for person, (left, at) in list(self.left.items()):           # wieder aufgefüllt: vergessen
             if left + (time.monotonic() - at) * PER_S >= BURST:
                 del self.left[person]
@@ -797,9 +828,9 @@ def listen(store, host, port, url="", client="", secret=""):
             return Response(status, HTTPStatus(status).phrase, Headers([*HEAD, *head, ("Content-Length", str(len(body))), ("Connection", "close")]), body)
         if "Upgrade" not in request.headers:
             return ws.respond(HTTPStatus.NOT_FOUND, "Tablet Deck\n")
-    # Ohne Kompression und Warteschlange: Sonst werden aus einem kleinen Paket Hunderte große Nachrichten im Speicher, auch ohne Anmeldung
+    # Ohne Kompression: Sonst werden aus einem kleinen Paket Hunderte große Nachrichten im Speicher, auch ohne Anmeldung
     # Ein Browser schickt beim WebSocket immer Origin, ein Hub nie: Fremde Webseiten kommen so gar nicht erst herein
-    return server, serve(server.handle, host, port, max_size=MAX_MSG, max_queue=1, compression=None, origins=[None], process_request=web, server_header=None,
+    return server, serve(server.handle, host, port, max_size=MAX_MSG, max_queue=16, compression=None, create_connection=Conn, origins=[None], process_request=web, server_header=None,
                          open_timeout=HTTP_S, close_timeout=CLOSE_S)
 
 

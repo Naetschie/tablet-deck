@@ -50,7 +50,7 @@ Neues mehr, bestehende Kisten bleiben aktuell, bis auch eine Reserve von einem V
 Alles liegt im Volume `koop_data` (SQLite): Discord-Nummer und Anzeigename, Runden, Sprache, Kisten, Symbole, Namen der Dinge. Keine E-Mail, kein
 Discord-Token. Schlüssel und Einladungen nur als Prüfsumme. Im Log stehen Nummern von Runden und Personen, keine Namen, Adressen oder Schlüssel.
 IP-Adressen merkt sich der Server nur beim Anmelden, zehn Minuten lang und nur im Arbeitsspeicher.
-Je Kiste bleiben die letzten zehn Stände. Mitspieler sehen den Anzeigenamen. Jeder kann sein Konto selbst löschen (`forget_me`), damit verschwinden
-auch seine Runden und sein Name an den Kisten anderer Runden.
+Je Kiste bleiben die letzten zehn Stände. Mitspieler sehen den Anzeigenamen, an Kisten steht nur die Nummer der Person. Jeder kann sein Konto selbst löschen (`forget_me`), damit verschwinden
+auch seine Runden und sein Name.
 
 Das Protokoll steht oben in `koop_server.py`, die Anmeldung in `discord_login.py`.

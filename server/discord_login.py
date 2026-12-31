@@ -30,6 +30,7 @@ ASK_S = 5                       # je Anfrage an Discord
 LOGIN_S = 600                   # so lange gilt eine angefangene Anmeldung
 MAX_OPEN = 200                  # angefangene Anmeldungen. Wird es enger, fällt die älteste weg
 MAX_EACH, MAX_STARTS = 5, 30    # je Adresse: gleichzeitig offen, angefangen in LOGIN_S
+MAX_ADDR = 10_000               # so viele Adressen merken
 AT_ONCE = 5                     # Anfragen an Discord gleichzeitig
 
 TEXTS = {
@@ -89,8 +90,12 @@ class Logins:
     def start(self, key, addr=""):
         """-> (Anmeldung, Adresse für den Browser) oder None: von dort kamen zu viele. Einer allein soll nicht alle anderen verdrängen."""
         at = time.monotonic()
-        self.starts = {a: s for a, s in self.starts.items() if at - s[1] < LOGIN_S}
-        count = self.starts.setdefault(addr, [0, at])
+        count = self.starts.get(addr)
+        if not count or at - count[1] >= LOGIN_S:
+            self.starts.pop(addr, None)
+            while len(self.starts) >= MAX_ADDR:
+                del self.starts[next(iter(self.starts))]
+            count = self.starts[addr] = [0, at]
         if count[0] >= MAX_STARTS:
             return None
         count[0] += 1
@@ -102,6 +107,11 @@ class Logins:
         one = Login(key, addr)
         self.open[one.state] = one
         return one, f"{self.url}/login?s={one.state}"
+
+    def tidy(self):
+        """Abgelaufene Adressen vergessen, der Server ruft das alle paar Sekunden auf."""
+        at = time.monotonic()
+        self.starts = {a: s for a, s in self.starts.items() if at - s[1] < LOGIN_S}
 
     def drop(self, one):
         self.open.pop(one.state, None)

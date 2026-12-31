@@ -153,7 +153,7 @@ class Koop(Base):
         self.assertEqual((await a.ask("box", key="storage", title="STORAGE 1", cells=[[1, 0, t, 5], [0, 0, t, None]], age=60000))["t"], "ok")
         await b.until(lambda m: "boxes" in m)
         box = b.boxes["storage"]
-        self.assertEqual((box["title"], box["cells"], box["by"], box["gone"]), ("STORAGE 1", [[0, 0, t, None], [1, 0, t, 5]], "A", False))
+        self.assertEqual((box["title"], box["cells"], box["by"], box["gone"]), ("STORAGE 1", [[0, 0, t, None], [1, 0, t, 5]], a.person, False))
         self.assertTrue(60000 <= box["age"] < 65000)
         self.assertEqual(b.things[t]["icon"], icon(1))
         self.assertEqual({n: p["on"] for n, p in b.players.items()}, {"A": True, "B": True})
@@ -164,7 +164,7 @@ class Koop(Base):
         self.assertEqual((await b.ask("box", key="x", title="ALT", cells=[], age=3600_000))["t"], "old")
         self.assertEqual((await b.ask("drop", key="x", age=3600_000))["t"], "old")
         c = await self.hub("C")
-        self.assertEqual((c.boxes["x"]["title"], c.boxes["x"]["by"], c.boxes["x"]["gone"]), ("X", "A", False))
+        self.assertEqual((c.boxes["x"]["title"], c.boxes["x"]["by"], c.boxes["x"]["gone"]), ("X", a.person, False))
 
     async def test_drop_and_return(self):
         a = await self.hub()
@@ -654,11 +654,12 @@ class Rounds(Base):
         await b.ask("box", key="x", title="X", cells=[[0, 0, t, 1]], age=9000)
         await b.ask("box", key="x", title="X", cells=[[0, 0, t, 2]], age=0)
         await b.ask("vote", thing=t, name="Twigs")
+        await a.ask("history", key="x")
+        self.assertNotIn('"B"', json.dumps([a.boxes, a.things]))    # der Name steht nur in players
         own = await b.ask("create", name="Eigene", game="enshrouded")
         self.assertEqual((await b.ask("forget_me"))["t"], "ok")
         self.assertEqual(await self.why(await self.hello(b.key)), "denied")
         self.assertEqual([p["name"] for p in self.store.all("SELECT * FROM persons")], ["A"])
-        self.assertEqual({x["by"] for x in (await a.ask("history", key="x"))["boxes"]} | {(await self.hub("A")).boxes["x"]["by"]}, {""})
         self.assertIsNone(self.store.one("SELECT 1 FROM rounds WHERE id = ?", own["round"]))
         await a.until(lambda m: "players" in m and len(m["players"]) == 1)
         self.assertEqual(len(self.store.all("SELECT * FROM boxes")), 1)             # die Kiste gehört der Runde
@@ -682,16 +683,13 @@ class Rounds(Base):
             await b.until(lambda m: got.append(m["t"]) or m["t"] == "error")
         self.assertEqual((b.boxes, got[-1], b.person in self.server.rooms[self.round].values()), ({}, "error", False))
 
-    async def test_name_at_a_box_follows_the_person(self):
-        a, b = await self.hub("A"), await self.hub("B")
-        await b.ask("box", key="x", title="X", cells=[], age=0)
+    async def test_new_name_reaches_everybody(self):
+        a, b, c = await self.hub("A"), await self.hub("B"), await self.hub("C", enter=False)
         self.store.sign_in(discord("B"), "Neuer Name", secrets.token_urlsafe(24))
-        self.assertEqual((await self.hub("A")).boxes["x"]["by"], "Neuer Name")
-        await b.ask("leave", round=self.round)                      # erst raus, dann gelöscht: Der Name muss trotzdem weg
-        await b.ask("forget_me")
-        self.assertEqual((await self.hub("A")).boxes["x"]["by"], "")
-        self.assertNotIn("Neuer Name", str([tuple(x) for table in ("boxes", "history", "persons") for x in self.store.all(f"SELECT * FROM {table}")]))
-        self.assertEqual((await a.ask("history", key="x"))["t"], "history")
+        self.server.changed(self.store.near(b.person))
+        await a.until(lambda m: "Neuer Name" in a.players)
+        await b.until(lambda m: m["t"] == "account" and m["name"] == "Neuer Name")
+        self.assertEqual((self.store.near(b.person), self.store.near(c.person)), ({a.person, b.person}, {c.person}))
 
     async def test_many_renames_cost_little(self):
         a, b = await self.hub("A"), await self.hub("B")
@@ -747,7 +745,6 @@ class Rounds(Base):
 
     async def test_operator_changes_reach_everybody(self):
         a = await self.hub("A", enter=False)                        # in keiner Runde
-        self.server.look()
         with contextlib.closing(k.Store(self.path)) as other, other:
             other.db.execute("UPDATE persons SET rounds = 7 WHERE id = ?", (a.person,))
         self.server.look()
@@ -927,7 +924,12 @@ class SignIn(Base):
         self.assertEqual((mine.done.cancelled(), len(self.server.logins.open)), (False, 1 + d.MAX_EACH))
         with mock.patch.object(d, "LOGIN_S", 0):
             self.assertIsNotNone(start("192.0.2.9"))                # nach einer Weile wieder
-        self.assertEqual(list(self.server.logins.starts), ["192.0.2.9"])
+            self.server.look()
+        self.assertEqual(self.server.logins.starts, {})             # und die Adressen sind vergessen
+        with mock.patch.object(d, "MAX_ADDR", 3):
+            for n in range(9):
+                start(str(n))
+        self.assertEqual(list(self.server.logins.starts), ["6", "7", "8"])
 
     async def test_address(self):
         for said, want in ((None, "127.0.0.1"), ("203.0.113.5", "203.0.113.5"), ("1.2.3.4, 203.0.113.5", "203.0.113.5"), ("::ffff:203.0.113.5", "203.0.113.5"),
@@ -938,23 +940,53 @@ class SignIn(Base):
                     return r.read().decode().strip()
             self.assertEqual(await asyncio.to_thread(go), want)
 
-    async def test_packed_messages_cost_no_memory(self):
+    async def test_strangers_cannot_fill_the_memory(self):
         ws = await self.dial(compression="deflate")
         self.assertEqual(ws.protocol.extensions, [])                # der Server packt nichts aus
-        await ws.send(json.dumps({"t": "login", "v": 1, "key": secrets.token_urlsafe(24)}))
-        await ws.recv()
-        there = next(iter(self.listening.connections))
-        task = asyncio.create_task(self.flood(ws))
-        await asyncio.sleep(0.3)
-        self.assertLessEqual(len(there.recv_messages.frames), 40)
-        self.assertFalse(task.done())                               # der Server liest nicht weiter, solange er auf Discord wartet
-        task.cancel()
-        ws.transport.abort()
+        for first in ({"t": "hello", "v": 1, "key": "x" * 40}, {"t": "login", "v": 1, "key": secrets.token_urlsafe(24)}):
+            with self.subTest(first=first["t"]), mock.patch.object(k, "DENY_S", 5), self.assertNoLogs("koop", "ERROR"):
+                ws = await self.dial(compression=None)
+                there = max(self.listening.connections, key=lambda c: c.remote_address[1] == ws.local_address[1])
+                await ws.send(json.dumps(first))
+                ws.transport.write(b"\x81\x80\x00\x00\x00\x00" * 40000)      # leere Nachrichten, alle in einem Paket
+                async with asyncio.timeout(3):                      # der Handler selbst darf noch in seiner Bremse stecken
+                    while not there.transport.is_closing():
+                        await asyncio.sleep(0.01)
+                self.assertLess(len(there.recv_messages.frames), 5)
 
-    @staticmethod
-    async def flood(ws):
-        while True:
-            await ws.send("0" * 60000)
+    async def test_pings_without_reading_are_cut_off(self):
+        for known in (False, True):
+            with self.subTest(known=known), mock.patch.object(k, "MAX_BEHIND", 500_000):
+                h = await self.hub("A", enter=False) if known else await self.begin()
+                there = max(self.listening.connections, key=lambda c: c.remote_address[1] == h.ws.local_address[1])
+                h.ws.transport.pause_reading()
+                self.addCleanup(h.ws.transport.abort)
+                most = 0
+                async with asyncio.timeout(20):
+                    while not there.transport.is_closing():
+                        if not h.ws.transport.is_closing():
+                            h.ws.transport.write((b"\x89\xfd" + bytes(4) + bytes(125)) * 2000)
+                        await asyncio.sleep(0)
+                        most = max(most, there.transport.get_write_buffer_size())
+                self.assertLess(most, 1_500_000)
+                h.ws.transport.abort()
+
+    async def test_a_hub_may_send_ahead(self):
+        a = await self.hub("A")
+        for n in range(100):
+            await a.ws.send(json.dumps({"t": "history", "key": "x", "ref": 1000 + n}))
+        await a.until(lambda m: m.get("ref") == 1099)
+
+    async def test_all_backlogs_together_have_a_limit(self):
+        await self.hub("A"), await self.hub("B")
+        sizes = {ws: n for ws, n in zip(self.server.who, (k.SMALL + 1, 1000), strict=True)}
+        for ws, n in sizes.items():
+            ws.transport = mock.Mock(wraps=ws.transport, get_write_buffer_size=lambda n=n: n)
+        self.assertEqual([self.server.behind(ws) for ws in sizes], [False, False])
+        with mock.patch.object(k, "MAX_BUFFERS", k.SMALL):
+            self.assertEqual([self.server.behind(ws) for ws in sizes], [True, False])
+        for ws in sizes:
+            ws.transport = ws.transport._mock_wraps
 
     async def test_https_cookie(self):
         self.server.logins = d.Logins("https://koop.example", "4711", "app-geheim", self.store.sign_in)
