@@ -28,7 +28,7 @@ MAX_ZIP = 1_600_000             # der Server nimmt 80 Teile
 PART = 21_000                   # Bytes je Nachricht, als Base64 unter seinen 32 KB
 MAX_DRAFTS = 4
 KEEP_S = 1800                   # so lange gilt eine Vorschau
-LATE_S = 600                    # so lange wartet eine Antwort auf ein Gerät, dessen Verbindung beim Senden abriss
+LATE_S = 600                    # so lange wartet eine Antwort, bis eine Seite des Geräts sie bestätigt
 PIC_WIDTH = 1600
 
 IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
@@ -44,13 +44,19 @@ URL = re.compile(r"(?i)\b((?:https?|wss?)://)([^\s/\"'<>)]+)([^\s\"'<>)]*)")
 HOST = re.compile(r"(?i)(?<![\w.@-])(?:[a-z0-9_-]+\.)+(?:de|com|net|org|io|gg|tv|me|eu|at|ch|uk|nl|fr|it|pl|us|xyz|info|dev|app|cloud|online|local|lan|box|home|internal)(?![\w.-]*\w)")
 SERIAL = re.compile(r"(?:Tablet|Gerät|Hauptgerät:) ((?=\w*\d)[A-Za-z0-9]{6,}|[A-Z0-9]{6,})(?!\w)")
 CODE = re.compile(r"(?<!\w)(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{10,}(?!\w)")               # Seriennummern ohne „Tablet“ davor
-TOKEN = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[A-Za-z0-9_]{24,}[\w-]*"
-                   r"|(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Z])(?=[\w-]*[a-z])(?![\w-]*(?:Win64|WinGDK|Shipping))[\w-]{24,}")       # mit Bindestrich, aber keine Spieldatei
+TOKEN = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[A-Za-z0-9_]{24,}[\w-]*|(?<![\w-])sk-[\w-]{16,}")
+DASHED = re.compile(r"(?<![\w-])[\w-]{24,}")    # Schlüssel mit Bindestrich, siehe random()
 SOUND = re.compile(r"(Audio-Ausgabe zurück auf |Ausgabegerät )(.+?)( \(statt .*| wechseln| nicht wählbar|$)", re.M)
-LOST = re.compile(r"(Audio-Ausgabe ')(.+)(' nicht gefunden, bleibe bei )(.+)")
-SOURCE = re.compile(r"(?m)^ {4}.*$")            # Quellzeile in einem Traceback: „log.info(“ ist keine Adresse
+LOST = re.compile(r"(Audio-Ausgabe ')([^\r\n]{1,200}?)(' nicht gefunden, bleibe bei )([^\r\n]+)")
+SOURCE = re.compile(r'(?m)^  File "[^"\r\n]*", line \d+[^\r\n]*\n( {4}.*)$')       # Quellzeile in einem Traceback: „log.info(“ ist keine Adresse
 OPEN = {"127.0.0.1", "0.0.0.0", "::1", "::"}
 PLAIN = {"tablet", "gamingpc", "handy", "bridge", "hub", "user", "admin", "pc"}       # als Name so häufig, dass Ersetzen nur den Text zerstört
+
+
+def random(m):
+    """Zufällig oder ein Name („Stanton-Microtech-NewBabbage-2“)? Zufälliges wechselt oft zwischen Buchstaben und Ziffern, nur klein und mit Ziffern ist auch eine UUID."""
+    mixed = re.search("[a-z]", m[0]) and re.search("[A-Z]", m[0])
+    return "<Schlüssel>" if mixed and len(re.findall(r"(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])", m[0])) >= 3 else m[0]
 
 
 class Clean:
@@ -97,11 +103,11 @@ class Clean:
         for name, kind in sorted(set(self.names), key=lambda n: -len(n[0])):
             if len(name) >= 3 and name.lower() not in PLAIN:
                 text = re.sub(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", lambda m, k=kind: self.put(k, m[0]), text, flags=re.I)
-        code = [m.span() for m in SOURCE.finditer(text)] if "Traceback (most recent" in text else []
+        code = [m.span(1) for m in SOURCE.finditer(text)]
         inside = lambda i: (n := bisect.bisect(code, (i, len(text)))) and i < code[n - 1][1]       # noqa: E731
         text = HOST.sub(lambda m: m[0] if inside(m.start()) else self.put("Adresse", m[0]), text)
         text = CODE.sub(lambda m: self.put("Seriennummer", m[0]), text)
-        return TOKEN.sub("<Schlüssel>", text)
+        return DASHED.sub(random, TOKEN.sub("<Schlüssel>", text))
 
 
 def tail(path, size):
@@ -170,7 +176,7 @@ class Reports:
         self.drafts = {}                        # Nummer -> (wann, {Dateiname: Bytes}, Bild oder None)
         self.jobs = set()
         self.running, self.done = set(), {}     # wird gerade gesendet; Nummer -> Antwort (die Seite fragt nach einem Abriss noch einmal)
-        self.late = {}                          # Gerät -> (wann, Antwort), beim Senden war es weg
+        self.late = {}                          # Gerät -> (wann, Antwort), noch von keiner Seite bestätigt
 
     @property
     def on(self):
@@ -224,6 +230,8 @@ class Reports:
         if isinstance(n, str) and n in self.running:
             return None
         draft = self.drafts.pop(n, None) if isinstance(n, str) else None
+        if not draft and (name := await asyncio.to_thread(self.left, n)):          # der Hub wurde beim Senden neu gestartet
+            return {"t": "report_done", "file": f"meldungen\\{name}", "msg": "Ob die Meldung angekommen ist, ist unklar."}
         if not draft or not self.on or self.clock() - draft[0] >= KEEP_S:
             return {"t": "report_done", "why": "old"}
         self.running.add(n)
@@ -258,14 +266,24 @@ class Reports:
                 log.warning("Problem melden: nicht angekommen (%s)", why)
         return {"t": "report_done", "file": f"meldungen\\{name}", "msg": why} if name else {"t": "report_done", "why": "disk"}
 
-    def missed(self, dev, out=None):
-        """Mit out: Antwort für ein Gerät aufheben, das gerade weg ist. Ohne: abholen."""
+    def left(self, n):
+        """ZIP einer Meldung, deren Ausgang niemand mehr kennt -> Dateiname oder None"""
+        if not isinstance(n, str) or not re.fullmatch(r"[0-9a-f]{8}", n):
+            return None
+        return next((f.name for f in (self.root / "meldungen").glob(f"meldung-*-{n}.zip")), None)
+
+    def keep(self, dev, out):
+        """Antwort aufheben, bis eine Seite des Geräts sie bestätigt: Auf einer halb abgerissenen Verbindung geht sie ohne Fehler verloren."""
         now = self.clock()
         self.late = {d: v for d, v in self.late.items() if now - v[0] < LATE_S}
-        if out:
-            self.late[dev] = now, out
-            return None
-        return self.late.pop(dev, (0, None))[1]
+        self.late[dev] = now, out
+
+    def waiting(self, dev):
+        at, out = self.late.get(dev, (0, None))
+        return out if out and self.clock() - at < LATE_S else None
+
+    def seen(self, dev):
+        self.late.pop(dev, None)
 
     @staticmethod
     def pack(files, text, shot):

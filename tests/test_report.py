@@ -45,11 +45,12 @@ class Cleaning(unittest.TestCase):
 
     def test_code_and_program_files_stay(self):
         text = "\n".join(("Traceback (most recent call last):", '  File "P:\\deck\\bridge\\keep.py", line 12, in x', "    log.info(m.at, x[::2])", "x[::2]", "VictorGameSteam-Win64-Shipping.exe",
-                          "Spiel stalker-2-heart-of-chornobyl", r"'C:\\Program Files (x86)\\Steam\\x'", r"'bridge\\keep.py'"))
+                          "Spiel stalker-2-heart-of-chornobyl", "Stanton-Microtech-NewBabbage-2", "Tablet-Deck-Launcher-Release-6", r"'C:\\Program Files (x86)\\Steam\\x'", r"'bridge\\keep.py'"))
         self.assertEqual(R.Clean()(text), text)
+        self.assertNotIn("fritz", R.Clean()(text + "\n    peer meinhost.fritz.box"))         # nur die Zeile unter „File“ ist Quelltext
 
     def test_long_lines_do_not_stop_the_hub(self):
-        for text in ("wort" * 50_000, "a." * 50_000, "a-" * 50_000, "a:" * 50_000, "a1B" * 60_000, "\\\\a" * 30_000, "C:\\Users\\" + "o'b" * 30_000):
+        for text in ("wort" * 50_000, "a." * 50_000, "a-" * 50_000, "a:" * 50_000, "a1B" * 60_000, "\\\\a" * 30_000, "C:\\Users\\" + "o'b" * 30_000, "Audio-Ausgabe '" * 14_000):
             at = time.process_time()
             R.Clean({"Mika"})(text)
             self.assertLess(time.process_time() - at, 2, text[:10])
@@ -145,25 +146,39 @@ class Sending(test_koop.Hub):
         (name,) = (self.dir / "meldungen").iterdir()
         with zipfile.ZipFile(name) as z:
             self.assertEqual(z.read("nachricht.txt"), b"Mein Text")
+        after = await self.reports(SimpleNamespace(account=None)).send(m["id"], "Mein Text", False)       # der neue Hub kennt die Meldung nicht, aber die Datei
+        self.assertEqual((after["file"], "unklar" in after["msg"], len(list((self.dir / "meldungen").iterdir()))), (f"meldungen\\{name.name}", True, 1))
+        for bad in ("*", "..", "", None, "0" * 8):
+            self.assertIsNone(r.left(bad))
 
     async def test_answer_finds_the_device_after_a_cut(self):
         """USB weg, WLAN da: Die alte Seite gibt es nicht mehr, die neue bekommt die Antwort."""
         r, done = self.reports(SimpleNamespace(account=None)), {"t": "report_done", "number": 7}
-        got = []
+        got, lost = [], []
 
         async def send(data):
             got.append(json.loads(data))
 
         async def cut(data):
             raise ConnectionError
-        old, new = mock.Mock(send=cut, dev="a"), mock.Mock(send=send, dev="a")
-        hub = SimpleNamespace(report=r, clients={old: {}}, device_of=lambda ws: ws.dev, game_view=lambda ws: True)
-        with mock.patch.object(r, "send", mock.AsyncMock(return_value=done)):
-            await Bridge.report_problem(hub, old, {"t": "report_send"})
-            self.assertEqual((r.missed("b"), r.missed("a"), r.missed("a")), (None, done, None))
-            hub.clients[new] = {}
-            await Bridge.report_problem(hub, old, {"t": "report_send"})
-        self.assertEqual((got, r.missed("a")), ([done], None))
+
+        async def swallow(data):                # halb abgerissen: kein Fehler, kommt aber nie an
+            lost.append(data)
+        for dead in (cut, swallow):
+            old, new, keys, other = (mock.Mock(send=f, dev=d) for f, d in ((dead, "a"), (send, "a"), (send, "a"), (send, "b")))
+            hub = SimpleNamespace(report=r, clients={old: {}, keys: {}, other: {}}, keep=SimpleNamespace(subs={old, other}), device_of=lambda ws: ws.dev)
+            hub.report_tell = lambda ws, out, hub=hub: Bridge.report_tell(hub, ws, out)
+            with mock.patch.object(r, "send", mock.AsyncMock(return_value=done)):
+                await Bridge.report_problem(hub, old, {"t": "report_send"})
+                self.assertEqual((got, r.waiting("b"), r.waiting("a"), r.waiting("a")), ([], None, done, done))      # die Tasten-Seite bekommt nichts, die Antwort wartet
+                hub.keep.subs.add(new)
+                await Bridge.report_problem(hub, old, {"t": "report_send"})
+            r.seen("a")
+            self.assertEqual((got, r.waiting("a")), ([done], None))
+            got.clear()
+        r.keep("a", done)
+        r.clock = lambda: time.monotonic() + R.LATE_S
+        self.assertIsNone(r.waiting("a"))
 
     async def test_off_and_old(self):
         r = self.reports(SimpleNamespace(account=None))
@@ -195,7 +210,7 @@ class Server(srv.Base):
             await a.ask("report", n=0, data="eA==")
         self.assertEqual((await a.ask("report", n=0, data="eA=="))["why"], "reports")
         with mock.patch.object(k, "MAX_A_DAY", 99), mock.patch.object(k, "MAX_MINE", 5):
-            self.assertEqual((await a.ask("report", n=0, data="eA=="))["why"], "full")
+            self.assertEqual((await a.ask("report", n=0, data="eA=="))["why"], "reports_full")
         with mock.patch.object(k, "MAX_REPORTS", 5):
             self.assertEqual((await b.ask("report", n=0, data="eA=="))["why"], "full")
 

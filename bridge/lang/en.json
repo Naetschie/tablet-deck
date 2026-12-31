@@ -16,7 +16,8 @@
   "Du bist mit keinem Koop-Server verbunden. Die Meldung wird am PC gespeichert, schick sie dann selbst weiter.": "You are not connected to a co-op server. The report is saved on the PC, pass it on yourself.",
   "Danke! Deine Meldung hat die Nummer {0}.": "Thank you! Your report is number {0}.",
   "Am PC gespeichert: {0}": "Saved on the PC: {0}",
-  "Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal. Dein Text ist noch da.": "This preview has expired, open “Report a problem” again. Your text is still there.",
+  "Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal.": "This preview has expired, open “Report a problem” again.",
+  "Dein Text ist noch da.": "Your text is still there.",
   "Keine Antwort vom PC. Sieh dort im Ordner „meldungen“ nach, bevor du es noch einmal versuchst.": "No answer from the PC. Check the “meldungen” folder there before you try again.",
   "Das hat nicht geklappt. Näheres steht am PC in bridge.log.": "That did not work. See bridge.log on the PC for details.",
   "{0} läuft. Karte, Quests und Kisten gibt es hier per USB. Fürs WLAN am PC einschalten: Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“.": "{0} is running. Map, quests and chests are available here over USB. To use Wi-Fi, turn it on at the PC: tray icon → “Game view over Wi-Fi too”.",
@@ -1522,6 +1523,8 @@
  },
  "hub": {
   "Du hast heute schon genug Probleme gemeldet, morgen geht es wieder.": "You have reported enough problems for today, try again tomorrow.",
+  "Beim Betreiber liegen schon viele Meldungen von dir.": "The operator already has many reports from you.",
+  "Ob die Meldung angekommen ist, ist unklar.": "It is unclear whether the report arrived.",
   "Die Meldung ist zu groß": "The report is too large",
   "Liest die Quests …": "Reading the quests …",
   "Name der Markierung": "Name of the mark",

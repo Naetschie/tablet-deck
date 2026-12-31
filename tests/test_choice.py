@@ -192,7 +192,6 @@ class View(Base):
     async def test_no_keys_for_the_other_game(self):
         for shown, presses in ((None, 1), ("sc", 0)):
             me = mock.MagicMock(clients={}, client_panel={}, volume_state=None, mixer_state=None, profiles=self.bridge.profiles)
-            me.report.missed.return_value = None
             me.hello_msg.return_value = {}
             me.pc.handle.return_value = False
             me.keep.looking, me.keep.gone = lambda dev, shown=shown: shown, mock.AsyncMock()

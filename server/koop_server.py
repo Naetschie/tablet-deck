@@ -417,7 +417,7 @@ class Store:
             if self.one("SELECT COUNT(*) n FROM reports WHERE person = ? AND created > ?", me["id"], now() - 24 * 3600 * 1000)["n"] >= MAX_A_DAY:
                 raise Refused("reports")
             if self.one("SELECT COUNT(*) n FROM reports WHERE person = ?", me["id"])["n"] >= MAX_MINE:
-                raise Refused("full")
+                raise Refused("reports_full")
             if self.one("SELECT COUNT(*) n FROM reports")["n"] >= MAX_REPORTS:
                 raise Refused("full")
             rid = self.db.execute("INSERT INTO reports (person, created) VALUES (?, ?)", (me["id"], now())).lastrowid

@@ -8,7 +8,13 @@
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var report = false;                       // „Problem melden“ ist am PC eingeschaltet
-  var wrote = "", sent = null, sentTimer = 0;          // Text dazu: bleibt, bis die Meldung sicher liegt. sent: unterwegs, die Antwort fehlt noch
+  var sent = null, sentTimer = 0;           // unterwegs, die Antwort fehlt noch
+  function wrote(text) {                    // Text dazu: bleibt, bis die Meldung sicher liegt, auch beim Wechsel auf die Tasten und zurück
+    try {
+      if (text !== undefined) sessionStorage.setItem("meldung", text);
+      return sessionStorage.getItem("meldung") || "";
+    } catch (e) { return ""; }
+  }
   var $ = function (id) { return document.getElementById(id); };
   var reading = false, wasReading = false, ending = false, endTimer = 0;               // der Hub liest gerade beim Scrollen mit
   var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main";
@@ -1178,8 +1184,8 @@
   // Vorschau: Gesendet wird genau das, was hier steht. Der Hub hält es so lange fest
   function askReport(m) {
     var words = el("textarea", "wide"), pic = null, opts = [words];
-    words.maxLength = 2000; words.rows = 3; words.value = wrote;
-    words.oninput = function () { wrote = words.value; };
+    words.maxLength = 2000; words.rows = 3; words.value = wrote();
+    words.oninput = function () { wrote(words.value); };
     words.placeholder = T("Was hast du gemacht, und was ist schiefgegangen?");
     words.setAttribute("aria-label", words.placeholder);
     if (m.picture) {
@@ -1217,11 +1223,11 @@
       : T("Du bist mit keinem Koop-Server verbunden. Die Meldung wird am PC gespeichert, schick sie dann selbst weiter."), opts, T("Abbrechen"), " long");
   }
   function reported(m) {
+    if ((m.number || m.file) && (!sent || sent.text === wrote())) wrote("");      // nicht, was schon für die nächste getippt ist
     clearTimeout(sentTimer); sent = null;
-    if (m.number || m.file) wrote = "";
     if (m.number) say(T("Danke! Deine Meldung hat die Nummer {0}.", m.number), "ok", 12000);
     else if (m.file) say((m.msg ? m.msg + " " : "") + T("Am PC gespeichert: {0}", m.file), m.msg ? "fail" : "ok", 20000);
-    else say(m.why === "old" ? T("Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal. Dein Text ist noch da.")
+    else say(m.why === "old" ? T("Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal.") + (wrote() ? " " + T("Dein Text ist noch da.") : "")
       : m.why === "late" ? T("Keine Antwort vom PC. Sieh dort im Ordner „meldungen“ nach, bevor du es noch einmal versuchst.") : T("Das hat nicht geklappt. Näheres steht am PC in bridge.log."), "fail", 12000);
   }
 
@@ -1430,7 +1436,7 @@
     else if (m.t === "keep") take(m);
     else if (m.t === "report_on") report = m.on;
     else if (m.t === "report") askReport(m);
-    else if (m.t === "report_done") reported(m);
+    else if (m.t === "report_done") { reported(m); Hub.send({ t: "report_seen" }); }
     else if (m.t === "keep_lesson") onLesson(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && !placing) {      // auf der Karte angetippt

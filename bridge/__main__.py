@@ -689,16 +689,18 @@ class Bridge:
             out = {"t": "report_done", "why": "error"}
         if not out:
             return
+        to = {ws}
+        if out["t"] == "report_done" and dev:    # die Verbindung ist inzwischen vielleicht eine andere, z. B. WLAN statt USB: an jede Spiel-Ansicht des Geräts
+            self.report.keep(dev, out)
+            to |= {w for w in self.keep.subs if self.device_of(w) == dev}
+        for w in to:
+            await self.report_tell(w, out)
+
+    async def report_tell(self, ws, out):
         try:
             await ws.send(json.dumps(i18n.fields(out, "msg")))
-        except Exception:                       # noqa: BLE001 - gerade getrennt, z. B. von USB auf WLAN: Die Antwort bekommt die nächste Seite dieses Geräts
-            if out["t"] == "report_done" and dev:
-                for other in [w for w in self.clients if w is not ws and self.device_of(w) == dev and self.game_view(w)]:
-                    try:
-                        return await other.send(json.dumps(i18n.fields(out, "msg")))
-                    except Exception:           # noqa: BLE001
-                        pass
-                self.report.missed(dev, out)
+        except Exception:                       # noqa: BLE001 - gerade getrennt, sie wartet auf die nächste Seite
+            pass
 
     async def kind_changed(self, gid):
         """Neue Art eines Spiels: Spiel-Ansicht und Layout-Editor richten sich danach."""
@@ -1547,8 +1549,6 @@ class Bridge:
         try:
             self.drop_view(ws)
             await ws.send(json.dumps(self.hello_msg(ws)))
-            if self.game_view(ws) and (late := self.report.missed(self.device_of(ws))):
-                await ws.send(json.dumps(i18n.fields(late, "msg")))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
             if self.mixer_state:
@@ -1575,6 +1575,11 @@ class Bridge:
                 if isinstance(t, str) and t.startswith("keep_"):
                     if self.game_view(ws):
                         await self.keep.on_message(ws, msg)
+                        if t == "keep_sub" and (late := self.report.waiting(self.device_of(ws))):
+                            await self.report_tell(ws, late)
+                    continue
+                if t == "report_seen":
+                    self.report.seen(self.device_of(ws))
                     continue
                 if t in ("report_open", "report_send"):
                     if self.game_view(ws) and self.report.on:       # eigene Aufgabe: Das Senden dauert, und losgelassene Tasten dürfen nicht warten
