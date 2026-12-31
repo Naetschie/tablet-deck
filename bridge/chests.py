@@ -3,6 +3,8 @@
 Ohne Wissen über ein bestimmtes Spiel. Voraussetzung: Das Spiel zeigt den Inhalt als Raster gleich großer Quadrate, die Menge
 als helle Zahl unten rechts im Feld und darüber eine Überschrift, so wie Enshrouded. Was ein Symbol bedeutet, steht nirgends:
 Den Namen liest der Hub aus dem Fenster, das beim Draufzeigen erscheint. Bis dahin steht das Bild ohne Namen in der Liste.
+Andersherum geht es auch („bare“, so wie Conan): Nur die leeren Felder haben einen klaren Rand, der Name steht auf einem kleinen Schild, dessen linke
+obere Ecke im Feld unter der Maus liegt, und der Rucksack heißt wie die Figur. Er ist dann das Fenster neben der Kiste mit # im Namen.
 Braucht OpenCV (wie bridge/mapfollow.py)."""
 import re
 from difflib import SequenceMatcher
@@ -13,6 +15,10 @@ from .quests import size
 SIDE = 64                       # so groß wird ein Symbol gespeichert
 SAME = 0.2                      # Abstand, bis zu dem zwei Symbole dasselbe Ding sind (gemessen: gleiche bis 0,07, verschiedene ab 0,35)
 OWN = re.compile(r"\b(?:backpack|inventory|bag|rucksack|inventar|tasche|gepäck)\b", re.I)
+
+
+HIDDEN = 3                      # so viele volle Reihen über der ersten mit einem leeren Feld, siehe bare()
+MARK = re.compile(r"\s*[#＃]+\s*")      # im Namen einer Kiste: Das ist meine
 
 
 def squares(cv, np, gray):
@@ -107,6 +113,46 @@ def fill(cv, np, gray, grid):
             out.add(q)
             todo += [(q[0] + dc, q[1] + dr) for dc, dr in around]
     return out
+
+
+def bare(cv, np, gray, grids):
+    """Haben hier nur die leeren Felder einen Rand? Dann gilt in diesen Rastern als belegt, was ohne Rand dazwischen liegt -> ja/nein.
+    Gemessen in Conan: leer Rand 68 und innen unter 0,5, belegt Rand 3 bis 20 und innen ab 3,8."""
+    tops = [g for g in grids if g["y"] < 0.7 * gray.shape[0] and len(g["cells"]) >= 4]
+    seen = [[looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], g["side"]) for c, r in g["cells"]] for g in tops]
+    if not tops or any(sum(inner < 1.2 and rim > 30 for rim, inner in s) < 0.75 * len(s) for s in seen):
+        return False
+    for g, s in zip(tops, seen):
+        wide, high = max(c for c, _ in g["cells"]), max(r for _, r in g["cells"])
+        g["bare"], g["clear"] = True, float(np.median([rim for rim, inner in s if inner < 1.2]))
+        g["filled"] = {(c, r) for c in range(wide + 1) for r in range(high + 1) if stuff(cv, np, gray, g, (c, r))}
+    return any(g["filled"] for g in tops)        # sonst sagt es nichts: zwei leere Fenster
+
+
+def stuff(cv, np, gray, g, q):
+    """Liegt auf diesem Platz etwas, obwohl kein Rand zu sehen ist?"""
+    return looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])[1] > 1.2
+
+
+def label(cv, np, gray, grids):
+    """Kleines Schild mit dem Namen des Dings unter der Maus -> [(links, oben, rechts, unten)], höchstens eins."""
+    tops = [g for g in grids if g.get("bare")]
+    step, best = tops[0]["step"], None
+    x0, y0 = max(0, int(min(g["x"] for g in tops) - step)), max(0, int(min(g["y"] for g in tops) - step))
+    cut = gray[y0:int(max(g["y"] + max(r for _, r in g["cells"]) * step for g in tops) + 2 * step),
+               x0:int(max(g["x"] + max(c for c, _ in g["cells"]) * step for g in tops) + 4 * step)]
+    for lo, hi in ((15, 45), (30, 90)):
+        for c in cv.findContours(cv.dilate(cv.Canny(cut, lo, hi), np.ones((3, 3), np.uint8)), cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE)[0]:
+            x, y, w, h = cv.boundingRect(c)
+            if not (0.3 * step < h < 1.2 * step and 0.4 * step < w < 3.5 * step) or cv.contourArea(c) < 0.85 * w * h:
+                continue
+            k, inner = round(0.05 * step), cut[y:y + h, x:x + w]
+            inner = inner[k:-k, k:-k]
+            square = abs(w - h) < 0.2 * w and any(abs(d - round(d)) < 0.2 and abs(e - round(e)) < 0.2 for g in tops for d, e in [
+                ((x0 + x + w / 2 - g["x"]) / step, (y0 + y + h / 2 - g["y"]) / step)])        # ein Feld, z. B. das gewählte
+            if not square and 20 < np.median(inner) < 90 and 0.01 < (inner > 170).mean() < 0.4 and (not best or w * h > best[2] * best[3]):
+                best = x, y, w, h
+    return [(x0 + best[0], y0 + best[1], x0 + best[0] + best[2], y0 + best[1] + best[3])] if best else []
 
 
 def window(cv, np, gray, grids):
@@ -339,10 +385,10 @@ def digits(cv, np, img, x, y, side):
     return keep[min(q[1] for q in box):max(q[1] + q[3] for q in box), min(q[0] for q in box):max(q[0] + q[2] for q in box)], len(box)
 
 
-SHEETS = (3, 2), (3, 3), (4, 4), (6, 4)         # (so oft steht die Zahl nebeneinander, Vergrößerung)
+SHEETS = (3, 2, 6), (3, 3, 6), (4, 4, 6), (6, 4, 6), (6, 3, 1)      # (so oft steht die Zahl nebeneinander, Vergrößerung, Abstand): Eine einzelne 4 liest Windows nur eng
 
 
-def sheet(cv, np, found, times, zoom):
+def sheet(cv, np, found, times, zoom, gap=6):
     """Alle Zahlen untereinander auf ein weißes Blatt, jede mehrfach nebeneinander: Einzelne Ziffern übergeht Windows sonst."""
     row = 32 * zoom
     out = np.full((row * len(found) + 60, 1500), 255, np.uint8)
@@ -353,7 +399,7 @@ def sheet(cv, np, found, times, zoom):
             if x + g.shape[1] > 1490:
                 break
             out[y:y + g.shape[0], x:x + g.shape[1]] = 255 - g
-            x += g.shape[1] + 6 * zoom
+            x += g.shape[1] + gap * zoom
     return out, row
 
 
@@ -394,6 +440,13 @@ def scan(cv, np, img, places=()):
     grids = lattices(np, squares(cv, np, gray))
     if not grids and places:                     # ein großes Fenster lässt oft zu wenige Felder übrig
         grids = known(places)
+    if bare(cv, np, gray, grids):
+        over = label(cv, np, gray, grids)
+        for g in grids:                          # was unter dem Schild liegt, ist nur dessen Schrift; das Feld unter der Maus schaut noch heraus
+            g["filled"] = {q for q in g["filled"] if not covered(g, q, over)} if g.get("bare") else fill(cv, np, gray, g)
+        return grids, over
+    for g in grids:
+        g.pop("bare", None)
     over = windows(cv, np, gray, grids, places)
     for g in grids:
         g["filled"] = fill(cv, np, gray, g)
@@ -406,7 +459,41 @@ def covered(g, q, over):
     return any(x + h > a + 2 and x - h < c - 2 and y + h > b + 2 and y - h < d - 2 for a, b, c, d in over)
 
 
-def headed(grids, lines, limit=float("inf")):
+def mine(title, own=""):
+    """Ist das die Überschrift des Rucksacks? own: wie er in diesem Spiel zuletzt hieß."""
+    def plain(t):
+        return re.sub(r"\W", "", t).casefold()
+    return bool(OWN.search(title)) or bool(plain(own)) and SequenceMatcher(None, plain(title), plain(own), autojunk=False).ratio() > 0.8
+
+
+def laid(heads, bag, grids, limit, frames):
+    """Wie headed(), wenn nur leere Felder einen Rand haben: Jedes Fenster hat seine eigene Höhe, und volle Reihen am Rand sind nicht zu sehen.
+    Wo die erste Reihe und wie breit das Fenster ist, steht in frames ({"own"|"box": {"top", "half", "rows"}}, in Feldern ab der Überschrift)."""
+    found, step = [], bag["step"]
+    for i, z in enumerate(heads):
+        left, own = heads[i - 1]["cx"] if i else float("-inf"), z is bag["head"]
+        g = max((g for g in grids if g.get("bare") and abs(g["step"] - step) < 0.06 * step and z["cy"] < g["y"] < limit
+                 and left < g["x"] - 0.5 * step < z["cx"]), key=lambda g: g["x"], default=None)
+        f = frames.get("own" if own else "box")
+        if g:
+            mid, top = (z["cx"] - g["x"]) / step, (g["y"] - z["cy"]) / step
+            half = round(2 * max(max(c for c, _ in g["cells"]) - mid, mid, f["half"] if f else 0)) / 2
+            up = round(top - f["top"]) if f and abs(top - f["top"] - round(top - f["top"])) < 0.2 else 0
+            fits = abs(half - mid - round(half - mid)) < 0.25
+            g["off"], g["cols"] = (round(half - mid) if fits else 0, max(0, up)), round(2 * half) + 1 if fits else 0
+            g["rows"] = max(r for _, r in g["cells"]) + 1 + g["off"][1]
+            if fits:
+                g["frame"] = {"top": top - g["off"][1], "half": half, "rows": g["rows"]}
+            if own and f:                        # es ist immer dasselbe Fenster, eine Kiste kann kleiner sein
+                g["rows"] = max(g["rows"], f["rows"])
+        elif f:                                  # kein leeres Feld: ganz voll
+            g = {"x": z["cx"] - f["half"] * step, "y": z["cy"] + f["top"] * step, "step": step, "side": bag["side"], "clear": bag["clear"], "bare": True,
+                 "cells": set(), "filled": set(), "off": (0, 0), "cols": round(2 * f["half"]) + 1, "rows": f["rows"]}
+        found.append((z["t"], g, own))
+    return found
+
+
+def headed(grids, lines, limit=float("inf"), own="", frames=None):
     """Raster und Überschriften -> [(Text, Raster oder None, ist der Rucksack)], nur wenn der Rucksack dabei ist: Sonst ist es ein Händler, ein Menü oder
     die Schnellleiste. lines: gelesene Zeilen mit "x", "y", "w", "h" in Punkten.
     Ein Raster ohne Felder ("cells" leer) ist wohl eine leere Kiste, None heißt, dass ihre Plätze nicht zu bestimmen sind."""
@@ -414,15 +501,24 @@ def headed(grids, lines, limit=float("inf")):
     for g in grids:
         for z in lines:
             z = dict(z, cx=z["x"] + z["w"] / 2, cy=z["y"] + z["h"] / 2)
-            if letters(z["t"]) >= 3 and 0.55 < (g["y"] - z["cy"]) / g["step"] < 2.4 and -0.5 < (z["cx"] - g["x"]) / g["step"] < 12:
+            if letters(z["t"]) >= 3 and 0.55 < (g["y"] - z["cy"]) / g["step"] < 2.4 + g.get("bare", 0) * HIDDEN and -0.5 < (z["cx"] - g["x"]) / g["step"] < 12:
                 out.append((z["cx"] - g["x"], z, g))
-    own = sorted((e for e in out if OWN.search(e[1]["t"])), key=lambda e: (not OWN.fullmatch(e[1]["t"].strip()), e[1]["cx"], e[0]))        # eine Kiste kann „Tasche Erz“ heißen
+    name, simple = own, any(g.get("bare") for g in grids)
+    own = sorted((e for e in out if mine(e[1]["t"], name)), key=lambda e: (not OWN.fullmatch(e[1]["t"].strip()), e[1]["cx"], e[0]))        # eine Kiste kann „Tasche Erz“ heißen
+    if not own and simple:                       # der Rucksack heißt wie die Figur: das einzige Fenster neben einer Kiste mit #
+        tags = [e for e in out if MARK.search(e[1]["t"])]
+        own = [e for e in out if tags and not MARK.search(e[1]["t"]) and abs(e[1]["cy"] - tags[0][1]["cy"]) < 0.3 * e[2]["step"]
+               and 0.6 < e[1]["h"] / tags[0][1]["h"] < 1.6 and -0.5 < e[0] / e[2]["step"]]
+        own = sorted(own, key=lambda e: e[0]) if len({e[1]["cx"] for e in own}) == 1 else []
     if not own:
         return []
     _, head, bag = own[0]
     heads = [z for z in ({**z, "cx": z["x"] + z["w"] / 2, "cy": z["y"] + z["h"] / 2} for z in lines)
              if letters(z["t"]) >= 3 and abs(z["cy"] - head["cy"]) < 0.3 * bag["step"] and 0.6 < z["h"] / head["h"] < 1.6]
     heads = sorted(heads, key=lambda z: z["cx"])
+    if simple:
+        bag["head"] = next(z for z in heads if z["cx"] == head["cx"])
+        return laid(heads, bag, grids, limit, frames or {})
     down = [(g, (g["y"] - bag["y"]) / bag["step"]) for g in grids if abs(g["step"] - bag["step"]) < 0.06 * bag["step"] and g["y"] < limit]
     level = [g for g, d in down if abs(d - round(d)) < 0.12]       # auch eine Zeile tiefer: Die erste kann leer sein
     found = []
@@ -452,6 +548,13 @@ def scattered(cv, np, gray, g, over, limit):
     """Belegte Plätze, die abseits der anderen liegen: jeden Platz des Fensters prüfen -> {(Spalte, Zeile)} in der Zählung des Rasters."""
     if not g["cols"]:
         return set()
+    if g.get("bare"):
+        def dark(q):                             # hinter den Dingen ist es so dunkel wie im leeren Feld, neben dem Fenster und auf Knöpfen nicht
+            x, y, k, n = g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], 0.38 * g["side"], max(2, round(0.05 * g["side"]))
+            spots = [gray[max(0, int(y + b * k) - n):int(y + b * k) + n, max(0, int(x + a * k) - n):int(x + a * k) + n] for a in (-1, 1) for b in (-1, 1)]
+            return sum(s.size > 0 and np.median(s) < 16 for s in spots) >= 2
+        every = {(c - g["off"][0], r - g["off"][1]) for c in range(g["cols"]) for r in range(g["rows"])}
+        return {q for q in every - g["filled"] if g["y"] + q[1] * g["step"] < limit and not covered(g, q, over) and stuff(cv, np, gray, g, q) and dark(q)}
     if not g["cells"]:                           # Lage nur aus der Überschrift geschätzt: ein paar Punkte daneben suchen
         x, tries = g["x"], []
         for k in (0, 1, -1, 2, -2, 3, -3, 4, -4):
@@ -473,6 +576,18 @@ def scattered(cv, np, gray, g, over, limit):
 
 def pointed(cv, np, gray, over, panels):
     """Zu welchem Feld gehört das Fenster? Es liegt direkt daneben, und das Feld ist hervorgehoben -> (Nr. in panels, Feld, Fenster) oder None."""
+    if any(g and g.get("bare") for _, g, _ in panels):        # die Ecke des Schilds liegt im Feld unter der Maus, und das hat einen Rahmen bekommen
+        def off(g):                              # wie weit liegt die Ecke neben den Feldern? Breite und Höhe sind manchmal noch nicht ganz bekannt
+            c, r = ((over[0][k] - g[a]) / g["step"] for k, a in ((0, "x"), (1, "y")))
+            return max(-c, c - max((c for c, _ in g["cells"]), default=0), 0)
+        for i, (_, g, _) in sorted(enumerate(panels), key=lambda p: off(p[1][1]) if p[1][1] and over else 0)[:1]:
+            if g and g.get("bare") and over:
+                c, r = ((over[0][k] - g[a]) / g["step"] for k, a in ((0, "x"), (1, "y")))
+                q = round(c), round(r)
+                rim = max(looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], s * g["step"])[0] for s in (0.94, 0.98, 1.01, 1.03))
+                if max(abs(c - q[0]), abs(r - q[1])) < 0.48 and rim > 0.35 * g["clear"]:
+                    return i, q, over[0]
+        return None
     found = {}
     for a, b, c, d in sorted(over, key=lambda o: (o[2] - o[0]) * (o[3] - o[1])):        # das größte gewinnt, manche sind nur ein Stück davon
         for i, (_, g, _) in enumerate(panels):
@@ -537,6 +652,14 @@ def named(plain, clear):
     return b if b and not (a and other) else a
 
 
+def signed(plain, clear):
+    """Name von einem kleinen Schild: Dort steht nichts anderes, manchmal in zwei Zeilen. Beide Fassungen müssen sich einig sein."""
+    a, b = (" ".join(" ".join(z["t"] for z in sorted(lines or [], key=lambda z: z["y"])).split()) for lines in (plain, clear))
+    if letters(b) < 2 or letters(a) and SequenceMatcher(None, a.casefold(), b.casefold(), autojunk=False).ratio() < 0.8:
+        return ""
+    return b
+
+
 def called(lines):
     """Name eines Dings aus den Zeilen des Hinweisfensters -> (Name, seine Zeile). Römische Zahlen am Ende liest Windows gern als 11 oder 111."""
     lines = [z for z in lines or [] if letters(z["t"]) >= 3]
@@ -555,7 +678,7 @@ def spots(cv, np, gray, grids, over, places):
 def hints(cv, np, imgs, ocr, folder, area=None, places=()):
     """Nur die Hinweisfenster mehrerer Bilder lesen, viel schneller als read(). area: (links, oben, rechts, unten), wo die Kisten stehen
     -> ([(Symbol, Name)], Fenster im letzten Bild, ist der letzte Name aus dem letzten Bild)."""
-    icons, pics, over, pic = [], [], [], None
+    icons, pics, over, pic, small = [], [], [], None, []
     for img in imgs:
         a, b, c, d = area or (0, 0, img.shape[1], img.shape[0])
         cut = img[b:d, a:c]
@@ -563,7 +686,7 @@ def hints(cv, np, imgs, ocr, folder, area=None, places=()):
         grids, over = scan(cv, np, cut, here)
         gray = cv.cvtColor(cut, cv.COLOR_BGR2GRAY)
         at = over and pointed(cv, np, gray, over, [("", g, False) for g in grids])
-        if over and not at and here:
+        if over and not at and here and not any(g.get("bare") for g in grids):
             grids = spots(cv, np, gray, grids, over, here)
             at = pointed(cv, np, gray, over, [("", g, False) for g in grids])
         pic = None
@@ -572,17 +695,19 @@ def hints(cv, np, imgs, ocr, folder, area=None, places=()):
             pic = icon(cv, cut, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])
             if pic is not None:
                 icons.append(pic)
+                small.append(bool(g.get("bare")))
                 pics.append(spread(cv, at[2], cut))
                 pics.append(bold(np, pics[-1]))
         over = [(o[0] + a, o[1] + b, o[2] + a, o[3] + b) for o in over]
     texts = recognize(cv, pics, ocr, folder) if pics else []
-    names = [named(*p) for p in zip(texts[::2], texts[1::2])]
+    names = [(signed if s else named)(*p) for s, p in zip(small, zip(texts[::2], texts[1::2]))]
     return [(i, n) for i, n in zip(icons, names) if n], over, pic is not None and bool(names[-1])
 
 
-def read(cv, np, img, ocr, folder):
+def read(cv, np, img, ocr, folder, own="", frames=None):
     """Bild (BGR) lesen -> None ohne Rucksack oder {"panels": [{"title", "own", "cells": {(Spalte, Zeile): (Symbol, Menge)}, "hidden": ist etwas
-    verdeckt}], "tip": (Nr., Feld, Name) oder None}. Menge None = nicht lesbar, 1 = keine Zahl am Feld. ocr: Bilder -> Zeilen."""
+    verdeckt}], "tip": (Nr., Feld, Name) oder None, "tipped": Symbol dazu}. Menge None = nicht lesbar, 1 = keine Zahl am Feld. ocr: Bilder -> Zeilen.
+    own, frames: Name des Rucksacks und Maße der Fenster vom letzten Mal, siehe laid(); neue Maße stehen im Ergebnis."""
     grids, over = scan(cv, np, img)
     if not any(g["filled"] for g in grids):
         return None
@@ -590,7 +715,7 @@ def read(cv, np, img, ocr, folder):
     tops = [g for g in grids if len(g["filled"]) > 0 and g["y"] < 0.7 * high]
     if not tops:
         return None
-    y0, y1 = max(0, int(min(g["y"] - 2.4 * g["step"] for g in tops))), int(max(g["y"] - 0.5 * g["step"] for g in tops))
+    y0, y1 = max(0, int(min(g["y"] - (2.4 + g.get("bare", 0) * HIDDEN) * g["step"] for g in tops))), int(max(g["y"] - 0.5 * g["step"] for g in tops))
     where = {id(g): n for n, g in enumerate(grids)}
     bad = set()
 
@@ -616,7 +741,7 @@ def read(cv, np, img, ocr, folder):
         pics.append(bold(np, pics[-1]))
     pages = recognize(cv, pics, ocr, folder)
     lines = [dict(z, x=z["x"] * wide, w=z["w"] * wide, y=y0 + z["y"] * (y1 - y0), h=z["h"] * (y1 - y0)) for z in pages[0] or []]
-    panels = headed(grids, lines, 0.7 * high)
+    panels = headed(grids, lines, 0.7 * high, own, frames)
     if not panels:
         return None
     read = result(nums, pages[1:], rows)
@@ -650,13 +775,15 @@ def read(cv, np, img, ocr, folder):
         if any(g and z["t"] == t for t, g, _ in panels):
             d = grids[0]["step"]
             slots += [(z["x"] + z["w"] / 2 + k * 0.72 * d, z["y"] + z["h"] / 2, d) for k in (-2, -1, 0, 1, 2)]
-    tip, at = None, over and pointed(cv, np, gray, over, panels)
-    name = named(*pages[-2:]) if at else ""
+    tip, pic, at = None, None, over and pointed(cv, np, gray, over, panels)
+    name = (signed if panels[at[0]][1].get("bare") else named)(*pages[-2:]) if at else ""
     if name:
         g = panels[at[0]][1]
+        pic = icon(cv, img, g["x"] + at[1][0] * g["step"], g["y"] + at[1][1] * g["step"], g["side"])        # auch wenn das Schild schon einen Teil verdeckt
         at = at[0], (at[1][0] + g["off"][0], at[1][1] + g["off"][1])
         counts = [int(m) for z in pages[-2] or [] for m in re.findall(r"[x×]\s*(\d+)\b", z["t"])]
         n = out[at[0]]["cells"].get(at[1], (None, None))[1]
-        if len(counts) != 1 or n is None or n == counts[0]:        # die Menge im Fenster muss zum Feld passen
+        if pic is not None and (len(counts) != 1 or n is None or n == counts[0]):        # die Menge im Fenster muss zum Feld passen
             tip = (*at, name)
-    return {"panels": out, "tip": tip, "slots": slots, "places": places, "over": over}
+    return {"panels": out, "tip": tip, "tipped": pic if tip else None, "slots": slots, "places": places, "over": over,
+            "frames": {"own" if own else "box": g["frame"] for _, g, own in panels if g and "frame" in g}}

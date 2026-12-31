@@ -716,6 +716,99 @@ class Picture(unittest.TestCase):
         all_ = [c.icon(cv, self.draw([(300, [(k, 1) for k in range(8)])]), g["x"] + k * g["step"], g["y"], g["side"]) for k in range(8)]
         self.assertEqual(int(c.distances(cv, np, [pic], all_).argmin()), 2)
 
+    def bare(self, bags, sign=None, high=4):
+        """Wie Conan: schwarze Fenster, nur leere Felder haben einen Rand. bags: (links, oben, {(Spalte, Zeile): Art}), sign: (links, oben) des Schilds."""
+        cv, np = LIBS
+        img = np.full((1440, 2560, 3), 40, np.uint8)
+        for x0, y0, things in bags:
+            cv.rectangle(img, (x0 - 40, y0 - 230), (x0 + 6 * 121 + 40, 1300), (6, 6, 6), -1)
+            for c, r in ((c, r) for c in range(6) for r in range(high)):
+                x, y = x0 + c * 121, y0 + r * 121
+                if (c, r) not in things:
+                    cv.rectangle(img, (x, y), (x + 117, y + 117), (75, 75, 75), 1)
+                    continue
+                rnd = random.Random(things[c, r])
+                for _ in range(9):
+                    a = [rnd.randint(30, 85) for _ in range(4)]
+                    cv.line(img, (x + a[0], y + a[1]), (x + a[2], y + a[3]), [rnd.choice((0, 40, 200, 250)) for _ in range(3)], 5)
+                if sign and x < sign[0] < x + 117 and y < sign[1] < y + 117:
+                    cv.rectangle(img, (x, y), (x + 117, y + 117), (75, 75, 75), 1)
+        if sign:
+            x, y = sign
+            cv.rectangle(img, (x, y), (x + 150, y + 60), (45, 43, 40), -1)
+            cv.rectangle(img, (x, y), (x + 150, y + 60), (70, 110, 130), 1)
+            cv.putText(img, "Stone", (x + 28, y + 40), cv.FONT_HERSHEY_SIMPLEX, 0.9, (240, 240, 240), 2, cv.LINE_AA)
+        return img
+
+    def heads(self, *heads):
+        """Texterkennung: Überschriften (Text, Mitte) im ersten Bild, das Schild in den letzten beiden, keine Mengen."""
+        def ocr(files):
+            high = LIBS[0].imdecode(LIBS[1].frombuffer(files[0].read_bytes(), LIBS[1].uint8), 0).shape[0]         # der Streifen beginnt ganz oben
+            top = [{"t": t, "x": x / 2560 - 0.04, "y": 110 / high, "w": 0.08, "h": 30 / high} for t, x in heads]
+            sign = [{"t": "Stone", "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.3}]
+            return [sign] * 2 if len(files) == 2 else [top] + [[]] * (len(files) - 3) + [sign] * 2
+        return ocr
+
+    def test_only_empty_slots_have_a_border(self):
+        """Conan: Der Rucksack heißt wie die Figur und ist das Fenster neben einer Kiste mit #; der Name steht auf einem kleinen Schild."""
+        cv, np = LIBS
+        bag, box = {(0, 0): 1, (1, 0): 2, (3, 0): 3, (5, 1): 4}, {(0, 0): 5, (1, 0): 6, (0, 1): 7}
+        two = [(340, 300, bag), (1355, 336, box)]
+        titles = ("Brunhild", 340 + 363), ("# Lager", 1355 + 363)
+        with tempfile.TemporaryDirectory() as tmp:
+            def read(img, *heads, **more):
+                return c.read(cv, np, img, self.heads(*heads), Path(tmp), **more)
+            got = read(self.bare(two), *titles)
+            self.assertEqual([(p["title"], p["own"], set(p["cells"])) for p in got["panels"]], [("Brunhild", True, set(bag)), ("# Lager", False, set(box))])
+            self.assertEqual({k: (round(2 * f["half"]), f["rows"]) for k, f in got["frames"].items()}, {"own": (5, 4), "box": (5, 4)})
+            got = read(self.bare(two, sign=(1355 + 121 + 70, 336 + 60)), *titles)
+            self.assertEqual(got["tip"], (1, (1, 0), "Stone"))
+            self.assertEqual(set(got["panels"][0]["cells"]), set(bag))
+            got = read(self.bare(two, sign=(1355 + 121 + 45, 336 + 30)), *titles)      # das Schild verdeckt das Ding halb: Der Name zählt trotzdem
+            self.assertEqual((got["tip"], (1, 0) in got["panels"][1]["cells"], got["tipped"].shape), ((1, (1, 0), "Stone"), False, (c.SIDE, c.SIDE, 3)))
+            # Ohne Kiste mit # ist nicht zu sagen, welches der Rucksack ist, außer sein Name ist schon bekannt
+            other = titles[0], ("Lager", 1355 + 363)
+            self.assertIsNone(read(self.bare(two), *other))
+            self.assertEqual([p["own"] for p in read(self.bare(two), *other, own="Brunhild")["panels"]], [True, False])
+            # Eine volle erste Reihe hat keinen Rand: Wo sie liegt, ist vom letzten Mal bekannt
+            full = {(k, 0): 10 + k for k in range(6)}
+            got = read(self.bare([two[0], (1355, 336, {**full, (2, 1): 20})]), *titles, frames=got["frames"])
+            self.assertEqual(set(got["panels"][1]["cells"]), {*full, (2, 1)})
+            every = {(k, r): 10 + k + 6 * r for k in range(6) for r in range(4)}
+            got = read(self.bare([two[0], (1355, 336, every)]), *titles, frames=got["frames"])
+            self.assertEqual(set(got["panels"][1]["cells"]), set(every))
+
+    def test_flickering_sign_is_read(self):
+        """Das Schild verschwindet immer wieder kurz: Es wird trotzdem gelesen, aber nicht bei jedem Flackern neu."""
+        cv, np = LIBS
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp))
+            keep.bridge.mapfollow.libs = LIBS
+            keep.bridge.mapfollow._is_game = lambda gid, exe: True
+            s, cam, clock = storage.Storage(keep), mock.Mock(), [0.0]
+            two = [(340, 300, {(0, 0): 1}), (1355, 336, {(0, 0): 5, (1, 0): 6})]
+            off, on, new = (cv.cvtColor(i, cv.COLOR_BGR2BGRA) for i in (self.bare(two), self.bare(two, sign=(1546, 396)), self.bare([(340, 300, {}), two[1]])))
+
+            def look(*imgs):
+                before = len(s.frames)
+                for img in imgs:
+                    cam.grab.return_value = img
+                    clock[0] += 0.15
+                    s.watch("spiel")
+                return len(s.frames) - before
+            with mock.patch.object(storage, "foreground", lambda: ("spiel.exe", (0, 0, 9, 9))), \
+                    mock.patch.object(storage, "Grabber", lambda np: cam), mock.patch.object(storage.time, "monotonic", lambda: clock[0]):
+                self.assertEqual(look(off, off, off), 1)
+                s.read = self.heads(("Brunhild", 340 + 363), ("# Lager", 1355 + 363))
+                s.digest()                                              # danach sind alle Plätze bekannt, im kleinen Bild fehlen ganze Reihen
+                self.assertEqual(look(on, off, on), 1)
+                self.assertEqual(look(*[off, on] * 8), 0)
+                self.assertEqual(look(*[off] * 8), 1)                   # wirklich weg
+                self.assertEqual(look(new, new), 1)
+                self.assertEqual(look(off), 0)                          # zurückgeräumt und gleich geschlossen
+                empty = np.zeros_like(off)
+                self.assertEqual(look(empty, empty, empty), 1)
+
     def test_name_is_shown_before_everything_is_read(self):
         """Wer auf etwas zeigt, soll nicht auf das ganze Fenster warten; bewegt sich sonst nichts, wird es gar nicht gelesen."""
         cv, np = LIBS

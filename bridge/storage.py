@@ -30,6 +30,7 @@ LOOK_S = 0.5, 0.15              # Abstand der Blicke: nichts offen, Kiste offen
 GATE_H = 360                    # so klein ist das Bild, in dem nach einem Raster gesucht wird
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
 RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird trotzdem gelesen
+AGAIN_S = 0.5                   # so lange muss etwas stehen, das vor Kurzem schon gelesen wurde: Es flackert vielleicht nur
 SAME_BOX = 0.8                  # gleiche Überschrift: so gut muss der Inhalt passen (0,5 = dieselben Dinge, aber andere Mengen)
 JUST_S = 30                     # so lange nach dem Schließen gilt eine Kiste als eben noch offen
 DOUBTS = 3                      # so oft wird je Öffnen wegen einer neuen Überschrift noch einmal gelesen
@@ -59,6 +60,12 @@ def alike(now, was, hidden=()):
 def shape(title):
     """Überschrift zum Vergleichen: Was die Texterkennung gern verwechselt, gilt als gleich."""
     return key(title).translate(str.maketrans("1l0", "iio"))
+
+
+def measured(kind, f):
+    """Brauchbare Maße eines Fensters, siehe chests.laid()?"""
+    return kind in ("own", "box") and isinstance(f, dict) and all(
+        isinstance(v := f.get(k), (int, float)) and not isinstance(v, bool) and 0 <= v <= 40 for k in ("top", "half", "rows")) and isinstance(f["rows"], int)
 
 
 def cut(a, b):
@@ -151,6 +158,8 @@ class Storage:
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
+        self.past, self.done, self.still = [], [], 0      # Bilder der letzten Blicke, zuletzt gelesene, seit wann sich nichts mehr bewegt
+        self.held = None                         # wie in frames: sah vor Kurzem schon so aus und wird nur gelesen, wenn es dabei bleibt
         self.read = lambda files: ocr.run(files, [None] * len(files), 30)
 
     # -------- Ablage
@@ -181,7 +190,8 @@ class Storage:
         icons = [int(f.stem[6:]) for f in self.folder(gid).glob("kiste-*.jpg") if ICON.fullmatch(f.name)]        # auch die einer kaputten Liste
         new = 1000 * (time.time() - LOOT_S)
         self.data[gid] = {"things": d.get("things", []), "boxes": [b for b in d.get("boxes", []) if not b.get("loot") or b["ts"] > new],
-                          "next": max([d.get("next", 1)] + [i + 1 for i in icons + [t["id"] for t in d.get("things", [])]])}
+                          "next": max([d.get("next", 1)] + [i + 1 for i in icons + [t["id"] for t in d.get("things", [])]]),
+                          **({"frames": f} if (f := {k: v for k, v in (d["frames"].items() if isinstance(d.get("frames"), dict) else ()) if measured(k, v)}) else {})}
         return self.data[gid]
 
     def save(self, gid):
@@ -506,6 +516,10 @@ class Storage:
         if self.before is not None:
             self.visit += 1
         self.last = self.before = None
+        self.past, self.still = [], 0
+        if self.held:                            # schnell noch zurückgeräumt und geschlossen: Das ist der letzte Stand
+            self.push(self.held)
+            self.held = None
 
     def look(self, gid, cam):
         """Ein Blick auf das Spielfenster (blockierend): Steht dort etwas Neues, liegt es danach in self.frames."""
@@ -538,17 +552,28 @@ class Storage:
             rects = {tuple(max(0, round(f * v)) for v in (x - 0.36 * d, y - 0.36 * d, x + 0.36 * d, y + 0.36 * d)) for x, y, d in self.slots[3]}
         where, self.rects = rects | self.rects, rects        # auch dort, wo eben noch etwas lag
         self.before = seen
+        past, self.past = self.past, [*self.past[-3:], seen]
 
         def differs(a):
             return a is None or a.shape != seen.shape or any(
                 int((cv.absdiff(a[t:b, l:r], seen[t:b, l:r]) > 30).sum()) >= 4 for l, t, r, b in where)
+        if quiet := not differs(before):
+            self.still = self.still or now
+        else:
+            self.still = 0
         if not differs(self.last):
-            self.since = 0
+            self.since, self.held = 0, None
             return
         self.since = self.since or now
-        if differs(before) and now - self.since < RESTLESS_S:
+        # Das Namensschild in Conan verschwindet immer wieder für ein, zwei Bilder: Ruhig ist auch, was kurz vorher schon einmal genauso aussah
+        if not quiet and all(differs(a) for a in past) and now - self.since < RESTLESS_S:
             return                               # blendet noch ein, oder es wird gerade etwas verschoben
-        self.last, self.since = seen, 0
+        if self.last is None:                    # soll neu gelesen werden
+            self.done = []
+        if any(not differs(a) for a in self.done) and not (self.still and now - self.still >= AGAIN_S):
+            self.held = gid, self.visit, cv.cvtColor(view, cv.COLOR_BGRA2BGR)
+            return
+        self.last, self.since, self.done, self.held = seen, 0, [*self.done[-3:], seen], None
         img = cv.cvtColor(view, cv.COLOR_BGRA2BGR)
         if len(self.frames) >= RAW:              # der Spieler zeigt schneller auf die Dinge, als sie zu lesen sind
             img = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 97])[1]
@@ -651,6 +676,20 @@ class Storage:
         self.failed = False
         return gid
 
+    def whole(self, cv, np, gid, img, folder):
+        """chests.read() mit dem, was von diesem Spiel schon bekannt ist: Name des Rucksacks und Maße der Fenster."""
+        with self.lock:
+            d = self.load(gid)
+            own, frames = next((b["title"] for b in d["boxes"] if b.get("own")), ""), dict(d.get("frames", {}))
+        got = chests.read(cv, np, img, self.read, folder, own, frames)
+        for kind, f in (got or {}).get("frames", {}).items():
+            was = frames.get(kind)               # volle Reihen am Rand sind nicht zu sehen: Es zählt die höchste erste und die längste Seite, die je da war
+            frames[kind] = {"top": min(f["top"], was["top"]), "half": max(f["half"], was["half"]), "rows": max(f["rows"], was["rows"])} if was else f
+        if got and frames != d.get("frames", {}):
+            with self.lock:
+                d["frames"], self.unsaved = frames, True
+        return got
+
     def enter(self, todo):
         cv, np = self.bridge.mapfollow.libs
         news = [len(f) < 4 for f in todo]        # sonst steht dahinter self.told vom ersten Versuch
@@ -693,13 +732,12 @@ class Storage:
             self.spare = None
             return gid if changed else None
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
-            if got := chests.read(cv, np, img, self.read, folder):
+            if got := self.whole(cv, np, gid, img, folder):
                 break
         if got:
             self.slots = gid, visit, img.shape[0], got["slots"], got["places"]
             if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal
-                n, q, name = got["tip"]
-                found.append((got["panels"][n]["cells"][q][0], name))
+                found.append((got["tipped"], got["tip"][2]))
                 if img is todo[-1][2]:           # derselbe Hinweis wie tail
                     tail = []
         found += tail
@@ -709,7 +747,7 @@ class Storage:
             return gid if changed else None
         if not got and self.spare and self.spare[:2] == (gid, visit):        # das letzte Bild ist unlesbar: das davor
             img = self.spare[2]
-            got = chests.read(cv, np, img, self.read, folder)
+            got = self.whole(cv, np, gid, img, folder)
         self.spare = None
         if not got:
             self.hints += [(gid, *f) for f in found]

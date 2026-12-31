@@ -12,6 +12,11 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 - **Games with "Enhanced" in their name** are now also found on Map Genie without that addition, for example Conan Exiles Enhanced.
 - **Conan Exiles:** the map shows your position and the direction you are facing, even if you are not in the middle of the map in the game.
 
+### Chests
+- **Conan Exiles:** chests and the backpack are read. Put a `#` in the name of a chest and open it: the first time, this is also how the hub finds the
+  backpack, which carries the name of your character there.
+- A single 4 as an amount is read more reliably.
+
 ## 6.4 – December 30, 2026
 
 The window on the PC now also shows your position on the map, and a port that is in use no longer stops the hub.

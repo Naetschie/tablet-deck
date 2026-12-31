@@ -233,7 +233,7 @@ ihrer Herkunft und die Kategorien der Karte.
 #### Kisten
 Was habe ich, und in welcher Kiste liegt es? Öffne im Spiel eine Kiste, mehr ist nicht zu tun: Der Hub erkennt sie, liest den Inhalt und schreibt mit,
 wenn du etwas umräumst. **Schreib im Spiel ein `#` in den Namen deiner Kisten und gib jeder einen eigenen**, etwa `# Waffen 1` und `# Waffen 2`: Daran erkennt
-der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded.
+der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie eine Kiste. Braucht [**Karte springt mit**](#karte-springt-mit), geprüft in Enshrouded und Conan Exiles.
 
 ![Reiter Kisten: Ein Tipp auf ein Ding zeigt, wo es liegt (erfundenes Spiel)](bilder/spiel-kisten.png)
 
@@ -249,6 +249,8 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
 - **Umbenennen** im Spiel ist kein Problem, solange der Inhalt dabei gleich bleibt: Daran erkennt der Hub die Kiste unter ihrem neuen Namen.
 - **?** oder **+** hinter einer Menge heißt: Mindestens eine Zahl war nicht sicher lesbar.
 - **Entfernen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
+- **Conan Exiles:** Der Rucksack heißt dort wie deine Figur. Öffne einmal eine Kiste mit `#` im Namen, danach kennt ihn der Hub. Das Namensschild flackert im Spiel,
+  bleib deshalb etwa eine Sekunde auf einem Ding.
 
 Der Rucksack wird in Enshrouded nur gelesen, wenn daneben eine Kiste offen ist, Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
 werden nur die Symbole der Dinge. Alles bleibt auf deinem PC.

@@ -231,7 +231,7 @@ the provider.
 #### Chests
 What do I have, and which chest is it in? Open a chest in the game, that is all: the hub recognises it, reads the contents and keeps up when you move
 things around. **Put a `#` in the name of your chests in the game and give each its own name**, such as `# Weapons 1` and `# Weapons 2`: that is how
-the hub knows a chest is yours and which one it is. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded.
+the hub knows a chest is yours and which one it is. The backpack next to it counts as a chest. Needs [The map follows the game](#the-map-follows-the-game), checked in Enshrouded and Conan Exiles.
 
 ![Chests tab: a tap on a thing shows where it is (made-up game)](bilder/en/spiel-kisten.png)
 
@@ -247,6 +247,8 @@ the hub knows a chest is yours and which one it is. The backpack next to it coun
 - **Renaming** a chest in the game is fine as long as its contents stay the same meanwhile: that is how the hub recognises it under its new name.
 - **?** or **+** after an amount means that at least one number could not be read reliably.
 - **Remove** deletes a chest that no longer exists in the game.
+- **Conan Exiles:** the backpack there carries the name of your character. Open a chest with `#` in its name once, after that the hub knows it. The name label flickers
+  in the game, so stay on a thing for about a second.
 
 In Enshrouded the backpack is only read while a chest is open next to it, the action bar and the equipment never. No screenshots are kept, only the icons of the things are stored.
 Everything stays on your PC.
