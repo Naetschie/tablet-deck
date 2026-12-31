@@ -134,7 +134,9 @@ class FakeEditBridge:
         self.maps_edit = Bridge.maps_edit.__get__(self)
         self.maps_msg = Bridge.maps_msg.__get__(self)
         self.send_maps = Bridge.send_maps.__get__(self)
+        self.maps_changed = Bridge.maps_changed.__get__(self)
         self.mapfollow = mock.Mock(tell=mock.AsyncMock())
+        self.keep = mock.Mock(refresh=mock.AsyncMock(side_effect=lambda: self.sent.append({"t": "keep"})))
 
     async def ctl_send(self, msg):
         self.sent.append(msg)
@@ -155,8 +157,8 @@ class MapsEditTest(unittest.TestCase):
         r = run({"t": "maps_save", "game": "sc", "maps": own})
         self.assertEqual(r["saved"], "sc")
         self.assertTrue(next(g for g in r["games"] if g["id"] == "sc")["custom"])
-        self.assertEqual(b.sent[-1]["t"], "maps")
-        self.assertEqual(next(g for g in b.sent[-1]["games"] if g["id"] == "sc")["maps"], own)
+        self.assertEqual([m["t"] for m in b.sent], ["maps", "keep"])     # auch die Spiel-Ansicht, und zwar nach der Liste
+        self.assertEqual(next(g for g in b.sent[0]["games"] if g["id"] == "sc")["maps"], own)
         run({"t": "maps_show", "game": "sc", "url": own[0]["url"]})
         self.assertEqual(b.tab.sent[-1], {"t": "map_show", "game": "sc", "url": own[0]["url"]})
         with self.assertRaises(ValueError):                  # maps fehlt: nicht wie Zurücksetzen behandeln

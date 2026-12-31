@@ -4,6 +4,13 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Next version
+
+### Maps
+- **New maps show up at once:** if you add maps for the running game in the editor, or the hub only finds them after the game has started, the panel and the
+  maps tile show them right away. Before, this took a restart of the game. A map you have chosen yourself in the meantime stays.
+- **Games with "Enhanced" in their name** are now also found on Map Genie without that addition, for example Conan Exiles Enhanced.
+
 ## 6.4 – December 30, 2026
 
 The window on the PC now also shows your position on the map, and a port that is in use no longer stops the hub.

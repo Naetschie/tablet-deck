@@ -120,6 +120,11 @@ class MapGenieTest(unittest.TestCase):
         self.assertEqual(mapgenie.names("Mass Effect: Andromeda"), ["Mass Effect: Andromeda"])       # ohne Nummer: könnte ein anderes Spiel sein
         self.assertEqual(mapgenie.names("Warhammer 40,000: Space Marine"), ["Warhammer 40,000: Space Marine"])        # keine Nummer einer Reihe
         self.assertEqual(mapgenie.names("The Elder Scrolls® V: Skyrim® Special Edition™")[-1], "Skyrim")
+        conan = "Conan Exiles Enhanced"                       # ohne „Edition“
+        self.assertEqual(mapgenie.names(conan), [conan, "Conan Exiles"])
+        self.assertEqual(mapgenie.names("Enhanced"), ["Enhanced"])
+        old = {"conan-exiles-enhanced": {"maps": [], "t": 1.0}}   # früher vergeblich gesucht: trotzdem noch einmal fragen
+        self.assertIsNone(mapgenie.cached(conan, now=lambda: 2.0, data=old))
         asked = []
 
         def ask(req, timeout):
@@ -223,7 +228,7 @@ class FakeBridge:
     def maps_msg(self):
         return {"t": "maps", "games": [g["id"] for g in self.profiles.map_games()]}
 
-    async def send_maps(self):
+    async def maps_changed(self):
         await self.ctl_send(self.maps_msg())
 
     async def ctl_send(self, msg):

@@ -2,6 +2,13 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Karten
+- **Neue Karten erscheinen sofort:** Trägst du für das laufende Spiel im Editor Karten ein oder findet der Hub sie erst nach dem Spielstart, zeigen Panel und
+  Karten-Kachel sie gleich. Bisher erst nach einem Neustart des Spiels. Eine Karte, die du inzwischen selbst gewählt hast, bleibt stehen.
+- **Spiele mit „Enhanced“ im Namen** findet die Suche bei Map Genie jetzt auch ohne diesen Zusatz, etwa Conan Exiles Enhanced.
+
 ## 6.4 – 30.12.2026
 
 Das Fenster am PC zeigt jetzt auch deine Position auf der Karte, und ein belegter Port hält den Hub nicht mehr auf.

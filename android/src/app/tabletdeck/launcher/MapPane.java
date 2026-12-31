@@ -225,10 +225,14 @@ public class MapPane extends FrameLayout {
             }
             String cur = o.isNull("current") ? null : o.optString("current", null);
             boolean changed = cur != null && !cur.equals(current);
+            boolean had = cur != null && hasMaps(cur);
+            if (changed) chosen = false;
             games = next;
             current = cur;
             // Spiel gestartet: dessen Karte zeigen (zuletzt genutzter Anbieter); sonst die bisherige behalten
-            if (changed && find(cur) != null && !find(cur).maps.isEmpty()) select(cur, null);
+            // Bekommt das laufende Spiel erst jetzt Karten (Editor, Suche des Hubs), gilt dasselbe - außer der Nutzer hat inzwischen
+            // selbst eine gewählt oder das Panel zeigt gerade ein anderes Spiel (backToCurrent holt sie dann nach)
+            if (cur != null && hasMaps(cur) && (changed || !had && !chosen && lent == null)) select(cur, null);
             else if (gameId == null) restore();
             render();
         } catch (Exception e) {
@@ -284,6 +288,11 @@ public class MapPane extends FrameLayout {
         drawerBox.addView(box, gap(new LinearLayout.LayoutParams(-1, -2)));
     }
 
+    boolean hasMaps(String id) {
+        Game g = find(id);
+        return g != null && !g.maps.isEmpty();
+    }
+
     Game find(String id) {
         for (Game g : games) if (g.id.equals(id)) return g;
         return null;
@@ -305,7 +314,10 @@ public class MapPane extends FrameLayout {
         follow.goal = null;   // ein älterer Sprungwunsch holte sonst seine Karte zurück
         Game g = find(gid);
         if (g == null || g.maps.isEmpty()) return;
-        if (url != null) lent = null;            // bewusst gewählt
+        if (url != null) {                       // bewusst gewählt
+            lent = null;
+            chosen = true;
+        }
         String[] pick = url != null ? byUrl(g, url) : byUrl(g, prefs.getString("pick:" + gid, null));
         if (pick == null) {
             String[] last = byUrl(g, prefs.getString("url:" + gid, null));
@@ -510,6 +522,7 @@ public class MapPane extends FrameLayout {
     }
 
     String lent;             // Spiel, das nur das Panel hergeholt hat
+    boolean chosen;          // seit dem Start des laufenden Spiels hat der Nutzer selbst eine Karte gewählt
 
     /** Karten-Kachel: wieder das laufende Spiel, wenn im Panel ein anderes gewählt war. Eine Wahl im Kartenmenü bleibt. */
     void backToCurrent() {

@@ -33,7 +33,7 @@ def slug(name):
 
 
 EDITION = re.compile(r"[\s:–—-]*\b(?:(?:special|anniversary|definitive|enhanced|complete|ultimate|deluxe|gold|legendary|goty|game of the year|pc|standard|"
-                     r"remastered|director['’]?s cut) edition|director['’]?s cut|goty|remastered)\s*$", re.I)
+                     r"remastered|director['’]?s cut) edition|director['’]?s cut|goty|remastered|enhanced)\s*$", re.I)
 SERIES = re.compile(r".*(?<![\d,.])\b(?:\d{1,2}|[IVX]+)\s*[:–—]\s*(\S.*)")
 
 

@@ -1115,6 +1115,12 @@ class Bridge:
         await self.ctl_send(self.maps_msg())
         await self.mapfollow.tell()              # andere Karten, anderer Stand beim Einlesen
 
+    async def maps_changed(self):
+        """Kartenliste eines Spiels hat sich geändert (Editor, maps.json, Map Genie): Karten-Kachel und Spiel-Ansicht. Die Liste geht zuerst
+        hinaus, denn die Spiel-Ansicht verlangt danach sofort die Karte."""
+        await self.send_maps()
+        await self.keep.refresh()
+
     def maps_list(self):
         """Editor, Reiter „Karten“: alle Spiele mit aktueller und Standard-Kartenliste."""
         p = self.profiles
@@ -1142,7 +1148,7 @@ class Bridge:
             self.user_maps.set(gid, msg["maps"] if t == "maps_save" else None)
             self.profiles.user_maps = self.user_maps.maps
             log.info("Editor: Karten für %s %s", gid, "gespeichert" if t == "maps_save" else "zurückgesetzt")
-            await self.send_maps()
+            await self.maps_changed()
             return dict(self.maps_list(), saved=gid)
         if t == "maps_lookup":
             try:
@@ -1182,7 +1188,7 @@ class Bridge:
             games_changed = True
         changed = self.profiles.scan()
         if games_changed:
-            await self.send_maps()
+            await self.maps_changed()
         if not changed and not games_changed:
             return
         await self.broadcast({"t": "profiles", "changed": changed,
