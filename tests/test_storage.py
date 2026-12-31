@@ -788,6 +788,47 @@ class Picture(unittest.TestCase):
             got = read(self.bare([(340, 300, every), (1355, 336, box)], sign=(1355 + 121 + 70, 336 + 60)), *titles)
             self.assertTrue(got is None or got["tip"] == (1, (1, 0), "Stone"))
 
+    def test_world_shines_through_the_slots(self):
+        """Conan: Durch leere Felder scheint die Welt, das gewählte leuchtet, das unter der Maus ist etwas größer, und am Bildrand steht „FPS 60“."""
+        cv, np = LIBS
+        bag, box = {(0, 0): 1, (3, 0): 3, (5, 0): 4, (1, 1): 2}, {(0, 0): 5, (1, 0): 6, (0, 1): 7}
+
+        def world(img, x0, y0, things):
+            """Leichtes Flimmern in allen leeren Feldern: innen über 1,2."""
+            for q, r in ((q, r) for q in range(6) for r in range(4) if (q, r) not in things):
+                x, y = x0 + q * 121, y0 + r * 121
+                cut = img[y + 2:y + 116, x + 2:x + 116]
+                cut[:] = 6 + np.random.default_rng(q * 9 + r).integers(0, 6, (114, 114, 1), np.uint8)
+        img = self.bare([(340, 300, bag), (1355, 336, box)])
+        world(img, 340, 300, bag)
+        world(img, 1355, 336, box)
+        glow = img[300:417, 340:457]                                               # gewählt: leuchtender Rahmen, dahinter ein Verlauf
+        glow[:60] = np.maximum(glow[:60], np.linspace(60, 6, 60, dtype=np.uint8)[:, None, None])
+        cv.rectangle(img, (344, 304), (453, 413), (200, 250, 250), 3)
+        cv.rectangle(img, (1355 + 121, 336 + 363), (1355 + 121 + 117, 336 + 363 + 117), (6, 6, 6), 2)       # unter der Maus: größer
+        cv.rectangle(img, (1355 + 118, 336 + 360), (1355 + 121 + 120, 336 + 363 + 120), (75, 75, 75), 1)
+        alone = ("Brunhild", 703), ("Brunhild", 1718), ("Herstellen", 2300)
+        with tempfile.TemporaryDirectory() as tmp:
+            for _ in range(2):
+                got = c.read(cv, np, img, self.heads(("Brunhild", 703), ("# Lager", 1718), ("FPS 60", 2440)), Path(tmp),
+                             frames={"own": {"top": 1.9, "half": 2.5, "rows": 4}, "box": [{"top": 2.2, "half": 2.5, "rows": 4}]})
+                self.assertEqual([(p["title"], p["own"], set(p["cells"])) for p in got["panels"]], [("Brunhild", True, set(bag)), ("# Lager", False, set(box))])
+            # Nur das Inventar: Der Name steht noch einmal über der Figur
+            img = self.bare([(340, 300, bag)])
+            world(img, 340, 300, bag)
+            got = c.read(cv, np, img, self.heads(*alone), Path(tmp))
+            self.assertEqual([(p["title"], set(p["cells"])) for p in got["panels"] if p["own"]], [("Brunhild", set(bag))])
+            self.assertFalse(any(p["cells"] for p in got["panels"] if not p["own"]))
+            self.assertIsNone(c.read(cv, np, img, self.heads(("Brunhild", 703), ("Herstellen", 2300)), Path(tmp)))
+
+    def test_number_behind_the_name(self):
+        """Admins sehen in Conan eine Nummer unter dem Namen. Fehlt sie in einer Fassung, zählt der Name trotzdem."""
+        def lines(*texts):
+            return [{"t": t, "x": 0.1, "y": 0.3 * k, "w": 0.5, "h": 0.2} for k, t in enumerate(texts)]
+        self.assertEqual(c.signed(lines("Twine", "14174"), lines("Twine")), "Twine 14174")
+        self.assertEqual(c.signed(lines("Twine", "14174"), lines("Twine", "14174")), "Twine 14174")
+        self.assertEqual(c.signed(lines("Twine", "Rope"), lines("Twine")), "")
+
     def test_sizes_of_windows_are_kept_per_width(self):
         """Maße zählen erst, wenn sie zweimal so gelesen wurden, und eine breite Kiste verdirbt die schmale nicht."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -880,9 +921,22 @@ class Picture(unittest.TestCase):
             self.assertEqual((len(s.load("spiel")["boxes"]), s.teachable("spiel")), (1, False))
             bag = s.view("spiel")["boxes"][0]
             self.assertTrue(bag["own"] and bag["taught"])
+            s.data["spiel"]["frames"] = {"own": {"top": 1.5, "half": 9.0, "rows": 20}, "box": []}
             s.drop("spiel", bag["id"])               # doch das falsche Fenster: „Entfernen“ vergisst auch die Überschrift
             look()
             self.assertEqual((s.load("spiel")["boxes"], s.load("spiel")["taught"], s.teachable("spiel")), ([], [], True))
+            self.assertNotIn("own", s.load("spiel")["frames"])
+            s.read = lambda files: [[{"t": "# Brunhild", "x": (340 + 363) / 2560 - 0.04, "y": 0.3, "w": 0.08, "h": 0.2}]]
+            self.assertIsNone(ask(id=ask()["id"], at=[(340 + 363) / 2560, 125 / 1440])["mark"])         # mit # ist es eine Kiste
+            self.assertEqual((s.forget("spiel"), s.teachable("spiel"), s.forget("spiel")), (True, False, False))       # Spiel aus
+            self.assertEqual(asyncio.run(s.lessons.answer("spiel", {}, True, None, None))["why"], "gone")
+
+    def test_places_outside_the_picture(self):
+        """Am Rand gerechnete Plätze können ganz neben dem Bild liegen, das darf das Zuschauen nicht abbrechen."""
+        cv, np = LIBS
+        a, b = np.zeros((720, 900), np.uint8), np.full((720, 900), 200, np.uint8)
+        self.assertFalse(storage.altered(cv, a[0:0, 5:9], b[0:0, 5:9]) or storage.altered(cv, a[5:9, 950:960], b[5:9, 950:960]))
+        self.assertTrue(storage.altered(cv, a[5:9, 5:9], b[5:9, 5:9]))
 
     def test_shown_heading_in_other_games(self):
         """Felder mit Rand: Eine gezeigte Überschrift zählt wie „Backpack“, sonst bleibt es ein Menü."""

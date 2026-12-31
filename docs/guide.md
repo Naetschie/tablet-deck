@@ -250,13 +250,13 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
 - **Umbenennen** im Spiel ist kein Problem, solange der Inhalt dabei gleich bleibt: Daran erkennt der Hub die Kiste unter ihrem neuen Namen.
 - **?** oder **+** hinter einer Menge heißt: Mindestens eine Zahl war nicht sicher lesbar.
 - **Entfernen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
-- **Rucksack zeigen** steht im Feld **Rucksack** und im Reiter **Kisten**, solange der Hub im Spiel Felder sieht, den Rucksack aber nicht erkennt. Lass dein Inventar
+- **Rucksack zeigen** steht im Feld **Rucksack** und im Reiter **Kisten**, sobald der Hub im Spiel Felder gesehen, aber noch nie den Rucksack erkannt hat. Lass dein Inventar
   offen und tipp auf den Knopf, dann auf dem Standbild erst ungefähr und in der Vergrößerung genau auf die Überschrift. Umrahmt der Hub das richtige Fenster, tipp auf
   **Stimmt**. War es doch das falsche: im Reiter **Kisten** den Rucksack antippen und **Entfernen**. Das Standbild bleibt im Arbeitsspeicher des PCs, bis der Hub den
-  Rucksack erkennt oder neu startet.
+  Rucksack erkennt oder das Spiel endet.
 - **Alle leeren** unter **Alles zusammen** vergisst alle Kisten, den Rucksack und den Bestand aus den Rezepten, etwa für eine andere Figur im selben Spiel. Gelernte
   Namen und ihre Bilder bleiben.
-- **Conan Exiles:** Der Rucksack heißt dort wie deine Figur. Öffne einmal eine Kiste mit `#` im Namen, danach kennt ihn der Hub. Das Namensschild flackert im Spiel,
+- **Conan Exiles:** Der Rucksack heißt dort wie deine Figur. Der Hub erkennt ihn, sobald du dein Inventar oder eine Kiste mit `#` im Namen öffnest. Das Namensschild flackert im Spiel,
   bleib deshalb etwa eine Sekunde auf einem Ding.
 
 Der Rucksack wird in Enshrouded nur gelesen, wenn daneben eine Kiste offen ist, Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert

@@ -115,34 +115,59 @@ def fill(cv, np, gray, grid):
     return out
 
 
+def empty(cv, np, gray, g, q):
+    """Leeres Feld in einem Spiel, in dem nur diese einen Rand haben? Durch das Feld scheint die Welt, deshalb zählt der Rand im Verhältnis dazu, was
+    darin zu sehen ist: in Conan bei leeren ab 32, bei belegten höchstens 18. Das gewählte leuchtet (Rand 152, sonst 68), sein Rand zählt nur bis 70;
+    der unter der Maus ist etwas größer, darum mehrere Größen."""
+    for side in (g["side"], 0.87 * g["step"], 0.94 * g["step"], 0.98 * g["step"]):
+        rim, inner = looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], side)
+        if rim > 30 and inner < max(1.2, min(rim, 70) / 25):
+            return True
+    return False
+
+
 def bare(cv, np, gray, grids):
-    """Haben hier nur die leeren Felder einen Rand? Dann gilt in diesen Rastern als belegt, was ohne Rand dazwischen liegt -> ja/nein.
-    Gemessen in Conan: leer Rand 68 und innen unter 0,5, belegt Rand 3 bis 20 und innen ab 3,8."""
-    tops = [g for g in grids if g["y"] < 0.7 * gray.shape[0] and len(g["cells"]) >= 4]
-    seen = [[looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], g["side"]) for c, r in g["cells"]] for g in tops]
-    if not tops or any(sum(inner < 1.2 and rim > 30 for rim, inner in s) < 0.75 * len(s) for s in seen):
-        return False
-    for g, s in zip(tops, seen):
+    """Haben hier nur die leeren Felder einen Rand? Dann gilt in diesen Rastern als belegt, was ohne Rand dazwischen liegt -> ja/nein. Andere
+    Fenster daneben (Herstellen, Ausrüstung) dürfen anders aussehen, sie bekommen kein "bare"."""
+    tops = []
+    for g in [g for g in grids if g["y"] < 0.7 * gray.shape[0]]:
+        free = [q for q in g["cells"] if empty(cv, np, gray, g, q)] if len(g["cells"]) >= 4 else []
+        if len(free) >= max(1, 0.5 * len(g["cells"])):           # vor hellem Hintergrund hat auch manches belegte einen Umriss
+            rims = [max(looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], s)[0] for s in (g["side"], 0.94 * g["step"])) for c, r in free]
+            g["bare"], g["clear"] = True, float(np.median(rims))
+            tops.append(g)
+    for g in [g for g in grids if tops and g["y"] < 0.7 * gray.shape[0]]:       # ein Fenster, zwei Raster: gleiche Größe, und die Felder liegen in einer Flucht
+        for o in tops:
+            c, r = (g["x"] - o["x"]) / o["step"], (g["y"] - o["y"]) / o["step"]
+            if o is not g and abs(g["step"] - o["step"]) < 0.01 * o["step"] and max(abs(c - round(c)), abs(r - round(r))) < 0.08 and \
+                    0 <= round(c) <= max(c for c, _ in o["cells"]) + 1 and abs(round(r)) <= max(r for _, r in o["cells"]) + 1:
+                cells = o["cells"] | {(a + round(c), b + round(r)) for a, b in g["cells"]}
+                up = min(b for _, b in cells)
+                o["cells"], o["y"] = {(a, b - up) for a, b in cells}, o["y"] + up * o["step"]
+                tops = [e for e in tops if e is not g]
+                grids[:] = [e for e in grids if e is not g]
+                break
+    for g in tops:
         wide, high = max(c for c, _ in g["cells"]), max(r for _, r in g["cells"])
-        g["bare"], g["clear"] = True, float(np.median([rim for rim, inner in s if inner < 1.2]))
         g["filled"] = {(c, r) for c in range(wide + 1) for r in range(high + 1) if stuff(cv, np, gray, g, (c, r))}
-    # Belegtes ohne Rand muss es geben (sonst sagt es nichts, z. B. zwei leere Fenster), mit Rand höchstens das gewählte und das unter der Maus:
+    # Belegtes ohne Rand muss es geben (sonst sagt es nichts, z. B. zwei leere Fenster), mit Rand nur wenige: das gewählte, das unter der Maus, unter dem Schild.
     # In anderen Spielen hat jeder Platz einen, und fast leere Kisten sähen sonst genauso aus
     rims = [max(looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], s * g["step"])[0] for s in (0.94, 0.98)) / g["clear"]
             for g in tops for c, r in g["filled"] if dark(np, gray, g, (c, r))]
-    return any(v < 0.5 for v in rims) and sum(v >= 0.5 for v in rims) <= 2
+    return any(v < 0.5 for v in rims) and sum(v >= 0.5 for v in rims) <= max(2, len(rims) / 3)
 
 
 def dark(np, gray, g, q):
-    """Ist es hinter dem Ding so dunkel wie im leeren Feld? Neben dem Fenster und auf Knöpfen nicht."""
-    x, y, k, n = g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], 0.38 * g["side"], max(2, round(0.05 * g["side"]))
+    """Ist es hinter dem Ding so dunkel wie im leeren Feld? Neben dem Fenster und auf Knöpfen nicht. Gemessen am Abstand der Felder, nicht an ihrer
+    Größe: Die ist je Bild etwas anders, und weiter außen liegt der leuchtende Rahmen des gewählten."""
+    x, y, k, n = g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], 0.33 * g["step"], max(2, round(0.05 * g["side"]))
     spots = [gray[max(0, int(y + b * k) - n):int(y + b * k) + n, max(0, int(x + a * k) - n):int(x + a * k) + n] for a in (-1, 1) for b in (-1, 1)]
     return sum(s.size > 0 and np.median(s) < 16 for s in spots) >= 2
 
 
 def stuff(cv, np, gray, g, q):
     """Liegt auf diesem Platz etwas, obwohl kein Rand zu sehen ist?"""
-    return looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])[1] > 1.2
+    return looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])[1] > 1.2 and not empty(cv, np, gray, g, q)
 
 
 def label(cv, np, gray, grids):
@@ -507,7 +532,8 @@ def laid(heads, bag, grids, limit, frames):
                 g["frame"] = {"top": top - g["off"][1], "half": half, "rows": g["rows"]}
             if own and f:                        # es ist immer dasselbe Fenster, eine Kiste kann kleiner sein
                 g["rows"] = max(g["rows"], f["rows"])
-        elif f:                                  # kein leeres Feld: ganz voll
+        elif f and not any(not o.get("bare") and len(o["cells"]) > 2 and left < o["x"] - 0.5 * step < z["cx"] and z["cy"] < o["y"] < limit for o in grids):
+            # kein leeres Feld: ganz voll. Mit anderen Feldern darin ist es keine Kiste
             g = {"x": z["cx"] - f["half"] * step, "y": z["cy"] + f["top"] * step, "step": step, "side": bag["side"], "clear": bag["clear"], "bare": True,
                  "cells": set(), "filled": set(), "off": (0, 0), "cols": round(2 * f["half"]) + 1, "rows": f["rows"]}
         found.append((z["t"], g, own))
@@ -525,11 +551,17 @@ def headed(grids, lines, limit=float("inf"), own="", frames=None, taught=()):
             if letters(z["t"]) >= 3 and 0.55 < (g["y"] - z["cy"]) / g["step"] < 2.4 + g.get("bare", 0) * HIDDEN and -0.5 < (z["cx"] - g["x"]) / g["step"] < 12:
                 out.append((z["cx"] - g["x"], z, g))
     name, simple = own, any(g.get("bare") for g in grids)
+    if simple:                                   # daneben stehen vielleicht Ausrüstung und Herstellen, darüber die Reiter des Menüs („Inventory“, „Map“ …)
+        out = [e for e in out if e[2].get("bare") and sum(letters(z["t"]) >= 3 and abs(z["y"] + z["h"] / 2 - e[1]["cy"]) < 0.3 * e[2]["step"] for z in lines) < 5]
     own = sorted((e for e in out if mine(e[1]["t"], name, *taught)), key=lambda e: (not OWN.fullmatch(e[1]["t"].strip()), e[1]["cx"], e[0]))        # eine Kiste kann „Tasche Erz“ heißen
     if not own and simple:                       # der Rucksack heißt wie die Figur: das einzige Fenster neben einer Kiste mit #
         tags = [e for e in out if MARK.search(e[1]["t"])]
         own = [e for e in out if tags and not MARK.search(e[1]["t"]) and abs(e[1]["cy"] - tags[0][1]["cy"]) < 0.3 * e[2]["step"]
                and 0.6 < e[1]["h"] / tags[0][1]["h"] < 1.6 and -0.5 < e[0] / e[2]["step"]]
+        own = [e for e in own if e[0] / e[2]["step"] < max(c for c, _ in e[2]["cells"]) + 0.5] or own       # nicht „FPS 60“ rechts daneben
+        if not tags:                             # oder ohne Kiste: Derselbe Name steht mittig über den Feldern und noch einmal daneben, über der Figur
+            own = [e for e in out if abs(e[0] / e[2]["step"] - max(c for c, _ in e[2]["cells"]) / 2) < 0.4
+                   and sum(similar(z["t"], [e[1]["t"]]) and abs(z["y"] + z["h"] / 2 - e[1]["cy"]) < 0.3 * e[2]["step"] for z in lines) == 2]
         own = sorted(own, key=lambda e: e[0]) if len({e[1]["cx"] for e in own}) == 1 else []
     if not own:
         return []
@@ -672,6 +704,8 @@ def named(plain, clear):
 def signed(plain, clear):
     """Name von einem kleinen Schild: Dort steht nichts anderes, manchmal in zwei Zeilen. Beide Fassungen müssen sich einig sein."""
     a, b = (" ".join(" ".join(z["t"] for z in sorted(lines or [], key=lambda z: z["y"])).split()) for lines in (plain, clear))
+    if letters(b) >= 2 and a.startswith(b + " ") and a[len(b) + 1:].isdigit():       # nur in einer Fassung steht noch die Nummer (Admins sehen sie)
+        return a
     if letters(b) < 2 or letters(a) and SequenceMatcher(None, a.casefold(), b.casefold(), autojunk=False).ratio() < 0.8:
         return ""
     return b
@@ -736,7 +770,7 @@ def point(cv, np, img, at, ocr, folder, frames=None):
     def off(z):
         return max(z["x"] - at[0], at[0] - z["x"] - z["w"], 0) + max(z["y"] - at[1], at[1] - z["y"] - z["h"], 0)
     out = []
-    for z in sorted((z for z in lines if off(z) < 0.5 * step), key=off):
+    for z in sorted((z for z in lines if off(z) < 0.5 * step and not MARK.search(z["t"])), key=off):      # mit # ist es eine Kiste
         panels = headed([dict(g) for g in grids], lines, 0.7 * high, "", frames, [z["t"]])
         g = next((g for t, g, own in panels if own and t == z["t"]), None)
         if g and g["cells"]:
@@ -791,8 +825,13 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
         if g and id(g) not in where:
             where[id(g)] = len(grids)
             grids.append(g)
-    for g in (g for _, g, _ in panels if g):
+    for text, g, own in list(panels):
+        if not g:
+            continue
         extra = scattered(cv, np, gray, g, over, 0.7 * high)
+        if g.get("bare") and not own and not g["cells"] and sum((c, 0) in extra or covered(g, (c, 0), over) for c in range(g["cols"])) < 0.7 * g["cols"]:
+            panels = [e for e in panels if e[1] is not g]        # sollte ganz voll sein, ist es aber nicht: eine andere Schrift, z. B. „FPS 60“ am Bildrand
+            continue
         g["filled"] = g["filled"] | extra
         more += [(where[id(g)], q) for q in sorted(extra)]
     nums, sheets, rows = numbers(more)

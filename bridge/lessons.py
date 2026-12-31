@@ -32,11 +32,12 @@ class Lessons:
         find(x, (x, y) in Punkten) -> [(was, Angaben für die Seite)], keep(x, was) merkt es sich, beide async."""
         out = {"t": "keep_lesson", "game": gid, "what": self.what}
         if "id" not in msg:
-            if not ready:
+            lost = self.lost.get(gid)            # ein anderer Thread kann es eben gefunden haben
+            if not ready or not lost:
                 return {**out, "why": "gone"}
             x = self.open.get(gid)
-            if not x or x["id"] != self.lost[gid]["id"]:
-                self.open[gid] = x = dict(self.lost[gid], found={})
+            if not x or x["id"] != lost["id"]:
+                self.open[gid] = x = dict(lost, found={})
             return {**out, "id": x["id"], "size": x["size"]}
         x = self.open.get(gid)
         if not x or x["id"] != msg["id"]:

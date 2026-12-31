@@ -59,6 +59,11 @@ def alike(now, was, hidden=()):
     return (len(a & b) / len(a | b) + same / max(len(now), len(was))) / 2
 
 
+def altered(cv, a, b):
+    """Sieht dieser Ausschnitt anders aus? Ganz neben dem Bild ist er leer, damit kann OpenCV nichts anfangen."""
+    return a.size > 0 and int((cv.absdiff(a, b) > 30).sum()) >= 4
+
+
 def shape(title):
     """Überschrift zum Vergleichen: Was die Texterkennung gern verwechselt, gilt als gleich."""
     return key(title).translate(str.maketrans("1l0", "iio"))
@@ -273,6 +278,9 @@ class Storage:
                 return False
             if own := next((b["title"] for b in d["boxes"] if b["id"] == box and b.get("own")), None):
                 d["taught"] = [t for t in d.get("taught", []) if not chests.similar(own, [t])]
+                d["frames"] = {k: f for k, f in d.get("frames", {}).items() if k != "own"}       # und seine Maße
+                self.sizes = {k: n for k, n in self.sizes.items() if k[:2] != (gid, True)}
+                self.turn[gid] = self.turn.get(gid, 0) + 1       # was gerade noch gelesen wird, brächte beides zurück
             d["boxes"], self.open, self.last, self.base = left, None, None, None
             self.save(gid)
             return True
@@ -325,10 +333,12 @@ class Storage:
     def forget(self, gid):
         """Das Spiel ist aus: Was nur unterwegs offen war, interessiert nicht mehr."""
         with self.lock:
+            asked = self.teachable(gid)
+            self.lessons.drop(gid)
             d = self.calm(gid)
             left = [b for b in d["boxes"] if not b.get("loot")]
             if len(left) == len(d["boxes"]):
-                return False
+                return asked
             d["boxes"] = left
             if self.open and self.open["visit"][0] == gid:       # sonst läuft schon das nächste Spiel
                 self.open = self.last = self.base = None
@@ -589,7 +599,7 @@ class Storage:
 
         def differs(a):
             return a is None or a.shape != seen.shape or any(
-                int((cv.absdiff(a[t:b, l:r], seen[t:b, l:r]) > 30).sum()) >= 4 for l, t, r, b in where)
+                altered(cv, a[t:b, l:r], seen[t:b, l:r]) for l, t, r, b in where)
         if quiet := not differs(before):
             self.still = self.still or now
         else:
@@ -666,7 +676,7 @@ class Storage:
             if under(x, y, 0.5 * d, self.base[3]):               # war beim Lesen verdeckt
                 return True
             l, t, r, b = (max(0, round(f * v)) for v in (x - 0.36 * d, y - 0.36 * d, x + 0.36 * d, y + 0.36 * d))
-            if int((cv.absdiff(now[t:b, l:r], was[t:b, l:r]) > 30).sum()) >= 4:
+            if altered(cv, now[t:b, l:r], was[t:b, l:r]):
                 return True
         return False
 

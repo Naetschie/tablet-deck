@@ -248,13 +248,13 @@ the hub knows a chest is yours and which one it is. The backpack next to it coun
 - **Renaming** a chest in the game is fine as long as its contents stay the same meanwhile: that is how the hub recognises it under its new name.
 - **?** or **+** after an amount means that at least one number could not be read reliably.
 - **Remove** deletes a chest that no longer exists in the game.
-- **Show my backpack** is in the **Backpack** field and in the **Chests** tab as long as the hub sees slots in the game but does not recognize the backpack. Leave your
+- **Show my backpack** is in the **Backpack** field and in the **Chests** tab once the hub has seen slots in the game but has never recognized the backpack. Leave your
   inventory open and tap the button, then on the still picture tap roughly on the heading first and exactly on it in the enlarged view. If the hub frames the right window,
   tap **Yes**. If it was the wrong one after all: tap the backpack in the **Chests** tab and **Remove**. The still picture stays in the memory of the PC until the hub
-  recognizes the backpack or restarts.
+  recognizes the backpack or the game ends.
 - **Clear all** below **Everything** forgets all chests, the backpack and the stock from the recipes, for example for a different character in the same game. Learned
   names and their icons stay.
-- **Conan Exiles:** the backpack there carries the name of your character. Open a chest with `#` in its name once, after that the hub knows it. The name label flickers
+- **Conan Exiles:** the backpack there carries the name of your character. The hub recognizes it as soon as you open your inventory or a chest with `#` in its name. The name label flickers
   in the game, so stay on a thing for about a second.
 
 In Enshrouded the backpack is only read while a chest is open next to it, the action bar and the equipment never. No screenshots are kept, only the icons of the things are stored.
