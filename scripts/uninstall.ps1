@@ -15,32 +15,60 @@ function Ok($t)   { Write-Host "   ok: $(Tr $t)" -ForegroundColor Green }
 function Warn($t) { Write-Host "   !  $(Tr $t)" -ForegroundColor Yellow }
 function Note($t) { Write-Host "   $(Tr $t)" -ForegroundColor Gray }
 
-# Programme aus diesem Ordner (adb, StarBreaker, Headtracking), Lesehelfer und das eigene Browserfenster. Nie über den bloßen
-# Ordnernamen in der Befehlszeile suchen: Das träfe auch den Editor, in dem jemand bridge.log offen hat.
+# Programme aus tools\ (adb, StarBreaker, Headtracking), Lesehelfer und das eigene Browserfenster. Nie über den bloßen Ordnernamen
+# in der Befehlszeile suchen: Das träfe auch den Editor, in dem jemand bridge.log offen hat.
 function Get-FolderProcess($dir, $list = (Get-CimInstance Win32_Process)) {
     $in = [regex]::Escape($dir.TrimEnd('\') + '\')
     @($list | Where-Object {
-        $_.ExecutablePath -match "^$in" -or
-        ($_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -match "[ `"]${in}bridge\\") -or
+        $_.ExecutablePath -match "^${in}tools\\" -or
+        ($_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -match "[ `"]${in}bridge\\readworker\.py") -or
         ($_.Name -match '^(msedge|chrome)\.exe$' -and $_.CommandLine -match "--user-data-dir=`"?${in}fenster\\") })
 }
 
+# Prozesse, deren Arbeitsordner in diesem Ordner liegt. "-m bridge" allein sagt nicht, aus welchem Ordner ein Hub läuft.
+function Get-WorkingProcess($python, $dir) {
+    if (-not $python) { return @() }
+    $r = Invoke-Native $python -c @"
+import os, sys, psutil
+d = os.path.normcase(os.path.realpath(sys.argv[1]))
+for p in psutil.process_iter():
+    try:
+        c = os.path.normcase(os.path.realpath(p.cwd()))
+    except (psutil.Error, OSError):
+        continue
+    if p.pid != os.getpid() and (c == d or c.startswith(d + os.sep)):
+        print(p.pid)
+"@ $dir
+    if ($r.Code -ne 0) { return @() }
+    $ids = @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\d+$' })
+    @(Get-CimInstance Win32_Process | Where-Object { $ids -contains "$($_.ProcessId)" -and $_.ProcessId -ne $PID })
+}
+function Get-OwnHub($pattern) { @(Get-WorkingProcess $python $root | Where-Object { $_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -match $pattern }) }
+
+[Environment]::CurrentDirectory = $env:SystemRoot   # sonst hielte dieses Skript den Ordner selbst fest
 $hubTask = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
 $sensorTask = Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue
 $hubDir = if ($hubTask) { "$($hubTask.Actions[0].WorkingDirectory)".TrimEnd('\') } else { $root }
 $hubMine = $hubDir -eq $root
 $sensorsDest = Join-Path $env:ProgramFiles "TabletDeck\sensors"
-$sensorsMine = if ($sensorTask) { "$($sensorTask.Actions[0].Arguments)".TrimEnd('"', '\', '.').EndsWith("--data `"$root") } else { $hubMine -and (Test-Path $sensorsDest) }
+$sensorsMine = if ($sensorTask) { "$($sensorTask.Actions[0].Arguments)".TrimEnd('"', '\', '.').EndsWith("--data `"$root", [StringComparison]::OrdinalIgnoreCase) }
+    else { [bool]$hubTask -and $hubMine -and (Test-Path -LiteralPath $sensorsDest) }
+$python = Find-Python
+$any = '-m bridge(\.\w+)?( |$)'; $watch = '-m bridge\.supervise( |$)'
 
 Step "Was auf diesem PC läuft"
 if (-not $hubMine) { Warn "Der Hub läuft aus einem anderen Ordner und bleibt unberührt: $hubDir" }
-$any = '-m bridge(\.\w+)?( |$)'
-$running = @(if ($hubMine) { Get-HubProcess $any }) + @(Get-FolderProcess $root) | Sort-Object ProcessId -Unique
+$own = @(Get-OwnHub $any)
+$running = $own + @(Get-FolderProcess $root) | Sort-Object ProcessId -Unique
 if ($hubMine -and $hubTask) { Note "Autostart: Aufgabe 'Tablet Deck Bridge'" }
 if ($sensorsMine) { Note "Sensor-Helfer: $sensorsDest (Administratorrechte)" }
 $running | Group-Object Name | ForEach-Object { Note "$($_.Count) x $($_.Name)" }
 if (-not $running -and -not $sensorsMine -and -not ($hubMine -and $hubTask)) { Ok "nichts mehr" }
 if ($Check) { exit 0 }
+if ($own -and -not ($own | Where-Object CommandLine -match $watch)) {   # hart beendet könnte eine Taste hängen bleiben
+    Warn "Der Hub wurde von Hand gestartet (start.bat): bitte über das Taskleisten-Symbol beenden, dann deinstallieren.bat erneut starten"
+    exit 1
+}
 
 if (-not $Yes) {
     Write-Host ""
@@ -51,27 +79,31 @@ if (-not $Yes) {
 }
 $left = 0
 
-if ($hubMine) {
+if ($own -or ($hubMine -and $hubTask)) {
     Step "Hub und Autostart"
-    $python = Find-Python
-    if ($python) {   # geordnet: lässt gehaltene Tasten los und sichert eine angefangene Notiz, wie in Restart-Hub
-        Push-Location $root
+    if ($own) {   # geordnet: lässt gehaltene Tasten los und sichert eine angefangene Notiz, wie in Restart-Hub
+        Push-Location -LiteralPath $root
         $r = Invoke-Native $python -c "import sys; from bridge import restart as r; sys.exit(4 if r.ask() and r.swapped() and r._open(r._k32(), r.NAME) else 0)"
-        if ($r.Code -eq 4) { Pop-Location; Warn "Der Hub ist gerade beschäftigt (läuft eine KI-Anfrage?). Danach deinstallieren.bat erneut starten"; exit 1 }
-        if (Test-Path (Join-Path $root "tools\headtrack\version.json") -PathType Leaf) {
-            $r = Invoke-Native $python -m bridge.headtrack.setup --remove
-            if ($r.Code -eq 0) { Ok "Headtracking entfernt" } else { Warn "Headtracking nicht ganz entfernt: $($r.Out)" }
-        }
         Pop-Location
+        if ($r.Code -eq 4) { Warn "Der Hub ist gerade beschäftigt (läuft eine KI-Anfrage?). Danach deinstallieren.bat erneut starten"; exit 1 }
     }
-    if ($hubTask) {
+    if ($hubMine -and $hubTask) {
         Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
+        try { & (Join-Path $PSScriptRoot "install-autostart.ps1") -Remove | ForEach-Object { "   $_" } }
+        catch { Warn "Autostart nicht entfernt (PowerShell als Administrator): Unregister-ScheduledTask 'Tablet Deck Bridge'"; $left++ }
     }
-    & (Join-Path $PSScriptRoot "install-autostart.ps1") -Remove | ForEach-Object { "   $_" }
-    foreach ($pat in '-m bridge\.supervise( |$)', $any) {   # erst der Wächter, er startet den Hub sonst neu
-        Get-HubProcess $pat | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    foreach ($pat in $watch, $any) {   # erst der Wächter, er startet den Hub sonst neu
+        Get-OwnHub $pat | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     }
     Ok "beendet"
+}
+
+if ($python -and (Test-Path -LiteralPath (Join-Path $root "tools\headtrack\version.json"))) {
+    Step "Headtracking entfernen"
+    Push-Location -LiteralPath $root
+    $r = Invoke-Native $python -m bridge.headtrack.setup --remove
+    Pop-Location
+    $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0) { Ok $_ } else { Warn $_ } }
 }
 
 if ($sensorsMine) {
@@ -82,7 +114,7 @@ if ($sensorsMine) {
         Start-Process $ps -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass",
             "-File", "`"$(Join-Path $PSScriptRoot 'install-sensors.ps1')`"", "-Remove"
     } catch { }   # abgelehnt: die Prüfung sagt es
-    if ((Test-Path $sensorsDest) -or (Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue)) {
+    if ((Test-Path -LiteralPath $sensorsDest) -or (Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue)) {
         Warn "Sensor-Helfer nicht entfernt - deinstallieren.bat erneut starten und die Administratorrechte bestätigen"; $left++
     } else { Ok "entfernt" }
 }
@@ -97,6 +129,13 @@ if ($p = Get-FolderProcess $root) { Warn "läuft noch: $(@($p | ForEach-Object N
 # Mit Adminrechten eingerichtet: Diese Ordner ließen sich ohne Adminrechte auch nicht löschen
 foreach ($lib in "mapfollow", "reader" | ForEach-Object { Join-Path $root "tools\$_" } | Where-Object { Test-Path -LiteralPath $_ }) {
     if (-not (Repair-LibRights $lib)) { Warn "$lib ist gesperrt und lässt sich nur mit Administratorrechten löschen"; $left++ }
+}
+
+$hold = @(Get-WorkingProcess $python $root) + @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "adb.exe" -and -not $_.ExecutablePath -and $_.ThreadCount -ne 0 })
+if ($hold) {   # von einer Kachel oder in diesem Ordner gestartet; adb ohne lesbaren Pfad läuft mit Administratorrechten,
+    # ohne Threads ist es schon beendet
+    Warn "Das hält den Ordner vielleicht noch fest: $(@($hold | ForEach-Object Name | Sort-Object -Unique) -join ', ')"
+    Note "Lässt er sich nicht löschen: diese Programme schließen oder den PC neu starten."
 }
 
 Step "Was noch bleibt"
