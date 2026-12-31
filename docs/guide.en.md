@@ -517,11 +517,12 @@ This is off by default.
 - **Chests from before** are offered in the **Chests** tab: **Share all** or **Do not ask again**. Later you can share a single one with **Share** at the chest.
   This only covers the contents the hub saw last. What you open without the round after that stays with you, even if the chest has the same name.
 - **From whom:** a chest that another player read last shows their name. If a chest has the same name for several of you, the newest contents count.
-- **Remove** takes a shared chest off the list for everyone, the tablet asks **Delete for everyone?** first. **Clear all** only clears your own list, the chests of the round stay.
+- **Remove** takes a shared chest off the list for everyone if the tablet asks **Delete for everyone?** first. With **Really delete?** it is only about your own list. **Clear all** only clears your own list, the chests of the round stay.
 - **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
-- **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you and the
-  tablet asks whether you are in the same world. From two such chests on, the hub sends nothing at all until you answer. **It does not notice everything:** chests with new names or with
+- **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you for now and the
+  tablet asks whether you are in the same world. From two such chests on, the hub sends nothing at all until you answer. If it reads a chest that fits the round before that, it assumes
+  the same world and sends the other one too. **It does not notice everything:** chests with new names or with
   fewer than three different things are sent without asking.
 - **Without a network** you see the last state of the round. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
