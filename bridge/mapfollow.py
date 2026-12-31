@@ -707,7 +707,7 @@ class Look:
         self.frames = []
         self.stop, self.done = threading.Event(), threading.Event()        # Aufnahme beenden / ist beendet
         self.closed = threading.Event()                                    # Karte schon wieder zu
-        self.miss = None                                                   # (Punkte, Bild, Bereich der Karte): Karte erkannt, Figur nicht
+        self.miss = None                                                   # Karte erkannt, Figur nicht: (Punkte, Bild, Bereich der Karte), am Ende (JPEG, [Breite, Höhe], Bereich)
         self.stale = threading.Event()                                     # überholt, bevor die Auswertung begann
 
 
@@ -727,7 +727,7 @@ class MapFollow:
         self.queues = {}        # ws -> (Warteschlange, Task): der Steuerkanal selbst wartet nie auf Bilder
         self.last = None        # (Zeitpunkt, map_pos-Nachricht)
         self.lost = {}          # Spiel -> {"id", "n", "jpg", "size", "area", "slug", "known"}: zuletzt war die eigene Position nicht zu finden, n-mal nacheinander
-        self.lesson = {}        # Spiel -> dasselbe, während der Nutzer sein Zeichen darauf antippt; "found": was dort gefunden wurde
+        self.lesson = {}        # Spiel -> dasselbe, während der Nutzer sein Zeichen darauf antippt; "found": {Nr. der Suche: Regel}
         self.windows = set()    # Fenster am PC (pcview.py), die gerade eine Karte offen haben
         try:
             self.rules = validate_rules(json.loads(Path(rules).read_text(encoding="utf-8")))
@@ -735,12 +735,12 @@ class MapFollow:
             log.error("Karte folgt nicht: %s", e)
             self.rules = {}
         self.own = {}           # slug -> Regel für das eigene Zeichen, vom Nutzer angelernt
-        with contextlib.suppress(FileNotFoundError):
+        if (self.store / OWN).exists():
             try:
                 own = json.loads((self.store / OWN).read_text(encoding="utf-8"))
                 rules = validate_rules({"default": {"key": "M", "player": None}, "games": {s: {"player": p} for s, p in own.items()}})
                 self.own = {s: r["player"] for s, r in rules.items() if s}
-            except (ValueError, AttributeError) as e:
+            except (OSError, ValueError, AttributeError) as e:
                 log.error("Angelernte Zeichen nicht lesbar: %s", e)
 
     def rule(self, slug):
@@ -1082,7 +1082,14 @@ class MapFollow:
                 if hit and "area" in hit and (not look.miss or hit["n"] >= look.miss[0]):
                     look.miss = hit["n"], img, hit["area"]
                 return hit
-            return evaluate(look.frames, look.done, look.closed, find)
+            hit = evaluate(look.frames, look.done, look.closed, find)
+            if hit and "area" in hit and look.miss:              # gleich hier: missed() darf nicht warten, sonst überholt es eine neuere Serie
+                _, img, area = look.miss
+                cv = self.libs[0]
+                look.miss = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 95])[1].tobytes(), [img.shape[1], img.shape[0]], area
+            else:
+                look.miss = None
+            return hit
         finally:
             look.stop.set()
             look.done.wait(2)
@@ -1093,11 +1100,10 @@ class MapFollow:
         was = self.teachable(gid)
         if "area" not in hit:
             self.lost.pop(gid, None)
+            self.lesson.pop(gid, None)
         elif look.miss:
-            _, img, area = look.miss
-            cv = self.libs[0]
-            jpg = await self.work(lambda: cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 95])[1].tobytes(), pool=self.eye)
-            self.lost[gid] = {"id": time.time_ns() // 1_000_000, "n": self.lost.get(gid, {"n": 0})["n"] + 1, "jpg": jpg, "size": [img.shape[1], img.shape[0]],
+            jpg, size, area = look.miss
+            self.lost[gid] = {"id": time.time_ns() // 1_000_000, "n": self.lost.get(gid, {"n": 0})["n"] + 1, "jpg": jpg, "size": size,
                               "area": area, "slug": hit["map"][0], "known": rule["player"] is not None}
         look.miss = None
         if was != self.teachable(gid):
@@ -1114,28 +1120,33 @@ class MapFollow:
         return x["jpg"] if x and x["id"] == nr else None
 
     async def learn(self, gid, msg):
-        """Nachricht der Seite: {} = anfangen, {"id", "at": [x, y] als Anteile, "skip": so viele schon abgelehnt}, {"id", "ok": True} -> Antwort."""
+        """Nachricht der Seite: {} = anfangen, {"id", "at": [x, y] als Anteile, "skip": so viele schon abgelehnt}
+        -> dazu "mark" und "nr" der Suche, {"id", "ok": nr} -> Antwort. Die Nummer, weil zwei Tablets zugleich suchen können."""
         out = {"t": "keep_lesson", "game": gid}
         if "id" not in msg:
             if not self.teachable(gid):
                 return {**out, "why": "gone"}
-            self.lesson[gid] = x = dict(self.lost[gid], found=None)
+            x = self.lesson.get(gid)
+            if not x or x["id"] != self.lost[gid]["id"]:
+                self.lesson[gid] = x = dict(self.lost[gid], found={})
             return {**out, "id": x["id"], "size": x["size"]}
         x = self.lesson.get(gid)
         if not x or x["id"] != msg["id"]:
             return {**out, "why": "gone"}
         out["id"] = x["id"]
-        if msg.get("ok") is True and x["found"]:
-            own = {**self.own, x["slug"]: x["found"]}
+        if type(ok := msg.get("ok")) is int:
+            if ok not in x["found"]:
+                return {**out, "why": "gone"}
+            own = {**self.own, x["slug"]: x["found"][ok]}
             try:
                 await self.work(self._keep_own, own)
             except OSError as e:
                 log.error("Angelerntes Zeichen nicht gespeichert: %s", e)
                 return {**out, "why": "error"}
             self.own = own
-            self.lesson.pop(gid)
+            self.lesson.pop(gid, None)
             self.lost.pop(gid, None)
-            log.info("Eigenes Zeichen auf %s angelernt: %s", x["slug"], x["found"])
+            log.info("Eigenes Zeichen auf %s angelernt: %s", x["slug"], own[x["slug"]])
             await self.bridge.keep.moved()
             return {**out, "why": "learned"}
         at, skip = msg.get("at"), msg.get("skip", 0)
@@ -1149,10 +1160,11 @@ class MapFollow:
             return teach(cv, np, img, (at[0] * w, at[1] * h), x["area"])
         found = await self.work(find, pool=self.eye)
         if skip >= len(found):
-            x["found"] = None
             return {**out, "mark": None}
-        x["found"], (cx, cy, r) = found[skip]
-        return {**out, "mark": [float(cx / w), float(cy / h), float(r / h)]}
+        nr = max(x["found"], default=0) + 1
+        x["found"][nr], (cx, cy, r) = found[skip]
+        x["found"].pop(nr - 50, None)
+        return {**out, "nr": nr, "mark": [float(cx / w), float(cy / h), float(r / h)]}
 
     def _keep_own(self, own):
         self.store.mkdir(parents=True, exist_ok=True)

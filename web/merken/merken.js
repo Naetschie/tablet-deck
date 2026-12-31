@@ -940,7 +940,9 @@
       : lesson.at ? T("Jetzt genau auf dein Zeichen") : T("Tipp ungefähr auf dein Zeichen");
     acts.textContent = "";
     if (lesson.mark && !lesson.wait) {
-      acts.appendChild(button(T("Stimmt"), function () { Hub.send({ t: "keep_learn", id: lesson.id, ok: true }); }, "act go"));
+      acts.appendChild(button(T("Stimmt"), function () {
+        if (Hub.connected) Hub.send({ t: "keep_learn", id: lesson.id, ok: lesson.nr }); else info("error");
+      }, "act go"));
       acts.appendChild(button(T("Nein, anderes"), function () { lesson.skip++; askLesson(); }));
     }
     if (lesson.at) acts.appendChild(button(T("Ganzes Bild"), function () { lesson.at = lesson.mark = lesson.wait = lesson.none = null; drawLesson(); }));
@@ -960,6 +962,7 @@
     }
   }
   function askLesson() {
+    if (!Hub.connected) return info("error");
     lesson.mark = null;
     lesson.none = false;
     lesson.wait = true;
@@ -993,6 +996,7 @@
     else {
       lesson.wait = false;
       lesson.mark = m.mark;
+      lesson.nr = m.nr;
       lesson.none = !m.mark;
     }
     draw();
@@ -1257,7 +1261,7 @@
       $("craft").scrollTop = craftAt = 0;
     }
     if (!same) {
-      found = null;
+      found = lesson = null;
       pick = lit = null;
       page = 0;
       old = open = far = false;
@@ -1273,6 +1277,7 @@
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
+    if (!m.learn) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
     if (was && !was.off && entry(tab) && entry(tab).off) show(first());                       // gerade am PC ausgeblendet
     if (ran && made() && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt
     ends = m.left == null ? null : Date.now() + m.left * 1000;
@@ -1283,7 +1288,7 @@
     var on = fresh && $("list").querySelector(".on");
     if (on) on.scrollIntoView({ block: "nearest" });
   }
-  Hub.onStatus(function (ok) { boxSent = ""; found = null; if (ok) sub(); });
+  Hub.onStatus(function (ok) { boxSent = ""; found = null; if (lesson && lesson.wait) { lesson.wait = false; drawLesson(); } if (ok) sub(); });
   // Fläche der Seite für die Vorschau im Editor. Beim Tippen verkleinert die Bildschirmtastatur sie, das zählt nicht.
   function size() { return /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName) ? null : [window.innerWidth, window.innerHeight]; }
   function sub() { Hub.send({ t: "keep_sub", size: size() }); }

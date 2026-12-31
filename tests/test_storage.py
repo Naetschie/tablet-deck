@@ -831,6 +831,11 @@ class Picture(unittest.TestCase):
             s.push(("spiel", 0, img))
             s.digest()
             self.assertEqual(s.load("spiel")["boxes"], [])
+            s.data["spiel"]["frames"] = {"own": {"top": 9.0, "half": 8.0, "rows": 20}}           # falsch gelesen: Leeren räumt es weg, auch mitten im Lesen
+            s.read = late
+            s.push(("spiel", 0, img))
+            s.digest()
+            self.assertEqual((s.load("spiel").get("frames"), s.sizes), (None, {}))
             s.push(("spiel", 0, img))
             s.digest()
             self.assertEqual([b["title"] for b in s.load("spiel")["boxes"]], ["Brunhild", "Lager"])

@@ -151,10 +151,10 @@ class Hub(Base):
         d = self.keep.load("spiel")
         d["quests"] = [{"id": i, "title": "Holz", "by": "", "group": "", "text": "", "done": bool(i), "at": None} for i in range(2)]
         self.keep.save("spiel", d)
-        self.keep.scans["quests"] = asyncio.get_running_loop().create_future()      # liest gerade
+        self.keep.quest_reads["spiel"] = asyncio.get_running_loop().create_future()      # liest gerade
         await self.send("keep_quests_clear")
-        self.assertEqual(quests(), 2)
-        self.keep.scans["quests"].set_result(None)
+        self.assertEqual((quests(), self.ws.sent[-1]["why"]), (2, "read_busy"))
+        self.keep.quest_reads["anderes"] = self.keep.quest_reads.pop("spiel")            # das Einlesen eines anderen Spiels stört nicht
         await self.send("keep_quests_clear")
         self.assertEqual(quests(), 0)
 

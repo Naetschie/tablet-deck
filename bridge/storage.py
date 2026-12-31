@@ -702,13 +702,19 @@ class Storage:
         self.failed = False
         return gid
 
-    def whole(self, cv, np, gid, img, folder):
+    def whole(self, cv, np, gid, img, folder, turn=0):
         """chests.read() mit dem, was von diesem Spiel schon bekannt ist: Name des Rucksacks und Maße der Fenster."""
         with self.lock:
             d = self.load(gid)
             own, frames = next((b["title"] for b in d["boxes"] if b.get("own")), ""), dict(d.get("frames", {}))
         got = chests.read(cv, np, img, self.read, folder, own, frames)
-        new = (got or {}).get("frames", {})
+        with self.lock:
+            if got and self.turn.get(gid, 0) == turn:            # inzwischen geleert: Die alten Maße kämen sonst zurück
+                self.measure(gid, d, frames, got.get("frames", {}))
+        return got
+
+    def measure(self, gid, d, frames, new):
+        """Gelesene Maße der Fenster in d übernehmen. frames: Kopie der bisherigen."""
         for own_, f in [(True, f) for f in [new.get("own")] if f] + [(False, f) for f in new.get("box", [])]:
             mark = gid, own_, f["half"], round(f["top"]), f["rows"]
             self.sizes[mark] = self.sizes.get(mark, 0) + 1
@@ -721,10 +727,8 @@ class Storage:
                 frames["own"] = best
             else:
                 frames["box"] = [b for b in frames.get("box", []) if b["half"] != f["half"]] + [best]
-        if got and frames != d.get("frames", {}):
-            with self.lock:
-                d["frames"], self.unsaved = frames, True
-        return got
+        if frames != d.get("frames", {}):
+            d["frames"], self.unsaved = frames, True
 
     def enter(self, todo, turn=0):
         cv, np = self.bridge.mapfollow.libs
@@ -768,7 +772,7 @@ class Storage:
             self.spare = None
             return gid if changed else None
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
-            if got := self.whole(cv, np, gid, img, folder):
+            if got := self.whole(cv, np, gid, img, folder, turn):
                 break
         if got:
             self.slots = gid, visit, img.shape[0], got["slots"], got["places"]
@@ -783,7 +787,7 @@ class Storage:
             return gid if changed else None
         if not got and self.spare and self.spare[:2] == (gid, visit):        # das letzte Bild ist unlesbar: das davor
             img = self.spare[2]
-            got = self.whole(cv, np, gid, img, folder)
+            got = self.whole(cv, np, gid, img, folder, turn)
         self.spare = None
         if not got:
             self.hints += [(gid, *f) for f in found]

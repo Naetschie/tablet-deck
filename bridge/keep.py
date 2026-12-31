@@ -95,6 +95,7 @@ class Keep:
         self.ask = ai_hints.ask
         self.ask_where, self.ask_names = ai_hints.where, ai_hints.english
         self.trip = None         # jüngstes Einlesen von Quests: weitere Bilder beim Scrollen {"files", "over", "wake", ...}
+        self.quest_reads = {}   # Spiel -> letztes Einlesen von Quests (Task)
         self.scans = {}          # laufendes oder letztes Einlesen je Art: "quests", "recipe" (Task)
         self.reads = set()                       # alle Lese-Tasks, auch überholte, die noch alte Bilder lesen
         self.asking = {}         # (Spiel, Quest oder Material) -> laufende Frage an die KI (Task)
@@ -457,9 +458,11 @@ class Keep:
             self.chests.adopt(gid, nid, msg.get("same"))
             await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet
         elif t == "keep_quests_clear":           # andere Figur im selben Spiel
-            busy = self.scans.get("quests")
+            busy = self.quest_reads.get(gid)
+            if busy and not busy.done():         # das eben Gelesene käme gleich wieder
+                return await ws.send(json.dumps({"t": "keep_info", "why": "read_busy"}))
             d = self.load(gid)
-            if d["quests"] and (not busy or busy.done()):        # sonst käme das eben Gelesene gleich wieder
+            if d["quests"]:
                 d["quests"] = []
                 self.save(gid, d)
             await self.store_changed()
@@ -676,6 +679,8 @@ class Keep:
                 job = {"ref": ref, "files": [], "over": False, "wake": asyncio.Event()} if ref["read"] == "quests" else None
                 self.trip = job or self.trip
                 self.scans[ref["read"]] = run = asyncio.ensure_future(self.scan(ref, ev, job, runs.get("quests") if job else None))
+                if job:
+                    self.quest_reads[ref["gid"]] = run
                 self.reads.add(run)
                 run.add_done_callback(self.reads.discard)
             else:
