@@ -6,7 +6,7 @@ kann die eigene Liste nicht beschädigen, und Runde verlassen heißt nur, den Or
 Dem Server traut der Hub nicht: Felder und Längen werden geprüft, Symbole neu gespeichert, Dateinamen vergibt der Hub selbst.
 stand.json: {"rev", "epoch", "things": {Nummer: {"pic", "same"}}, "boxes": {Schlüssel: {"title", "cells", "ts", "by", "gone"}}, "votes": {Nummer: {Person: {"lang", "name", "hand"}}},
  "map": {eigenes Ding: Ding der Runde}, "top": höchste rev eines Dings, "start": seit wann eingeschaltet, "sent": {Schlüssel: Zeit der gesendeten Lesung},
- "drops": {Schlüssel: wann aus der Liste genommen}, "given": {Schlüssel: Zeit der Lesung, die zur Runde gehört: dort gelesen oder ausdrücklich dazugegeben}, "asks": [[Ding, vielleicht dasselbe]], "me": eigene Person,
+ "drops": {Schlüssel: wann aus der Liste genommen}, "given": {Schlüssel: Zeit der Lesung, die zur Runde gehört: dort gelesen oder ausdrücklich dazugegeben}, "asks": [[Ding, vielleicht dasselbe]], "me": eigene Person, "home": siehe unten,
  "still": nicht mehr nach Kisten von früher fragen, "looked": {Schlüssel: wann zuletzt hineingesehen}, "lang": Sprache der eigenen Stimmen}. "same" zeigt immer auf eine kleinere Nummer. Zeiten in ms nach der Uhr dieses PCs; der Server schickt nur, wie alt etwas ist.
 
 Ein Abgleich (welcome bis ready) wird daneben gesammelt und gilt erst, wenn er vollständig ist: Reißt er ab, bleibt der alte Stand. Netz und Kisten laufen in
@@ -86,7 +86,7 @@ def locked(f):
     return run
 
 
-KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang"
+KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang", "home"
 
 
 class Round:
@@ -105,6 +105,7 @@ class Round:
             self.map = {int(a): int(b) for a, b in d["map"].items()}
             self.me, self.still = d.get("me", 0) + 0, d.get("still") is True
             self.top, self.start = d.get("top", 0) + 0, d.get("start") and d["start"] + 0
+            self.home = (d.get("home") or self.start or 0) + 0
             self.sent, self.drops, self.looked, self.given = ({k: v + 0 for k, v in d.get(n, {}).items()} for n in ("sent", "drops", "looked", "given"))
             self.lang = d.get("lang")
             self.asks = [[a + 0, b + 0] for a, b in d.get("asks", [])]
@@ -118,7 +119,7 @@ class Round:
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, {}, []
         self.still, self.looked, self.lang = False, {}, None
-        self.strayed = 0
+        self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet oder eine Kiste gelesen, die zu ihrer passt
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
         self.edits, self.last = 0, None         # zählt Änderungen an Dingen und map; letzter Vergleich
         self.me, self.odd, self.hold, self.sure = 0, set(), False, False       # eigene Person; Kisten, die nicht zur Runde passen; angehalten; vom Nutzer bestätigt
@@ -298,8 +299,9 @@ class Round:
     def switch(self, on):
         """Eingeschaltet oder aus. Nur was dazwischen gelesen wird, geht hinaus."""
         if on != bool(self.start):
-            if self.hold and not on:                # „Nein, ich spiele allein“: Auch, was er dabei löschte, war nicht für die Runde
-                self.drops = {k: at for k, at in self.drops.items() if at < self.strayed}
+            if self.hold and not on:                # „Nein, ich spiele allein“: Was er seither las oder löschte, war nicht für die Runde
+                self.drops, self.given = ({k: at for k, at in d.items() if at <= self.home} for d in (self.drops, self.given))
+            self.home = self.now() if on else self.home
             self.start, self.odd, self.hold, self.sure = self.now() if on else None, set(), False, False
             if self.dir.is_dir() or on:
                 self.save()
@@ -359,11 +361,11 @@ class Round:
             if self.sure or len(theirs) < 3 or len(ours) < 3:
                 continue                        # sagt nichts darüber, ob es dieselbe Welt ist
             if 2 * len(theirs & ours) >= min(len(theirs), len(ours)):      # Holz allein liegt in jeder Welt
-                self.odd = set()
+                self.odd, self.home = set(), max(self.home, b["at"])
             elif not theirs & ours:
                 self.odd.add(k)
         if len(self.odd) >= 2 and not self.hold:
-            self.hold, self.strayed = True, min(out[k]["at"] if k in out else self.now() for k in self.odd)      # seit wann er in der anderen Welt ist
+            self.hold = True
             log.info("Koop: Zwei Kisten passen nicht zur Runde, es wird nichts gesendet, bis der Nutzer die Welt bestätigt")
         return [] if self.hold else [b for k, b in out.items() if k not in self.odd]
 
@@ -401,7 +403,7 @@ class Round:
     @locked
     def full(self):
         """Hat etwas von uns dort keinen Platz mehr?"""
-        return any(w in FULL for w in [v[1] for v in self.refused.values()] + [v[0] for v in self.nothing.values()])
+        return any(w in FULL for w in [v[1] for v in self.refused.values()] + [v[0] for t, v in self.nothing.items() if t not in self.map])
 
     @locked
     def strange(self):
@@ -484,7 +486,8 @@ class Round:
                     all_.add(b["id"])
         for k, b in self.boxes.items():
             own = max(mine.get(k, []), key=self.seen, default=None)
-            if self.newer(own, k) or b["gone"] and own and not self.belongs(own):
+            half = bool(own and own.get("half"))        # noch nicht ganz gesehen: Darunter steht vielleicht Altes aus einer anderen Welt
+            if self.newer(own, k) and (b["gone"] or not half) or b["gone"] and own and not self.belongs(own):
                 continue
             if b["gone"]:
                 d["boxes"] = [x for x in d["boxes"] if x not in mine.get(k, [])]
@@ -494,7 +497,7 @@ class Round:
                 own.update(ts=b["ts"], by=b["by"])
                 continue
             d["boxes"] = [x for x in d["boxes"] if x not in mine.get(k, [])]
-            d["boxes"].append({"id": own["id"] if own else -1 - zlib.crc32(k.encode()), "title": own["title"] if own else b["title"], "ts": b["ts"], "mark": True, "by": b["by"],
+            d["boxes"].append({"id": own["id"] if own and not half else -1 - zlib.crc32(k.encode()), "title": own["title"] if own else b["title"], "ts": b["ts"], "mark": True, "by": b["by"],
                                "cells": [[c, r, here(t), n] for c, r, t, n in b["cells"] if t in self.things], "round": k})
         for b in d["boxes"]:
             if b["id"] in all_ or b["id"] < 0:

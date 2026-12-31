@@ -157,6 +157,7 @@ class Storage:
         self.lock = threading.RLock()            # gelesen wird in einem eigenen Thread
         self.data, self.pics = {}, {}            # Spiel -> Liste; Spiel -> {Ding: Symbol}
         self.began = {}                          # wann das jeweils aufging
+        self.away = None                         # (Spiel, wann aufgegangen): war offen, als ein anderes Fenster davorkam
         self.visit = 0                           # zählt, wie oft etwas offen war
         self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
         self.lost = 0                            # so viele Bilder passten nicht mehr dazu oder waren nicht zu lesen, das Tablet meldet es
@@ -546,7 +547,7 @@ class Storage:
             if other and p["hidden"]:            # was darunter liegt, war in dieser Welt noch nie zu sehen: Es bleibt in der eigenen Liste, geteilt wird erst danach
                 box["half"] = sorted(map(list, p["hidden"]))
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
-                if c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
+                if not other and c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
                     c[3] = o[3]
             if p["hidden"]:
                 cells += [c for at, c in old.items() if at not in p["cells"] and at in p["hidden"]]
@@ -602,7 +603,10 @@ class Storage:
         cv, np = self.bridge.mapfollow.libs
         win = foreground()
         if not win or not self.bridge.mapfollow._is_game(gid, win[0]):
+            if self.before is not None:          # nur ein anderes Fenster davor, etwa um am PC die Runde einzuschalten
+                self.away = gid, self.began.get(self.visit)
             return self.closed()
+        away, self.away = self.away, None
         view = cam.grab(win[1])
         high, wide = view.shape[:2]
 
@@ -617,7 +621,7 @@ class Storage:
             return
         self.missed = 0
         if self.before is None:                  # eben aufgegangen
-            self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: int(time.time() * 1000)}
+            self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: away[1] if away and away[0] == gid and away[1] else int(time.time() * 1000)}
         now, before, seen = time.monotonic(), self.before, small(SEE_H)
         f = seen.shape[0] / GATE_H
         rects = set()                            # nur das Innere der Felder: Der Rahmen des gewählten pulsiert, daneben flackert vielleicht ein Feuer

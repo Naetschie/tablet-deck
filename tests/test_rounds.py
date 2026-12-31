@@ -82,11 +82,14 @@ class Merging(Base):
         self.things(*range(1, 9))
         self.r.map = {i: i for i in range(1, 9)}
         self.put(*((k, k.title(), [[n, 0, i, 1] for n, i in enumerate((1, 2, 3))], 9000, False) for k in ("aa", "bb")))
-        self.r.drops = {"früher": 994_000, "dort": 996_000}
-        self.assertEqual(self.r.unsent([box(t, [[n, 0, i, 1] for n, i in enumerate((6, 7, 8))], 995_000 + i, i) for i, t in enumerate(("Aa", "Bb"))]), [])
+        self.r.home = 994_500
+        self.r.drops, self.r.given = {"früher": 994_000, "dort": 994_900}, {"oma": 994_000, "aa": 995_000, "bb": 995_001}
+        self.r.save()
+        self.r = type(self.r)(self.r.dir, self.r.clock)                 # auch nach einem Neustart
+        self.assertEqual(self.r.unsent([box(t, [[n, 0, i, 1] for n, i in enumerate((6, 7, 8))], 995_000 + i, i) for i, t in enumerate(("Aa", "Bb"))] + [box("Oma", [[0, 0, 1, 1]], 994_000, 5)]), [])
         self.assertTrue(self.r.hold)
         self.r.switch(False)
-        self.assertEqual(list(self.r.drops), ["früher"])
+        self.assertEqual((list(self.r.drops), list(self.r.given)), (["früher"], ["oma"]))
 
     def test_one_common_thing_proves_no_common_world(self):
         self.things(*range(1, 9))
@@ -97,6 +100,7 @@ class Merging(Base):
         self.assertEqual(sent(holz), ([], ["Holz"]))
         self.assertEqual(sent(holz, box("Erz", [[n, 0, i, 1] for n, i in enumerate((1, 6, 7))], 996_000, 2)), (["Erz"], ["Holz"]))
         self.assertEqual(sent(holz, box("Erz", [[n, 0, i, 1] for n, i in enumerate((1, 4, 7))], 997_000, 2)), (["Holz", "Erz"], []))
+        self.assertEqual(self.r.home, 997_000)
 
     def test_own_reading_coming_back_changes_nothing(self):
         self.things(1)

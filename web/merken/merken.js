@@ -553,7 +553,7 @@
       acts.appendChild(b);
     });
     if (!now) return;
-    if (k.full) part(T("Kein Platz mehr: Nicht alles von dir kommt in der Runde an. Entfernt Kisten, die es nicht mehr gibt."));
+    if (k.full) part(T("Kein Platz mehr: Nicht alles von dir kommt in der Runde an. Entfernt Kisten, die es nicht mehr gibt, oder legt eine neue Runde an."));
     if (k.hold || k.odd.length) {
       part(k.hold ? T("In mehreren Kisten liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin schickt der Hub nichts.") :
         T("In „{0}“ liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin bleibt diese Kiste bei dir.", k.odd.map(calm).join(", ")));

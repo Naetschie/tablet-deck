@@ -286,8 +286,7 @@ class Share:
             return
         for b in boxes:
             key = shape(b["title"])
-            if why := next((w for c in b["cells"] if (w := r.nothing.get(c[2], ("",))[0]) in FULL), None):       # für ein Ding darin ist kein Platz: Ohne es wäre die Kiste für die anderen falsch
-                r.refused[key] = b["at"], why, r.now()
+            if any(r.nothing.get(c[2], ("",))[0] in FULL and c[2] not in r.map for c in b["cells"]):       # für ein Ding darin ist kein Platz: Ohne es wäre die Kiste für die anderen falsch
                 continue
             try:
                 await self.koop.ask("box", key=key, title=b["title"], cells=[[c, w, r.map[t], n] for c, w, t, n in b["cells"] if t in r.map], age=self.age(r, b["at"]))

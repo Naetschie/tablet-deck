@@ -1160,6 +1160,16 @@ class Picture(unittest.TestCase):
                 switch(True)
                 s.digest()
                 self.assertEqual(r.unsent(s.load("spiel")["boxes"]), [])
+                look(np.zeros_like(img))
+                switch(False)
+                look(img)
+                with mock.patch.object(storage, "foreground", lambda: ("explorer.exe", (0, 0, 9, 9))), \
+                        mock.patch.object(keep.bridge.mapfollow, "_is_game", lambda gid, exe: False):
+                    look(img)
+                    switch(True)                                        # im Fenster am PC, die Kiste steht dahinter noch offen
+                self.assertEqual(look(img), [])
+                look(np.zeros_like(img))
+                self.assertEqual(look(img), ["Lager"])
 
     def test_name_is_shown_before_everything_is_read(self):
         """Wer auf etwas zeigt, soll nicht auf das ganze Fenster warten; bewegt sich sonst nichts, wird es gar nicht gelesen."""
