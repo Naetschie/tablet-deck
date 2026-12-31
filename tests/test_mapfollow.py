@@ -725,9 +725,16 @@ class Vision(unittest.TestCase):
         (x, y), turn = m.find_mark(cv, np, img, rule)
         self.assertLess(max(abs(x - 1900), abs(y - 540)), 4)
         self.assertAlmostEqual(turn, 90, delta=8)
+        cv.circle(img, (1900, 540), 120, (255, 255, 255), 3)      # ein weißer Kreis darum stört nicht
+        self.assertAlmostEqual(m.find_mark(cv, np, img, rule)[1], 90, delta=8)
+        small = cv.resize(img, None, fx=2 / 3, fy=2 / 3, interpolation=cv.INTER_AREA)
+        (x, y), _ = m.find_mark(cv, np, small, rule)
+        self.assertLess(max(abs(x - 1267), abs(y - 360)), 4)
         drop(2500, 540)                          # zwei: nicht eindeutig
         self.assertIsNone(m.find_mark(cv, np, img, rule))
-        for bad in ({"rim": 170, "area": [0.3, 0.5]}, {"rim": 300, "dark": 0.2, "area": [0.3, 0.5]}, {**rule, "part": 0.1}):
+        self.assertTrue(m.find_mark(cv, np, img, rule, (1000, 100, 2200, 1000)))      # das zweite liegt neben der Karte
+        for bad in ({"rim": 170, "area": [0.3, 0.5]}, {**rule, "part": 0.1}, {**rule, "hue": [2, 8]}, *({**rule, "rim": v} for v in (0, 300, True, "170")),
+                    *({**rule, "dark": v} for v in (0, 1.5, True, "0.2"))):
             with self.assertRaises(ValueError):
                 m.validate_rules({"default": {"key": "M", "player": bad}})
 

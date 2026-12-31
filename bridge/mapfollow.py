@@ -66,6 +66,7 @@ FRAME_H = 1080                  # Höhe, in der die Bilder bis zur Auswertung im
 MAX_FAILS = 2                   # so oft eine Karte je Hub-Start vergeblich einlesen
 QUEUE = 150                     # wartende Nachrichten je Tablet
 EDGE = 0.05                     # Rand um den erkannten Kartenbereich, in dem das eigene Zeichen noch zählt
+DARK = 60                       # bis zu dieser Helligkeit gilt der Kern eines weiß umrandeten Zeichens als dunkel
 MARGIN = 0.1                    # Rand in Bildhöhen, in dem ein halb verdecktes eigenes Zeichen nicht gilt
 LATE = 6                        # nach Ende der Aufnahme ohne Treffer höchstens so viele Bilder rechnen
 TOUR_MAX = 8                    # hat ein Spiel mehr Karten, liest das Tablet nur die geöffneten ein
@@ -105,7 +106,7 @@ def validate_rules(data):
         if p is not None and p != "center":
             nums = lambda v, n, top: (isinstance(v, list) and len(v) == n and all(  # noqa: E731
                 isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= top for x in v))
-            colour = isinstance(p, dict) and (nums([p["rim"]], 1, 255) and nums([p.get("dark")], 1, 1) and "part" not in p if "rim" in p
+            colour = isinstance(p, dict) and (nums([p["rim"]], 1, 255) and nums([p.get("dark")], 1, 1) and p["rim"] > DARK and p["dark"] > 0 and not {"part", "hue"} & set(p) if "rim" in p
                                               else nums(p.get("hue"), 2, 179) and nums([p.get("sat"), p.get("val")], 2, 255))
             if not (colour and nums(p.get("area"), 2, 1000) and p["area"][0] < p["area"][1]
                     and ("part" not in p or nums([p["part"]], 1, p["area"][0]))):
@@ -367,13 +368,14 @@ def rimmed(cv, np, img, hsv, rule):
     """Umrisse mit weißem Rand und dunklem Kern, z. B. der schwarze Tropfen in Conan. Weiße Schrift und helle Flecken der Karte haben keinen
     dunklen Kern oder sind zerklüftet."""
     h, out = img.shape[0], []
-    for c in cv.findContours(cv.inRange(hsv, (0, 0, rule["rim"]), (179, 60, 255)), cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)[0]:
+    cs, tree = cv.findContours(cv.inRange(hsv, (0, 0, rule["rim"]), (179, 60, 255)), cv.RETR_CCOMP, cv.CHAIN_APPROX_NONE)
+    for c in (c for i, c in enumerate(cs) if tree[0][i][3] < 0):      # Außenränder, auch wenn sie in einem weißen Kreis oder Rahmen liegen
         if not rule["area"][0] <= cv.contourArea(c) * 1000 / h / h <= rule["area"][1] or cv.contourArea(c) < 0.85 * cv.contourArea(cv.convexHull(c)):
             continue
         x, y, w, hh = cv.boundingRect(c)
         fill = np.zeros((hh, w), np.uint8)
         cv.drawContours(fill, [c], -1, 255, -1, offset=(-x, -y))
-        if (hsv[y:y + hh, x:x + w, 2][fill > 0] < 60).mean() >= rule["dark"]:
+        if (hsv[y:y + hh, x:x + w, 2][fill > 0] < DARK).mean() >= rule["dark"]:
             out.append(c)
     return out
 
