@@ -310,6 +310,9 @@ class Hub(Base):
         self.assertEqual([p["name"] for p in got["parts"]], ["Holz", "Harz"])                 # der Bereich, in dem mehr steht
         self.assertIsNone(self.keep.see_recipe(pic, False, [[0, 0, 0.3, 0.3]]))               # nichts darin: daneben zählt nur Sicheres
         self.assertIsNone(self.keep.see_recipe(pic, False, [[0, 0, 0.5, 0.5]], None, True))   # feste Zeile bekannt: hier fehlt sie
+        with mock.patch.object(self.keep, "read_fast", return_value=[]), mock.patch.object(self.keep, "read_best", return_value=[z("Holz 1/2", 0.1, 0.02), z("Harz 1/2", 0.2, 0.02)]):
+            self.assertIsNone(self.keep.see_recipe(pic, False, (), None, True))
+            self.assertEqual(len(self.keep.see_recipe(pic, True, (), None, True)["parts"]), 2)      # selbst gezeigt: gilt trotzdem
         three = [z(f"{n} 1/2", y, 0.02) for n, y in (("A-Teil", 0.1), ("B-Teil", 0.2), ("C-Teil", 0.3))]
         self.keep.read_fast = self.keep.read_best = lambda path: BUILD if path.stem.endswith("-0") else three
         self.assertEqual(self.keep.see_recipe(pic, False, list(d["rshares"].values()))["title"], "PRESERVATION BOX")         # sicher geht vor mehr

@@ -940,7 +940,7 @@ class Keep:
         in dem mehr steht; daneben zählt dann nur noch, was sicher ein Rezept ist. Ebenso (sure) in einem Spiel mit fester Zeile über dem
         Rezept: Fehlt sie, ist keins offen, und „200/200“ ist die Gesundheit."""
         if framed or not areas:
-            return self.read_recipe(path, framed, mouse, sure)
+            return self.read_recipe(path, framed, mouse, sure and not framed)    # was der Nutzer eben selbst zeigt, gilt auch ohne die Zeile
         found = []
         for i, share in enumerate(areas):
             cut = path.with_name(f"{path.stem}-{i}.png")
