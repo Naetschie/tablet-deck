@@ -11,7 +11,7 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
   example, now have recipes and chests from the start. For this, the hub sends the Steam number or the name of each game to Steam once. To turn it off:
   Editor → Settings → **Kind of game**. Your own choice under **Kind of game** still comes first.
 - **Report a problem:** if something does not work, the hub puts together a report with the logs under the **three dots**. You see what is in it first and can add
-  a few words. It goes to the operator of your co-op server; if you are not signed in there, it is saved as a ZIP in the `meldungen` folder. Off by default,
+  a few words. It goes to the operator of your co-op server; if you are not connected to it, it is saved as a ZIP in the `meldungen` folder. Off by default,
   to turn it on: Editor → Settings → **Report a problem**. Tablet Deck never sends anything on its own.
 
 ### Share with friends

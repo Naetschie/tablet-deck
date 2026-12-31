@@ -270,7 +270,7 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
   bleib deshalb etwa eine Sekunde auf einem Ding.
 
 Der Rucksack wird in Enshrouded nur gelesen, wenn daneben eine Kiste offen ist, Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
-werden nur die Symbole der Dinge. Alles bleibt auf deinem PC, außer du [teilst deine Kisten mit Freunden](#11-mit-freunden-teilen).
+werden nur die Symbole der Dinge. Alles bleibt auf deinem PC, außer du [teilst deine Kisten mit Freunden](#11-mit-freunden-teilen) oder [meldest ein Problem](#10-problem-melden).
 
 #### Makros
 Ein Makro ist eine Folge aus Tasten, Text, Pausen und Medientasten, die ein Tipp einmal ablaufen lässt. Die Tasten sind
@@ -502,9 +502,11 @@ Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas ge
 - **Drin sind** das Ende von `bridge.log` und `supervise.log`, Angaben zu Version, Windows, Bildschirm und Spiel, dazu die Liste deiner Kisten in diesem Spiel.
 - **Ersetzt werden** dein Name, die Namen deiner Geräte, Mail- und Netzwerkadressen, Seriennummern und Schlüssel. **Namen aus dem Spiel bleiben**, etwa der deiner Figur
   oder deiner Kisten: Ohne sie ist der Fehler oft nicht zu finden. Schau die Vorschau durch, bevor du sendest.
-- **Bild vom Spiel:** nur, wenn du es dazugibst, und nur, wenn das Spiel gerade vorn ist. Im Fenster am PC fehlt es deshalb meist.
-- **Wohin:** an den Betreiber des [Koop-Servers](#11-mit-freunden-teilen), bei dem du angemeldet bist. Dort wird sie nach 30 Tagen gelöscht. Ohne Anmeldung, oder wenn der Server sie nicht annimmt, liegt
-  sie als ZIP im Ordner `meldungen`, und du kannst sie selbst weitergeben.
+  Was du selbst dazuschreibst, geht unverändert mit.
+- **Bild vom Spiel:** nur, wenn du es dazugibst, und nur, wenn das Spiel gerade vorn ist. Im Fenster am PC fehlt es deshalb meist. Im Bild wird nichts ersetzt, darauf können
+  Chat und Namen von Mitspielern stehen.
+- **Wohin:** an den Betreiber des [Koop-Servers](#11-mit-freunden-teilen), bei dem du angemeldet bist. Dort wird sie nach 30 Tagen gelöscht. Dafür muss **Mit Freunden teilen** eingeschaltet
+  und der Server erreichbar sein. Sonst liegt sie als ZIP im Ordner `meldungen`, und du kannst sie selbst weitergeben.
 
 ## 11. Mit Freunden teilen
 Spielt ihr zusammen in einer Welt, gleicht der Hub eure [Kisten](#kisten) ab: Jeder sieht, was die anderen gelesen haben, und die [Rezepte](#rezepte) zählen es mit.
@@ -516,16 +518,20 @@ Ab Werk ist das aus.
    auf: Dort muss dieselbe Zahl stehen wie im Editor.
 2. Einer legt eine **Neue Runde** für das Spiel an und schickt den anderen die **Einladung**. Sie schalten **Mit Freunden teilen** ein, fügen sie ein und klicken auf
    **Beitreten**. Die Adresse des Servers steckt in der Einladung, das Anmelden startet von selbst.
-3. Die erste Runde für ein Spiel ist gleich eingeschaltet. Wechseln kannst du im Editor oder am Tablet oben im Reiter **Kisten**, **Allein** schaltet sie aus.
+3. Die erste Runde für ein Spiel ist gleich eingeschaltet. Wechseln kannst du im Editor oder am Tablet oben im Reiter **Kisten**. **Allein** (im Editor **keine**) schaltet sie aus.
 
-- **Geteilt werden** nur Kisten mit `#` im Namen, die gelesen wurden, während die Runde eingeschaltet war. Rucksack und **Zuletzt geöffnet** bleiben bei dir.
-- **Kisten von früher** bietet der Reiter **Kisten** einmal an: **Alle teilen** oder **Nicht mehr fragen**. Einzeln geht es später über **Teilen** bei der Kiste.
+- **Geteilt werden** nur Kisten mit `#` im Namen, die der Hub ganz gesehen hat, während die Runde eingeschaltet war. Rucksack und **Zuletzt geöffnet** bleiben bei dir.
+- **Kisten von früher** bietet der Reiter **Kisten** an: **Alle teilen** oder **Nicht mehr fragen**. Einzeln geht es später über **Teilen** bei der Kiste.
 - **Von wem:** An einer Kiste, die ein Mitspieler zuletzt gelesen hat, steht sein Name. Heißt eine Kiste bei euch gleich, gilt der neueste Stand.
 - **Entfernen** nimmt eine geteilte Kiste für alle aus der Liste.
 - **Ist das dasselbe?** fragt der Hub, wenn sich zwei Symbole fast gleichen. Die Antwort **Ja** gilt für alle in der Runde.
-- **Andere Welt:** Vergisst du, die Runde auszuschalten, und in mehreren Kisten liegt etwas ganz anderes als in der Runde, schickt der Hub nichts mehr und fragt nach.
-- **Ohne Netz** geht alles wie allein weiter. Neues reicht der Hub nach.
+- **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Vergisst du es, hält der Hub erst an und fragt, wenn mindestens zwei Kisten so heißen wie welche in der Runde,
+  aber etwas ganz anderes enthalten. Kisten mit neuen Namen schickt er bis dahin mit.
+- **Ohne Netz** siehst du den letzten Stand der Runde. Neues reicht der Hub nach.
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 
-**Was der Koop-Server speichert:** deine Discord-Nummer und deinen Anzeigenamen, die Runden, die geteilten Kisten und die Symbole und Namen der Dinge darin, keine E-Mail und keine
-Bildschirmfotos. Mitspieler deiner Runden sehen deinen Anzeigenamen. **Konto löschen** in den Einstellungen entfernt dich dort samt den Runden, die du angelegt hast.
+**Was der Koop-Server speichert:** deine Discord-Nummer, deinen Anzeigenamen und deine Sprache, wann du zuletzt da warst, die Runden, die geteilten Kisten mit ihren letzten Ständen und
+die Symbole und Namen der Dinge darin. Keine E-Mail, und ein Bild vom Spiel nur, wenn du es einer [Meldung](#10-problem-melden) beilegst. Mitspieler deiner Runden sehen deinen
+Anzeigenamen, ob du online bist und wann du zuletzt da warst.
+
+**Konto löschen** in den Einstellungen entfernt dich dort samt deinen Meldungen und den Runden, die du angelegt hast. Kisten, die du in Runden anderer geteilt hast, bleiben dort ohne deinen Namen.

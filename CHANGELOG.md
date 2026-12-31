@@ -9,7 +9,7 @@
   haben damit von Anfang an Rezepte und Kisten. Dafür schickt der Hub einmal je Spiel dessen Steam-Nummer oder Namen an Steam. Abschalten: Editor →
   Einstellungen → **Art des Spiels**. Deine eigene Wahl unter **Art des Spiels** geht weiter vor.
 - **Problem melden:** Geht etwas nicht, stellt der Hub unter **drei Punkte** eine Meldung mit den Logs zusammen. Du siehst vorher, was darin steht, und kannst etwas
-  dazuschreiben. Sie geht an den Betreiber deines Koop-Servers, ohne Anmeldung dort liegt sie als ZIP im Ordner `meldungen`. Ab Werk aus,
+  dazuschreiben. Sie geht an den Betreiber deines Koop-Servers, ohne Verbindung dorthin liegt sie als ZIP im Ordner `meldungen`. Ab Werk aus,
   einschalten: Editor → Einstellungen → **Problem melden**. Von selbst schickt Tablet Deck nichts.
 
 ### Mit Freunden teilen
