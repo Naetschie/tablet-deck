@@ -35,7 +35,7 @@ function Say($t) { Write-Host "RUF $t" }
 function Get-CimInstance($Class, $Filter) { if ($Class -eq "Win32_Process") { $script:Procs | Where-Object { -not $Filter -or $_.Name -like "python*" } } }
 function Get-ScheduledTask($TaskName) {
     if ($env:NOTASK) { return }
-    if ($TaskName -eq "Tablet Deck Bridge") { [pscustomobject]@{ Actions = @([pscustomobject]@{ WorkingDirectory = $env:HUB; Arguments = ""; Execute = "C:\gibt es nicht\pythonw.exe" }) } }
+    if ($TaskName -eq "Tablet Deck Bridge") { [pscustomobject]@{ Actions = @([pscustomobject]@{ WorkingDirectory = $env:HUB; Arguments = ""; Execute = $env:PYTHONW }) } }
     elseif ($script:Sensors) { [pscustomobject]@{ Actions = @([pscustomobject]@{ WorkingDirectory = ""; Arguments = "-I `"run.py`" --data `"$env:HUB`"" }) } }
 }
 function Stop-ScheduledTask($TaskName) { Say "Aufgabe beenden: $TaskName" }
@@ -82,7 +82,7 @@ class UninstallTest(unittest.TestCase):
     def run_it(self, *args, hub=None, **env):
         base = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "uninstall.ps1"), "-Language", "de", *args],
-                           capture_output=True, stdin=subprocess.DEVNULL, env=dict(base, PROGRAMS=str(self.programs), HUB=str(hub or self.root), HUBCODE="0", REFUSE="", NOTASK="", NOWATCH="", NOPSUTIL="", INSIDE="1 2") | env)
+                           capture_output=True, stdin=subprocess.DEVNULL, env=dict(base, PROGRAMS=str(self.programs), HUB=str(hub or self.root), HUBCODE="0", REFUSE="", NOTASK="", NOWATCH="", NOPSUTIL="", PYTHONW="", INSIDE="1 2") | env)
         out = r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
         return r.returncode, out, [ln.strip()[4:] for ln in out.splitlines() if ln.strip().startswith("RUF ")]
 
@@ -117,6 +117,13 @@ class UninstallTest(unittest.TestCase):
         code, out, calls = self.run_it("-Yes", NOTASK="1", NOWATCH="1", INSIDE="2")
         self.assertEqual((code, calls), (1, []), out)
         self.assertIn("von Hand gestartet", out)
+
+    def test_lost_python_of_the_task_does_not_stop_it(self):
+        gone = next(f"{c}:\\Python 3\\pythonw.exe" for c in "QRSTUVWXYZBA" if not Path(f"{c}:\\").exists())
+        for path in (gone, "pythonw.exe"):
+            code, out, calls = self.run_it("-Yes", PYTHONW=path)
+            self.assertEqual(code, 0, out)
+            self.assertIn("beenden: 1", calls)
 
     def test_unknown_hub_is_never_called_done(self):
         code, out, _calls = self.run_it("-Check", NOTASK="1", NOPSUTIL="1")

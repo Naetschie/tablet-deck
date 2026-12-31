@@ -55,7 +55,9 @@ $sensorsDest = Join-Path $env:ProgramFiles "TabletDeck\sensors"
 $sensorsMine = if ($sensorTask) { "$($sensorTask.Actions[0].Arguments)".TrimEnd('"', '\', '.').EndsWith("--data `"$root", [StringComparison]::OrdinalIgnoreCase) }
     else { [bool]$hubTask -and $hubMine -and (Test-Path -LiteralPath $sensorsDest) }
 # Zuerst das Python, mit dem der Hub läuft: Ein später installiertes kennt psutil vielleicht nicht
-$python = @($(if ($hubMine -and $hubTask) { Join-Path (Split-Path "$($hubTask.Actions[0].Execute)".Trim('"')) "python.exe" }), (Find-Python)) |
+# (ohne Split-Path und Join-Path: Die brechen ab, wenn es das Laufwerk nicht mehr gibt)
+$taskPython = if ($hubMine -and $hubTask) { "$($hubTask.Actions[0].Execute)".Trim('"') -replace 'pythonw\.exe$', 'python.exe' }
+$python = @($taskPython, (Find-Python)) |
     Where-Object { $_ -and (Get-Command $_ -ErrorAction SilentlyContinue) -and (Invoke-Native $_ -c "import psutil").Code -eq 0 } | Select-Object -First 1
 $any = '-m bridge(\.\w+)?( |$)'; $watch = '-m bridge\.supervise( |$)'
 
