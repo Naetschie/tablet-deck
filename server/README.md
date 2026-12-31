@@ -42,6 +42,9 @@ Runden verwalten die Spieler im Hub. Für den Betreiber, jeweils hinter `docker 
 | `sperren <Person>`, `entsperren <Person>` | trennt die Person nach wenigen Sekunden, ihre Runden bleiben |
 | `abmelden <Person>` | alle Geräte der Person abmelden, sie muss sich neu anmelden |
 | `vergessen <Person>` | Person mit allen eigenen Runden löschen |
+| `meldungen` | gemeldete Probleme auflisten |
+| `meldung <Nummer>` | Meldung als ZIP ausgeben: `docker exec koop python /app/koop_server.py meldung 3 > meldung-3.zip` (ohne `-t`) |
+| `meldung-weg <Nummer>` | Meldung löschen |
 | `runde-weg <Runde>` | Runde löschen |
 
 Weitere Grenzen stehen oben in `koop_server.py`, zum Beispiel 16 Spieler je Runde und 2 GB Daten insgesamt. Ist der Platz voll, gibt es nichts
@@ -51,6 +54,9 @@ Neues mehr, bestehende Kisten bleiben aktuell, bis auch eine Reserve von einem V
 Alles liegt im Volume `koop_data` (SQLite): Discord-Nummer und Anzeigename, Runden, Sprache, Kisten, Symbole, Namen der Dinge. Keine E-Mail, kein
 Discord-Token. Schlüssel und Einladungen nur als Prüfsumme. Im Log stehen Nummern von Runden und Personen, keine Namen, Adressen oder Schlüssel.
 IP-Adressen merkt sich der Server nur beim Anmelden, zehn Minuten lang und nur im Arbeitsspeicher.
+Meldungen („Problem melden“) enthalten Logs und auf Wunsch ein Bild vom Spiel, Namen und Adressen ersetzt der Hub vorher. Lesen kann sie nur der Betreiber, nach 30 Tagen sind sie weg.
+Der Server sieht nicht hinein: Behandle ein ZIP von Fremden wie jede fremde Datei.
+
 Je Kiste bleiben die letzten zehn Stände. Mitspieler sehen den Anzeigenamen, an Kisten steht nur die Nummer der Person. Jeder kann sein Konto selbst löschen (`forget_me`), damit verschwinden
 auch seine Runden und sein Name.
 

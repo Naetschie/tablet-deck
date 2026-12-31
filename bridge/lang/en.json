@@ -1,5 +1,23 @@
 {
  "web": {
+  "Etwas geht nicht?": "Something not working?",
+  "Problem melden": "Report a problem",
+  "Stellt die Meldung zusammen …": "Preparing the report …",
+  "Was hast du gemacht, und was ist schiefgegangen?": "What did you do, and what went wrong?",
+  "Bild vom Spiel": "Picture of the game",
+  "Bild vom Spiel mitschicken": "Include a picture of the game",
+  "Senden": "Send",
+  "Als ZIP speichern": "Save as ZIP",
+  "Sendet …": "Sending …",
+  "Speichert …": "Saving …",
+  "Das wird gesendet. Namen, Adressen und Seriennummern sind ersetzt. Tippen zeigt den Text": "This will be sent. Names, addresses and serial numbers are replaced. Tap to see the text",
+  "{0} KB": "{0} KB",
+  "Geht an den Betreiber deines Koop-Servers. Er löscht die Meldung nach 30 Tagen.": "Goes to the operator of your co-op server. The report is deleted there after 30 days.",
+  "Du bist mit keinem Koop-Server verbunden. Die Meldung wird am PC gespeichert, schick sie dann selbst weiter.": "You are not connected to a co-op server. The report is saved on the PC, pass it on yourself.",
+  "Danke! Deine Meldung hat die Nummer {0}.": "Thank you! Your report is number {0}.",
+  "Am PC gespeichert: {0}": "Saved on the PC: {0}",
+  "Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal.": "This preview has expired, open “Report a problem” again.",
+  "Das hat nicht geklappt. Näheres steht am PC in bridge.log.": "That did not work. See bridge.log on the PC for details.",
   "{0} läuft. Karte, Quests und Kisten gibt es hier per USB. Fürs WLAN am PC einschalten: Taskleisten-Symbol → „Spiel-Ansicht auch im WLAN“.": "{0} is running. Map, quests and chests are available here over USB. To use Wi-Fi, turn it on at the PC: tray icon → “Game view over Wi-Fi too”.",
   "Offen": "To do",
   "Spiel wählen": "Choose game",
@@ -1233,6 +1251,9 @@
   "Dein Konto auf dem Koop-Server löschen?\nDeine eigenen Runden verschwinden für alle Mitspieler. Das lässt sich nicht rückgängig machen.": "Delete your account on the co-op server?\nYour own rounds disappear for all players. This cannot be undone."
  },
  "html": {
+  "Problem melden": "Report a problem",
+  "„Problem melden“ anzeigen": "Show “Report a problem”",
+  "Zeigt in der Spiel-Ansicht unter „Mehr“ den Punkt „Problem melden“. Tablet Deck schickt nichts von selbst: Du siehst vorher, was gesendet wird. Die Meldung geht an den Betreiber deines Koop-Servers, der sie nach 30 Tagen löscht. Bist du dort nicht angemeldet, landet sie als ZIP im Ordner „meldungen“.": "Adds “Report a problem” under “More” in the game view. Tablet Deck never sends anything on its own: you see what will be sent first. The report goes to the operator of your co-op server, who deletes it after 30 days. If you are not signed in there, it is saved as a ZIP in the “meldungen” folder.",
   "Mehr": "More",
   "Die Karte erscheint hier am Tablet.": "The map appears here on the tablet.",
   "Ansagen": "Callouts",
@@ -1496,6 +1517,8 @@
   "Konto löschen": "Delete account"
  },
  "hub": {
+  "Du hast heute schon genug Probleme gemeldet, morgen geht es wieder.": "You have reported enough problems for today, try again tomorrow.",
+  "Die Meldung ist zu groß": "The report is too large",
   "Liest die Quests …": "Reading the quests …",
   "Name der Markierung": "Name of the mark",
   "Pause laut Community-Liste": "Pause according to the community list",

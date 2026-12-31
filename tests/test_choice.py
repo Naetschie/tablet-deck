@@ -50,7 +50,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
         async def ctl_keep(msg, dev=False):
             self.sent.append((dev, msg))
         b = self.bridge = SimpleNamespace(
-            cfg={}, profiles=p, game=None, clients={}, ctl_device={}, ctl_keep=ctl_keep, require_secret=True, out=SimpleNamespace(name="x"),
+            cfg={}, profiles=p, game=None, clients={}, ctl_device={}, ctl_keep=ctl_keep, require_secret=True, report=SimpleNamespace(on=False), out=SimpleNamespace(name="x"),
             device_of=lambda ws: ws.dev, macro_store=Macros(d / "makros.json"), saves=Saves(d / "orte.json", d / "sicherungen", 0), start_macro=mock.Mock(),
             mapfollow=SimpleNamespace(last=None, installed=lambda: False, teachable=lambda gid: False, again=lambda gid: False, here=lambda gid: False))
         b.dashboards = SimpleNamespace(save_setting=lambda k, v: b.cfg.pop(k, None) if v is None else b.cfg.update({k: v}))

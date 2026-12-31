@@ -1,0 +1,249 @@
+"""„Problem melden“: packt Logs und ein paar Angaben zum PC, zeigt sie vorher am Gerät und schickt sie an den Betreiber des Koop-Servers.
+
+Ab Werk aus (config.json "report", ⚙ Einstellungen). Es geht nie etwas von selbst hinaus: Die Seite zeigt den fertigen, bereinigten Text, gesendet
+wird genau dieser. Ohne Server oder Anmeldung liegt dasselbe Paket als ZIP im Ordner meldungen/.
+Clean ersetzt, was Personen oder das Heimnetz verrät, durch Platzhalter mit Nummer: Gleiches bleibt so im Log als Gleiches erkennbar."""
+import asyncio
+import base64
+import io
+import ipaddress
+import json
+import logging
+import os
+import platform
+import re
+import secrets
+import time
+import zipfile
+from pathlib import Path
+
+from . import i18n
+
+log = logging.getLogger("bridge")
+LOGS = (("bridge.log", 200_000), ("supervise.log", 40_000))      # Name, so viele Bytes vom Ende
+MAX_TEXT = 2000                 # Zeichen, die der Nutzer dazuschreiben kann
+MAX_ZIP = 1_600_000             # der Server nimmt 80 Teile
+PART = 21_000                   # Bytes je Nachricht, als Base64 unter seinen 32 KB
+MAX_DRAFTS = 4
+KEEP_S = 1800                   # so lange gilt eine Vorschau
+PIC_WIDTH = 1600
+
+IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
+IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?![\w:])")
+MAC = re.compile(r"(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])")
+MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+HOME = re.compile(r"(?i)([a-z]:[\\/]+Users[\\/]+)([^\\/\"'<>|:*?\r\n]+)")
+URL = re.compile(r"(?i)\b((?:https?|wss?)://)([^\s/\"'<>)]+)([^\s\"'<>)]*)")
+HOST = re.compile(r"(?i)(?<![\w.@-])(?:[a-z0-9_-]+\.)+(?:de|com|net|org|io|gg|tv|eu|at|ch|uk|info|dev|app|local|lan|box|home|internal)(?![\w.-]*\w)")
+SERIAL = re.compile(r"(?:Tablet|Gerät|Hauptgerät:) ((?=\w*\d)[A-Za-z0-9]{6,}|[A-Z0-9]{6,})(?!\w)")
+CODE = re.compile(r"(?<!\w)(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{10,}(?!\w)")               # Seriennummern ohne „Tablet“ davor
+TOKEN = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[A-Za-z0-9_]{24,}[\w-]*")
+SOUND = re.compile(r"(Audio-Ausgabe zurück auf |Ausgabegerät )(.+?)( \(statt .*| wechseln| nicht wählbar|$)", re.M)
+OPEN = {"127.0.0.1", "0.0.0.0", "::1", "::"}
+PLAIN = {"tablet", "gamingpc", "handy", "bridge", "hub", "user", "admin", "pc"}       # als Name so häufig, dass Ersetzen nur den Text zerstört
+
+
+class Clean:
+    def __init__(self, names=(), devices=()):
+        self.seen = {}
+        self.names = [(n, "Name") for n in names] + [(d, "Gerät") for d in devices]
+
+    def put(self, kind, value):
+        """Platzhalter, für denselben Wert immer derselbe."""
+        known = self.seen.setdefault(kind, {})
+        return f"<{kind} {known.setdefault(value.lower(), len(known) + 1)}>"
+
+    def ip(self, m):
+        try:
+            a = ipaddress.ip_address(m[0].partition("%")[0])
+        except ValueError:
+            return m[0]                         # Uhrzeit, Versionsnummer
+        return m[0] if str(a) in OPEN else self.put("IP", str(a))
+
+    def url(self, m):
+        host = m[2].rpartition("@")[2]
+        if re.fullmatch(r"(localhost|127\.0\.0\.1|\[::1\])(:\d+)?", host):
+            return m[1] + host + m[3].partition("?")[0]
+        return m[1] + self.put("Adresse", host)                      # der Pfad kann mehr verraten als der Name
+
+    def __call__(self, text):
+        for m in HOME.finditer(text):
+            self.names.append((m[2], "Name"))
+        for m in SERIAL.finditer(text):
+            self.names.append((m[1], "Seriennummer"))
+        text = HOME.sub(lambda m: m[1] + self.put("Name", m[2]), text)
+        text = SOUND.sub(lambda m: m[1] + "<Ausgabe>" + ("" if m[3].startswith(" (statt") else m[3]), text)
+        text = MAIL.sub(lambda m: self.put("Mail", m[0]), text)
+        text = URL.sub(self.url, text)
+        text = MAC.sub(lambda m: self.put("MAC", m[0]), text)
+        text = IPV4.sub(self.ip, IPV6.sub(self.ip, text))
+        for name, kind in sorted(set(self.names), key=lambda n: -len(n[0])):
+            if len(name) >= 3 and name.lower() not in PLAIN:
+                text = re.sub(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", lambda m, k=kind: self.put(k, m[0]), text, flags=re.I)
+        text = HOST.sub(lambda m: self.put("Adresse", m[0]), text)
+        text = CODE.sub(lambda m: self.put("Seriennummer", m[0]), text)
+        return TOKEN.sub("<Schlüssel>", text)
+
+
+def tail(path, size):
+    """Ende einer Datei ab einer ganzen Zeile; ist sie frisch gewechselt, gehört das Ende der vorigen davor."""
+    out = b""
+    for p in (path, path.with_name(path.name + ".1")):
+        try:
+            with open(p, "rb") as f:
+                n = f.seek(0, 2)
+                f.seek(max(0, n - (size - len(out))))
+                part = f.read()
+                if f.tell() > size - len(out):
+                    part = part.partition(b"\n")[2]
+        except OSError:
+            continue
+        out = part + out
+        if len(out) >= size * 0.9:
+            break
+    return out.decode("utf-8", "replace").replace("\r\n", "\n")
+
+
+def version(root):
+    try:
+        found = re.search(r"^## (\d\S*)", (Path(root) / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
+    except OSError:
+        found = None
+    return found[1] if found else "?"
+
+
+def screen():
+    try:
+        import ctypes
+        u = ctypes.WinDLL("user32")
+        u.SetThreadDpiAwarenessContext.restype, u.SetThreadDpiAwarenessContext.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+        old = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))      # echte Pixel, nur für diesen Thread
+        try:
+            return f"{u.GetSystemMetrics(0)}x{u.GetSystemMetrics(1)}, {u.GetSystemMetrics(80)} Bildschirme"
+        finally:
+            u.SetThreadDpiAwarenessContext(ctypes.c_void_p(old))
+    except (OSError, AttributeError):
+        return "?"
+
+
+def picture(is_game):
+    """JPEG vom Spiel, aber nur, wenn es vorn ist: Sonst wäre anderes vom Bildschirm mit drauf. -> (Bytes, Größe) oder None"""
+    from PIL import ImageGrab
+    from .mapfollow import foreground
+    win = foreground()
+    if not win or not is_game(win[0]):
+        return None
+    img = ImageGrab.grab(win[1], all_screens=True).convert("RGB")
+    now = foreground()
+    if not now or now != win:                   # währenddessen hat jemand das Fenster gewechselt
+        return None
+    size = f"{img.width}x{img.height}"
+    img.thumbnail((PIC_WIDTH, PIC_WIDTH))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=75)
+    return out.getvalue(), size
+
+
+class Reports:
+    def __init__(self, root, cfg, save, koop, store=None, wait=time.monotonic):
+        self.root, self.cfg, self.save, self.koop, self.clock = Path(root), cfg, save, koop, wait
+        self.store = Path(store) if store else self.root / "gemerkt"
+        self.drafts = {}                        # Nummer -> (wann, {Dateiname: Bytes}, Bild oder None)
+        self.jobs = set()
+
+    @property
+    def on(self):
+        return self.cfg.get("report") is True
+
+    def switch(self, on):
+        if not isinstance(on, bool):
+            raise ValueError("Unbekannter Befehl")
+        self.save("report", on or None)
+        if not on:
+            self.drafts.clear()
+
+    def names(self):
+        """Wie der Nutzer und sein PC heißen."""
+        e = os.environ
+        return {n for n in (e.get("USERNAME"), e.get("COMPUTERNAME"), e.get("USERDOMAIN"), Path(e.get("USERPROFILE") or "x").name) if n}
+
+    def collect(self, game, devices, info, is_game):
+        """Läuft in einem Thread -> ({Dateiname: Text}, Bild oder None)"""
+        clean = Clean(self.names(), devices)
+        shot = None
+        try:
+            shot = picture(is_game)
+        except Exception as e:                  # noqa: BLE001 - ohne Bild geht es auch
+            log.warning("Problem melden: kein Bild vom Spiel (%s)", e.__class__.__name__)
+        about = {"Version": version(self.root), "Windows": platform.version(), "Python": platform.python_version(), "Bildschirm": screen(),
+                 "Spiel": game, "Spielfenster": shot[1] if shot else "nicht vorn", "Sprache": i18n.lang(), "Zeit": time.strftime("%Y-%m-%d %H:%M"), **info}
+        files = {"angaben.txt": "\n".join(f"{k}: {v}" for k, v in about.items())}
+        for name, size in LOGS:
+            files[name] = tail(self.root / name, size)
+        if re.fullmatch(r"[\w-]+", game):
+            try:
+                files["kisten.json"] = (self.store / game / "kisten.json").read_text(encoding="utf-8")
+            except (OSError, ValueError):
+                pass
+        return {n: clean(t) for n, t in files.items() if t}, shot and shot[0]
+
+    async def prepare(self, game, devices, info, is_game):
+        """-> Vorschau für die Seite"""
+        files, shot = await asyncio.to_thread(self.collect, game, devices, info, is_game)
+        now = self.clock()
+        self.drafts = dict(list({n: d for n, d in self.drafts.items() if now - d[0] < KEEP_S}.items())[1 - MAX_DRAFTS:])
+        self.drafts[n := secrets.token_hex(4)] = now, files, shot
+        return {"t": "report", "id": n, "files": [{"name": k, "text": v} for k, v in files.items()], "server": bool(self.koop.account),
+                "picture": base64.b64encode(shot).decode() if shot else None}
+
+    async def send(self, n, text, with_picture):
+        """Schickt genau das Gezeigte -> Antwort für die Seite"""
+        draft = self.drafts.pop(n, None) if isinstance(n, str) else None
+        if not draft or not self.on or self.clock() - draft[0] >= KEEP_S:
+            return {"t": "report_done", "why": "old"}
+        text = text[:MAX_TEXT] if isinstance(text, str) else ""
+        data = await asyncio.to_thread(self.pack, draft[1], text, draft[2] if with_picture is True else None)
+        why = None
+        if self.koop.account:
+            try:
+                log.info("Problem gemeldet: Nummer %s", number := await self.upload(data))
+                return {"t": "report_done", "number": number}
+            except ValueError as e:             # auch Refused. Nichts geht verloren, die Datei gibt es trotzdem
+                why = str(e)
+                log.warning("Problem melden: nicht angekommen (%s)", why)
+        try:
+            name = await asyncio.to_thread(self.write, data)
+        except OSError as e:
+            log.error("Problem melden: ZIP nicht gespeichert (%s)", e.__class__.__name__)
+            self.drafts[n] = draft              # noch einmal versuchen
+            return {"t": "report_done", "why": "disk"}
+        return {"t": "report_done", "file": name, "msg": why}
+
+    @staticmethod
+    def pack(files, text, shot):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("nachricht.txt", text)
+            for name, t in files.items():
+                z.writestr(name, t)
+            if shot:
+                z.writestr("bild.jpg", shot, zipfile.ZIP_STORED)
+        return out.getvalue()
+
+    async def upload(self, data):
+        if len(data) > MAX_ZIP:
+            raise ValueError("Die Meldung ist zu groß")
+        number, parts = None, [data[i:i + PART] for i in range(0, len(data), PART)]
+        for i, part in enumerate(parts):
+            got = await self.koop.ask("report", n=i, last=i == len(parts) - 1, data=base64.b64encode(part).decode(), **({"report": number} if i else {}))
+            number = got.get("report")
+            if type(number) is not int:
+                raise ValueError("Der Koop-Server antwortet nicht")
+        return number
+
+    def write(self, data):
+        folder = self.root / "meldungen"
+        folder.mkdir(exist_ok=True)
+        name = time.strftime("meldung-%Y-%m-%d-%H%M%S.zip")
+        (folder / name).write_bytes(data)
+        return f"meldungen\\{name}"

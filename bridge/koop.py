@@ -49,6 +49,7 @@ WHY = {
     "login_full": "Der Server ist voll.",
     "login_late": "Die Anmeldung hat zu lange gedauert. Starte sie noch einmal.",
     "too_fast": "Zu viele Versuche. Warte ein paar Minuten.",
+    "reports": "Du hast heute schon genug Probleme gemeldet, morgen geht es wieder.",
     "limit": "Du hast schon so viele eigene Runden, wie erlaubt sind.",
     "too_many": "Du bist schon in zu vielen Runden.",
     "round_full": "Diese Runde ist voll.",

@@ -17,6 +17,8 @@ Runden verwalten
           gilt danach auch nicht mehr); delete round
   logout, logout_others  dieses Gerät oder alle anderen abmelden
   forget_me  Person, Geräte, Stimmen und eigene Runden löschen
+Problem melden
+  report  n, last, data (Base64), ab n 1 auch report: ein Paket in Teilen, der Reihe nach -> ok mit report (Nummer). Nur der Betreiber kann es lesen
 Mitspielen, je Verbindung in höchstens einer Runde
   enter   round, lang (zwei Buchstaben), since und epoch vom letzten Mal -> welcome, state (things, boxes, votes, players; mehrere hintereinander), ready.
           Jede Änderung einer Runde bekommt die nächste Nummer rev, nach einer Unterbrechung kommt alles ab since.
@@ -47,6 +49,7 @@ import re
 import secrets
 import signal
 import sqlite3
+import sys
 import time
 from http import HTTPStatus
 
@@ -70,6 +73,9 @@ MAX_DB = 2 * 1024 ** 3          # Bytes. Danach gibt es keine neuen Runden, Kist
 RESERVE = 1.25                  # bis zum so Vielfachen davon bleiben vorhandene Kisten aktuell
 MAX_WAITING = 50                # Verbindungen, die sich noch nicht vorgestellt haben. Wird es enger, fliegt die älteste
 MAX_BEHIND = 4 * 1024 * 1024    # so viele Bytes darf ein Hub mit dem Abholen zurückliegen, dann wird er getrennt
+MAX_REPORTS, MAX_A_DAY = 200, 5                 # Meldungen insgesamt und je Person am Tag
+MAX_PARTS, MAX_PART = 80, 21000                 # eine Meldung: höchstens so viele Teile mit so vielen Bytes
+REPORT_DAYS = 30                # danach werden sie gelöscht
 HISTORY = 10                    # frühere Stände je Kiste
 HELLO_S = 5                     # so schnell muss sich ein Hub vorstellen
 DENY_S = 1                      # Bremse nach einem falschen Schlüssel
@@ -108,6 +114,8 @@ CREATE TABLE IF NOT EXISTS history (n INTEGER PRIMARY KEY AUTOINCREMENT, round T
 CREATE INDEX IF NOT EXISTS history_box ON history (round, key, n);
 CREATE TABLE IF NOT EXISTS votes (round TEXT, thing INTEGER, player INTEGER, lang TEXT, name TEXT NOT NULL, hand INTEGER NOT NULL, rev INTEGER NOT NULL,
   PRIMARY KEY (round, thing, player));
+CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, person INTEGER NOT NULL, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS report_parts (report INTEGER, n INTEGER, data BLOB NOT NULL, PRIMARY KEY (report, n));
 """
 
 
@@ -379,9 +387,51 @@ class Store:
         for m in self.all("SELECT round FROM members WHERE person = ?", person):
             hit |= self.in_round(m["round"])
             self.out(m["round"], person)
+        self.drop_reports("person = ?", person)
         self.db.execute("DELETE FROM devices WHERE person = ?", (person,))
         self.db.execute("DELETE FROM persons WHERE id = ?", (person,))
         return hit
+
+    # -------- Problem melden
+    def report(self, me, msg):
+        """Der Inhalt bleibt für den Server ein Haufen Bytes, er sieht nie hinein."""
+        n, data = number(msg.get("n"), 0, MAX_PARTS - 1, "part"), msg.get("data")
+        if not isinstance(data, str) or len(data) > MAX_PART * 4 // 3 + 4:
+            raise Refused("bad_data")
+        try:
+            data = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            raise Refused("bad_data") from None
+        if n == 0:
+            self.room_left()
+            if self.one("SELECT COUNT(*) n FROM reports WHERE person = ? AND created > ?", me["id"], now() - 24 * 3600 * 1000)["n"] >= MAX_A_DAY:
+                raise Refused("reports")
+            if self.one("SELECT COUNT(*) n FROM reports")["n"] >= MAX_REPORTS:
+                raise Refused("full")
+            rid = self.db.execute("INSERT INTO reports (person, created) VALUES (?, ?)", (me["id"], now())).lastrowid
+        else:
+            rid = number(msg.get("report"), 1, 2 ** 53, "report")
+            if not self.one("SELECT 1 FROM reports WHERE id = ? AND person = ? AND done = 0", rid, me["id"]):
+                raise Refused("bad_report")
+            if self.one("SELECT COUNT(*) n FROM report_parts WHERE report = ?", rid)["n"] != n:
+                raise Refused("bad_part")
+        self.db.execute("INSERT INTO report_parts (report, n, data) VALUES (?, ?, ?)", (rid, n, data))
+        if msg.get("last") is True:
+            self.db.execute("UPDATE reports SET done = 1 WHERE id = ?", (rid,))
+            log.info("Person %d meldet ein Problem, Nummer %d", me["id"], rid)
+        return {"t": "ok", "report": rid}, None
+
+    def drop_reports(self, where, *args):
+        self.db.execute(f"DELETE FROM report_parts WHERE report IN (SELECT id FROM reports WHERE {where})", args)
+        return self.db.execute(f"DELETE FROM reports WHERE {where}", args).rowcount
+
+    def old_reports(self):
+        """Nach REPORT_DAYS weg, abgebrochene nach einem Tag (so lange zählen sie für MAX_A_DAY)."""
+        day = 24 * 3600 * 1000
+        old = "created < ? OR done = 0 AND created < ?", now() - REPORT_DAYS * day, now() - day
+        if self.one("SELECT 1 FROM reports WHERE " + old[0], *old[1:]):
+            with self:
+                self.drop_reports(*old)
 
     # -------- Stand
     @staticmethod
@@ -518,7 +568,7 @@ class Store:
 class Server:
     DO = {"thing": Store.add_thing, "same": Store.add_same, "box": Store.add_box, "drop": Store.add_drop, "vote": Store.add_vote, "history": Store.get_history}
     MANAGE = {"create": Store.create, "join": Store.join, "leave": Store.leave, "rename": Store.rename, "invite": Store.invite, "kick": Store.kick,
-              "delete": Store.delete, "forget_me": Store.forget_me, "logout": Store.logout, "logout_others": Store.logout_others}
+              "delete": Store.delete, "forget_me": Store.forget_me, "logout": Store.logout, "logout_others": Store.logout_others, "report": Store.report}
 
     def __init__(self, store, url="", client="", secret=""):
         self.store, self.rooms = store, {}       # Runde -> {Verbindung: Nummer der Person}
@@ -810,6 +860,7 @@ class Server:
             for ws in [w for w, n in size.items() if n > SMALL]:
                 ws.transport.abort()
         self.logins.tidy()
+        self.store.old_reports()
         for person, (left, at) in list(self.left.items()):           # wieder aufgefüllt: vergessen
             if left + (time.monotonic() - at) * PER_S >= BURST:
                 del self.left[person]
@@ -895,6 +946,9 @@ def command(argv=None):
     for name, what in (("sperren", "Person sperren, trennt sie nach wenigen Sekunden"), ("entsperren", "Sperre aufheben"), ("abmelden", "alle Geräte einer Person abmelden"),
                        ("vergessen", "Person mit allen eigenen Runden löschen")):
         sub.add_parser(name, help=what).add_argument("person", type=int)
+    sub.add_parser("meldungen", help="gemeldete Probleme auflisten")
+    for name, what in (("meldung", "Meldung als ZIP ausgeben, umleiten in eine Datei"), ("meldung-weg", "Meldung löschen")):
+        sub.add_parser(name, help=what).add_argument("nummer", type=int)
     sub.add_parser("runde-weg", help="Runde löschen").add_argument("runde")
     a = p.parse_args(argv)
     if not a.cmd:
@@ -927,6 +981,21 @@ def manage(store, a):
             who = store.all("SELECT p.id, p.name FROM members m JOIN persons p ON p.id = m.person WHERE m.round = ? ORDER BY p.id", r["id"])
             boxes = store.one("SELECT COUNT(*) n FROM boxes WHERE round = ? AND gone = 0", r["id"])["n"]
             print(f"{r['id']}  {r['name']} ({r['game']})  {boxes} Kisten, {size('round = ?', r['id'])}  Leitung {r['lead']}  Spieler: {', '.join(str(w['id']) + ' ' + w['name'] for w in who)}")
+        return 0
+    if a.cmd == "meldungen":
+        for q in store.all("SELECT r.*, COALESCE(SUM(LENGTH(p.data)), 0) b FROM reports r LEFT JOIN report_parts p ON p.report = r.id GROUP BY r.id ORDER BY r.id"):
+            print(f"{q['id']}  {day(q['created'])}  Person {q['person']} {store.name(q['person']) or '?'}  {q['b'] / 1e3:.0f} KB{'' if q['done'] else '  UNVOLLSTÄNDIG'}")
+        return 0
+    if a.cmd in ("meldung", "meldung-weg"):
+        if not store.one("SELECT 1 FROM reports WHERE id = ?", a.nummer):
+            print("Diese Meldung gibt es nicht.", file=sys.stderr)
+            return 1
+        if a.cmd == "meldung":
+            for part in store.all("SELECT data FROM report_parts WHERE report = ? ORDER BY n", a.nummer):
+                sys.stdout.buffer.write(part["data"])
+            return 0
+        store.drop_reports("id = ?", a.nummer)
+        print("Gelöscht.")
         return 0
     if a.cmd in ("zeig", "runde-weg"):
         if not store.one("SELECT 1 FROM rounds WHERE id = ?", a.runde):

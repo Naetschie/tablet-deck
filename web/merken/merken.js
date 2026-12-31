@@ -7,6 +7,7 @@
 // Die Karte zeichnet nicht diese Seite: Sie meldet nur, wo Platz ist (keep_map_box), der Launcher legt dort seine
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
+  var report = false;                       // „Problem melden“ ist am PC eingeschaltet
   var $ = function (id) { return document.getElementById(id); };
   var reading = false, wasReading = false, ending = false, endTimer = 0;               // der Hub liest gerade beim Scrollen mit
   var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main";
@@ -1167,7 +1168,51 @@
       areas("act").forEach(function (b) { spots.appendChild(b); });
       opts.push(el("h3", "", T("Bereich mit dem Rezept am PC neu ziehen")), spots);
     }
+    if (report) opts.push(el("h3", "", T("Etwas geht nicht?")), button(T("Problem melden"), function () {
+      closeSheet(); say(T("Stellt die Meldung zusammen …")); Hub.send({ t: "report_open" });
+    }, "act wide"));
     openSheet(state.name || T("Mehr"), "", opts, T("Schließen"), " three");
+  }
+  // Vorschau: Gesendet wird genau das, was hier steht. Der Hub hält es so lange fest
+  function askReport(m) {
+    var words = el("textarea", "wide"), pic = null, opts = [words];
+    words.maxLength = 2000; words.rows = 3;
+    words.placeholder = T("Was hast du gemacht, und was ist schiefgegangen?");
+    words.setAttribute("aria-label", words.placeholder);
+    if (m.picture) {
+      var img = el("img", "wide");
+      img.src = "data:image/jpeg;base64," + m.picture;
+      img.alt = T("Bild vom Spiel"); img.hidden = true;
+      pic = button(T("Bild vom Spiel mitschicken"), function () {
+        img.hidden = !img.hidden;
+        pic.setAttribute("aria-pressed", String(!img.hidden));
+      }, "act wide");
+      pic.setAttribute("aria-pressed", "false");
+      opts.push(pic, img);
+    }
+    opts.push(button(m.server ? T("Senden") : T("Als ZIP speichern"), function () {
+      closeSheet(); say(m.server ? T("Sendet …") : T("Speichert …"));
+      Hub.send({ t: "report_send", id: m.id, text: words.value, picture: !!pic && !img.hidden });
+    }, "act go wide"), el("h3", "", T("Das wird gesendet. Namen, Adressen und Seriennummern sind ersetzt. Tippen zeigt den Text")));
+    m.files.forEach(function (f) {
+      var text = el("pre", "wide"), b = button(f.name, function () {
+        if (!text.textContent) text.textContent = f.text;
+        text.hidden = !text.hidden;
+        b.setAttribute("aria-expanded", String(!text.hidden));
+      }, "act wide");
+      b.appendChild(el("small", "", T("{0} KB", Math.max(1, Math.round(f.text.length / 1000)))));
+      b.setAttribute("aria-expanded", "false");
+      text.hidden = true;
+      opts.push(b, text);
+    });
+    say("");
+    openSheet(T("Problem melden"), m.server ? T("Geht an den Betreiber deines Koop-Servers. Er löscht die Meldung nach 30 Tagen.")
+      : T("Du bist mit keinem Koop-Server verbunden. Die Meldung wird am PC gespeichert, schick sie dann selbst weiter."), opts, T("Abbrechen"), " long");
+  }
+  function reported(m) {
+    if (m.number) say(T("Danke! Deine Meldung hat die Nummer {0}.", m.number), "ok", 12000);
+    else if (m.file) say((m.msg ? m.msg + " " : "") + T("Am PC gespeichert: {0}", m.file), m.msg ? "fail" : "ok", 20000);
+    else say(m.why === "old" ? T("Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal.") : T("Das hat nicht geklappt. Näheres steht am PC in bridge.log."), "fail", 12000);
   }
 
   function show(name) {
@@ -1362,6 +1407,7 @@
   });
   Games.start({ send: Hub.send, place: $("look"), toggle: box });     // offen: Die Karte läge sonst darüber
   Hub.on(function (m) {
+    if (m.t === "hello") report = m.report === true;
     if (Games.on(m)) return;
     var g = m.view || m.game || (m.t === "view" ? m.last : null);
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN gesperrt: nur Tasten-Panels
@@ -1369,6 +1415,9 @@
     else if (m.t === "game" || m.t === "view") { found = null; sub(); }      // der Hub zeigt auf der Karte wieder alles
     else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }
     else if (m.t === "keep") take(m);
+    else if (m.t === "report_on") report = m.on;
+    else if (m.t === "report") askReport(m);
+    else if (m.t === "report_done") reported(m);
     else if (m.t === "keep_lesson") onLesson(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && !placing) {      // auf der Karte angetippt

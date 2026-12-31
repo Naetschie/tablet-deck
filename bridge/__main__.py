@@ -65,6 +65,7 @@ from .priority import raise_adb, raise_self
 from .supervise import config_port
 from . import mapgenie
 from .koop import Koop
+from .report import Reports
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -210,6 +211,7 @@ class Bridge:
         self.sc.on_state = self.voice.frame
         self.koop = Koop(ROOT, cfg, self.dashboards.save_setting)       # Mit Freunden teilen (Vorgabe: aus)
         self.koop.on_change = self.send_koop
+        self.report = Reports(ROOT, cfg, self.dashboards.save_setting, self.koop, self.keep.store)      # Problem melden (Vorgabe: aus)
         self.sc.map = StarMap(ROOT / "sc_map.json", lambda: cfg.get("sc_map") is True)     # Systemkarte (Vorgabe: aus)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
@@ -609,7 +611,7 @@ class Bridge:
                         else:
                             said = await self.voice.say("test") if t == "callouts_test" else None
                             await ws.send(json.dumps(dict(self.voice_msg(), said=said)))
-                    elif t in ("koop", "koop_set", "koop_login", "koop_active", "koop_do"):
+                    elif t in ("koop", "koop_set", "koop_login", "koop_active", "koop_do", "koop_report"):
                         await self.koop_edit(ws, t, msg)
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
@@ -666,6 +668,24 @@ class Bridge:
         """Nur Launcher, deren Steuerseite Ansagen kennt: eine alte würde sie wortlos verschlucken."""
         return [ws for ws in self.send_targets() if ws in self.ctl_say]
 
+    async def report_problem(self, ws, msg):
+        """„Problem melden“ (bridge/report.py): Vorschau zeigen oder genau diese abschicken."""
+        try:
+            if msg["t"] == "report_open":
+                gid = self.keep.gid(self.device_of(ws))
+                names = {v["name"] for v in self.devices.data.values() if isinstance(v.get("name"), str)} | set(self.devices.data)
+                about = {"Geräte": len(self.ctl_clients), "Weg": "PC-Fenster" if self.device_of(ws) == pcview.DEV else "USB" if is_loopback(ws.remote_address) else "WLAN"}
+                out = await self.report.prepare(gid, names, about, lambda exe: self.mapfollow._is_game(gid, exe))
+            else:
+                out = await self.report.send(msg.get("id"), msg.get("text"), msg.get("picture"))
+        except Exception:                       # noqa: BLE001 - die Seite wartet auf eine Antwort
+            log.exception("Problem melden")
+            out = {"t": "report_done", "why": "error"}
+        try:
+            await ws.send(json.dumps(i18n.fields(out, "msg")))
+        except Exception:                       # noqa: BLE001 - gerade getrennt
+            pass
+
     async def koop_edit(self, ws, t, msg):
         """Einstellungen, „Mit Freunden teilen“ (bridge/koop.py)."""
         if t == "koop_set":
@@ -674,13 +694,16 @@ class Bridge:
             await self.koop.sign_in()
         elif t == "koop_active":
             await self.koop.choose(msg.get("game"), msg.get("round"))
+        elif t == "koop_report":
+            self.report.switch(msg.get("on"))
+            await self.broadcast({"t": "report_on", "on": self.report.on})
         elif t == "koop_do":
             await ws.send(json.dumps({"t": "koop_done", "do": msg.get("do"), **await self.koop.do(msg.get("do"), msg)}))
         await self.send_koop()
 
     async def send_koop(self):
         """Nur an Editoren: Einladungen und Anmeldung gehen das Tablet nichts an."""
-        data = json.dumps(i18n.fields(self.koop.info(), "why"))
+        data = json.dumps(dict(i18n.fields(self.koop.info(), "why"), report=self.report.on))
         for ws in list(self.editors):
             try:
                 await ws.send(data)
@@ -878,6 +901,7 @@ class Bridge:
             msg["pc"] = True                     # Fenster am PC: Die Seiten bieten keine Tasten an
         if ws:                                   # ohne Spiel-Ansicht bleibt es bei den Tasten-Panels
             msg["keep"] = self.game_view(ws)
+            msg["report"] = msg["keep"] and self.report.on
             last = self.keep.last() if msg["keep"] else None
             msg["last"] = self.profiles.summary(last) if last else None
             view = self.keep.gid(dev) if (dev := self.device_of(ws)) in self.keep.views else None     # am Tablet gewählt (choice.py)
@@ -1521,6 +1545,12 @@ class Bridge:
                 if isinstance(t, str) and t.startswith("keep_"):
                     if self.game_view(ws):
                         await self.keep.on_message(ws, msg)
+                    continue
+                if t in ("report_open", "report_send"):
+                    if self.game_view(ws) and self.report.on:       # eigene Aufgabe: Das Senden dauert, und losgelassene Tasten dürfen nicht warten
+                        job = asyncio.ensure_future(self.report_problem(ws, msg))
+                        self.report.jobs.add(job)
+                        job.add_done_callback(self.report.jobs.discard)
                     continue
                 if isinstance(t, str) and t.startswith("view_"):
                     await self.choice.on_message(ws, msg)

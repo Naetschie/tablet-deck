@@ -38,7 +38,7 @@ NOT_HERE = ("/touchpad/",)
 STANDARD = [{"id": "panel", "title": "Panel", "type": "web", "path": "/"},
             {"id": "pcstats", "title": "PC-Werte", "type": "web", "path": "/stats/"}]
 ALLOWED = {"ping", "panel", "stats_sub", "stats_unsub", "callouts", "callouts_set", "sc_sub", "sc_unsub", "sc_map", "sc_map_on",
-           "sc_stick_forget", "web_bookmark", "web_clear", "media", "volume", "mute", "app_volume", "app_mute", "output"}
+           "sc_stick_forget", "web_bookmark", "web_clear", "media", "volume", "mute", "app_volume", "app_mute", "output", "report_open", "report_send"}
 
 CTL = ("ping", "state", "map_ready", "map_shot", "map_scanned", "map_closed")          # mehr sendet web/pc/ über /ctl nicht
 

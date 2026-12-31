@@ -27,7 +27,7 @@ EXCLUDE_DIRS = {"secrets", "tls", "tools", "dist", "__pycache__", ".git", ".grad
                 ".papierkorb", "graphify-out",
                 "mapfollow",   # Vergleichsdaten der Karten (aus Map Genie abgeleitet)
                 "fenster",     # Edge-Profil des Fensters am PC (Anmeldungen)
-                "gemerkt",     # Bilder und Notizen des Nutzers (bridge/keep.py)
+                "gemerkt", "meldungen",     # Bilder und Notizen des Nutzers (bridge/keep.py)
                 "sicherungen",  # Kopien der Spielstände (bridge/saves.py)
                 "eigene"}   # dashboards/eigene/: eigene Dashboards bleiben beim Nutzer
 # Dateinamen-Muster (ohne Ordner, Groß-/Kleinschreibung egal)

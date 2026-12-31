@@ -80,6 +80,7 @@
     if (!now) return;
     var acc = now.account, st = now.state;
     $("koOn").checked = now.on;
+    $("koReport").checked = now.report;
     $("koBody").hidden = !now.on;
     if (document.activeElement !== $("koServer")) $("koServer").value = now.server;
     $("koState").textContent = now.why || (st === "connecting" ? T("Verbinde …") : "");
@@ -162,6 +163,7 @@
   function init(a) {
     api = a;
     $("koOn").onchange = function () { send({ t: "koop_set", on: this.checked }); };
+    $("koReport").onchange = function () { send({ t: "koop_report", on: this.checked }); };
     $("koServer").onchange = function () { send({ t: "koop_set", server: this.value }); };
     $("koLogin").onclick = function () { send({ t: "koop_login" }); };
     $("koCancel").onclick = function () { send({ t: "koop_set" }); };

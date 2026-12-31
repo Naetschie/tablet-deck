@@ -479,7 +479,7 @@ class Robust(Base):
 class Access(unittest.IsolatedAsyncioTestCase):
     """Spiel-Ansicht: nur gekoppelt, per USB immer, im WLAN nur eingeschaltet (bridge/__main__.py game_view)."""
     def setUp(self):
-        self.hub = SimpleNamespace(cfg={}, secret="geheim", require_secret=True, wlan_server=None, game=None, out=SimpleNamespace(name="x"),
+        self.hub = SimpleNamespace(cfg={}, secret="geheim", require_secret=True, wlan_server=None, game=None, out=SimpleNamespace(name="x"), report=SimpleNamespace(on=True),
                                    profiles=SimpleNamespace(summary=lambda g: {"id": g, "panels": []}),
                                    keep=SimpleNamespace(image=lambda p: b"jpg", last=lambda: "spiel", subs=set(), views={},
                                                         pins=lambda dev=False, gid=None: {"t": "map_pins", "pins": [1]}))

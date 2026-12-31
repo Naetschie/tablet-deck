@@ -246,6 +246,14 @@ main.teach > :not(#teach) { display: none; }
 #sheet .sizes .act { flex: 1; }
 #sheet .wide { grid-column: 1 / -1; }
 #sheet h3 { grid-column: 1 / -1; margin-top: var(--sp-2); color: var(--dim); font: 600 var(--fs-sm)/1.3 var(--fb); }
+#sheet .opts.long { grid-auto-rows: max-content; }
+#sheet .opts.long .act.go { background: var(--acSoft); box-shadow: 0 0 0 1px var(--ac) inset; }
+#sheet textarea { width: 100%; padding: var(--sp-2); border: 0; border-radius: var(--r); background: var(--s2); color: var(--tx); font: 500 var(--fs-md)/1.45 var(--fb); resize: none; }
+#sheet textarea::placeholder { color: var(--dim); opacity: 1; }
+#sheet img { width: 100%; border-radius: var(--r); }
+#sheet img[hidden], #sheet pre[hidden] { display: none; }
+#sheet pre { max-height: 50vh; overflow: auto; touch-action: pan-x pan-y; padding: var(--sp-2); border-radius: var(--r); background: var(--s1); color: var(--dim);
+  font: 400 var(--fs-sm)/1.4 monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Meldung, laufender Timer, Werkzeuge */
 #info { flex: none; display: flex; align-items: center; gap: var(--sp-2); min-height: var(--hit); padding: var(--sp-2) var(--sp-3);

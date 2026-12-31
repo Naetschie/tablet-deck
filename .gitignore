@@ -52,6 +52,8 @@ launcher.json
 /mapfollow/
 # Eigenes Edge-Profil des Fensters am PC (bridge/pcview.py)
 /fenster/
+# Gemeldete Probleme als ZIP (bridge/report.py)
+/meldungen/
 # Eigene Kartenlisten (Editor, Reiter „Karten“)
 maps.json
 
