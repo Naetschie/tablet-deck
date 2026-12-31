@@ -20,6 +20,7 @@ Conan Exiles is now properly supported: map, chests and recipes. Whatever the hu
 ### Quests
 - **Delete all** below the quests empties the list, for when you play a different character in the same game.
 - **New frame** is now also below the quests. If the hub reads too little or something wrong, draw the frame around the journal again there.
+  Behind the three dots it is now always there, before only after the first reading in the game on display.
 
 ### Recipes
 - **Conan Exiles:** **Check recipe** reads recipes in the inventory, at the workbench and in the building menu (with the game in English). When crafting, the game only
