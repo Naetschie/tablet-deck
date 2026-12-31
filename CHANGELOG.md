@@ -2,7 +2,9 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Nächste Version
+## 6.6 – 01.01.2027
+
+Mit Freunden teilen: Spielt ihr zusammen in einer Welt, sieht jeder die Kisten der anderen. Das ist neu und mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.
 
 ### Spiel-Ansicht
 - **Survival-Spiele erkennt der Hub jetzt an den Tags bei Steam**, nicht mehr nur an einer kurzen Namensliste. No Man's Sky und Satisfactory zum Beispiel
@@ -10,7 +12,7 @@
   Einstellungen → **Art des Spiels**. Deine eigene Wahl unter **Art des Spiels** geht weiter vor.
 - **Problem melden:** Geht etwas nicht, stellt der Hub unter **drei Punkte** eine Meldung mit den Logs zusammen. Du siehst vorher, was darin steht, und kannst etwas
   dazuschreiben. Sie geht an den Betreiber deines Koop-Servers, ohne Verbindung dorthin liegt sie als ZIP im Ordner `meldungen`. Ab Werk aus,
-  einschalten: Editor → Einstellungen → **Problem melden**. Von selbst schickt Tablet Deck nichts.
+  einschalten: Editor → Einstellungen → **Problem melden**. Von selbst verschickt der Hub keine Meldung.
 
 ### Mit Freunden teilen
 - **Gemeinsame Kisten:** Spielt ihr zusammen in einer Welt, sieht jeder, was in den Kisten der anderen liegt, und die Rezepte rechnen damit. Dafür legt einer eine Runde an und lädt

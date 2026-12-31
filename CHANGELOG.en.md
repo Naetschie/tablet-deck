@@ -4,7 +4,9 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Next version
+## 6.6 – January 1, 2027
+
+Share with friends: if you play together in one world, everyone sees the chests of the others. This is new and has hardly been tried with real players yet, feedback is welcome.
 
 ### Game view
 - **The hub now recognizes survival games from their tags on Steam**, no longer only from a short list of names. No Man's Sky and Satisfactory, for
@@ -12,7 +14,7 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
   Editor → Settings → **Kind of game**. Your own choice under **Kind of game** still comes first.
 - **Report a problem:** if something does not work, the hub puts together a report with the logs under the **three dots**. You see what is in it first and can add
   a few words. It goes to the operator of your co-op server; if you are not connected to it, it is saved as a ZIP in the `meldungen` folder. Off by default,
-  to turn it on: Editor → Settings → **Report a problem**. Tablet Deck never sends anything on its own.
+  to turn it on: Editor → Settings → **Report a problem**. The hub never sends a report on its own.
 
 ### Share with friends
 - **Shared chests:** if you play together in one world, everyone sees what is in the chests of the others, and the recipes count it. For this, one of you creates a round

@@ -496,7 +496,7 @@ Geht etwas nicht, stellt der Hub eine Meldung zusammen, mit der sich der Fehler 
 Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas geht nicht?**, am Tablet und im Fenster am PC. Im Cockpit von Star Citizen gibt es ihn nicht.
 
 1. **Problem melden** antippen und kurz dazuschreiben, was du gemacht hast und was schiefging.
-2. Darunter steht alles, was gesendet wird, ein Tipp zeigt den Text. **Von selbst schickt Tablet Deck nichts.**
+2. Darunter steht alles, was gesendet wird, ein Tipp zeigt den Text. **Von selbst verschickt der Hub keine Meldung.**
 3. **Senden**. Ohne Verbindung zum Koop-Server heißt der Knopf **Als ZIP speichern**.
 
 - **Drin sind** das Ende von `bridge.log` und `supervise.log`, Angaben zu Version, Windows, Bildschirm und Spiel, dazu die Liste deiner Kisten in diesem Spiel.

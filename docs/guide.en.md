@@ -488,7 +488,7 @@ If something does not work, the hub puts together a report that helps to find th
 After that, it is in the game view under the **three dots** → **Something not working?**, on the tablet and in the window on the PC. The Star Citizen cockpit does not have it.
 
 1. Tap **Report a problem** and briefly describe what you did and what went wrong.
-2. Below it is everything that will be sent, a tap shows the text. **Tablet Deck never sends anything on its own.**
+2. Below it is everything that will be sent, a tap shows the text. **The hub never sends a report on its own.**
 3. **Send**. Without a connection to the co-op server the button is called **Save as ZIP**.
 
 - **It contains** the end of `bridge.log` and `supervise.log`, details about the version, Windows, screen and game, and the list of your chests in this game.
