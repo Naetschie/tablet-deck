@@ -489,7 +489,7 @@ After that, it is in the game view under the **three dots** → **Something not 
 
 1. Tap **Report a problem** and briefly describe what you did and what went wrong.
 2. Below it is everything that will be sent, a tap shows the text. **Tablet Deck never sends anything on its own.**
-3. **Send**.
+3. **Send**. Without a connection to the co-op server the button is called **Save as ZIP**.
 
 - **It contains** the end of `bridge.log` and `supervise.log`, details about the version, Windows, screen and game, and the list of your chests in this game.
 - **Replaced are** your name, the names of your devices, mail and network addresses, serial numbers and keys. **Names from the game stay**, such as those of your character
@@ -498,7 +498,8 @@ After that, it is in the game view under the **three dots** → **Something not 
 - **Picture of the game:** only if you add it, and only while the game is in front. In the window on the PC it is therefore usually missing. Nothing is replaced in the picture,
   it may show chat and names of other players.
 - **Where it goes:** to the operator of the [co-op server](#11-sharing-with-friends) you are signed in to, where it is deleted after 30 days. For this, **Share with friends** has to be
-  turned on and the server reachable. Otherwise it is saved as a ZIP in the `meldungen` folder, and you can pass it on yourself.
+  turned on and the server reachable. If that is not possible or the server does not accept it, for example after too many reports in one day, it is saved as a ZIP in the `meldungen`
+  folder, and you can pass it on yourself.
 
 ## 11. Sharing with friends
 If you play together in one world, the hub keeps your [chests](#chests) in sync: everyone sees what the others have read, and the [recipes](#recipes) count it.
@@ -514,16 +515,20 @@ This is off by default.
 
 - **Shared are** only chests with `#` in their name that the hub has seen completely while the round was turned on. The backpack and **Recently opened** stay with you.
 - **Chests from before** are offered in the **Chests** tab: **Share all** or **Do not ask again**. Later you can share a single one with **Share** at the chest.
+  This only covers the contents the hub saw last. What you open without the round after that stays with you, even if the chest has the same name.
 - **From whom:** a chest that another player read last shows their name. If a chest has the same name for several of you, the newest contents count.
-- **Remove** takes a shared chest off the list for everyone.
+- **Remove** takes a shared chest off the list for everyone, the tablet asks **Delete for everyone?** first. **Clear all** only clears your own list, the chests of the round stay.
+- **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
-- **A different world:** turn the round off before you play elsewhere. If you forget, the hub only stops and asks once at least two chests have the same names as chests in the round
-  but hold something completely different. Until then it also sends chests with new names.
+- **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you and the
+  tablet asks whether you are in the same world. From two such chests on, the hub sends nothing at all until you answer. **It does not notice everything:** chests with new names or with
+  fewer than three different things are sent without asking.
 - **Without a network** you see the last state of the round. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
 
 **What the co-op server stores:** your Discord number, display name and language, when you were last there, the rounds, the shared chests with their latest states and the icons and
-names of the things in them. No email, and a picture of the game only if you add one to a [report](#10-reporting-a-problem). Players in your rounds see your display name, whether you
+names of the things in them. Also your [reports](#10-reporting-a-problem), for 30 days. No email, and a picture of the game only
+if you add one to a report. Players in your rounds see your display name, whether you
 are online and when you were last there.
 
 **Delete account** in the settings removes you there together with your reports and the rounds you created. Chests you shared in rounds of others stay there without your name.

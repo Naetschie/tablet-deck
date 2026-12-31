@@ -497,7 +497,7 @@ Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas ge
 
 1. **Problem melden** antippen und kurz dazuschreiben, was du gemacht hast und was schiefging.
 2. Darunter steht alles, was gesendet wird, ein Tipp zeigt den Text. **Von selbst schickt Tablet Deck nichts.**
-3. **Senden**.
+3. **Senden**. Ohne Verbindung zum Koop-Server heißt der Knopf **Als ZIP speichern**.
 
 - **Drin sind** das Ende von `bridge.log` und `supervise.log`, Angaben zu Version, Windows, Bildschirm und Spiel, dazu die Liste deiner Kisten in diesem Spiel.
 - **Ersetzt werden** dein Name, die Namen deiner Geräte, Mail- und Netzwerkadressen, Seriennummern und Schlüssel. **Namen aus dem Spiel bleiben**, etwa der deiner Figur
@@ -506,7 +506,8 @@ Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas ge
 - **Bild vom Spiel:** nur, wenn du es dazugibst, und nur, wenn das Spiel gerade vorn ist. Im Fenster am PC fehlt es deshalb meist. Im Bild wird nichts ersetzt, darauf können
   Chat und Namen von Mitspielern stehen.
 - **Wohin:** an den Betreiber des [Koop-Servers](#11-mit-freunden-teilen), bei dem du angemeldet bist. Dort wird sie nach 30 Tagen gelöscht. Dafür muss **Mit Freunden teilen** eingeschaltet
-  und der Server erreichbar sein. Sonst liegt sie als ZIP im Ordner `meldungen`, und du kannst sie selbst weitergeben.
+  und der Server erreichbar sein. Geht das nicht oder nimmt der Server sie nicht an, etwa bei zu vielen Meldungen an einem Tag, liegt sie als ZIP im Ordner `meldungen`, und du
+  kannst sie selbst weitergeben.
 
 ## 11. Mit Freunden teilen
 Spielt ihr zusammen in einer Welt, gleicht der Hub eure [Kisten](#kisten) ab: Jeder sieht, was die anderen gelesen haben, und die [Rezepte](#rezepte) zählen es mit.
@@ -522,16 +523,20 @@ Ab Werk ist das aus.
 
 - **Geteilt werden** nur Kisten mit `#` im Namen, die der Hub ganz gesehen hat, während die Runde eingeschaltet war. Rucksack und **Zuletzt geöffnet** bleiben bei dir.
 - **Kisten von früher** bietet der Reiter **Kisten** an: **Alle teilen** oder **Nicht mehr fragen**. Einzeln geht es später über **Teilen** bei der Kiste.
+  Das gilt nur für den Inhalt, den der Hub zuletzt gesehen hat. Was du danach ohne Runde öffnest, bleibt bei dir, auch wenn die Kiste gleich heißt.
 - **Von wem:** An einer Kiste, die ein Mitspieler zuletzt gelesen hat, steht sein Name. Heißt eine Kiste bei euch gleich, gilt der neueste Stand.
-- **Entfernen** nimmt eine geteilte Kiste für alle aus der Liste.
+- **Entfernen** nimmt eine geteilte Kiste für alle aus der Liste, vorher fragt das Tablet **Für alle löschen?**. **Alle leeren** leert nur deine eigene Liste, die Kisten der Runde bleiben.
+- **Volle Runde:** Mehr als 200 Kisten passen nicht hinein. Das Tablet sagt es dir, dann entfernt welche, die es nicht mehr gibt.
 - **Ist das dasselbe?** fragt der Hub, wenn sich zwei Symbole fast gleichen. Die Antwort **Ja** gilt für alle in der Runde.
-- **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Vergisst du es, hält der Hub erst an und fragt, wenn mindestens zwei Kisten so heißen wie welche in der Runde,
-  aber etwas ganz anderes enthalten. Kisten mit neuen Namen schickt er bis dahin mit.
+- **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Heißt eine Kiste wie eine in der Runde, enthält aber etwas ganz anderes, bleibt sie bei dir und das Tablet fragt, ob
+  ihr in derselben Welt seid. Ab zwei solchen Kisten schickt der Hub gar nichts mehr, bis du antwortest. **Er merkt nicht alles:** Kisten mit neuen Namen oder mit weniger als drei
+  verschiedenen Dingen gehen ohne Frage hinaus.
 - **Ohne Netz** siehst du den letzten Stand der Runde. Neues reicht der Hub nach.
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 
 **Was der Koop-Server speichert:** deine Discord-Nummer, deinen Anzeigenamen und deine Sprache, wann du zuletzt da warst, die Runden, die geteilten Kisten mit ihren letzten Ständen und
-die Symbole und Namen der Dinge darin. Keine E-Mail, und ein Bild vom Spiel nur, wenn du es einer [Meldung](#10-problem-melden) beilegst. Mitspieler deiner Runden sehen deinen
+die Symbole und Namen der Dinge darin. Dazu 30 Tage lang deine [Meldungen](#10-problem-melden). Keine E-Mail,
+und ein Bild vom Spiel nur, wenn du es einer Meldung beilegst. Mitspieler deiner Runden sehen deinen
 Anzeigenamen, ob du online bist und wann du zuletzt da warst.
 
 **Konto löschen** in den Einstellungen entfernt dich dort samt deinen Meldungen und den Runden, die du angelegt hast. Kisten, die du in Runden anderer geteilt hast, bleiben dort ohne deinen Namen.
