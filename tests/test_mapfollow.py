@@ -435,8 +435,8 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(restore)
         for k in real:
             del sys.modules[k]
-        (lib / "cv2").mkdir()                            # gesperrter Ordner: Python sieht ihn, aber keine Datei darin
-        (lib / "numpy.py").write_text("")
+        for name in ("cv2", "numpy"):                    # gesperrte Ordner: Python sieht sie, aber keine Datei darin
+            (lib / name).mkdir()
         sys.path[:] = [str(lib)]
         f = self.make()
         f.libs = None
@@ -445,7 +445,10 @@ class Flow(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(f._libs())
             self.assertEqual(len(logs.output), 1)
             self.assertIn("update.bat", logs.output[0])
-            (lib / "cv2" / "__init__.py").write_text("def setNumThreads(n): pass")
+            (lib / "cv2" / "__init__.py").write_text("import numpy; numpy.array; setNumThreads = print")     # nur OpenCV wieder lesbar
+            importlib.invalidate_caches()
+            self.assertIsNone(f._libs())
+            (lib / "numpy" / "__init__.py").write_text("array = list")
             importlib.invalidate_caches()
             self.assertIsNotNone(f._libs())
 

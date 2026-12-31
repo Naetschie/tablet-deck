@@ -88,13 +88,13 @@ def libs():
     try:
         import cv2
         import numpy
-    except (ImportError, PermissionError):
+        cv2.setNumThreads(2)    # neben einem laufenden Spiel nicht alle Kerne belegen
+        return cv2, numpy
+    except (ImportError, PermissionError, AttributeError):
+        for name in ("cv2", "numpy"):           # Ordner gesperrt: Python hält sie für leere Pakete. Nach der Reparatur neu laden
+            if name in sys.modules and getattr(sys.modules[name], "__file__", None) is None:
+                sys.modules.pop(name, None)
         return None
-    if not hasattr(cv2, "setNumThreads"):       # Ordner gesperrt: Python hält ihn für ein leeres Paket. Nach der Reparatur neu laden
-        del sys.modules["cv2"]
-        return None
-    cv2.setNumThreads(2)        # neben einem laufenden Spiel nicht alle Kerne belegen
-    return cv2, numpy
 
 
 def validate_rules(data):
@@ -782,7 +782,7 @@ class MapFollow:
         if self.libs is None:
             self.libs = libs()
             if self.libs is None:
-                why = LOCKED % "tools\\mapfollow" if locked(LIB / "cv2") else "OpenCV nicht ladbar (install.ps1 -MapFollow)"
+                why = LOCKED % "tools\\mapfollow" if locked(LIB / "cv2") or locked(LIB / "numpy") else "OpenCV nicht ladbar (install.ps1 -MapFollow)"
                 if why != self.said:                     # die Kisten fragen alle zwei Sekunden nach
                     self.said = why
                     log.warning("Karte folgt nicht: %s", why)

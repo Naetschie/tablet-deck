@@ -589,7 +589,7 @@ if ($Reader) {
 }
 
 # ---------------------------------------------------------------- 3b4. Leserechte (auch bei -Update: repariert frühere Einrichtungen)
-foreach ($lib in "mapfollow", "reader" | ForEach-Object { Join-Path $root "tools\$_" } | Where-Object { Test-Path $_ }) {
+foreach ($lib in "mapfollow", "reader" | ForEach-Object { Join-Path $root "tools\$_" } | Where-Object { Test-Path -LiteralPath $_ }) {
     if (-not (Repair-LibRights $lib)) { Warn "Der Hub darf $lib nicht lesen - siehe docs\install.md, Fehlerbehebung" }
 }
 
