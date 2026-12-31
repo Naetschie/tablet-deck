@@ -258,7 +258,8 @@ class Sharing(tk.Hub):
             await a.choose(GAME, self.round)
         await self.switch(a, False)
         await self.switch(a)
-        self.assertEqual(await self.quiet(b), [{}])
+        await b.until(lambda: self.sees(b))                       # das gehört in die Runde und kommt nach, „Solo“ nie
+        self.assertEqual(await self.quiet(b), [{"Holz": ["Ding 1", "Ding 2", "Ding 3"]}])
 
     async def test_votes_come_back_after_a_backup_and_a_new_language(self):
         a = await self.hub("A")
@@ -319,6 +320,87 @@ class Sharing(tk.Hub):
         self.assertEqual(await self.quiet(a, b), [{"Holz": ["Ding 1"]}] * 2)
         await self.switch(a, False)
         self.assertEqual(self.sees(a), {"Holz": ["Ding 6", "Ding 7"]})
+
+    async def solo_twin(self, a, b):
+        """„Holz“ steht in beiden Welten, zu sehen ist die der Runde."""
+        self.read(b, "Holz", 1, 2)
+        await a.until(lambda: self.sees(a))
+        await self.switch(a, False)
+        self.read(a, "Holz", 6, 7)
+        await self.switch(a)
+        self.assertEqual(self.sees(a), {"Holz": ["Ding 1", "Ding 2"]})
+
+    async def test_deleting_for_all_keeps_the_solo_twin(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        await self.solo_twin(a, b)
+        x = a.chests.view(GAME)["boxes"][0]
+        self.assertTrue(x["all"] and a.chests.drop(GAME, x["id"]))
+        await b.until(lambda: not self.sees(b))
+        await self.switch(a, False)
+        self.assertEqual(self.sees(a), {"Holz": ["Ding 6", "Ding 7"]})
+
+    async def test_covered_places_bring_nothing_from_the_solo_twin(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        await self.solo_twin(a, b)
+        panel = {"title": "#Holz", "own": False, "hidden": {(1, 0)}, "cells": {(0, 0): (1, None)}}
+        a.chests.take(GAME, [panel], None, int(time.time() * 1000))
+        a.sharer.poke()
+        self.assertEqual(await self.quiet(b), [{"Holz": ["Ding 1", "Ding 2"]}])       # halb gesehen: noch nicht
+        a.chests.take(GAME, [{**panel, "hidden": set(), "cells": {(0, 0): (1, 9), (1, 0): (3, 1)}}], None, int(time.time() * 1000))
+        a.sharer.poke()
+        await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 3"]})
+
+    async def test_server_restart_keeps_what_belongs(self):
+        """Seit dem Senden wurde aus- und eingeschaltet, dann startet der Server neu, einmal mit einem alten Stand."""
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1, 2)
+        self.read(a, "Weg", 3)
+        await b.until(lambda: len(self.sees(b)) == 2)
+        b.chests.drop(GAME, next(x["id"] for x in b.chests.view(GAME)["boxes"] if x["title"] == "Weg"))
+        await a.until(lambda: list(self.sees(a)) == ["Holz"])
+        await self.switch(a, False)
+        await self.switch(a)
+        with self.store:
+            self.store.db.execute("UPDATE boxes SET cells = '[]', ts = ts - 9000 WHERE gone = 0")
+        self.server.epoch = "neu"
+        await a.ws.close()
+        await b.ws.close()
+        await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 2"]})
+        self.assertEqual(await self.quiet(a, b), [{"Holz": ["Ding 1", "Ding 2"]}] * 2)
+
+    async def test_read_offline_then_restarted_and_switched(self):
+        a, b = await self.hub("A", on=False), await self.hub("B")
+        self.read(a, "Holz", 1, at=self.now)
+        await self.switch(a)
+        await self.quiet()
+        with mock.patch.object(tk.K, "connect", side_effect=OSError):
+            await a.ws.close()
+            await a.until(lambda: not a.account)
+            self.read(a, "Holz", 1)                                  # Inhalt wie vor der Runde, aber hier gesehen
+            box = a.chests.load(GAME)["boxes"][0]
+            self.assertTrue(S.Round(a.sharer.active(GAME).dir).belongs(box))
+            await a.choose(GAME, None)
+            await a.choose(GAME, self.round)
+        await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1"]})
+
+    async def test_already_open_when_switched_on(self):
+        a = await self.hub("A")
+        r = a.sharer.active(GAME)
+        self.assertEqual((a.sharer.when(GAME, r.start - 5, r.start + 9), a.sharer.when(GAME, r.start + 5, r.start + 9)), (r.start - 5, r.start + 9))
+
+    async def test_full_server_still_takes_changes(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1)
+        await b.until(lambda: self.sees(b))
+
+        def room(_self, reserve=0):
+            if not reserve:
+                raise tk.k.Refused("full")
+        with mock.patch.object(tk.k.Store, "room_left", room), self.assertLogs("koop", "WARNING"):
+            self.read(a, "Neu", 1)
+            await a.until(lambda: a.sharer.info(GAME)["full"])
+            self.read(a, "Holz", 1, 1)
+            await b.until(lambda: len(b.sharer.active(GAME).boxes[shape("Holz")]["cells"]) == 2)
 
     async def test_a_tap_meant_for_another_round_does_nothing(self):
         a = await self.hub("A", on=False)

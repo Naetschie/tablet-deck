@@ -6,7 +6,7 @@ kann die eigene Liste nicht beschädigen, und Runde verlassen heißt nur, den Or
 Dem Server traut der Hub nicht: Felder und Längen werden geprüft, Symbole neu gespeichert, Dateinamen vergibt der Hub selbst.
 stand.json: {"rev", "epoch", "things": {Nummer: {"pic", "same"}}, "boxes": {Schlüssel: {"title", "cells", "ts", "by", "gone"}}, "votes": {Nummer: {Person: {"lang", "name", "hand"}}},
  "map": {eigenes Ding: Ding der Runde}, "top": höchste rev eines Dings, "start": seit wann eingeschaltet, "sent": {Schlüssel: Zeit der gesendeten Lesung},
- "drops": {Schlüssel: wann aus der Liste genommen}, "given": {Schlüssel: Zeit der ausdrücklich dazugegebenen Lesung}, "asks": [[Ding, vielleicht dasselbe]], "me": eigene Person,
+ "drops": {Schlüssel: wann aus der Liste genommen}, "given": {Schlüssel: Zeit der Lesung, die zur Runde gehört: dort gelesen oder ausdrücklich dazugegeben}, "asks": [[Ding, vielleicht dasselbe]], "me": eigene Person,
  "still": nicht mehr nach Kisten von früher fragen, "looked": {Schlüssel: wann zuletzt hineingesehen}, "lang": Sprache der eigenen Stimmen}. "same" zeigt immer auf eine kleinere Nummer. Zeiten in ms nach der Uhr dieses PCs; der Server schickt nur, wie alt etwas ist.
 
 Ein Abgleich (welcome bis ready) wird daneben gesammelt und gilt erst, wenn er vollständig ist: Reißt er ab, bleibt der alte Stand. Netz und Kisten laufen in
@@ -35,6 +35,7 @@ MAYBE = 0.2                     # dazwischen 19 Paare, 2 falsch: nachfragen
 MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16      # wie der Server
 MAX_VOTES = 64                  # je Ding, auch von früheren Mitspielern
 MAX_ICON = 10 * 1024
+RETRY_MS = 600_000              # Abgelehntes nach so langer Zeit noch einmal versuchen
 SLACK_MS = 2000                 # so viel jünger wirkt eine Lesung durch den Weg über den Server: Die eigene käme sonst als neuere zurück
 ROUND = re.compile(r"[\w-]{1,40}", re.A)
 PIC = re.compile(r"runde-[0-9a-f]{16}\.jpg")
@@ -116,7 +117,7 @@ class Round:
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, {}, []
         self.still, self.looked, self.lang = False, {}, None
-        self.refused, self.nothing = {}, set()  # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum); eigene Dinge
+        self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
         self.edits, self.last = 0, None         # zählt Änderungen an Dingen und map; letzter Vergleich
         self.me, self.odd, self.hold, self.sure = 0, set(), False, False       # eigene Person; Kisten, die nicht zur Runde passen; angehalten; vom Nutzer bestätigt
         self.new = None                         # laufender Abgleich: things, boxes, votes, top, full
@@ -295,6 +296,8 @@ class Round:
     def switch(self, on):
         """Eingeschaltet oder aus. Nur was dazwischen gelesen wird, geht hinaus."""
         if on != bool(self.start):
+            if self.hold and not on:                # „Nein, ich spiele allein“: Auch, was er dabei löschte, war nicht für die Runde
+                self.drops = {}
             self.start, self.odd, self.hold, self.sure = self.now() if on else None, set(), False, False
             if self.dir.is_dir() or on:
                 self.save()
@@ -309,26 +312,34 @@ class Round:
 
     @locked
     def look(self, title, at):
+        """Hineingesehen. Gleich gespeichert: Ohne Netz läuft sonst nichts, was das täte."""
         if self.start:
             self.looked[shape(title)] = at
+            if at >= self.start:
+                self.given[shape(title)] = at
+            self.save()
 
     def belongs(self, own):
         """Stammt diese Lesung aus der Welt der Runde? Ja, wenn die Runde dabei eingeschaltet war, sie schon dort ist oder der Spieler genau sie dazugab.
         Auf den Namen allein ist kein Verlass: „Holz“ heißt auch die Kiste in der Solo-Welt. Danach richten sich Senden, Anzeige und Löschen."""
         k, at = shape(own["title"]), self.seen(own)
-        return bool(self.start and at >= self.start or at <= max(self.sent.get(k, 0), self.given.get(k, 0)))
+        return bool(self.start and at >= self.start or self.given.get(k) == at)
 
     def newer(self, own, k):
         """Gilt die eigene Lesung noch (oder das Löschen von eben), oder die der Runde?"""
         b = self.boxes[k]
         late = b["ts"] - (SLACK_MS if b["by"] == self.me else 0)
-        return self.belongs(own) and self.seen(own) >= late if own else self.drops.get(k, 0) >= late
+        return self.seen(own) >= late if own and self.belongs(own) else self.drops.get(k, 0) >= late
 
     def reaches(self, own):
-        """Nimmt man diese eigene Kiste aus der Liste, verschwindet sie dann bei allen? Auch, wenn an ihrer Stelle die der Runde zu sehen ist."""
+        """Nimmt man diese eigene Kiste aus der Liste, verschwindet sie dann bei allen? -> "theirs": Zu sehen ist die der Runde, die eigene steht in einer anderen Welt;
+        "both"; oder None: bleibt hier. In der falschen Welt (hold, odd) gilt das eigene Löschen nicht der Runde."""
         k = shape(own["title"])
-        theirs = k in self.boxes and not self.boxes[k]["gone"] and not self.newer(own, k)
-        return bool(self.start and self.mine(own) and not self.hold and k not in self.odd and (theirs or self.belongs(own)))
+        if not self.start or not self.mine(own):
+            return None
+        if k in self.boxes and not self.boxes[k]["gone"] and not self.newer(own, k):
+            return "both" if self.belongs(own) else "theirs"
+        return "both" if self.belongs(own) and not self.hold and k not in self.odd else None
 
     @locked
     def unsent(self, boxes):
@@ -336,16 +347,18 @@ class Round:
         out = {}
         for b in sorted(filter(self.mine, boxes), key=self.seen):
             out[shape(b["title"])] = {**b, "at": self.seen(b)}
-        self.looked = {k: v for k, v in self.looked.items() if k in out}
-        out = {k: b for k, b in out.items() if self.start and self.refused.get(k, (0,))[0] != b["at"] and b["at"] > self.sent.get(k, 0) and self.belongs(b) and b["at"] > self.drops.get(k, 0)}
+        self.looked, self.given = ({k: v for k, v in d.items() if k in out} for d in (self.looked, self.given))
+        self.refused = {k: v for k, v in self.refused.items() if k in out and self.now() - v[2] < RETRY_MS}
+        self.nothing = {t: v for t, v in self.nothing.items() if self.now() - v[1] < RETRY_MS}
+        out = {k: b for k, b in out.items() if self.start and self.refused.get(k, (0,))[0] != b["at"] and b["at"] != self.sent.get(k) and self.belongs(b) and b["at"] > self.drops.get(k, 0)}
         for k, b in sorted(out.items(), key=lambda e: e[1]["at"]):
             theirs = {self.root(c[2]) for c in self.boxes[k]["cells"]} if k in self.boxes and not self.boxes[k]["gone"] else set()
             ours = {self.root(self.map[c[2]]) if c[2] in self.map else -c[2] for c in b["cells"]}
             if self.sure or len(theirs) < 3 or len(ours) < 3:
                 continue                        # sagt nichts darüber, ob es dieselbe Welt ist
-            if theirs & ours:
+            if 2 * len(theirs & ours) >= min(len(theirs), len(ours)):      # Holz allein liegt in jeder Welt
                 self.odd = set()
-            else:
+            elif not theirs & ours:
                 self.odd.add(k)
         if len(self.odd) >= 2 and not self.hold:
             self.hold = True
@@ -356,17 +369,18 @@ class Round:
     def drop(self, own=None, box=None):
         """Kiste aus der Liste genommen -> gilt das auch für die Runde? own: die eigene, box: negative Nummer einer, die es nur in der Runde gibt."""
         if own:
-            if not self.reaches(own):
-                return False
-            key = shape(own["title"])
+            how, key = self.reaches(own), shape(own["title"])
+            if not how:
+                return None
         else:
             key = next((k for k in self.boxes if -1 - zlib.crc32(k.encode()) == box), None)
             if not key:
-                return False
+                return None
+            how = "theirs"
         self.drops[key] = self.now()
         self.given.pop(key, None)
         self.save()
-        return True
+        return how
 
     @locked
     def speaks(self, lang):
@@ -381,6 +395,11 @@ class Round:
         """read: {Schlüssel: Zeit der Lesung}"""
         self.given.update(read)
         self.save()
+
+    @locked
+    def full(self):
+        """Hat etwas von uns dort keinen Platz mehr?"""
+        return any(w in ("too_many", "full") for w in [v[1] for v in self.refused.values()] + [v[0] for v in self.nothing.values()])
 
     @locked
     def strange(self):

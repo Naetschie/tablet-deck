@@ -156,6 +156,7 @@ class Storage:
         self.share = None                        # Runde mit Freunden (share.py): Ihre Kisten kommen nur in der Anzeige dazu
         self.lock = threading.RLock()            # gelesen wird in einem eigenen Thread
         self.data, self.pics = {}, {}            # Spiel -> Liste; Spiel -> {Ding: Symbol}
+        self.began = {}                          # wann das jeweils aufging
         self.visit = 0                           # zählt, wie oft etwas offen war
         self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
         self.lost = 0                            # so viele Bilder passten nicht mehr dazu oder waren nicht zu lesen, das Tablet meldet es
@@ -301,7 +302,8 @@ class Storage:
             if len(left) == len(d["boxes"]):
                 return bool(self.share and self.share.dropped(gid, box=box))         # vielleicht gibt es sie nur in der Runde
             if self.share and (own := next((b for b in d["boxes"] if b["id"] == box), None)):
-                self.share.dropped(gid, own)
+                if self.share.dropped(gid, own) == "theirs":
+                    return True                  # zu sehen war die der Runde. Die eigene mit demselben Namen steht in einer anderen Welt und bleibt
             if own := next((b["title"] for b in d["boxes"] if b["id"] == box and b.get("own")), None):
                 d["taught"] = [t for t in d.get("taught", []) if not chests.similar(own, [t])]
                 d["frames"] = {k: f for k, f in d.get("frames", {}).items() if k != "own"}       # und seine Maße
@@ -519,8 +521,9 @@ class Storage:
                 box.pop("loot", None)
             if box.get("loot") and self.open["ids"].get(n) != box["id"]:
                 box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
-            if self.share and mark and not p["hidden"] and self.open["ids"].get(n) != box["id"]:
-                self.share.looked(gid, box["title"], now)        # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
+            other = bool(self.share and mark and self.share.foreign(gid, box))      # die vorige Lesung stammt aus einer anderen Welt: nichts davon übernehmen
+            if self.share and mark and not p["hidden"]:
+                self.share.looked(gid, p["title"], now)          # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
             if half := box.pop("half", None):
                 if half := [q for q in half if tuple(q) in p["hidden"]]:
                     box["half"] = half
@@ -541,7 +544,9 @@ class Storage:
                 box.pop("maybe")
                 if mark:
                     self.settled(d, box, cells)
-            old = {(c[0], c[1]): c for c in box["cells"]}
+            old = {} if other else {(c[0], c[1]): c for c in box["cells"]}
+            if other and p["hidden"]:
+                box["half"] = sorted(map(list, p["hidden"]))
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
                 if c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
                     c[3] = o[3]
@@ -586,6 +591,7 @@ class Storage:
         """Nichts mehr offen. Was noch zu lesen ist, wird fertig gelesen."""
         if self.before is not None:
             self.visit += 1
+            self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: int(time.time() * 1000)}
         self.last = self.before = None
         self.past, self.still = [], 0
         if self.held:                            # schnell noch zurückgeräumt und geschlossen: Das ist der letzte Stand
@@ -846,7 +852,8 @@ class Storage:
                 return gid if changed else None
             self.base = gid, visit, self.see(cv, img), got["over"]
             self.number(cv, np, gid, got)
-            fresh = self.take(gid, got["panels"], None, int(time.time() * 1000), visit)
+            now = int(time.time() * 1000)
+            fresh = self.take(gid, got["panels"], None, self.share.when(gid, self.began.get(visit, now), now) if self.share else now, visit)
             found, self.hints = found + [h[1:] for h in self.hints if h[0] == gid], []
             fresh = self.learn(cv, np, gid, found)[0] or fresh
             self.prune(gid)

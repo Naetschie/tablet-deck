@@ -22,7 +22,7 @@ ENTER_S = 180                   # so lange darf der erste Abgleich dauern
 TICK_S = 5
 AGAIN_S = 30                    # nach einem Fehler
 MAX_AGE = 29 * 24 * 3600 * 1000 # ältere Lesungen nimmt der Server nicht an (30 Tage), sie gelten als so alt
-PART = {"bad_age", "bad_key", "bad_title", "bad_cells", "bad_icon", "bad_name", "too_many"}      # liegt an dieser einen Kiste, nicht an der Verbindung
+PART = {"bad_age", "bad_key", "bad_title", "bad_cells", "bad_icon", "bad_name", "too_many", "full"}      # liegt an dieser einen Kiste, nicht an der Verbindung
 TRIES = 5                       # so oft kommt uns ein anderer Hub mit einem neuen Ding zuvor
 
 
@@ -83,15 +83,28 @@ class Share:
 
     def looked(self, gid, title, at):
         if r := self.active(gid):
-            r.look(title, at)
+            try:
+                r.look(title, at)
+            except OSError as e:
+                log.warning("Koop: Stand der Runde nicht gespeichert (%s)", e.__class__.__name__)
+
+    def foreign(self, gid, box):
+        """Stammt diese eigene Kiste noch aus einer anderen Welt als der, in der wir gerade sind?"""
+        r = self.active(gid)
+        return bool(r and r.start and not r.belongs(box))
+
+    def when(self, gid, began, now):
+        """Zeit einer Lesung. War die Kiste schon offen, als die Runde eingeschaltet wurde, gilt der Anfang: Vielleicht war das noch die andere Welt."""
+        r = self.active(gid)
+        return began if r and r.start and began < r.start else now
 
     def dropped(self, gid, own=None, box=None):
-        """Aus der Liste genommen, siehe Round.drop -> gilt es auch für die Runde?"""
+        """Aus der Liste genommen -> gilt es auch für die Runde? Siehe Round.reaches."""
         r = self.active(gid)
-        if not r or not r.drop(own, box):
-            return False
-        self.poke()
-        return True
+        how = r.drop(own, box) if r else None
+        if how:
+            self.poke()
+        return how
 
     def image(self, gid, name):
         r = self.active(gid)
@@ -198,7 +211,7 @@ class Share:
             if r.lang != lang:
                 self.told = {k: v for k, v in self.told.items() if k[0] != want[1]}
             r.speaks(lang)
-            r.refused, r.nothing = {}, set()
+            r.refused, r.nothing = {}, {}
             await self.koop.ask("enter", ENTER_S, round=want[1], lang=lang, since=r.rev, epoch=r.epoch)
             if self.goal != want:               # dabei ging etwas schief, oder die Runde wurde gerade gelöscht
                 self.wake.set()
@@ -231,7 +244,7 @@ class Share:
             got = r.match(cv, np, own)
             if got is None:
                 return None
-            return r.unsent(d["boxes"]), set(got[0]) - r.nothing, got[1], {t["id"]: t["name"] for t in d["things"] if t["name"]}, set(r.things)
+            return r.unsent(d["boxes"]), set(got[0]) - set(r.nothing), got[1], {t["id"]: t["name"] for t in d["things"] if t["name"]}, set(r.things)
 
     async def push(self, gid, r):
         """Was der Server an einer Kiste oder einem Ding nicht annimmt, hält die übrigen nicht auf (PART). Alles andere betrifft jede Anfrage: später noch einmal."""
@@ -257,7 +270,7 @@ class Share:
                     if e.why not in PART:
                         raise
                     log.warning("Koop: Ein Ding passt nicht in die Runde (%s)", e.why)
-                    r.nothing.add(t)
+                    r.nothing[t] = e.why, r.now()
                     continue
                 if m.get("t") == "stale":           # jemand war schneller, vielleicht mit demselben Ding: erst vergleichen
                     stale += 1
@@ -281,9 +294,10 @@ class Share:
                 if e.why not in PART:
                     raise
                 log.warning("Koop: Eine Kiste passt nicht in die Runde (%s)", e.why)
-                r.refused[key] = b["at"], e.why
+                r.refused[key] = b["at"], e.why, r.now()
                 continue
-            r.sent[key] = b["at"]
+            r.sent[key] = r.given[key] = b["at"]
+            r.refused.pop(key, None)
         for key, at in list(r.drops.items()) if not r.hold else ():
             try:
                 await self.koop.ask("drop", key=key, age=self.age(r, at))
@@ -338,7 +352,7 @@ class Share:
         if r:
             at = gid, r.dir.name
             how = "on" if self.at == at else "off" if not self.koop.account or self.said else "rest" if self.at else "wait"      # rest: gerade läuft ein anderes Spiel
-            out |= {"state": how, "hold": r.hold, "odd": r.strange(), "full": any(w == "too_many" for _, w in list(r.refused.values())), "offer": sorted(self.offer(gid, r)),
+            out |= {"state": how, "hold": r.hold, "odd": r.strange(), "full": r.full(), "offer": sorted(self.offer(gid, r)),
                     "still": r.still, "asks": r.doubts(self.lang(), self.speak(r.dir.name))[:1],
                     "with": sorted(p["name"] for i, p in self.players.get(r.dir.name, {}).items() if p["on"] and i != r.me)}
         return out

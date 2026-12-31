@@ -1,7 +1,7 @@
 # Koop-Server
 
-Gleicht Kisten zwischen den Hubs einer Spielrunde ab. **Noch im Aufbau:** Anmelden und Runden gehen schon im Hub
-(⚙ Einstellungen, „Mit Freunden teilen“), die Kisten folgen.
+Gleicht Kisten zwischen den Hubs einer Spielrunde ab. Anmelden und Runden anlegen geht im Hub
+(⚙ Einstellungen, „Mit Freunden teilen“), Kisten teilen am Tablet im Reiter „Kisten“.
 Der Server läuft für sich auf einem eigenen Rechner. Die Hubs bauen die Verbindung auf, kein Mitspieler öffnet einen Port.
 
 Angemeldet wird mit Discord. Jeder mit einem Discord-Konto kann sich anmelden und Runden anlegen, ab Werk drei je Person. In eine Runde kommt man

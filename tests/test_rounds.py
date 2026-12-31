@@ -78,6 +78,16 @@ class Merging(Base):
             self.assertEqual([b["cells"] for b in d["boxes"]][0 if ts > 1 else -1], want)
             self.assertEqual(len(d["boxes"]), 2 if ts > 1 else 1)
 
+    def test_one_common_thing_proves_no_common_world(self):
+        self.things(*range(1, 9))
+        self.r.map = {i: i for i in range(1, 9)}
+        self.put(("hoiz", "Holz", [[n, 0, i, 1] for n, i in enumerate((1, 2, 3))], 9000, False), ("erz", "Erz", [[n, 0, i, 1] for n, i in enumerate((1, 4, 5))], 9000, False))
+        sent = lambda *boxes: ([b["title"] for b in self.r.unsent(boxes)], self.r.strange())  # noqa: E731
+        holz = box("Holz", [[n, 0, i, 1] for n, i in enumerate((6, 7, 8))], 995_000)
+        self.assertEqual(sent(holz), ([], ["Holz"]))
+        self.assertEqual(sent(holz, box("Erz", [[n, 0, i, 1] for n, i in enumerate((1, 6, 7))], 996_000, 2)), (["Erz"], ["Holz"]))
+        self.assertEqual(sent(holz, box("Erz", [[n, 0, i, 1] for n, i in enumerate((1, 4, 7))], 997_000, 2)), (["Holz", "Erz"], []))
+
     def test_own_reading_coming_back_changes_nothing(self):
         self.things(1)
         self.r.map, self.r.me = {10: 1}, 7
