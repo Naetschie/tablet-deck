@@ -13,6 +13,7 @@ Conan Exiles wird jetzt richtig unterstützt: Karte, Kisten und Rezepte. Was der
 - **Conan Exiles:** Die Karte zeigt deine Position und Blickrichtung, auch wenn du im Spiel nicht in der Mitte der Karte stehst.
 - **Mein Zeichen zeigen:** Findet der Hub dich auf der Karte im Spiel nicht, steht im Panel unter der Karte ein Knopf. Tipp auf einem Standbild dein Zeichen an,
   danach kennt der Hub es für dieses Spiel. Sobald deine Position da ist, ist der Knopf weg.
+  Steht sie an der falschen Stelle, zeigst du dein Zeichen über das Fadenkreuz unten links auf der Karte neu. Beides geht auch im Fenster am PC.
 
 ### Quests
 - **Alle löschen** unter den Quests leert die Liste, wenn du im selben Spiel eine andere Figur spielst.
@@ -27,8 +28,8 @@ Conan Exiles wird jetzt richtig unterstützt: Karte, Kisten und Rezepte. Was der
 - **Spiele mit eigenem Startprogramm** wie Conan Exiles holt der Hub jetzt nach vorn. Bisher ließen sich dort von der Übersicht aus weder Rezepte noch Quests einlesen.
 
 ### Kisten
-- **Conan Exiles:** Kisten und Rucksack werden gelesen. Gib einer Kiste ein `#` in den Namen und öffne sie: Daran erkennt der Hub beim ersten Mal auch den
-  Rucksack, der dort wie deine Figur heißt.
+- **Conan Exiles:** Kisten und Rucksack werden gelesen. Der Rucksack heißt dort wie deine Figur, der Hub erkennt ihn, sobald du dein Inventar
+  oder eine Kiste mit `#` im Namen öffnest.
 - **Alle leeren** im Reiter **Kisten** vergisst alle Kisten, den Rucksack und den Bestand aus den Rezepten, wenn du im selben Spiel eine andere
   Figur spielst. Gelernte Namen und ihre Bilder bleiben.
 - **Rucksack zeigen:** Erkennt der Hub deinen Rucksack nicht, steht im Feld **Rucksack** und im Reiter **Kisten** ein Knopf. Tipp auf einem Standbild auf seine

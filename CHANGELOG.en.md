@@ -15,6 +15,7 @@ Conan Exiles is now properly supported: map, chests and recipes. Whatever the hu
 - **Conan Exiles:** the map shows your position and the direction you are facing, even if you are not in the middle of the map in the game.
 - **Show my marker:** if the hub cannot find you on the map in the game, there is a button below the map in the panel. Tap your marker on a still picture,
   and the hub knows it for this game. As soon as your position is there, the button is gone.
+  If it is in the wrong place, show your marker again with the crosshair at the bottom left of the map. Both also work in the window on the PC.
 
 ### Quests
 - **Delete all** below the quests empties the list, for when you play a different character in the same game.
@@ -29,8 +30,8 @@ Conan Exiles is now properly supported: map, chests and recipes. Whatever the hu
 - **Games with their own starter program** such as Conan Exiles are now brought to the front. Before, neither recipes nor quests could be read there from the overview.
 
 ### Chests
-- **Conan Exiles:** chests and the backpack are read. Put a `#` in the name of a chest and open it: the first time, this is also how the hub finds the
-  backpack, which carries the name of your character there.
+- **Conan Exiles:** chests and the backpack are read. The backpack carries the name of your character there, the hub recognizes it as soon as
+  you open your inventory or a chest with `#` in its name.
 - **Clear all** in the **Chests** tab forgets all chests, the backpack and the stock from the recipes, for when you play a different
   character in the same game. Learned names and their icons stay.
 - **Show my backpack:** if the hub does not recognize your backpack, there is a button in the **Backpack** field and in the **Chests** tab. Tap its heading on a
