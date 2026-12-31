@@ -12,6 +12,11 @@
   dazuschreiben. Sie geht an den Betreiber deines Koop-Servers, ohne Anmeldung dort liegt sie als ZIP im Ordner `meldungen`. Ab Werk aus,
   einschalten: Editor → Einstellungen → **Problem melden**. Von selbst schickt Tablet Deck nichts.
 
+### Mit Freunden teilen
+- **Gemeinsame Kisten:** Spielt ihr zusammen in einer Welt, sieht jeder, was in den Kisten der anderen liegt, und die Rezepte rechnen damit. Dafür legt einer eine Runde an und lädt
+  die anderen ein. Ihr braucht einen Koop-Server, den einer von euch betreibt, und jeder ein Discord-Konto. Ab Werk aus, einschalten: Editor → Einstellungen →
+  **Mit Freunden teilen**. Mehr dazu im [Guide](docs/guide.md#11-mit-freunden-teilen).
+
 ## 6.5 – 31.12.2026
 
 Conan Exiles wird jetzt richtig unterstützt: Karte, Kisten und Rezepte. Was der Hub in einem Spiel nicht von selbst findet, zeigst du ihm einmal.

@@ -14,6 +14,11 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
   a few words. It goes to the operator of your co-op server; if you are not signed in there, it is saved as a ZIP in the `meldungen` folder. Off by default,
   to turn it on: Editor → Settings → **Report a problem**. Tablet Deck never sends anything on its own.
 
+### Share with friends
+- **Shared chests:** if you play together in one world, everyone sees what is in the chests of the others, and the recipes count it. For this, one of you creates a round
+  and invites the others. You need a co-op server that one of you runs, and everyone needs a Discord account. Off by default, to turn it on: Editor → Settings →
+  **Share with friends**. More in the [guide](docs/guide.en.md#11-sharing-with-friends).
+
 ## 6.5 – December 31, 2026
 
 Conan Exiles is now properly supported: map, chests and recipes. Whatever the hub does not find by itself in a game, you show it once.

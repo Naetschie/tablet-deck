@@ -36,7 +36,8 @@ merkst, und die Symbole der Dinge. Alles kommt per USB oder WLAN ans Tablet, im 
 du die KI fragst (Hinweise, Fundorte): dann der Name des Spiels, der Text der Quest
 oder die Materialien des Rezepts und die Kategorien der Karte, nie ein Bild. Davon getrennt fragt der Hub einmal je Spiel bei Steam nach dessen Tags
 (`bridge/steamkind.py`, abschaltbar): mit der AppID, ohne sie mit dem Namen des Spiels. **Problem melden** (`bridge/report.py`, ab Werk aus) schickt Logs und auf
-Wunsch ein Bild an den Koop-Server, aber nur nach Vorschau und Tipp auf **Senden**.
+Wunsch ein Bild an den Koop-Server, aber nur nach Vorschau und Tipp auf **Senden**. **Mit Freunden teilen** (`bridge/koop.py`, `bridge/share.py`, ab Werk aus) schickt
+Überschrift, Inhalt, Symbole und Namen der geteilten Kisten dorthin. Den Stand einer Runde legt der Hub getrennt unter `gemerkt/<spiel>/runde/` ab, die eigene Liste bleibt, wie sie ist.
 
 ## Ports
 
