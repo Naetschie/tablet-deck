@@ -537,6 +537,8 @@ def laid(heads, bag, grids, limit, frames):
                 g["frame"] = {"top": top - g["off"][1], "half": half, "rows": g["rows"]}
             if own and f:                        # es ist immer dasselbe Fenster, eine Kiste kann kleiner sein
                 g["rows"] = max(g["rows"], f["rows"])
+            elif f:
+                g["deep"] = f["rows"]            # so tief war so ein Fenster schon: Darunter liegen vielleicht noch ganz volle Reihen, siehe read()
         elif f and (MARK.search(z["t"]) or not any(not o.get("bare") and o.get("free", 0) < len(o["cells"]) and len(o["cells"]) > 2 and left < o["x"] - 0.5 * step < z["cx"] and z["cy"] < o["y"] < limit for o in grids)):
             # (fast) kein leeres Feld: voll. Stehen darin andere Felder, ist es keine Kiste, außer sie heißt so
             g = {"x": z["cx"] - f["half"] * step, "y": z["cy"] + f["top"] * step, "step": step, "side": bag["side"], "clear": bag["clear"], "bare": True,
@@ -836,13 +838,23 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
     for text, g, own in list(panels):
         if not g:
             continue
+        low = g["rows"] if g.get("bare") else 0
+        if low < g.get("deep", 0):
+            g["rows"] = g["deep"]
         extra = scattered(cv, np, gray, g, over, 0.7 * high)
+        while low and low < g["rows"] and sum(r + g["off"][1] == low for _, r in extra) >= 0.7 * g["cols"]:
+            low += 1                             # unter der letzten Reihe mit einem leeren Feld: gehört nur dazu, wenn sie voll ist
+        if low:
+            g["rows"], below = low, {q for q in extra if q[1] + g["off"][1] >= low}
+            extra -= below
+        if g.get("bare") and not own and g["cols"]:              # was weder Ding noch Rand hat, war nicht zu lesen: nicht als leer eintragen
+            places = {(c - g["off"][0], r - g["off"][1]) for c in range(g["cols"]) for r in range(low)}
+            seen = {q for q in places if q in extra or q in g["filled"] or empty(cv, np, gray, g, q)}
+            g["unseen"] = places - seen | {(c - g["off"][0], r) for _, r in below for c in range(g["cols"])}
         if g.get("bare") and not own and not g["cells"]:         # sollte (fast) voll sein, zu sehen war kein Raster
-            seen = {(c, r) for c in range(g["cols"]) for r in range(g["rows"]) if (c, r) in extra or empty(cv, np, gray, g, (c, r))}
             if sum((c, 0) in extra or covered(g, (c, 0), over) or (c, 0) in seen and bool(MARK.search(text)) for c in range(g["cols"])) < 0.7 * g["cols"]:
                 panels = [e for e in panels if e[1] is not g]    # eine andere Schrift, z. B. „FPS 60“ am Bildrand, oder die Kiste ist nicht zu lesen
                 continue
-            g["unseen"] = {(c, r) for c in range(g["cols"]) for r in range(g["rows"])} - seen       # weder Ding noch Rand: nicht als leer eintragen
         g["filled"] = g["filled"] | extra
         more += [(where[id(g)], q) for q in sorted(extra)]
     nums, sheets, rows = numbers(more)
@@ -856,7 +868,7 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
             pic = None if covered(g, q, over) else icon(cv, img, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], g["side"])
             if pic is not None:
                 got[q[0] + g["off"][0], q[1] + g["off"][1]] = pic, None if k in bad else read.get(k, 1)
-        for r in range(-g["off"][1], int((0.7 * high - g["y"]) / g["step"])) if g else ():       # alle Plätze des Fensters, auch leere
+        for r in range(-g["off"][1], max(int((0.7 * high - g["y"]) / g["step"]), 1 + max((r for _, r in g.get("unseen", ())), default=-1))) if g else ():       # alle Plätze des Fensters, auch leere
             row = range(-g["off"][0], g["cols"] - g["off"][0]) if g["cols"] else range(max((c for c, _ in g["filled"]), default=0) + 2)
             slots += [(g["x"] + c * g["step"], g["y"] + r * g["step"], g["step"]) for c in row]
             hidden |= {(c + g["off"][0], r + g["off"][1]) for c in row if covered(g, (c, r), over) or (c, r) in g.get("unseen", ())}

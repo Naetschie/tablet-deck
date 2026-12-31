@@ -855,6 +855,28 @@ class Picture(unittest.TestCase):
         got = read(part)
         self.assertEqual((set(got["cells"]), got["hidden"]), ({q for q in every if q[1] < 3}, {(k, 3) for k in range(6)}))
         self.assertEqual(read(full)["hidden"], set())
+        half = {q: v for q, v in every.items() if q[1] < 2}                 # unten leere Felder: Das Raster ist da, die Dinge darüber nicht zu lesen
+        light = self.bare([(340, 300, bag), (1355, 336, half)])
+        self.assertEqual((set(read(light)["cells"]), read(light)["hidden"]), (set(half), set()))
+        light[336:336 + 2 * 121 - 3, 1315:2121] = np.maximum(light[336:336 + 2 * 121 - 3, 1315:2121], 30)
+        self.assertEqual((read(light)["cells"], read(light)["hidden"]), ({}, set(half)))
+
+    def test_full_rows_below_the_last_free_slot(self):
+        cv, np = LIBS
+        bag, every = {(0, 0): 1, (3, 0): 3}, {(k, r): 10 + k + 6 * r for k in range(6) for r in range(4)}
+        frames = {"own": {"top": 1.9, "half": 2.5, "rows": 4}, "box": [{"top": 2.2, "half": 2.5, "rows": 4}]}
+        def read(box, high=4):
+            img = self.bare([(340, 300, bag), (1355, 336, box)])
+            if high < 4:                                                    # eine kleinere Kiste: darunter ist nichts
+                img[336 + high * 121 - 2:336 + 4 * 121, 1315:2121] = 6
+            with tempfile.TemporaryDirectory() as tmp:
+                got = c.read(cv, np, img, self.heads(("Brunhild", 703), ("# Lager", 1718)), Path(tmp), own="Brunhild", frames=frames)
+            return {p["title"]: p for p in got["panels"]}["# Lager"]
+        for rows in ({2, 3}, {0, 1, 3}, {3}):
+            box = {q: v for q, v in every.items() if q[1] in rows}
+            self.assertEqual((set(read(box)["cells"]), read(box)["hidden"]), (set(box), set()), rows)
+        small = {(0, 0): 5, (2, 1): 6}
+        self.assertEqual((set(read(small, 2)["cells"]), read(small, 2)["hidden"]), (set(small), set()))
 
     def test_fading_windows_are_skipped(self):
         """Beim Auf- und Zugehen scheint die Welt stark durch: Dann ist nicht zu erkennen, welche Felder leer sind."""
