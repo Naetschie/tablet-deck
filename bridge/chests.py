@@ -792,6 +792,8 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
     grids, over = scan(cv, np, img)
     if not any(g["filled"] for g in grids):
         return None
+    if (frames or {}).get("own") and not any(g.get("bare") for g in grids):
+        return None                              # Maße gibt es nur aus Spielen ohne Rahmen um Belegtes: Das Fenster blendet gerade ein oder aus
     high, wide = img.shape[:2]
     tops = [g for g in grids if len(g["filled"]) > 0 and g["y"] < 0.7 * high]
     if not tops:

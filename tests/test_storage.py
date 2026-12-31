@@ -856,6 +856,25 @@ class Picture(unittest.TestCase):
         self.assertEqual((set(got["cells"]), got["hidden"]), ({q for q in every if q[1] < 3}, {(k, 3) for k in range(6)}))
         self.assertEqual(read(full)["hidden"], set())
 
+    def test_fading_windows_are_skipped(self):
+        """Beim Auf- und Zugehen scheint die Welt stark durch: Dann ist nicht zu erkennen, welche Felder leer sind."""
+        cv, np = LIBS
+        bag, box = {(0, 0): 1, (1, 0): 2, (3, 0): 3, (5, 1): 4}, {(0, 0): 5, (1, 0): 6, (0, 1): 7}
+        img = self.bare([(340, 300, bag), (1355, 336, box)])
+        frames = {"own": {"top": 1.9, "half": 2.5, "rows": 4}, "box": [{"top": 2.2, "half": 2.5, "rows": 4}]}
+        plain = c.scan(cv, np, img)[0]
+        for g in plain:
+            g.pop("bare")
+        with tempfile.TemporaryDirectory() as tmp:
+            def read(frames):
+                return c.read(cv, np, img, self.heads(("Brunhild", 703), ("# Lager", 1718), ("FPS 60", 2300)), Path(tmp), own="Brunhild", frames=frames)
+            self.assertEqual([p["title"] for p in read(frames)["panels"]], ["Brunhild", "# Lager"])
+            with mock.patch.object(c, "scan", lambda *a: ([dict(g) for g in plain], [])), mock.patch.object(c, "headed", return_value=[]) as headed:
+                self.assertIsNone(read(frames))
+                headed.assert_not_called()
+                read({})                         # ohne bekannte Maße: ein Spiel wie Enshrouded, da ist das normal
+                headed.assert_called_once()
+
     def test_other_window_with_one_free_slot(self):
         """Eine Werkbank neben dem Rucksack: 8 Felder mit Rand, eins davon leer."""
         cv, np = LIBS
