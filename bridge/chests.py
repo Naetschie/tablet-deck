@@ -537,7 +537,7 @@ def laid(heads, bag, grids, limit, frames):
                 g["frame"] = {"top": top - g["off"][1], "half": half, "rows": g["rows"]}
             if own and f:                        # es ist immer dasselbe Fenster, eine Kiste kann kleiner sein
                 g["rows"] = max(g["rows"], f["rows"])
-        elif f and (MARK.search(z["t"]) or not any(not o.get("bare") and not o.get("free") and len(o["cells"]) > 2 and left < o["x"] - 0.5 * step < z["cx"] and z["cy"] < o["y"] < limit for o in grids)):
+        elif f and (MARK.search(z["t"]) or not any(not o.get("bare") and o.get("free", 0) < len(o["cells"]) and len(o["cells"]) > 2 and left < o["x"] - 0.5 * step < z["cx"] and z["cy"] < o["y"] < limit for o in grids)):
             # (fast) kein leeres Feld: voll. Stehen darin andere Felder, ist es keine Kiste, außer sie heißt so
             g = {"x": z["cx"] - f["half"] * step, "y": z["cy"] + f["top"] * step, "step": step, "side": bag["side"], "clear": bag["clear"], "bare": True,
                  "cells": set(), "filled": set(), "off": (0, 0), "cols": round(2 * f["half"]) + 1, "rows": f["rows"]}
@@ -835,9 +835,12 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
         if not g:
             continue
         extra = scattered(cv, np, gray, g, over, 0.7 * high)
-        if g.get("bare") and not own and not g["cells"] and not MARK.search(text) and sum((c, 0) in extra or covered(g, (c, 0), over) for c in range(g["cols"])) < 0.7 * g["cols"]:
-            panels = [e for e in panels if e[1] is not g]        # sollte ganz voll sein, ist es aber nicht: eine andere Schrift, z. B. „FPS 60“ am Bildrand
-            continue
+        if g.get("bare") and not own and not g["cells"]:         # sollte (fast) voll sein, zu sehen war kein Raster
+            seen = {(c, r) for c in range(g["cols"]) for r in range(g["rows"]) if (c, r) in extra or empty(cv, np, gray, g, (c, r))}
+            if sum((c, 0) in extra or covered(g, (c, 0), over) or (c, 0) in seen and bool(MARK.search(text)) for c in range(g["cols"])) < 0.7 * g["cols"]:
+                panels = [e for e in panels if e[1] is not g]    # eine andere Schrift, z. B. „FPS 60“ am Bildrand, oder die Kiste ist nicht zu lesen
+                continue
+            g["unseen"] = {(c, r) for c in range(g["cols"]) for r in range(g["rows"])} - seen       # weder Ding noch Rand: nicht als leer eintragen
         g["filled"] = g["filled"] | extra
         more += [(where[id(g)], q) for q in sorted(extra)]
     nums, sheets, rows = numbers(more)
@@ -854,7 +857,7 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
         for r in range(-g["off"][1], int((0.7 * high - g["y"]) / g["step"])) if g else ():       # alle Plätze des Fensters, auch leere
             row = range(-g["off"][0], g["cols"] - g["off"][0]) if g["cols"] else range(max((c for c, _ in g["filled"]), default=0) + 2)
             slots += [(g["x"] + c * g["step"], g["y"] + r * g["step"], g["step"]) for c in row]
-            hidden |= {(c + g["off"][0], r + g["off"][1]) for c in row if covered(g, (c, r), over)}
+            hidden |= {(c + g["off"][0], r + g["off"][1]) for c in row if covered(g, (c, r), over) or (c, r) in g.get("unseen", ())}
         out.append({"title": " ".join(text.split()), "own": own, "cells": got, "hidden": hidden})
     places = [s[:2] for s in slots]
     for z in lines:                              # auch die Überschriften: Umbenennen soll auffallen

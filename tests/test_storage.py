@@ -836,6 +836,37 @@ class Picture(unittest.TestCase):
                 got = c.read(cv, np, img, self.heads(("Brunhild", 703), (name, 1718)), Path(tmp), own="Brunhild", frames=frames)
                 self.assertEqual([set(p["cells"]) for p in got["panels"]], [set(bag), set(box)], (name, gone, rims))
 
+    def test_unreadable_chest_is_not_emptied(self):
+        """Unter der Überschrift ist nichts oder nur ein Teil zu erkennen: Das heißt nicht, dass die Kiste leer ist."""
+        cv, np = LIBS
+        bag, every = {(0, 0): 1, (3, 0): 3}, {(k, r): 10 + k + 6 * r for k in range(6) for r in range(4)}
+        frames = {"own": {"top": 1.9, "half": 2.5, "rows": 4}, "box": [{"top": 2.2, "half": 2.5, "rows": 4}]}
+        def read(img, name="# Lager"):
+            with tempfile.TemporaryDirectory() as tmp:
+                got = c.read(cv, np, img, self.heads(("Brunhild", 703), (name, 1718)), Path(tmp), own="Brunhild", frames=frames)
+            return {p["title"]: p for p in got["panels"]}.get(name)
+        self.assertIsNone(read(self.bare([(340, 300, bag)])))               # nur die Überschrift
+        full = self.bare([(340, 300, bag), (1355, 336, every)])
+        light = full.copy()                                                 # helle Welt hinter der ganzen Kiste
+        light[336:336 + 4 * 121, 1315:2121] = np.maximum(light[336:336 + 4 * 121, 1315:2121], 30)
+        self.assertIsNone(read(light))
+        part = full.copy()                                                  # nur hinter der letzten Reihe
+        part[336 + 3 * 121 - 2:336 + 4 * 121, 1315:2121] = 30
+        got = read(part)
+        self.assertEqual((set(got["cells"]), got["hidden"]), ({q for q in every if q[1] < 3}, {(k, 3) for k in range(6)}))
+        self.assertEqual(read(full)["hidden"], set())
+
+    def test_other_window_with_one_free_slot(self):
+        """Eine Werkbank neben dem Rucksack: 8 Felder mit Rand, eins davon leer."""
+        cv, np = LIBS
+        g = {"x": 399.0, "y": 359.0, "step": 121.0, "side": 114.0, "clear": 68.0, "bare": True, "free": 20, "cells": {(k, r) for k in range(6) for r in range(1, 4)}, "filled": set()}
+        other = {"x": 1500.0, "y": 600.0, "step": 121.0, "side": 114.0, "clear": 68.0, "cells": {(k, r) for k in range(4) for r in range(2)}, "filled": set()}
+        lines = [{"t": t, "x": x - 50, "y": 95.0, "w": 100.0, "h": 30.0} for t, x in (("Brunhild", 703), ("Werkbank", 1718))]
+        frames = {"own": {"top": 1.9, "half": 2.5, "rows": 4}, "box": [{"top": 2.2, "half": 2.5, "rows": 4}]}
+        for free, chest in ((0, False), (1, False), (8, True)):
+            got = {t: o for t, o, _ in c.headed([dict(g), dict(other, free=free)], lines, 1000, "Brunhild", frames)}
+            self.assertEqual(bool(got.get("Werkbank") and got["Werkbank"].get("bare")), chest, free)
+
     def test_grids_of_one_window_are_joined(self):
         cv, np = LIBS
         def grids(img, x0):
