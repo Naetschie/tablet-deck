@@ -39,6 +39,7 @@ Conan Exiles wird jetzt richtig unterstützt: Karte, Kisten und Rezepte. Was der
 ### Einrichtung
 - **Karten werden nicht eingelesen, Kisten bleiben leer:** Wer die Einrichtung mit Administratorrechten gestartet hatte, bei dem durfte der Hub die
   Bilderkennung und RapidOCR nicht lesen. `update.bat` repariert das, Windows fragt dafür einmal nach Administratorrechten. Neue Einrichtungen sind nicht mehr betroffen.
+- **Deinstallieren:** `deinstallieren.bat` beendet alles, was läuft, und entfernt Autostart und Sensor-Helfer. Danach lässt sich der Ordner löschen.
 
 ## 6.4 – 30.12.2026
 

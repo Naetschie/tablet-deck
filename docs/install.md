@@ -339,7 +339,7 @@ einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet e
   Während einer KI-Anfrage lehnt der Hub ab, dann nach der Antwort noch einmal aufrufen.
   Nach einem Update von Hand (ohne `update.bat`) auch die geplante Aufgabe „Tablet Deck Bridge“ einmal beenden und starten, damit der Wächter neu lädt.
 - Logs: `bridge.log`, `supervise.log` im Projektordner.
-- Autostart entfernen: `scripts\install-autostart.ps1 -Remove`.
+- Autostart entfernen: `scripts\install-autostart.ps1 -Remove`. Alles entfernen: [Deinstallieren](#deinstallieren).
 - **Automatisch erzeugen:** „Automatisch …“ im Editor baut ein Panel aus einer Vorlage und deiner Belegung.
   Wählbar: Darstellung (Bereiche im Raster wie das Cockpit oder einfache Kacheln) und optional „was schon auf
   Joystick/HOTAS oder Gamepad liegt, weglassen“ (Standard aus).
@@ -456,6 +456,15 @@ oder Inhalt (privater Schlüssel, `sk-ant-…`) ins Paket käme; gemeldet werden
 
 Empfänger: Zip entpacken, Schnellstart oben. Kopplungsgeheimnis (`secret.key`) und WLAN-Zertifikat entstehen
 neu auf dem PC des Empfängers.
+
+## Deinstallieren
+**`deinstallieren.bat`** doppelklicken, danach den Ordner löschen. Eigene Panels liegen in `profiles\`, bei Bedarf vorher sichern. Das Skript
+- beendet Hub, Wächter, adb und das Fenster am PC und entfernt den Autostart,
+- entfernt den Sensor-Helfer (`C:\Program Files\TabletDeck\sensors` samt Aufgabe) und das Headtracking-Profil,
+- gibt Ordner frei, die nur mit Administratorrechten zu löschen wären. Windows fragt dafür nach Administratorrechten.
+
+Python, spacedesk, PawnIO und opentrack bleiben, am Ende steht der Befehl zum Entfernen. Die App am Tablet entfernst du dort unter Einstellungen, Apps.
+Nur nachsehen, was läuft: `.\scripts\uninstall.ps1 -Check`.
 
 ## Fehlerbehebung
 - **Der Hub startet nicht, in `bridge.log` steht `winerror 10013` oder „Port 8765 ist gesperrt“:** Ein anderes Programm belegt den Port, oder Windows

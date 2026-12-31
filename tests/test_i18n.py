@@ -299,7 +299,7 @@ class Setup(unittest.TestCase):
         call = re.compile(r'(?:\b(?:Step|Ok|Warn|Note|Ask-YesNo|Wait-Enter)|\(Tr) "((?:[^"`]|`.)*)"')
         missing = set()
         for f in ("install.ps1", "scripts/install-helpers.ps1", "scripts/update-helpers.ps1", "scripts/install-autostart.ps1",
-                  "scripts/install-sensors.ps1", "tablet/setup-launcher.ps1", "tablet/install-module.ps1"):
+                  "scripts/install-sensors.ps1", "scripts/uninstall.ps1", "tablet/setup-launcher.ps1", "tablet/install-module.ps1"):
             for text in call.findall((ROOT / f).read_text(encoding="utf-8-sig")):
                 text = text.strip()
                 if "$" not in text and "`" not in text and text not in self.TABLE:
@@ -316,7 +316,7 @@ class Setup(unittest.TestCase):
                  ("pip install fehlgeschlagen:\nA\nB", "pip install failed:\nA\nB"), ("ganz anderer Text", "ganz anderer Text")]
         script = ("[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false); . ./scripts/lang.ps1; Set-DeckLanguage en; "
                   "$c = ConvertFrom-Json $env:CASES; ConvertTo-Json @($c | ForEach-Object { Tr $_ }); "
-                  "foreach ($f in 'install.ps1','scripts/lang.ps1','scripts/install-helpers.ps1','scripts/update-helpers.ps1','scripts/install-autostart.ps1',"
+                  "foreach ($f in 'install.ps1','scripts/lang.ps1','scripts/install-helpers.ps1','scripts/update-helpers.ps1','scripts/install-autostart.ps1','scripts/uninstall.ps1',"
                   "'tablet/setup-launcher.ps1','tablet/install-module.ps1') { $e = $null; [void][Management.Automation.Language.Parser]"
                   "::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$e); if ($e) { throw \"$f $e\" } }")
         r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], cwd=ROOT,

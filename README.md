@@ -59,6 +59,8 @@ it if it is missing, or takes it from `-Apk <path>`. Details and troubleshooting
 
 Update: connect the tablet and double-click **`update.bat`** ([what it does](docs/install.en.md#update)).
 
+Uninstall: double-click **`deinstallieren.bat`**, then delete the folder ([details](docs/install.en.md#uninstall)).
+
 ## Start
 `start.bat` (or `python -m bridge`). The hub
 - serves the tablet pages and accepts input via WebSocket (`/ws`, launcher control `/ctl`),

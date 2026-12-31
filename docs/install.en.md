@@ -334,7 +334,7 @@ reports a different key (self-built app against release), remove the app on the 
   While an AI request is running the hub refuses; run the command again once the answer is there.
   After an update by hand (without `update.bat`), also end and start the scheduled task "Tablet Deck Bridge" once, so that the supervisor reloads.
 - Logs: `bridge.log`, `supervise.log` in the project folder.
-- Remove autostart: `scripts\install-autostart.ps1 -Remove`.
+- Remove autostart: `scripts\install-autostart.ps1 -Remove`. Remove everything: [Uninstall](#uninstall).
 - **Generate automatically:** "Automatic …" in the editor builds a panel from a template and your key bindings. You
   can choose the layout (areas in a grid like the cockpit, or simple tiles) and optionally "leave out what is already
   on a joystick/HOTAS or gamepad" (default off).
@@ -448,6 +448,15 @@ would end up in the package; only the file name and kind of finding are reported
 
 Recipient: unpack the zip, quick start above. The pairing secret (`secret.key`) and Wi-Fi certificate are created anew on
 the recipient's PC.
+
+## Uninstall
+Double-click **`deinstallieren.bat`**, then delete the folder. Your own panels are in `profiles\`, back them up first if you need them. The script
+- stops the hub, the supervisor, adb and the window on the PC and removes the autostart,
+- removes the sensor helper (`C:\Program Files\TabletDeck\sensors` and its task) and the head tracking profile,
+- unlocks folders that could only be deleted with administrator rights. Windows asks for administrator rights for this.
+
+Python, spacedesk, PawnIO and opentrack stay, the commands to remove them are shown at the end. Remove the app on the tablet there under Settings, Apps.
+Only look at what is running: `.\scripts\uninstall.ps1 -Check`.
 
 ## Troubleshooting
 - **The hub does not start, `bridge.log` says `winerror 10013` or "Port 8765 ist gesperrt" (port is blocked):** another program uses the port, or Windows has
