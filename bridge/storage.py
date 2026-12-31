@@ -64,6 +64,11 @@ def altered(cv, a, b):
     return a.size > 0 and int((cv.absdiff(a, b) > 30).sum()) >= 4
 
 
+def bare(name):
+    """Name zum Vergleichen mit einem Rezept: Einem Admin zeigt Conan dahinter die Nummer des Dinges („Wood 10011“)."""
+    return key(re.sub(r"(?<=\D)\s\d{4,6}$", "", name))
+
+
 def shape(title):
     """Überschrift zum Vergleichen: Was die Texterkennung gern verwechselt, gilt als gleich."""
     return key(title).translate(str.maketrans("1l0", "iio"))
@@ -254,13 +259,26 @@ class Storage:
                 "boxes": [shown(b) for b in boxes],
                 "loot": [{**shown(b), "like": (o := relative(b, boxes)) and {"id": o["id"], "title": o["title"]}} for b in loot]}
 
+    def mine(self, gid):
+        """{key(Name): (Menge im Rucksack und in allen Kisten, [Überschriften der Kisten])} für Rezepte, in denen das Spiel nicht sagt, was da ist."""
+        out = {}
+        with self.lock:
+            d = self.calm(gid)
+            names = {t["id"]: bare(t["name"]) for t in d["things"] if t["name"]}
+            for b in d["boxes"]:
+                for _, _, t, n in b["cells"] if not b.get("loot") else ():
+                    if t in names:
+                        was, at = out.get(names[t], (0, []))
+                        out[names[t]] = was + (n or 0), at + [b["title"]] if not b.get("own") and b["title"] not in at else at
+        return out
+
     def stored(self, gid):
         """{Name eines Materials ohne Leer- und Sonderzeichen: Menge in allen Kisten als Text, "5+" = mindestens}, ohne den Rucksack: Den zählen
         Rezepte im Spiel selbst mit."""
         out = {}
         with self.lock:
             d = self.calm(gid)
-            names = {t["id"]: key(t["name"]) for t in d["things"] if t["name"]}
+            names = {t["id"]: bare(t["name"]) for t in d["things"] if t["name"]}
             for b in d["boxes"]:
                 for _, _, t, n in b["cells"] if not b.get("own") and not b.get("loot") else ():
                     if t in names:

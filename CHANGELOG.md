@@ -15,6 +15,15 @@
 ### Quests
 - **Alle löschen** unter den Quests leert die Liste, wenn du im selben Spiel eine andere Figur spielst.
 
+### Rezepte
+- **Conan Exiles:** **Rezept prüfen** liest Rezepte im Inventar, an der Werkbank und im Baumenü (mit englischem Spiel). Beim Herstellen zeigt das Spiel nur, was nötig ist:
+  Dort zählt der Hub selbst, was in Rucksack und Kisten liegt, und nennt die Kiste.
+- **Die Maus zeigt, welches:** Sind mehrere Rezepte zu sehen, gilt das, auf das im Spiel die Maus zeigt.
+- **Zwei Bereiche statt eines Rahmens:** Findet der Hub kein Rezept, zeigst du ihm einmal, wo es **im Inventar** und **an der Werkbank** steht. Ein früherer Rahmen bleibt erhalten.
+
+### Fenster am PC
+- **Spiele mit eigenem Startprogramm** wie Conan Exiles holt der Hub jetzt nach vorn. Bisher ließen sich dort von der Übersicht aus weder Rezepte noch Quests einlesen.
+
 ### Kisten
 - **Conan Exiles:** Kisten und Rucksack werden gelesen. Gib einer Kiste ein `#` in den Namen und öffne sie: Daran erkennt der Hub beim ersten Mal auch den
   Rucksack, der dort wie deine Figur heißt.

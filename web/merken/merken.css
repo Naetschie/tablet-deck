@@ -123,6 +123,11 @@ main.teach > :not(#teach) { display: none; }
 #craft h1 { flex: 1; margin: 0; font: 700 var(--fs-xl)/1.25 var(--fb); }
 #craft h2, #list .card h2, #field .card h2 { margin: 0; color: var(--tx); font: 700 var(--fs-lg)/1.25 var(--fb); overflow-wrap: anywhere; }
 #craft .check { flex: none; min-height: 56px; padding: 0 var(--sp-6); background: var(--ac); color: var(--acTx); font-size: var(--fs-lg); }
+.area { flex: none; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--s1); }
+.area .hint { margin: 0 0 var(--sp-3); }
+.area .row { display: flex; gap: var(--sp-2); }
+.area .act { flex: 1 1 0; min-width: 0; }
+.empty .area { margin-top: var(--sp-5); }
 #craft .empty .check { display: block; margin: var(--sp-5) auto 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; gap: var(--sp-4); }
 .card { min-width: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--s1); }

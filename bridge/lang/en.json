@@ -76,7 +76,12 @@
   "Englisch: {0}": "English: {0}",
   "Liest das Rezept …": "Reading the recipe …",
   "Rezept gelesen": "Recipe read",
-  "Kein Rezept erkannt. Neben jedem Material muss „vorhanden/nötig“ stehen, zum Beispiel 3/10.": "No recipe found. Each material needs “owned/required” next to it, for example 3/10.",
+  "Kein Rezept erkannt. Ist im Spiel eins offen?": "No recipe found. Is one open in the game?",
+  "Zieh am PC einen Rahmen um das ganze Rezept, mit Überschrift und Mengen": "On the PC, draw a frame around the whole recipe, including title and amounts",
+  "Im Inventar": "In the inventory",
+  "An der Werkbank": "At the workbench",
+  "Kein Rezept gefunden. Lass es im Spiel offen und zeig einmal am PC, wo es steht:": "No recipe found. Keep it open in the game and show once on the PC where it is:",
+  "Bereich mit dem Rezept am PC neu ziehen": "Redraw the recipe area on the PC",
   "Zu diesem Material gibt es nichts Verlässliches": "Nothing reliable found for this material",
   "Fertig##rezept": "Done",
   "Alles da": "Nothing missing",
@@ -1447,7 +1452,6 @@
   "Ansichten": "Views"
  },
  "hub": {
-  "Liest das Rezept …": "Reading the recipe …",
   "Liest die Quests …": "Reading the quests …",
   "Name der Markierung": "Name of the mark",
   "Pause laut Community-Liste": "Pause according to the community list",

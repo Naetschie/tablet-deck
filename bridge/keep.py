@@ -6,7 +6,7 @@ entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). li
 {"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n", "title"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
  "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken],
  "qshare": Rahmen um das Tagebuch, "qlow": unterste Zeile darin, "quests": [{"id", "title", "by", "group", "text", "done", "at", "n", "hints", "src", "shown", "asked", "named"}],
- "rshare": Rahmen um das Rezept (None = ganzer Bildschirm), "recipes": [{"id", "title", "ts", "parts": [{"name", "from", "need"}], "done"}],
+ "rshares": Bereiche mit einem Rezept {"bag": Rahmen, "bench": Rahmen} (leer = ganzer Bildschirm), "rsure": Dieses Spiel schreibt eine feste Zeile über seine Rezepte, "recipes": [{"id", "title", "ts", "own", "parts": [{"name", "from", "need"}], "done"}],
  "stock": [{"name", "n", "ts"}], "english": {Material: [englischer Name, Herkunft]}, "where": {Material: {"text", "cats", "src"}}}
 "at" = Stelle auf der Map-Genie-Karte: von selbst, wenn die Karte im Spiel kurz vorher offen war (bridge/mapfollow.py),
 sonst per Tipp auf die Karte. Marken sind eigene Punkte auf der Karte, z. B. „Eisen“.
@@ -29,9 +29,11 @@ import time
 import zlib
 from pathlib import Path
 
-from . import ai_hints, i18n, ocr, pcview, quests, reader, recipes, saves, themes
+from PIL import Image
+
+from . import ai_hints, craft, i18n, ocr, pcview, quests, reader, recipes, saves, themes
 from .fields import Layouts
-from .mapfollow import parse_url
+from .mapfollow import libs, parse_url
 from .storage import ICON, Storage
 
 log = logging.getLogger("merken")
@@ -51,6 +53,7 @@ KINDS = {"item": "items", "note": "notes", "mark": "marks", "quest": "quests", "
 SCREEN = {"keep_shot", "keep_frame", "keep_quests", "keep_recipe", "keep_macro"}      # braucht das Spiel vorn am PC
 MAX_LABEL = 40
 WHOLE = [0, 0, 1, 1]            # ganzer Bildschirm
+AREAS = "bag", "bench"          # Bereiche für Rezepte: im Inventar, an der Werkbank
 MAX_MARKS = 500                 # je Spiel
 
 
@@ -170,7 +173,7 @@ class Keep:
         d = {"share": d.get("share"), "items": items, "notes": list(d.get("notes", [])),
              "marks": list(d.get("marks", [])), "hide": list(d.get("hide", [])),
              "qshare": d.get("qshare"), "qlow": d.get("qlow") or 0, "quests": list(d.get("quests", [])),
-             "rshare": d.get("rshare"), "recipes": list(d.get("recipes", [])), "stock": list(d.get("stock", [])), "where": dict(d.get("where", {})),
+             "rshares": {k: s for k, s in (d.get("rshares") or {"bag": d.get("rshare")}).items() if k in AREAS and s}, "rsure": d.get("rsure") is True, "recipes": list(d.get("recipes", [])), "stock": list(d.get("stock", [])), "where": dict(d.get("where", {})),
              "english": dict(d.get("english", {})), "kind": d.get("kind") if d.get("kind") in ("rpg", "survival") else None}
         for q in d["quests"]:                    # vor dem 29.12.2026 gelesen: Kästchen stehen als „Ü“ im Text
             q["text"] = quests.states(quests.unmark(q["text"]))
@@ -225,7 +228,7 @@ class Keep:
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
                 "quests": [self.shown(gid, more(q)) for q in d["quests"]], "framed": bool(d["qshare"]),
-                "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshare"]),
+                "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshares"]), "rareas": sorted(d["rshares"]),
                 "chests": self.chests.view(gid) if self.bridge.mapfollow.installed() else None,
                 "macros": self.bridge.macro_store.buttons(gid),
                 "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
@@ -260,14 +263,18 @@ class Keep:
                 "stale": bool(n) and self.news(q, "asked")}
 
     def shown_recipes(self, gid, d):
-        out, stored = recipes.view(d), self.chests.stored(gid)
-        for p in (p for r in out for p in r["parts"]):
+        stored, mine = self.chests.stored(gid), self.chests.mine(gid)
+        out = recipes.view(d, {k: n for k, (n, _) in mine.items()})
+        for p, own in ((p, r.get("own")) for r in out for p in r["parts"]):
             w = d["where"].get(p["name"])
             p["where"] = {"text": w["text"], "src": sorted({ai_hints.host(u) for u in w["src"]})} if w else None
             en = d["english"].get(p["name"])
             p["english"] = en[0] if en else None
             p["asking"] = (gid, p["name"]) in self.asking
             p["chest"] = stored.get(quests.key(p["name"]), "")
+            if own and p["chest"]:               # hier zählt der Hub selbst: dann auch sagen, wo es liegt
+                at = mine[quests.key(p["name"])][1]
+                p["chest"] += f" ({', '.join(at[:2])}{' …' if len(at) > 2 else ''})"
         return out
 
     @staticmethod
@@ -442,10 +449,11 @@ class Keep:
             await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": d["qshare"], "store": str(self.store), "watch": True,
                               "ref": {"gid": gid, "read": "quests", "id": nid}, "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"),
                               "done": "Liest die Quests …", **only})
-        elif t == "keep_recipe":                 # ohne eigenen Rahmen: ganzer Bildschirm, auch dieses Bild wird gelöscht
-            await self.order({"cmd": "frame" if msg.get("frame") is True else "shot", "share": self.load(gid)["rshare"] or WHOLE,
-                              "store": str(self.store), "ref": {"gid": gid, "read": "recipe"},
-                              "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"), "done": "Liest das Rezept …", **only})
+        elif t == "keep_recipe":                 # immer der ganze Bildschirm, die Bereiche schneidet see_recipe() heraus. Das Bild wird gelöscht
+            frame, area = msg.get("frame") is True, msg.get("area") if msg.get("area") in AREAS else AREAS[0]
+            await self.order({"cmd": "frame" if frame else "shot", "share": self.load(gid)["rshares"].get(area) if frame else WHOLE,
+                              "store": str(self.store), "ref": {"gid": gid, "read": "recipe", **({"area": area} if frame else {})},
+                              "out": str(self.store / gid / f"lesen-{time.time_ns()}.png"), "done": None, **only})      # ohne Einblendung, das steht schon am Gerät
         elif t == "keep_chest" and isinstance(nid, int):       # Kiste gibt es im Spiel nicht mehr
             if self.chests.drop(gid, nid):
                 await self.store_changed()
@@ -672,7 +680,7 @@ class Keep:
         kind, ref = ev["ev"], ev.get("ref") or {}
         if kind == "open":
             log.info("Fenster offen: %s, Tastatur %s, %s ms", ev["what"], "ja" if ev["focus"] else "NEIN", ev["ms"])
-            await self.tell({"t": "keep_info", "why": ev["what"]}, ref.get("gid"))
+            await self.tell({"t": "keep_info", "why": "recipe_frame" if ref.get("area") else ev["what"]}, ref.get("gid"))
         elif kind == "error":
             log.warning("Merken: %s", ev["why"])
             await self.tell({"t": "keep_info", "why": "game_back" if ev["why"] == "game_back" else "error"}, ref.get("gid"))
@@ -777,10 +785,14 @@ class Keep:
         try:
             if before:
                 await asyncio.wait([before])
-            see = (self.see_recipe, path, ev["share"] != WHOLE) if recipe else (self.see_quests, path)
+            if recipe:
+                d = self.load(gid)
+                see = self.see_recipe, path, bool(ref.get("area")), list(d["rshares"].values()), ev.get("mouse"), d["rsure"]
+            else:
+                see = self.see_quests, path
             weak = reader.weak
             found = await asyncio.get_running_loop().run_in_executor(None, *see)
-            out.update(self.take_recipe(gid, found, ev["share"]) if recipe else self.take_quests(gid, found, ev["share"], ref.get("id"), trip))
+            out.update(self.take_recipe(gid, found, ev["share"], ref.get("area")) if recipe else self.take_quests(gid, found, ev["share"], ref.get("id"), trip))
             if not recipe:
                 if found["list"]:
                     await self.read_on(gid, trip, job)
@@ -921,10 +933,43 @@ class Keep:
     def see_quests(self, path):
         return quests.parse(self.read_first(path) or [])
 
-    def see_recipe(self, path, framed):
+    def see_recipe(self, path, framed, areas=(), mouse=None, sure=False):
+        """framed: Das Bild ist nur der eben gezogene Bereich. Sonst zuerst die gemerkten Bereiche, sie zog der Nutzer, weil es ohne nicht ging. Es gilt der,
+        in dem mehr steht; daneben zählt dann nur noch, was sicher ein Rezept ist. Ebenso (sure) in einem Spiel mit fester Zeile über dem
+        Rezept: Fehlt sie, ist keins offen, und „200/200“ ist die Gesundheit."""
+        if framed or not areas:
+            return self.read_recipe(path, framed, mouse, sure)
+        found = []
+        for i, share in enumerate(areas):
+            cut = path.with_name(f"{path.stem}-{i}.png")
+            try:
+                with Image.open(path) as im:
+                    im.crop(tuple(round(v * im.size[k % 2]) for k, v in enumerate(share))).save(cut, compress_level=1)
+                found.append(self.read_recipe(cut, True))
+            finally:
+                cut.unlink(missing_ok=True)
+        return max((f for f in found if f), key=lambda f: len(f["parts"]), default=None) or self.read_recipe(path, False, mouse, True)
+
+    def read_recipe(self, path, framed, mouse=None, strict=False):
         """Ein Durchgang reicht meist und ist beim ganzen Bildschirm viermal so schnell."""
         fast = self.read_fast(path) or []         # eine einzelne Zeile gilt erst, wenn auch gründliches Lesen nicht mehr findet
-        return recipes.parse(fast) or recipes.parse(self.read_best(path) or [], framed) or (recipes.parse(fast, True) if framed else None)
+        found = self.needed(path, fast, mouse) or recipes.parse(fast, False, mouse, strict)
+        if found:
+            return found
+        best = self.read_best(path) or []
+        return self.needed(path, best, mouse) or recipes.parse(best, framed, mouse, strict) or (recipes.parse(fast, True, mouse) if framed else None)
+
+    def needed(self, path, lines, mouse):
+        """Rezept ohne „vorhanden/nötig“, die Mengen stehen auf den Symbolen. Ohne OpenCV bleiben sie offen."""
+        z, found = recipes.required(lines, mouse)
+        if found and (lib := libs()):
+            cv, np = lib
+            img = cv.imdecode(np.fromfile(path, np.uint8), cv.IMREAD_COLOR)
+            names = craft.listed(lines)[1]
+            need = dict(zip(names, craft.needs(cv, np, img, z, names, self.read, path.parent)))
+            for p, n in zip(found["parts"], dict.fromkeys(names)):
+                p["need"] = need[n]
+        return found
 
     def take_quests(self, gid, found, share, picked, trip):
         d, page = self.load(gid), found["open"]
@@ -944,11 +989,12 @@ class Keep:
                  gid, trip["pics"], trip.get("texts", 0), len(trip["seen"]), new, trip["changed"], len(gone))
         return {"new": new, "changed": trip["changed"], "gone": gone}
 
-    def take_recipe(self, gid, found, share):
+    def take_recipe(self, gid, found, share, area=None):
         d = self.load(gid)
-        if share != WHOLE:
-            d["rshare"] = share
+        if area:
+            d["rshares"][area] = share
         if found:
+            d["rsure"] = d["rsure"] or bool(found.get("sure"))
             recipes.merge(d, found, int(time.time() * 1000))
         self.save(gid, d)
         log.info("Rezept eingelesen: %s, %d Materialien", gid, len(found["parts"]) if found else 0)

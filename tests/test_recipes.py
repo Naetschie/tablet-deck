@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from bridge import ai_hints, keep as k, recipes
+from bridge import ai_hints, chests, craft, keep as k, mapfollow, recipes, snip
 from tests.test_keep import Base
 from tests.test_quests import Ask, z
 
@@ -17,6 +17,134 @@ SCREEN = [z("MAGIC CHESTS", 0.052, 0.015, 0.242, 0.084), z("ECTOPLASM PRESS", 0.
           z("Salt", 0.392, 0.018, 0.570, 0.021), z("6 / 10", 0.405, 0.020, 0.882, 0.036), z("Mined in Springlands Shroud", 0.418, 0.021, 0.570, 0.136),
           z("Toxic Slime", 0.451, 0.018, 0.570, 0.062), z("O/3", 0.464, 0.020, 0.896, 0.023), z("Mined in Hollow Halls", 0.478, 0.017, 0.570, 0.100),
           z("SHIFT F", 0.870, 0.010, 0.211, 0.041)]
+
+
+LIBS = mapfollow.libs()
+# Werkbank in Conan Exiles (Aufnahme vom 31.12.2026, 5120x1440): Die Maus steht auf „Yellow Lotus Potion“, gewählt ist ein anderes Rezept
+BENCH = [z("CRAFTING", 0.030, 0.016, 0.681, 0.027), z("Recipe: Yellow Lotus Potion 53101", 0.380, 0.019, 0.660, 0.080),
+         z("BREATH OF DAGON", 0.421, 0.015, 0.622, 0.053), z("A potion that gives the ability to", 0.449, 0.020, 0.623, 0.121),
+         z("Weight: 1.75", 0.537, 0.019, 0.732, 0.034), z("Consumable", 0.572, 0.015, 0.623, 0.030),
+         z("Items Required: Fish Gill Potion, Alchemical", 0.652, 0.0194, 0.651, 0.101), z("Base, Black Lotus Powder,", 0.675, 0.019, 0.689, 0.059),
+         z("Scales of Dagon", 0.698, 0.019, 0.689, 0.035), z("CRAFT", 0.735, 0.013, 0.690, 0.020), z("200/200", 0.100, 0.017, 0.480, 0.030), z("Head", 0.100, 0.017, 0.400, 0.020)]
+# Baumenü (Hammer) in Conan Exiles: Die Menge steht unter dem Namen
+BUILD = [z("DECORATIONS", 0.204, 0.017, 0.532, 0.043), z("SEARCH", 0.204, 0.017, 0.586, 0.023), z("Search...", 0.267, 0.015, 0.575, 0.019),
+         z("PRESERVATION Box", 0.307, 0.016, 0.599, 0.056), z("Required Ingredients:", 0.349, 0.019, 0.600, 0.052), z("Lights", 0.400, 0.019, 0.425, 0.020),
+         z("Hardened Steel Bar", 0.384, 0.015, 0.579, 0.044), z("0/20", 0.410, 0.019, 0.579, 0.011),
+         z("Insulated Wood", 0.440, 0.015, 0.579, 0.036), z("3/2", 0.466, 0.019, 0.579, 0.008), z("Though salting and drying are common", 0.500, 0.019, 0.565, 0.097)]
+# Conan ohne offenes Rezept: Gesundheit und Erfahrung im Inventar
+BARS = [z("JOURNEY", 0.030, 0.017, 0.510, 0.030), z("No SORTING", 0.170, 0.019, 0.355, 0.040), z("200/200", 0.170, 0.019, 0.490, 0.030),
+        z("Level 9 (82% 8,055/9,800)", 0.700, 0.019, 0.355, 0.080)]
+
+
+class Conan(unittest.TestCase):
+    def test_names_only(self):
+        at, r = recipes.required(BENCH)
+        self.assertEqual((r["title"], [p["name"] for p in r["parts"]], at["t"][:14]),
+                         ("BREATH OF DAGON", ["Fish Gill Potion", "Alchemical Base", "Black Lotus Powder", "Scales of Dagon"], "Items Required"))
+        self.assertEqual(recipes.required(BUILD), (None, None))
+
+    def test_amount_below_the_name(self):
+        r = recipes.parse(BUILD)
+        self.assertEqual((r["title"], [(p["name"], p["have"], p["need"]) for p in r["parts"]]),
+                         ("PRESERVATION BOX", [("Hardened Steel Bar", 0, 20), ("Insulated Wood", 3, 2)]))
+
+    def test_health_is_no_recipe_where_a_fixed_line_is_known(self):
+        self.assertEqual(recipes.parse(BARS)["title"], "JOURNEY")          # ohne Vorwissen nicht zu unterscheiden
+        self.assertIsNone(recipes.parse(BARS, strict=True))
+        self.assertTrue(recipes.parse(BUILD, strict=True)["sure"])
+
+    def test_have_comes_from_bag_and_chests(self):
+        d = {"recipes": [], "stock": []}
+        r = recipes.required(BENCH)[1]
+        for p, n in zip(r["parts"], (1, 2, 0, 1)):
+            p["need"] = n
+        recipes.merge(d, r, 1)
+        self.assertEqual(d["stock"], [])
+        self.assertEqual([(p["have"], p["need"]) for p in recipes.view(d, {"alchemicalbase": 7})[0]["parts"]], [(0, 1), (7, 2), (0, 0), (0, 1)])
+        again = dict(r, parts=[dict(p, need=n) for p, n in zip(r["parts"], (0, 3, 5, 0))])
+        recipes.merge(d, again, 2)                   # nicht lesbar heißt nicht vergessen
+        self.assertEqual([[p["need"] for p in x["parts"]] for x in d["recipes"]], [[1, 3, 5, 1]])
+
+
+class Mouse(unittest.TestCase):
+    # zwei Rezepte nebeneinander, das rechte hat mehr Zeilen
+    TWO = [z(t, y, 0.02, x, 0.08) for x, title, parts in ((0.2, "Bogen", ("Holz", "Seil")), (0.6, "Zaun", ("Harz", "Lehm", "Stein"))) for t, y in
+           [(title, 0.1), *((p, 0.2 + 0.05 * i) for i, p in enumerate(parts))]] + [z(f"{i}/9", 0.2 + 0.05 * i, 0.02, x + 0.12, 0.03) for x, n in ((0.2, 2), (0.6, 3)) for i in range(n)]
+
+    def names(self, lines, mouse):
+        return [p["name"] for p in recipes.parse(lines, mouse=mouse)["parts"]]
+
+    def test_inside_the_recipe(self):
+        self.assertEqual(self.names(self.TWO, None), ["Harz", "Lehm", "Stein"])
+        self.assertEqual(self.names(self.TWO, [0.3, 0.22]), ["Holz", "Seil"])
+        self.assertEqual(self.names(self.TWO, [0.9, 0.9]), ["Harz", "Lehm", "Stein"])
+
+    def test_name_under_the_mouse_is_the_title(self):
+        tip = self.TWO + [z("Rezept: Bogen", 0.8, 0.02, 0.41, 0.1)]
+        self.assertEqual(recipes.pointed(tip, [0.4, 0.79])["y"], 0.1)
+        self.assertEqual(self.names(tip, [0.4, 0.79]), ["Holz", "Seil"])
+        self.assertIsNone(recipes.pointed(tip, [0.4, 0.5]))
+        self.assertIsNone(recipes.pointed(self.TWO + [z("Rezept: Speer", 0.8, 0.02, 0.41, 0.1)], [0.4, 0.79]))
+
+    def test_last_resting_place_in_the_game(self):
+        s = snip.Snip.__new__(snip.Snip)
+        at, front = [150, 60], [7]
+
+        def cursor(ref):
+            ref._obj.x, ref._obj.y = at
+            return 1
+        s.u = SimpleNamespace(GetCursorPos=cursor, GetForegroundWindow=lambda: front[0])
+        s.mouse, s.rest, s.game, s.box = (0, None, None), None, 7, (100, 10, 300, 110)
+        with mock.patch.object(snip.time, "monotonic", side_effect=[1, 2, 3, 3.1, 4]):
+            s.watch_mouse()
+            self.assertIsNone(s.rest)                # erst ein Blick
+            s.watch_mouse()
+            self.assertEqual(s.pointer(), [0.25, 0.5])
+            at[:] = 299, 60                          # auf dem Weg hinaus
+            s.watch_mouse()
+            s.watch_mouse()                          # zu früh
+            at[:], front[0] = [900, 60], 8           # auf dem Knopf im Fenster am PC
+            s.watch_mouse()
+        self.assertEqual(s.pointer(), [0.25, 0.5])
+        s.game = 9                                   # ruhte in einem anderen Fenster
+        self.assertIsNone(s.pointer())
+
+
+@unittest.skipUnless(LIBS, "OpenCV fehlt")
+class Icons(unittest.TestCase):
+    def picture(self, border, side=96, n=3, x=200, y=600):
+        cv, np = LIBS
+        img = np.zeros((800, 900, 3), np.uint8)
+        for i in range(n):
+            a, b = round(x + 1 + i * 1.043 * side), y - 8 - side
+            if border[i]:                            # dazwischen bleiben ein paar Bildpunkte frei
+                cv.rectangle(img, (a + 2, b + 2), (a + side - 3, b + side - 3), (45, 45, 45), 1)
+            cv.circle(img, (a + side // 2, b + side // 2), side // 4, (60, 90, 120), -1)
+        return img, {"x": x / 900, "y": y / 800, "w": 400 / 900, "h": 28 / 800, "t": "Items Required: A, B, C"}
+
+    def test_places_with_and_without_border(self):
+        for border in ((1, 1, 1), (0, 1, 0), (0, 0, 0)):
+            got = craft.slots(*LIBS, *self.picture(border), 3)
+            self.assertEqual(len(got), 3, border)
+            for i, (x, y, s) in enumerate(got):
+                self.assertTrue(abs(x - 249 - i * 100) < 6 and abs(y - 544) < 6 and abs(s - 96) < 5, (border, i, x, y, s))
+        self.assertEqual(craft.slots(*LIBS, *self.picture((1, 1, 1)), 2), [])       # mehr Symbole als Namen
+        self.assertEqual(craft.slots(*LIBS, *self.picture((0, 0, 0)), 5), [])
+
+    def test_amounts(self):
+        img, line = self.picture((1, 1, 1))
+        pic = LIBS[1].full((13, 21), 255, "uint8")
+
+        def read(files):                             # je Blick eine Zeile „10 10 10“, die 0 zerfiel beim ersten in zwei Teile
+            return [[{"t": "10 10 10", "x": 0.1, "y": (30 + 32 * zoom * i + 4) / (64 * zoom + 60), "w": 0.1, "h": 0.02} for i in range(2)] for _, zoom, _ in chests.SHEETS]
+        with mock.patch.object(chests, "digits", side_effect=[None, (pic, 3), "?", None, (pic, 2), None]), mock.patch.object(chests, "recognize", side_effect=lambda cv, pics, ocr, folder: ocr(pics)):
+            self.assertEqual(craft.needs(*LIBS, img, line, ["A", "B", "C"], read, Path(".")), [1, 10, 0])
+        self.assertEqual(craft.needs(*LIBS, img * 0, line, ["A", "B", "C"], read, Path(".")), [0, 0, 0])       # Symbole noch nicht gezeichnet
+
+
+    def test_two_looks(self):
+        for a, b, n in ((None, None, 1), (None, 5, 5), (5, None, 5), (0, 5, 5), (None, 0, 0), (0, 0, 0), (5, 5, 5), (1, 10, 0)):
+            self.assertEqual(craft.agree(a, b), n, (a, b))
 
 
 class Parse(unittest.TestCase):
@@ -77,7 +205,8 @@ class Parse(unittest.TestCase):
     def test_single_line_does_not_stop_the_thorough_reading(self):
         one, all3 = [z("Holz 3/10", 0.1, 0.02)], [z(f"{n} 3/10", y, 0.02) for n, y in (("Holz", 0.1), ("Stein", 0.2), ("Harz", 0.3))]
         for best, framed, names in ((all3, True, ["Holz", "Stein", "Harz"]), ([], True, ["Holz"]), ([], False, None)):
-            me = SimpleNamespace(read_fast=lambda path: one, read_best=lambda path, b=best: b)
+            me = k.Keep.__new__(k.Keep)
+            me.read_fast, me.read_best = lambda path: one, lambda path, b=best: b
             r = k.Keep.see_recipe(me, "x.png", framed)
             self.assertEqual(r and [p["name"] for p in r["parts"]], names)
 
@@ -125,6 +254,47 @@ class Hub(Base):
         await self.keep.scans["recipe"]
         self.assertFalse(Path(job["out"]).exists())
         return self.ws.sent[-1]["why"]
+
+    async def test_areas(self):
+        from PIL import Image
+        self.assertEqual(await self.read(BUILD), "recipe")
+        self.assertEqual(await self.read(BARS), "recipe_none")             # dieses Spiel schreibt eine Zeile über seine Rezepte
+        await self.send("keep_recipe", frame=True, area="bench")
+        self.assertEqual((self.jobs[-1]["cmd"], self.jobs[-1]["share"], self.jobs[-1]["ref"]["area"]), ("frame", None, "bench"))
+        await self.keep.event({"ev": "open", "ref": self.jobs[-1]["ref"], "what": "frame", "focus": True, "ms": 1})
+        self.assertEqual(self.ws.sent[-1]["why"], "recipe_frame")
+        for area, share in (("bench", [0.5, 0, 1, 1]), ("bag", [0, 0, 0.5, 0.5])):
+            self.keep.take_recipe("spiel", None, share, area)
+        self.assertEqual((self.keep.msg()["rareas"], self.keep.msg()["rframed"]), (["bag", "bench"], True))
+        seen = []
+
+        def read(path):
+            with Image.open(path) as im:
+                seen.append(im.size)
+            return {(50, 50): [z("Holz 1/2", 0.1, 0.02)], (50, 100): [z("Holz 1/2", 0.1, 0.02), z("Harz 1/2", 0.2, 0.02)]}.get(seen[-1], BARS if seen[-1] == (100, 100) else [])
+        self.keep.read_fast = self.keep.read_best = read
+        pic = self.keep.store / "spiel" / "lesen-1.png"
+        Image.new("RGB", (100, 100)).save(pic)
+        d = self.keep.load("spiel")
+        got = self.keep.see_recipe(pic, False, list(d["rshares"].values()))
+        self.assertEqual([p["name"] for p in got["parts"]], ["Holz", "Harz"])                 # der Bereich, in dem mehr steht
+        self.assertIsNone(self.keep.see_recipe(pic, False, [[0, 0, 0.3, 0.3]]))               # nichts darin: daneben zählt nur Sicheres
+        self.assertEqual(sorted(p.name for p in pic.parent.glob("lesen-*")), ["lesen-1.png"])
+
+    async def test_old_frame_stays(self):
+        d = self.keep.load("spiel")
+        self.keep.save("spiel", {**{k: v for k, v in d.items() if k != "rshares"}, "rshare": [0.1, 0.1, 0.5, 0.5]})
+        self.assertEqual(self.keep.load("spiel")["rshares"], {"bag": [0.1, 0.1, 0.5, 0.5]})
+
+    async def test_own_recipe_counts_bag_and_chests(self):
+        d = self.keep.chests.load("spiel")
+        d["things"] += [{"id": 1, "name": "Alchemical Base 14181", "alt": []}, {"id": 2, "name": "Fish Gill Potion", "alt": []}]
+        d["boxes"] += [{"id": 1, "title": "Ich", "own": True, "ts": 1, "cells": [[0, 0, 1, 2]]}, {"id": 2, "title": "Lager", "own": False, "ts": 1, "cells": [[0, 0, 1, 5]]},
+                       {"id": 3, "title": "Fremd", "own": False, "loot": True, "ts": 1, "cells": [[0, 0, 2, 9]]}]
+        with mock.patch.object(k, "libs", return_value=None):
+            self.assertEqual(await self.read(BENCH), "recipe")
+        parts = self.keep.msg()["recipes"][0]["parts"]
+        self.assertEqual([(p["have"], p["need"], p["chest"]) for p in parts], [(0, 0, ""), (7, 0, "5 (Lager)"), (0, 0, ""), (0, 0, "")])
 
     async def test_opened_chest_is_kept(self):
         d = self.keep.chests.load("spiel")

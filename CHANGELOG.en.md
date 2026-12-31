@@ -17,6 +17,15 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 ### Quests
 - **Delete all** below the quests empties the list, for when you play a different character in the same game.
 
+### Recipes
+- **Conan Exiles:** **Check recipe** reads recipes in the inventory, at the workbench and in the building menu (with the game in English). When crafting, the game only
+  shows what is required: there the hub itself counts what is in your backpack and chests, and names the chest.
+- **The mouse tells which one:** if several recipes are visible, the one your mouse points at in the game counts.
+- **Two areas instead of one frame:** if the hub finds no recipe, you show it once where it is **in the inventory** and **at the workbench**. An earlier frame is kept.
+
+### Window on the PC
+- **Games with their own starter program** such as Conan Exiles are now brought to the front. Before, neither recipes nor quests could be read there from the overview.
+
 ### Chests
 - **Conan Exiles:** chests and the backpack are read. Put a `#` in the name of a chest and open it: the first time, this is also how the hub finds the
   backpack, which carries the name of your character there.

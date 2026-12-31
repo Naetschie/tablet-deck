@@ -209,16 +209,21 @@ im Test mit Claude 10 bis 20 Cent; danach sind alle drei Stufen gespeichert. Ste
 Quest an, neu zu suchen.
 
 #### Rezepte
-Für Spiele, in denen du Material sammelst: Was fehlt mir, und wo gibt es das? Voraussetzung ist, dass das Spiel neben jedem Material
-**vorhanden/nötig** als Zahlen zeigt, zum Beispiel 3/10. Geprüft an Bildern der Werkbank in Enshrouded.
+Für Spiele, in denen du Material sammelst: Was fehlt mir, und wo gibt es das? Voraussetzung ist, dass das Spiel neben oder unter jedem Material
+**vorhanden/nötig** als Zahlen zeigt, zum Beispiel 3/10. Geprüft an Bildern der Werkbank in Enshrouded und des Baumenüs in Conan Exiles.
+
+Beim Herstellen zeigt **Conan Exiles** nur, was nötig ist. Dort zählt der Hub selbst, was in deinem Rucksack und deinen [Kisten](#kisten) liegt; das
+stimmt so weit, wie er sie zuletzt offen gesehen hat. Geprüft im Inventar und an der Werkbank, mit englischem Spiel. Ein **?** heißt: Diese Menge war nicht sicher zu lesen.
 
 Survival-Spiele wie Enshrouded, ARK oder Project Zomboid haben dafür von Anfang an den Reiter **Rezepte**. Bei anderen kommt er mit dem ersten Rezept,
 oder du stellst unter **drei Punkte** → **Art des Spiels** auf **Survival**.
 
 ![Reiter Rezepte: links die offenen Rezepte, rechts der Bestand (erfundenes Spiel)](bilder/spiel-rezepte.png)
 
-1. Rezept im Spiel öffnen, am Tablet im Reiter **Rezepte** (oder unter **drei Punkte**) auf **Rezept prüfen** tippen. Einen Rahmen brauchst du
-   nur, wenn der Hub etwas Falsches liest (**drei Punkte** → **Neuer Rahmen**).
+1. Rezept im Spiel öffnen, am Tablet im Reiter **Rezepte** (oder unter **drei Punkte**) auf **Rezept prüfen** tippen. Sind mehrere
+   Rezepte zu sehen, gilt das, auf das im Spiel die Maus zeigt. Im Fenster am PC zählt die Stelle, an der sie dort zuletzt ruhte.
+   Findet der Hub nichts, erscheinen zwei Knöpfe: **Im Inventar** und **An der Werkbank**. Tipp auf den passenden und zieh am PC einmal einen Rahmen um das Rezept;
+   danach liest er beide Bereiche von selbst. Neu ziehen: **drei Punkte**.
 2. Links stehen alle offenen Rezepte mit dem, was fehlt, rechts der Bestand. Ein Tipp auf ein Material wechselt zur Karte, blendet dort alles andere aus und springt zur nächsten Stelle, falls keine
    zu sehen ist. Noch ein Tipp zeigt wieder alles, **Zum Rezept** führt zurück. An deinem Konto bei Map Genie ändert das nichts.
 3. **Fertig** nimmt das Rezept aus der Liste.
