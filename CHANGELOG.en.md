@@ -22,6 +22,8 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
   backpack, which carries the name of your character there.
 - **Clear all** in the **Chests** tab forgets all chests, the backpack and the stock from the recipes, for when you play a different
   character in the same game. Learned names and their icons stay.
+- **Show my backpack:** if the hub does not recognize your backpack, there is a button in the **Backpack** field and in the **Chests** tab. Tap its heading on a
+  still picture, and the hub knows it for this game.
 - A single 4 as an amount is read more reliably.
 
 ## 6.4 – December 30, 2026

@@ -840,6 +840,58 @@ class Picture(unittest.TestCase):
             s.digest()
             self.assertEqual([b["title"] for b in s.load("spiel")["boxes"]], ["Brunhild", "Lager"])
 
+    def test_backpack_is_shown_by_the_player(self):
+        """Der Rucksack heißt wie die Figur und steht allein da: Ein Tipp auf die Überschrift genügt."""
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp), refresh=mock.AsyncMock())
+            keep.bridge.mapfollow.libs = LIBS
+            s, img = storage.Storage(keep), self.bare([(340, 300, {(0, 0): 1, (1, 0): 2, (3, 1): 3})])
+            self.addCleanup(s.pool.shutdown)
+            s.read = self.heads(("Brunhild", 340 + 363))
+
+            def look():
+                s.push(("spiel", 0, img))
+                return s.digest()
+
+            def ask(**msg):
+                return asyncio.run(s.teach("spiel", msg))
+            self.assertEqual((s.teachable("spiel"), ask()["why"]), (False, "gone"))
+            self.assertEqual((look(), s.teachable("spiel"), s.load("spiel")["boxes"]), ("spiel", True, []))
+            start = ask()
+            self.assertEqual((start["what"], start["size"], s.lessons.still("spiel", start["id"])[:2]), ("bag", [2560, 1440], b"\xff\xd8"))
+            s.read = lambda files: [[{"t": "Brunhild", "x": (340 + 363) / 2560 - 0.04, "y": 0.3, "w": 0.08, "h": 0.2}]]
+            self.assertIsNone(ask(id=start["id"], at=[0.8, 0.1])["mark"])                 # daneben
+            got = ask(id=start["id"], at=[(340 + 363) / 2560, 125 / 1440])
+            self.assertEqual(got["title"], "Brunhild")
+            self.assertTrue(got["mark"][0] * 2560 < 345 and got["mark"][2] * 2560 > 340 + 6 * 121 - 10 and got["mark"][3] * 1440 > 700)
+            self.assertIsNone(ask(id=start["id"], at=[(340 + 363) / 2560, 125 / 1440], skip=1)["mark"])
+            with mock.patch.object(s, "save", side_effect=OSError("voll")), self.assertLogs("lernen", "ERROR"):
+                self.assertEqual(ask(id=start["id"], ok=got["nr"])["why"], "error")
+            self.assertNotIn("Brunhild", s.load("spiel").get("taught", []))
+            self.assertEqual(ask(id=start["id"], ok=got["nr"])["why"], "learned")
+            s.read = self.heads(("Brunhild", 340 + 363))
+            look()
+            self.assertEqual([(b["title"], b.get("own"), len(b["cells"])) for b in s.load("spiel")["boxes"]], [("Brunhild", True, 3)])
+            self.assertFalse(s.teachable("spiel"))
+            s.clear("spiel")                         # andere Figur: Gezeigtes bleibt, auch nach einem Neustart
+            s.data.clear()
+            self.assertEqual(s.load("spiel")["taught"], ["Brunhild"])
+            look()
+            self.assertEqual((len(s.load("spiel")["boxes"]), s.teachable("spiel")), (1, False))
+            bag = s.view("spiel")["boxes"][0]
+            self.assertTrue(bag["own"] and bag["taught"])
+            s.drop("spiel", bag["id"])               # doch das falsche Fenster: „Entfernen“ vergisst auch die Überschrift
+            look()
+            self.assertEqual((s.load("spiel")["boxes"], s.load("spiel")["taught"], s.teachable("spiel")), ([], [], True))
+
+    def test_shown_heading_in_other_games(self):
+        """Felder mit Rand: Eine gezeigte Überschrift zählt wie „Backpack“, sonst bleibt es ein Menü."""
+        z = lambda t, x: {"t": t, "x": x - 60, "y": 90, "w": 120, "h": 20}
+        grid = {"x": 100, "y": 170, "step": 60, "side": 54, "cells": {(c_, r) for c_ in range(4) for r in range(3)}, "filled": {(0, 0)}, "clear": 40}
+        self.assertEqual(c.headed([dict(grid)], [z("Satchel", 190)], 500), [])
+        self.assertEqual([(t, own) for t, _, own in c.headed([dict(grid)], [z("Satchel", 190)], 500, taught=["Satchel"])], [("Satchel", True)])
+        self.assertEqual(c.headed([dict(grid)], [z("Crafting", 190)], 500, taught=["Satchel"]), [])
+
     def test_flickering_sign_is_read(self):
         """Das Schild verschwindet immer wieder kurz: Es wird trotzdem gelesen, aber nicht bei jedem Flackern neu."""
         cv, np = LIBS
@@ -1090,7 +1142,7 @@ class Queue(unittest.TestCase):
 
         def read(_cv, _np, img, *_):
             self.full.append(img.nr)
-        for name, new in (("hints", hints), ("read", read)):
+        for name, new in (("hints", hints), ("read", read), ("scan", lambda *_: ([], []))):
             p = mock.patch.object(storage.chests, name, new)
             p.start()
             self.addCleanup(p.stop)

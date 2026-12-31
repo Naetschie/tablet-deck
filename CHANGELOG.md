@@ -20,6 +20,8 @@
   Rucksack, der dort wie deine Figur heißt.
 - **Alle leeren** im Reiter **Kisten** vergisst alle Kisten, den Rucksack und den Bestand aus den Rezepten, wenn du im selben Spiel eine andere
   Figur spielst. Gelernte Namen und ihre Bilder bleiben.
+- **Rucksack zeigen:** Erkennt der Hub deinen Rucksack nicht, steht im Feld **Rucksack** und im Reiter **Kisten** ein Knopf. Tipp auf einem Standbild auf seine
+  Überschrift, danach kennt der Hub ihn für dieses Spiel.
 - Eine einzelne 4 als Menge wird zuverlässiger gelesen.
 
 ## 6.4 – 30.12.2026

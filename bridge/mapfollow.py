@@ -34,6 +34,7 @@ from urllib.parse import urlparse
 from websockets.exceptions import ConnectionClosed
 
 from . import mapgenie, pcview
+from .lessons import Lessons
 
 log = logging.getLogger("karte")
 ROOT = Path(__file__).resolve().parent.parent
@@ -726,26 +727,38 @@ class MapFollow:
         self.later = {}         # ws -> Task: unterbrochenes Einlesen fortsetzen, wenn Ruhe ist
         self.queues = {}        # ws -> (Warteschlange, Task): der Steuerkanal selbst wartet nie auf Bilder
         self.last = None        # (Zeitpunkt, map_pos-Nachricht)
-        self.lost = {}          # Spiel -> {"id", "n", "jpg", "size", "area", "slug", "known"}: zuletzt war die eigene Position nicht zu finden, n-mal nacheinander
-        self.lesson = {}        # Spiel -> dasselbe, während der Nutzer sein Zeichen darauf antippt; "found": {Nr. der Suche: Regel}
+        self.lessons = Lessons("map")
         self.windows = set()    # Fenster am PC (pcview.py), die gerade eine Karte offen haben
         try:
             self.rules = validate_rules(json.loads(Path(rules).read_text(encoding="utf-8")))
         except (OSError, ValueError) as e:
             log.error("Karte folgt nicht: %s", e)
             self.rules = {}
-        self.own = {}           # slug -> Regel für das eigene Zeichen, vom Nutzer angelernt
-        if (self.store / OWN).exists():
+        self.own = None         # {slug: Regel für das eigene Zeichen, vom Nutzer angelernt}, None = noch nicht gelesen
+        self.learned()
+
+    def learned(self):
+        """Angelernte Zeichen. Ist die Datei gerade gesperrt, leer für jetzt und beim nächsten Mal ein neuer Versuch."""
+        if self.own is None:
+            p = self.store / OWN
             try:
-                own = json.loads((self.store / OWN).read_text(encoding="utf-8"))
-                rules = validate_rules({"default": {"key": "M", "player": None}, "games": {s: {"player": p} for s, p in own.items()}})
+                own = json.loads(p.read_text(encoding="utf-8"))
+                rules = validate_rules({"default": {"key": "M", "player": None}, "games": {s: {"player": r} for s, r in own.items()}})
                 self.own = {s: r["player"] for s, r in rules.items() if s}
-            except (OSError, ValueError, AttributeError) as e:
-                log.error("Angelernte Zeichen nicht lesbar: %s", e)
+            except FileNotFoundError:
+                self.own = {}
+            except (ValueError, AttributeError) as e:
+                log.error("Angelernte Zeichen nicht lesbar, beiseitegelegt: %s", e)
+                with contextlib.suppress(OSError):
+                    os.replace(p, p.with_name("eigene-kaputt.json"))
+                    self.own = {}
+            except OSError as e:
+                log.error("Angelernte Zeichen gerade nicht lesbar: %s", e)
+        return self.own or {}
 
     def rule(self, slug):
-        r = self.rules.get(slug, self.rules[None])
-        return {**r, "player": self.own[slug]} if slug in self.own else r
+        r, own = self.rules.get(slug, self.rules[None]), self.learned()
+        return {**r, "player": own[slug]} if slug in own else r
 
     async def work(self, fn, *args, pool=None):
         return await asyncio.get_running_loop().run_in_executor(pool or self.pool, fn, *args)
@@ -1099,72 +1112,39 @@ class MapFollow:
     async def missed(self, gid, rule, look, hit):
         was = self.teachable(gid)
         if "area" not in hit:
-            self.lost.pop(gid, None)
-            self.lesson.pop(gid, None)
+            self.lessons.drop(gid)
         elif look.miss:
             jpg, size, area = look.miss
-            self.lost[gid] = {"id": time.time_ns() // 1_000_000, "n": self.lost.get(gid, {"n": 0})["n"] + 1, "jpg": jpg, "size": size,
-                              "area": area, "slug": hit["map"][0], "known": rule["player"] is not None}
+            self.lessons.miss(gid, jpg, size, area=area, slug=hit["map"][0], known=rule["player"] is not None)
         look.miss = None
         if was != self.teachable(gid):
             await self.bridge.keep.moved()
 
     def teachable(self, gid):
         """Fehlt die eigene Position, und lässt sich das ändern? Mit bekanntem Zeichen erst beim zweiten Mal: Manchmal liegt nur etwas darüber."""
-        lost = self.lost.get(gid)
+        lost = self.lessons.lost.get(gid)
         return bool(lost) and (not lost["known"] or lost["n"] >= 2)
 
-    def still(self, gid, nr):
-        """Standbild zum Anlernen (JPEG) oder None."""
-        x = self.lesson.get(gid)
-        return x["jpg"] if x and x["id"] == nr else None
-
     async def learn(self, gid, msg):
-        """Nachricht der Seite: {} = anfangen, {"id", "at": [x, y] als Anteile, "skip": so viele schon abgelehnt}
-        -> dazu "mark" und "nr" der Suche, {"id", "ok": nr} -> Antwort. Die Nummer, weil zwei Tablets zugleich suchen können."""
-        out = {"t": "keep_lesson", "game": gid}
-        if "id" not in msg:
-            if not self.teachable(gid):
-                return {**out, "why": "gone"}
-            x = self.lesson.get(gid)
-            if not x or x["id"] != self.lost[gid]["id"]:
-                self.lesson[gid] = x = dict(self.lost[gid], found={})
-            return {**out, "id": x["id"], "size": x["size"]}
-        x = self.lesson.get(gid)
-        if not x or x["id"] != msg["id"]:
-            return {**out, "why": "gone"}
-        out["id"] = x["id"]
-        if type(ok := msg.get("ok")) is int:
-            if ok not in x["found"]:
-                return {**out, "why": "gone"}
-            own = {**self.own, x["slug"]: x["found"][ok]}
-            try:
-                await self.work(self._keep_own, own)
-            except OSError as e:
-                log.error("Angelerntes Zeichen nicht gespeichert: %s", e)
-                return {**out, "why": "error"}
-            self.own = own
-            self.lesson.pop(gid, None)
-            self.lost.pop(gid, None)
-            log.info("Eigenes Zeichen auf %s angelernt: %s", x["slug"], own[x["slug"]])
-            await self.bridge.keep.moved()
-            return {**out, "why": "learned"}
-        at, skip = msg.get("at"), msg.get("skip", 0)
-        if not (isinstance(at, list) and len(at) == 2 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in at) and type(skip) is int and skip >= 0):
-            return {**out, "why": "gone"}
-        w, h = x["size"]
+        """Nachricht der Seite -> Antwort, siehe Lessons.answer."""
+        async def find(x, at):
+            def look():
+                cv, np = self.libs
+                return teach(cv, np, cv.imdecode(np.frombuffer(x["jpg"], np.uint8), cv.IMREAD_COLOR), at, x["area"])
+            w, h = x["size"]
+            return [(rule, {"mark": [float(cx / w), float(cy / h), float(r / h)]}) for rule, (cx, cy, r) in await self.work(look, pool=self.eye)]
 
-        def find():
-            cv, np = self.libs
-            img = cv.imdecode(np.frombuffer(x["jpg"], np.uint8), cv.IMREAD_COLOR)
-            return teach(cv, np, img, (at[0] * w, at[1] * h), x["area"])
-        found = await self.work(find, pool=self.eye)
-        if skip >= len(found):
-            return {**out, "mark": None}
-        nr = max(x["found"], default=0) + 1
-        x["found"][nr], (cx, cy, r) = found[skip]
-        x["found"].pop(nr - 50, None)
-        return {**out, "nr": nr, "mark": [float(cx / w), float(cy / h), float(r / h)]}
+        async def keep(x, rule):
+            own = {**self.learned(), x["slug"]: rule}
+            if self.own is None:                 # Datei gesperrt: Schreiben löschte alles früher Gelernte
+                raise OSError("angelernte Zeichen gerade nicht lesbar")
+            await self.work(self._keep_own, own)
+            self.own = own
+            log.info("Eigenes Zeichen auf %s angelernt: %s", x["slug"], rule)
+        out = await self.lessons.answer(gid, msg, self.teachable(gid), find, keep)
+        if out.get("why") == "learned":
+            await self.bridge.keep.moved()
+        return out
 
     def _keep_own(self, own):
         self.store.mkdir(parents=True, exist_ok=True)

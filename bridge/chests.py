@@ -470,11 +470,16 @@ def covered(g, q, over):
     return any(x + h > a + 2 and x - h < c - 2 and y + h > b + 2 and y - h < d - 2 for a, b, c, d in over)
 
 
-def mine(title, own=""):
-    """Ist das die Überschrift des Rucksacks? own: wie er in diesem Spiel zuletzt hieß."""
+def similar(title, names):
+    """Heißt es (bis auf Lesefehler) wie eins davon?"""
     def plain(t):
         return re.sub(r"\W", "", t).casefold()
-    return bool(OWN.search(title)) or bool(plain(own)) and SequenceMatcher(None, plain(title), plain(own), autojunk=False).ratio() > 0.8
+    return any(plain(n) and SequenceMatcher(None, plain(title), plain(n), autojunk=False).ratio() > 0.8 for n in names)
+
+
+def mine(title, *own):
+    """Ist das die Überschrift des Rucksacks? own: wie er in diesem Spiel zuletzt hieß und was der Nutzer als seine Überschrift gezeigt hat."""
+    return bool(OWN.search(title)) or similar(title, own)
 
 
 def laid(heads, bag, grids, limit, frames):
@@ -509,7 +514,7 @@ def laid(heads, bag, grids, limit, frames):
     return found
 
 
-def headed(grids, lines, limit=float("inf"), own="", frames=None):
+def headed(grids, lines, limit=float("inf"), own="", frames=None, taught=()):
     """Raster und Überschriften -> [(Text, Raster oder None, ist der Rucksack)], nur wenn der Rucksack dabei ist: Sonst ist es ein Händler, ein Menü oder
     die Schnellleiste. lines: gelesene Zeilen mit "x", "y", "w", "h" in Punkten.
     Ein Raster ohne Felder ("cells" leer) ist wohl eine leere Kiste, None heißt, dass ihre Plätze nicht zu bestimmen sind."""
@@ -520,7 +525,7 @@ def headed(grids, lines, limit=float("inf"), own="", frames=None):
             if letters(z["t"]) >= 3 and 0.55 < (g["y"] - z["cy"]) / g["step"] < 2.4 + g.get("bare", 0) * HIDDEN and -0.5 < (z["cx"] - g["x"]) / g["step"] < 12:
                 out.append((z["cx"] - g["x"], z, g))
     name, simple = own, any(g.get("bare") for g in grids)
-    own = sorted((e for e in out if mine(e[1]["t"], name)), key=lambda e: (not OWN.fullmatch(e[1]["t"].strip()), e[1]["cx"], e[0]))        # eine Kiste kann „Tasche Erz“ heißen
+    own = sorted((e for e in out if mine(e[1]["t"], name, *taught)), key=lambda e: (not OWN.fullmatch(e[1]["t"].strip()), e[1]["cx"], e[0]))        # eine Kiste kann „Tasche Erz“ heißen
     if not own and simple:                       # der Rucksack heißt wie die Figur: das einzige Fenster neben einer Kiste mit #
         tags = [e for e in out if MARK.search(e[1]["t"])]
         own = [e for e in out if tags and not MARK.search(e[1]["t"]) and abs(e[1]["cy"] - tags[0][1]["cy"]) < 0.3 * e[2]["step"]
@@ -557,7 +562,7 @@ def headed(grids, lines, limit=float("inf"), own="", frames=None):
             found[i] = t, {"x": z["cx"] - half * bag["step"], "y": bag["y"] - bag["off"][1] * bag["step"], "step": bag["step"], "side": bag.get("side"),
                            "clear": bag.get("clear"), "cells": set(), "filled": set(), "off": (0, 0), "cols": bag["cols"]}, own
     # Hat der Rucksack kein Raster, ein anderes Wort daneben aber schon, ist es die Reiterleiste eines Menüs
-    return found if any(own and OWN.search(t) for t, _, own in found) else []
+    return found if any(own and mine(t, *taught) for t, _, own in found) else []
 
 
 def scattered(cv, np, gray, g, over, limit):
@@ -716,10 +721,34 @@ def hints(cv, np, imgs, ocr, folder, area=None, places=()):
     return [(i, n) for i, n in zip(icons, names) if n], over, pic is not None and bool(names[-1])
 
 
-def read(cv, np, img, ocr, folder, own="", frames=None):
+def point(cv, np, img, at, ocr, folder, frames=None):
+    """Der Nutzer tippt auf die Überschrift seines Rucksacks -> [(Text, (links, oben, rechts, unten) des Fensters)], die nächste zuerst."""
+    grids, _ = scan(cv, np, img)
+    high, wide = img.shape[:2]
+    tops = [g for g in grids if g["y"] < 0.7 * high]
+    if not tops:
+        return []
+    step = tops[0]["step"]
+    y0, y1 = max(0, int(at[1] - step)), min(high, int(at[1] + step))
+    page = recognize(cv, [img[y0:y1]], ocr, folder)[0] or []
+    lines = [dict(z, x=z["x"] * wide, w=z["w"] * wide, y=y0 + z["y"] * (y1 - y0), h=z["h"] * (y1 - y0)) for z in page]
+
+    def off(z):
+        return max(z["x"] - at[0], at[0] - z["x"] - z["w"], 0) + max(z["y"] - at[1], at[1] - z["y"] - z["h"], 0)
+    out = []
+    for z in sorted((z for z in lines if off(z) < 0.5 * step), key=off):
+        panels = headed([dict(g) for g in grids], lines, 0.7 * high, "", frames, [z["t"]])
+        g = next((g for t, g, own in panels if own and t == z["t"]), None)
+        if g and g["cells"]:
+            half, cols, rows = 0.5 * g["step"], max(c for c, _ in g["cells"]), max(r for _, r in g["cells"])
+            out.append((" ".join(z["t"].split()), (min(g["x"] - half, z["x"]), z["y"], max(g["x"] + cols * g["step"] + half, z["x"] + z["w"]), g["y"] + rows * g["step"] + half)))
+    return out
+
+
+def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
     """Bild (BGR) lesen -> None ohne Rucksack oder {"panels": [{"title", "own", "cells": {(Spalte, Zeile): (Symbol, Menge)}, "hidden": ist etwas
     verdeckt}], "tip": (Nr., Feld, Name) oder None, "tipped": Symbol dazu}. Menge None = nicht lesbar, 1 = keine Zahl am Feld. ocr: Bilder -> Zeilen.
-    own, frames: Name des Rucksacks und Maße der Fenster vom letzten Mal, siehe laid(); neue Maße stehen im Ergebnis."""
+    own, frames: Name des Rucksacks und Maße der Fenster vom letzten Mal, siehe laid(); neue Maße stehen im Ergebnis. taught: gezeigte Überschriften."""
     grids, over = scan(cv, np, img)
     if not any(g["filled"] for g in grids):
         return None
@@ -753,7 +782,7 @@ def read(cv, np, img, ocr, folder, own="", frames=None):
         pics.append(bold(np, pics[-1]))
     pages = recognize(cv, pics, ocr, folder)
     lines = [dict(z, x=z["x"] * wide, w=z["w"] * wide, y=y0 + z["y"] * (y1 - y0), h=z["h"] * (y1 - y0)) for z in pages[0] or []]
-    panels = headed(grids, lines, 0.7 * high, own, frames)
+    panels = headed(grids, lines, 0.7 * high, own, frames, taught)
     if not panels:
         return None
     read = result(nums, pages[1:], rows)

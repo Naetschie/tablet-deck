@@ -18,11 +18,13 @@ main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; 
 #learn .act { flex: none; padding: 0 var(--sp-4); }
 #learn:not([hidden]) ~ #view.pop { bottom: calc(64px + var(--sp-3)); }
 main.short #mapbox { margin-bottom: 64px; }
+main.teach > :not(#teach) { display: none; }
 #teach { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3); }
 #teachtext { flex: none; margin: 0; font: 700 var(--fs-xl)/1.25 var(--fb); }
 #still { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--r); background: var(--s1); }
 #still img { position: absolute; max-width: none; }
 #still i { position: absolute; box-sizing: border-box; border: 3px solid var(--ac); border-radius: 50%; box-shadow: 0 0 0 2px var(--bg), 0 0 0 2px var(--bg) inset; pointer-events: none; }
+#still i.bag { border-radius: var(--r); }
 #teachacts { flex: none; display: flex; gap: var(--sp-2); }
 #teachacts .act { flex: 1 1 auto; padding: 0 var(--sp-3); }
 #view { position: relative; display: flex; flex-direction: column; }

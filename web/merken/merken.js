@@ -508,6 +508,7 @@
     return acts;
   }
   function drawBoxes(list) {
+    if (state.learnbag) noBag(list);
     if (!state.chests.boxes.length && !looted().length) return;
     var pickBox = function (id, name, note, items) {
       var r = el("button", "row box" + (id ? "" : " all") + (chest === id ? " on" : "")), words = el("span", "words");
@@ -541,7 +542,7 @@
       if (x !== b) return;
       var more = el("div", "keep line");
       more.appendChild(el("p", "hint", T("Geändert {0}", when(x.ts))));
-      if (!x.own) {
+      if (!x.own || x.taught) {                       // der Rucksack nur, wenn der Nutzer ihn gezeigt hat: Vielleicht war es das falsche Fenster
         var del = button(T("Entfernen"), function () {
           twice("k" + x.id, del, function () { Hub.send({ t: "keep_chest", id: x.id }); chest = 0; });
         }, "quiet");
@@ -795,8 +796,8 @@
       var grid = el("div", "stuff");
       drawThings(grid, b ? b.items : state.chests.all, "");
       box.appendChild(grid);
-    } else box.appendChild(el("p", "hint", kind === "bag" ? T("Öffne im Spiel dein Inventar, dann steht hier, was darin ist.")
-      : T("Diese Kiste gibt es nicht mehr. Tipp oben auf den Titel und wähl etwas anderes.")));
+    } else if (kind === "bag") noBag(box);
+    else box.appendChild(el("p", "hint", T("Diese Kiste gibt es nicht mehr. Tipp oben auf den Titel und wähl etwas anderes.")));
   }
   function tapRead() {
     if (!reading) return readQuests(false);
@@ -913,37 +914,50 @@
   }
 
   // ---------------- Eigenes Zeichen zeigen, nur wenn der Hub es auf der Karte im Spiel nicht findet
-  // {id, size: [Breite, Höhe] des Standbilds, at: Mitte der Vergrößerung oder null, tap: letzter Tipp, skip: so viele abgelehnt, mark: [x, y, Radius] oder null}
-  var lesson = null;
+  // und auf dieselbe Art die Überschrift des Rucksacks. {what: "map" oder "bag", tab, id, size: [Breite, Höhe] des Standbilds, at: Mitte der Vergrößerung oder null,
+  // tap: letzter Tipp, skip: so viele abgelehnt, mark: [x, y, Radius], beim Rucksack [links, oben, rechts, unten], oder null, nr: der Suche, title: Überschrift}
+  var lesson = null, ASK = {
+    map: [T("Tipp ungefähr auf dein Zeichen"), T("Jetzt genau auf dein Zeichen"), T("Ist das dein Zeichen?"), T("Dort ist nichts eindeutig. Tipp genau auf dein Zeichen."),
+      T("Gemerkt. Öffne die Karte im Spiel noch einmal."), T("Das Bild ist nicht mehr da. Öffne die Karte im Spiel noch einmal.")],
+    bag: [T("Tipp ungefähr auf die Überschrift deines Rucksacks"), T("Jetzt genau auf die Überschrift"), T("Ist „{0}“ dein Rucksack?"),
+      T("Dort ist keine Überschrift über Feldern zu lesen. Tipp genau auf den Namen deines Rucksacks."),
+      T("Gemerkt. Öffne dein Inventar im Spiel noch einmal."), T("Das Bild ist nicht mehr da. Öffne dein Inventar im Spiel noch einmal.")]
+  };
   function lessonScale() {                            // erst das ganze Bild, nach dem ersten Tipp ein Drittel der Höhe
     var p = $("still"), w = lesson.size[0], h = lesson.size[1], W = p.clientWidth, H = p.clientHeight, s = Math.min(W / w, H / h);
-    if (lesson.at) s = Math.max(s, H / (h * .3));
+    if (lesson.at) s = Math.max(s, H / (h * (lesson.what === "bag" ? .5 : .3)));
+    var m = lesson.what === "bag" && lesson.mark;       // das ganze Fenster zeigen
+    if (m) return seen(Math.min(s, .9 * W / ((m[2] - m[0]) * w), .9 * H / ((m[3] - m[1]) * h)), [(m[0] + m[2]) / 2, (m[1] + m[3]) / 2]);
+    return seen(s, lesson.at || [.5, .5]);
+  }
+  function seen(s, mid) {
+    var w = lesson.size[0], h = lesson.size[1], W = $("still").clientWidth, H = $("still").clientHeight;
     var put = function (at, size, room) { return size * s <= room ? (room - size * s) / 2 : Math.min(0, Math.max(room - size * s, room / 2 - at * size * s)); };
-    return { s: s, x: put(lesson.at ? lesson.at[0] : .5, w, W), y: put(lesson.at ? lesson.at[1] : .5, h, H) };
+    return { s: s, x: put(mid[0], w, W), y: put(mid[1], h, H) };
   }
   function drawLesson() {
     var to = $("teach"), p = $("still"), acts = $("teachacts");
     to.hidden = !lesson;
     if (!lesson) { p.textContent = ""; return; }
+    var ask = ASK[lesson.what];
     var pic = p.querySelector("img");
-    if (!pic || pic.dataset.id !== String(lesson.id)) {
+    if (!pic || pic.dataset.id !== lesson.what + lesson.id) {
       p.textContent = "";
       pic = el("img");
-      pic.dataset.id = lesson.id;
+      pic.dataset.id = lesson.what + lesson.id;
       pic.alt = "";
       pic.draggable = false;
-      pic.src = src("karte-" + lesson.id + ".jpg");
+      pic.src = src(lesson.what + "-" + lesson.id + ".jpg");
       p.appendChild(pic);
       p.appendChild(el("i"));
     }
-    $("teachtext").textContent = lesson.wait ? T("Sucht …") : lesson.mark ? T("Ist das dein Zeichen?") : lesson.none ? T("Dort ist nichts eindeutig. Tipp genau auf dein Zeichen.")
-      : lesson.at ? T("Jetzt genau auf dein Zeichen") : T("Tipp ungefähr auf dein Zeichen");
+    $("teachtext").textContent = lesson.wait ? T("Sucht …") : lesson.mark ? ask[2].replace("{0}", lesson.title) : ask[lesson.none ? 3 : lesson.at ? 1 : 0];
     acts.textContent = "";
     if (lesson.mark && !lesson.wait) {
       acts.appendChild(button(T("Stimmt"), function () {
-        if (Hub.connected) Hub.send({ t: "keep_learn", id: lesson.id, ok: lesson.nr }); else info("error");
+        if (Hub.connected) Hub.send({ t: "keep_learn", what: lesson.what, id: lesson.id, ok: lesson.nr }); else info("error");
       }, "act go"));
-      acts.appendChild(button(T("Nein, anderes"), function () { lesson.skip++; askLesson(); }));
+      acts.appendChild(button(T("Nein, anderes"), function () { if (Hub.connected) lesson.skip++; askLesson(); }));
     }
     if (lesson.at) acts.appendChild(button(T("Ganzes Bild"), function () { lesson.at = lesson.mark = lesson.wait = lesson.none = null; drawLesson(); }));
     acts.appendChild(button(T("Abbrechen"), function () { lesson = null; draw(); }));
@@ -954,7 +968,13 @@
     pic.style.left = z.x + "px";
     pic.style.top = z.y + "px";
     ring.hidden = !m;
-    if (m) {
+    ring.className = lesson.what;
+    if (m && lesson.what === "bag") {
+      ring.style.left = z.x + m[0] * w - 6 + "px";
+      ring.style.top = z.y + m[1] * h - 6 + "px";
+      ring.style.width = (m[2] - m[0]) * w + 12 + "px";
+      ring.style.height = (m[3] - m[1]) * h + 12 + "px";
+    } else if (m) {
       var r = Math.max(m[2] * h + 8, 16);
       ring.style.left = z.x + m[0] * w - r + "px";
       ring.style.top = z.y + m[1] * h - r + "px";
@@ -966,7 +986,7 @@
     lesson.mark = null;
     lesson.none = false;
     lesson.wait = true;
-    Hub.send({ t: "keep_learn", id: lesson.id, at: lesson.tap, skip: lesson.skip });
+    Hub.send({ t: "keep_learn", what: lesson.what, id: lesson.id, at: lesson.tap, skip: lesson.skip });
     drawLesson();
   }
   $("still").addEventListener("click", function (e) {
@@ -981,7 +1001,12 @@
   });
   $("learn").firstChild.textContent = T("Deine Position fehlt hier.");
   $("teachgo").textContent = T("Mein Zeichen zeigen");
-  $("teachgo").addEventListener("click", function () { if (Hub.connected) { shut(); Hub.send({ t: "keep_learn" }); } else info("error"); });
+  function teach(what) { if (Hub.connected) { shut(); Hub.send({ t: "keep_learn", what: what }); } else info("error"); }
+  $("teachgo").addEventListener("click", function () { teach("map"); });
+  function noBag(to) {                                // Rucksack fehlt: wie er kommt, und wenn der Hub ihn nicht erkennt, der Knopf zum Zeigen
+    to.appendChild(el("p", "hint", state.learnbag ? T("Der Hub erkennt deinen Rucksack nicht. Lass dein Inventar im Spiel offen und tipp hier.") : T("Öffne im Spiel dein Inventar, dann steht hier, was darin ist.")));
+    if (state.learnbag) to.appendChild(button(T("Rucksack zeigen"), function () { teach("bag"); }, "act solo"));
+  }
   new ResizeObserver(function () { if (lesson) drawLesson(); }).observe($("still"));
   function onLesson(m) {
     if (m.game !== state.game) return;
@@ -989,14 +1014,15 @@
     if (m.why) {
       lesson = null;
       draw();
-      return m.why === "learned" ? say(T("Gemerkt. Öffne die Karte im Spiel noch einmal."), "ok", 8000) : say(T("Das Bild ist nicht mehr da. Öffne die Karte im Spiel noch einmal."), "", 8000);
+      return m.why === "learned" ? say(ASK[m.what][4], "ok", 8000) : say(ASK[m.what][5], "", 8000);
     }
-    if (m.size) lesson = { id: m.id, size: m.size, at: null, tap: null, skip: 0, mark: null };
-    else if (!lesson || lesson.id !== m.id || !lesson.wait) return;
+    if (m.size) lesson = { what: m.what, tab: tab, id: m.id, size: m.size, at: null, tap: null, skip: 0, mark: null };
+    else if (!lesson || lesson.what !== m.what || lesson.id !== m.id || !lesson.wait) return;
     else {
       lesson.wait = false;
       lesson.mark = m.mark;
       lesson.nr = m.nr;
+      lesson.title = m.title;
       lesson.none = !m.mark;
     }
     draw();
@@ -1146,10 +1172,10 @@
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current(), l = plan();
     document.body.style.setProperty("--side", Fields.side(window.innerWidth, l.width) + "px");
-    if (lesson && !mapped()) lesson = null;            // anderer Reiter
+    if (lesson && (lesson.tab !== tab || lesson.what === "map" && !mapped())) lesson = null;            // anderer Reiter
     $("mapbox").hidden = !mapped() || !!lesson;
     $("learn").hidden = !mapped() || !!lesson || !state.learn || !!placing;
-    document.querySelector("main").classList.toggle("short", !$("learn").hidden);
+    document.querySelector("main").className = lesson ? "teach" : $("learn").hidden ? "" : "short";
     drawLesson();
     $("field").hidden = !made() || front() === "map" || mapped();
     $("chest").hidden = tab !== "chest";
@@ -1277,7 +1303,7 @@
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
-    if (!m.learn) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
+    if (lesson && !(lesson.what === "bag" ? m.learnbag : m.learn)) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
     if (was && !was.off && entry(tab) && entry(tab).off) show(first());                       // gerade am PC ausgeblendet
     if (ran && made() && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt
     ends = m.left == null ? null : Date.now() + m.left * 1000;

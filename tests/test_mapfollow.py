@@ -174,7 +174,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([await opened(lost, known), await opened(lost, known)], [False, True])      # bekannt: Vielleicht lag nur etwas darüber
         self.assertEqual((await f.learn(gid, {"id": 1}))["why"], "gone")
         first = await f.learn(gid, {})
-        self.assertEqual((first["size"], f.still(gid, first["id"]), f.still(gid, 1)), ([1920, 1080], b"bild", None))
+        self.assertEqual((first["size"], f.lessons.still(gid, first["id"]), f.lessons.still(gid, 1)), ([1920, 1080], b"bild", None))
         rules = [({**known, "rim": v}, (960, 540, 10)) for v in (200, 140)]
         with mock.patch.object(m, "teach", return_value=rules) as teach:
             got = [await f.learn(gid, {"id": first["id"], "at": [0.5, 0.5], "skip": k}) for k in (0, 1, 2)]
@@ -187,7 +187,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await f.learn(gid, {"id": first["id"], "at": bad}))["why"], "gone")
         for ok in (True, 99):
             self.assertEqual((await f.learn(gid, {"id": first["id"], "ok": ok}))["why"], "gone")
-        with mock.patch.object(f, "_keep_own", side_effect=OSError(28, "voll")), self.assertLogs("karte", "ERROR"):
+        with mock.patch.object(f, "_keep_own", side_effect=OSError(28, "voll")), self.assertLogs("lernen", "ERROR"):
             self.assertEqual((await f.learn(gid, {"id": first["id"], "ok": got[1]["nr"]}))["why"], "error")
         self.assertTrue(f.teachable(gid))
         self.assertEqual((await f.learn(gid, {"id": first["id"], "ok": got[1]["nr"]}))["why"], "learned")
@@ -197,12 +197,23 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         (f.store / m.OWN).write_text('{"spiel": {"rim": "x"}}', encoding="utf-8")
         with self.assertLogs("karte", "ERROR"):
             self.assertIsNone(m.MapFollow(f.bridge, store=f.store).rule("spiel")["player"])
-        with mock.patch.object(Path, "read_text", side_effect=PermissionError("gesperrt")), self.assertLogs("karte", "ERROR"):
-            m.MapFollow(f.bridge, store=f.store)                                # hält den Hub nicht auf
+        self.assertTrue((f.store / "eigene-kaputt.json").exists())
+        # Beim Start gesperrt: Der Hub läuft, und das nächste Anlernen löscht nicht, was in der Datei steht
+        (f.store / m.OWN).write_text(json.dumps({"alt": known}), encoding="utf-8")
+        f.own = None
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError("gesperrt")), self.assertLogs("karte", "ERROR"), self.assertLogs("lernen", "ERROR"):
+            self.assertEqual(m.MapFollow(f.bridge, store=f.store).learned(), {})
+            await opened(view)
+            nr = (await f.learn(gid, {}))["id"]
+            with mock.patch.object(m, "teach", return_value=rules):
+                seen = await f.learn(gid, {"id": nr, "at": [0.5, 0.5]})
+            self.assertEqual((await f.learn(gid, {"id": nr, "ok": seen["nr"]}))["why"], "error")
+        self.assertEqual((await f.learn(gid, {"id": nr, "ok": seen["nr"]}))["why"], "learned")
+        self.assertEqual(set(json.loads((f.store / m.OWN).read_text(encoding="utf-8"))), {"alt", "spiel"})
         # Eine ältere Serie, die erst nach einer neueren fertig wird, zählt nicht; gefunden verwirft auch das Standbild
         await opened(view)
         nr = (await f.learn(gid, {}))["id"]
-        self.assertTrue(f.still(gid, nr))
+        self.assertTrue(f.lessons.still(gid, nr))
         hits = [{"map": key, "n": 30, **view}, {"map": key, "n": 30, **here}]
 
         def look(_rule, _urls, series):
@@ -214,7 +225,7 @@ class Flow(unittest.IsolatedAsyncioTestCase):
             old = asyncio.ensure_future(f.follow(gid, {"key": "M", "player": None}, {key: U + "a"}))
             await asyncio.sleep(0.03)
             await asyncio.gather(old, f.follow(gid, {"key": "M", "player": None}, {key: U + "a"}))
-        self.assertEqual((f.teachable(gid), f.still(gid, nr)), (False, None))
+        self.assertEqual((f.teachable(gid), f.lessons.still(gid, nr)), (False, None))
 
     async def test_tour_reads_all_maps_and_returns(self):
         f, ws = self.make(("a", "b", "c")), FakeWs()

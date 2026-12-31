@@ -2,7 +2,7 @@
 je Spiel eine Liste: gemerkt/<spiel>/kisten.json, die Symbole daneben als kiste-<nr>.jpg.
 
 {"things": [{"id", "name", "alt"}], "boxes": [{"id", "title", "own": Rucksack, "ts", "cells": [[Spalte, Zeile, Ding, Menge oder None]]}],
- "next": nächste Nummer für ein Ding}
+ "next": nächste Nummer für ein Ding, "frames": Maße der Fenster, "taught": [vom Nutzer gezeigte Überschriften des Rucksacks]}
 Eigen ist eine Kiste mit # im Namen ("mark"), oder die der Spieler am Tablet behalten hat. Alle anderen sind nur "loot", irgendwo geöffnet:
 Sie zählen nirgends mit und werden am Ende des Spiels vergessen. Kisten von früher haben kein "loot" und bleiben.
 Eine umbenannte Kiste hat dazu "was" (frühere Überschriften) und "fixed" (der Nutzer gab ihr diesen Namen); "maybe" ist eine erst einmal gelesene neue.
@@ -22,6 +22,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import chests, ocr
+from .lessons import Lessons
 from .mapfollow import Grabber, foreground
 from .quests import alike as similar, key
 
@@ -37,6 +38,7 @@ DOUBTS = 3                      # so oft wird je Öffnen wegen einer neuen Über
 FRAMES, RAW, AT_ONCE = 50, 4, 6    # so viele Bilder dürfen warten, so viele davon unkomprimiert (bis 22 MB, sonst 2), so viele auf einmal gelesen
 PAUSE_S = 2                     # nach einem Fehler beim Lesen, je Fehler länger
 MAX_THINGS = 600
+TAUGHT = 5                      # so viele gezeigte Überschriften des Rucksacks je Spiel, in Conan heißt er wie die Figur
 MAX_BOXES = 200
 MAX_LOOT = 12                   # so viele nur geöffnete Kisten bleiben stehen
 LOOT_S = 12 * 3600              # und nach einem Neustart des Hubs höchstens so lange
@@ -165,6 +167,7 @@ class Storage:
         self.past, self.done, self.still = [], [], 0      # Bilder der letzten Blicke, zuletzt gelesene, seit wann sich nichts mehr bewegt
         self.sizes = {}                          # (Spiel, Rucksack?, Maße eines Fensters) -> so oft gelesen, siehe whole()
         self.turn = {}                           # Spiel -> so oft geleert: Was vorher aufgenommen wurde, gehört zur vorigen Figur
+        self.lessons = Lessons("bag")            # Überschrift des Rucksacks zeigen, wenn er nicht zu erkennen ist
         self.held = None                         # wie in frames: sah vor Kurzem schon so aus und wird nur gelesen, wenn es dabei bleibt
         self.read = lambda files: ocr.run(files, [None] * len(files), 30)
 
@@ -197,7 +200,8 @@ class Storage:
         new = 1000 * (time.time() - LOOT_S)
         self.data[gid] = {"things": d.get("things", []), "boxes": [b for b in d.get("boxes", []) if not b.get("loot") or b["ts"] > new],
                           "next": max([d.get("next", 1)] + [i + 1 for i in icons + [t["id"] for t in d.get("things", [])]]),
-                          **({"frames": f} if (f := measured(d.get("frames"))) else {})}
+                          **({"frames": f} if (f := measured(d.get("frames"))) else {}),
+                          **({"taught": t} if isinstance(t := d.get("taught"), list) and t and all(isinstance(x, str) for x in t) else {})}
         return self.data[gid]
 
     def save(self, gid):
@@ -235,7 +239,8 @@ class Storage:
 
 
         def shown(b):
-            return {"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"]), **({"twice": True} if b["id"] in twice else {})}
+            return {"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"]), **({"twice": True} if b["id"] in twice else {}),
+                    **({"taught": True} if b.get("own") and chests.similar(b["title"], d.get("taught", [])) else {})}
         marked = [b for b in d["boxes"] if b.get("mark") and not b.get("loot")]
         twice = {b["id"] for b in marked if b.get("twice") or any(o is not b and shape(o["title"]) == shape(b["title"]) for o in marked)}
         loot = sorted((b for b in d["boxes"] if b.get("loot")), key=lambda b: (-b["ts"], -b["id"]))
@@ -259,24 +264,28 @@ class Storage:
         return {t: (str(n) if n else "?" if more else "0") + ("+" if n and more else "") for t, (n, more) in out.items()}
 
     def drop(self, gid, box):
-        """Kiste aus der Liste nehmen (im Spiel abgebaut). Öffnet man sie doch wieder, ist sie neu."""
+        """Kiste aus der Liste nehmen (im Spiel abgebaut). Öffnet man sie doch wieder, ist sie neu. Beim Rucksack: das falsche Fenster gezeigt, also
+        auch die Überschrift vergessen."""
         with self.lock:
             d = self.calm(gid)
             left = [b for b in d["boxes"] if b["id"] != box]
             if len(left) == len(d["boxes"]):
                 return False
+            if own := next((b["title"] for b in d["boxes"] if b["id"] == box and b.get("own")), None):
+                d["taught"] = [t for t in d.get("taught", []) if not chests.similar(own, [t])]
             d["boxes"], self.open, self.last, self.base = left, None, None, None
             self.save(gid)
             return True
 
     def clear(self, gid):
-        """Andere Figur im selben Spiel: alle Kisten und den Rucksack vergessen. Namen der Dinge und ihre Bilder bleiben."""
+        """Andere Figur im selben Spiel: alle Kisten und den Rucksack vergessen. Namen der Dinge, ihre Bilder und gezeigte Überschriften bleiben."""
         with self.lock:
             d = self.calm(gid)
             if self.data.get(gid) is not d:      # Datei gerade gesperrt
                 return
             self.turn[gid] = self.turn.get(gid, 0) + 1
             self.held = None
+            self.lessons.drop(gid)
             d.pop("frames", None)                # stellt sich von selbst wieder ein, und so ist ein Lesefehler darin wegzubekommen
             self.sizes = {k: n for k, n in self.sizes.items() if k[0] != gid}
             with self.gate:                      # was noch zu lesen wäre, gehört zur vorigen Figur
@@ -707,7 +716,8 @@ class Storage:
         with self.lock:
             d = self.load(gid)
             own, frames = next((b["title"] for b in d["boxes"] if b.get("own")), ""), dict(d.get("frames", {}))
-        got = chests.read(cv, np, img, self.read, folder, own, frames)
+            taught = list(d.get("taught", []))
+        got = chests.read(cv, np, img, self.read, folder, own, frames, taught)
         with self.lock:
             if got and self.turn.get(gid, 0) == turn:            # inzwischen geleert: Die alten Maße kämen sonst zurück
                 self.measure(gid, d, frames, got.get("frames", {}))
@@ -791,7 +801,8 @@ class Storage:
         self.spare = None
         if not got:
             self.hints += [(gid, *f) for f in found]
-            return gid if changed else None
+            return gid if self.missed_bag(cv, np, gid, img, turn) or changed else None
+        self.lessons.drop(gid)
         with self.lock:
             if self.turn.get(gid, 0) != turn:    # „Alle leeren“, während gelesen wurde
                 return gid if changed else None
@@ -806,6 +817,51 @@ class Storage:
                 self.save(gid)
                 self.unsaved = False
         return gid if changed or fresh else None
+
+    # -------- Anlernen: Der Nutzer zeigt die Überschrift, aber nur, solange der Rucksack nicht von selbst erkannt wird
+    def missed_bag(self, cv, np, gid, img, turn):
+        """Felder zu sehen, aber kein Rucksack: Bild dafür merken -> wird es jetzt neu angeboten?"""
+        was = self.teachable(gid)
+        if any(b.get("own") for b in self.load(gid)["boxes"]) or not any(len(g["cells"]) >= 4 and g["y"] < 0.7 * img.shape[0] for g in chests.scan(cv, np, img)[0]):
+            return False
+        jpg = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 95])[1].tobytes()
+        with self.lock:
+            if self.turn.get(gid, 0) == turn:
+                self.lessons.miss(gid, jpg, [img.shape[1], img.shape[0]])
+        return was != self.teachable(gid)
+
+    def teachable(self, gid):
+        return gid in self.lessons.lost
+
+    async def teach(self, gid, msg):
+        """Nachricht der Seite -> Antwort, siehe Lessons.answer."""
+        def work(fn, *args):
+            return asyncio.get_running_loop().run_in_executor(self.pool, fn, *args)
+
+        async def find(x, at):
+            def look():
+                cv, np = self.bridge.mapfollow.libs
+                self.folder(gid).mkdir(parents=True, exist_ok=True)
+                return chests.point(cv, np, cv.imdecode(np.frombuffer(x["jpg"], np.uint8), cv.IMREAD_COLOR), at, self.read, self.folder(gid), self.load(gid).get("frames"))
+            w, h = x["size"]
+            return [(title, {"mark": [float(v) for v in (a / w, b / h, c / w, d / h)], "title": title}) for title, (a, b, c, d) in await work(look)]
+
+        def keep(title):
+            with self.lock:
+                d = self.load(gid)
+                was = d.get("taught", [])
+                d["taught"] = [title, *(t for t in was if t != title)][:TAUGHT]
+                try:
+                    self.save(gid)
+                except OSError:
+                    d["taught"] = was
+                    raise
+                self.last = self.base = None     # steht es noch offen, wird es gleich gelesen
+            log.info("Kisten %s: Überschrift des Rucksacks angelernt", gid)
+        out = await self.lessons.answer(gid, msg, self.teachable(gid), find, lambda x, title: work(keep, title))
+        if out.get("why") == "learned":
+            await self.tell()
+        return out
 
     async def reading(self):
         gid = await asyncio.get_running_loop().run_in_executor(self.pool, self.digest)
