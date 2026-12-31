@@ -126,6 +126,7 @@ class Koop:
         self.asked, self.n = {}, 0      # Nummer -> Future auf die Antwort
         self.invite, self.note = None, None     # Einladung, die auf die Anmeldung wartet; was dabei schiefging
         self.jobs = set()
+        self.known = []                 # Runden, zuletzt vom Server genannt: Umschalten geht auch ohne Netz
         self.share = None               # Abgleich der Kisten (share.py)
         self.unread = None              # zuletzt gemeldeter Lesefehler
         self.signing = False            # gerade läuft eine Anmeldung
@@ -146,6 +147,8 @@ class Koop:
     def change(self, **new):
         c = {**self.setting(), **new}
         self.save("koop", {k: v for k, v in c.items() if v} or None)
+        if self.share:
+            self.share.turn()           # sofort, nicht erst beim nächsten Abgleich: Danach Gelesenes gehört nicht mehr in die Runde
 
     def keys(self, strict=False):
         try:
@@ -205,7 +208,7 @@ class Koop:
         if server is not None:
             new["server"] = server_url(server)
             if new["server"] != self.setting()["server"]:
-                new["active"] = {}              # die Runden gehören zum alten Server
+                new["active"], self.known = {}, []              # die Runden gehören zum alten Server
         self.change(**new)
         self.again()
 
@@ -227,12 +230,10 @@ class Koop:
     async def choose(self, game, rnd):
         """Aktive Runde für ein Spiel, rnd leer: keine."""
         s = self.setting()
-        if not isinstance(game, str) or rnd and not any(r["id"] == rnd and r["game"] == game for r in (self.account or {}).get("rounds", [])):
+        if not isinstance(game, str) or rnd and not any(r["id"] == rnd and r["game"] == game for r in self.known):
             raise ValueError(WHY["no_round"])
         s["active"].pop(game, None)
         self.change(active={**s["active"], **({game: rnd} if rnd else {})})
-        if self.share:
-            self.share.wake.set()
 
     async def do(self, what, msg):
         """Runde verwalten -> Antwort für den Editor; Einladungen kommen mit der Adresse des Servers davor."""
@@ -262,6 +263,7 @@ class Koop:
         if what in ("logout", "forget_me"):
             self.set_key(server, None)
             if self.setting()["server"] == server:
+                self.known = []
                 self.change(active={})
             self.again()
         invite = got.get("invite")
@@ -376,6 +378,7 @@ class Koop:
                             log.info("Koop: verbunden")
                         online, self.code, self.url, self.why = True, None, None, None
                         self.account = account(m)
+                        self.known = self.account["rounds"]
                         self.keep_active()
                         await self.tell()
                         if self.invite:         # nicht hier warten: Die Antwort liest diese Schleife

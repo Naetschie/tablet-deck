@@ -51,6 +51,7 @@
     read_off: T("Windows kann hier keinen Text erkennen. Es fehlt ein Sprachpaket mit Texterkennung."),
     quests_lost: T("Die Überschrift war nicht im Bild. Tipp hier die Quest an und lies noch einmal ein."),
     read_stopped: T("Der Hub wurde beendet, bevor alles gelesen war. Lies es noch einmal ein."),
+    round: T("Das ging gerade nicht. Schau, ob die Runde noch stimmt, und tipp noch einmal."),
     chest_lost: T("Nicht alles aus der Kiste gelesen. Fahr im Spiel noch einmal über die Dinge ohne Namen."),
     read_busy: T("Liest noch. Tipp gleich noch einmal."),
     hint_busy: T("Es laufen schon drei Suchen. Tipp gleich noch einmal."),
@@ -534,11 +535,17 @@
     acts.appendChild(button(x.like ? T("Nein, neue Kiste") : T("Behalten"), send(null), x.like ? "act" : "act go"));
     return acts;
   }
+  var saidAt = 0;
   function drawRound(list) {                          // gemeinsame Kisten: mit welcher Runde, und was der Hub dazu wissen muss
-    var k = state.koop, now = k && k.active, acts, say = function (t, more) { return function () { Hub.send(Object.assign({ t: t }, more)); }; };
+    var k = state.koop, now = k && k.active, acts, say = function (t, more) { return function () {
+      if (Date.now() - saidAt < 500) return;          // Doppeltipp: An derselben Stelle steht vielleicht schon die nächste Frage
+      saidAt = Date.now();
+      Hub.send(Object.assign({ t: t, round: now }, more));
+    }; };
     if (!k) return;
     function part(text) { acts = el("div", "keep"); acts.appendChild(el("p", "hint", text)); list.appendChild(acts); }
-    part(!now ? T("Nur deine eigenen Kisten") : !k.on ? T("Runde gerade nicht erreichbar. Neues wird nachgereicht.") :
+    part(!now ? T("Nur deine eigenen Kisten") : k.state === "off" ? T("Runde gerade nicht erreichbar. Neues wird nachgereicht.") :
+      k.state === "wait" ? T("Verbindet mit der Runde …") : k.state === "rest" ? T("Gerade läuft ein anderes Spiel. Danach geht es hier weiter.") :
       k.with.length ? T("Gemeinsame Kisten, gerade dabei: {0}", k.with.join(", ")) : T("Gemeinsame Kisten, sonst ist gerade niemand da"));
     [{ id: null, name: T("Allein") }].concat(k.rounds).forEach(function (r) {
       var b = button(r.name || T("Runde"), say("keep_round", { round: r.id }), "act" + (r.id === now ? " go" : ""));
@@ -546,8 +553,10 @@
       acts.appendChild(b);
     });
     if (!now) return;
-    if (k.hold) {
-      part(T("In mehreren Kisten liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin schickt der Hub nichts."));
+    if (k.full) part(T("Die Runde ist voll, nicht alles von dir kommt dort an. Entfernt Kisten, die es nicht mehr gibt."));
+    if (k.hold || k.odd.length) {
+      part(k.hold ? T("In mehreren Kisten liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin schickt der Hub nichts.") :
+        T("In „{0}“ liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin bleibt diese Kiste bei dir.", k.odd.map(calm).join(", ")));
       acts.appendChild(button(T("Ja, dieselbe Welt"), say("keep_round_world"), "act"));
       acts.appendChild(button(T("Nein, ich spiele allein"), say("keep_round", { round: null }), "act"));
     } else if (k.asks.length) {
@@ -565,7 +574,7 @@
       acts.appendChild(button(T("Nein"), say("keep_round_same", { a: q.a, b: q.b }), "act"));
     } else if (k.offer.length && !k.still) {
       part(T("Von früher und nur bei dir: {0}. Gehören sie zu dieser Welt?", k.offer.map(calm).join(", ")));
-      acts.appendChild(button(T("Alle teilen"), say("keep_round_give"), "act"));
+      acts.appendChild(button(T("Alle teilen"), say("keep_round_give", { titles: k.offer }), "act"));
       acts.appendChild(button(T("Nicht mehr fragen"), say("keep_round_rest"), "act"));
     }
   }
@@ -595,7 +604,7 @@
       var all = el("div", "keep line"), empty = button(T("Alle leeren"), function () {
         twice("chests", empty, function () { Hub.send({ t: "keep_chest_clear" }); });
       }, "quiet");
-      all.appendChild(el("p", "hint", T("Andere Figur? Leert Kisten, Rucksack und Bestand, gelernte Namen bleiben.")));
+      all.appendChild(el("p", "hint", state.koop && state.koop.active ? T("Andere Figur? Leert deine Liste, Rucksack und Bestand. Die Kisten der Runde bleiben.") : T("Andere Figur? Leert Kisten, Rucksack und Bestand, gelernte Namen bleiben.")));
       if (sure === "chests") ask(empty);              // neu gezeichnet, während die Rückfrage offen ist
       all.appendChild(empty);
       list.appendChild(all);
@@ -607,16 +616,16 @@
       more.appendChild(el("p", "hint", T("Geändert {0}", when(x.ts))));
       if (!x.own || x.taught) {                       // der Rucksack nur, wenn der Nutzer ihn gezeigt hat: Vielleicht war es das falsche Fenster
         var del = button(T("Entfernen"), function () {
-          twice("k" + x.id, del, function () { Hub.send({ t: "keep_chest", id: x.id }); chest = 0; });
+          twice("k" + x.id, del, function () { Hub.send({ t: "keep_chest", id: x.id }); chest = 0; }, x.all);
         }, "quiet");
-        if (sure === "k" + x.id) ask(del);
+        if (sure === "k" + x.id) ask(del, x.all);
         more.appendChild(del);
       }
       list.appendChild(more);
       if (state.koop && state.koop.active && state.koop.offer.indexOf(x.title) >= 0) {
         var mine = el("div", "keep line");
         mine.appendChild(el("p", "hint", T("Nur bei dir")));
-        mine.appendChild(button(T("Teilen"), function () { Hub.send({ t: "keep_round_give", title: x.title }); }, "quiet"));
+        mine.appendChild(button(T("Teilen"), function () { Hub.send({ t: "keep_round_give", round: state.koop.active, titles: [x.title] }); }, "quiet"));
         list.appendChild(mine);
       }
       if (x.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", calm(x.title))));
@@ -654,8 +663,8 @@
     if (sure === x.id) ask(del);      // neu gezeichnet, während die Rückfrage offen ist
     to.appendChild(del);
   }
-  function ask(b) { b.textContent = T("Wirklich löschen?"); b.classList.add("bad"); }
-  function twice(id, b, fn) {
+  function ask(b, all) { b.textContent = all ? T("Für alle löschen?") : T("Wirklich löschen?"); b.classList.add("bad"); }
+  function twice(id, b, fn, all) {
     if (sure === id) {
       if (Date.now() - sureAt < 500) return;          // Doppeltipp: Die Rückfrage hat noch niemand gelesen
       sure = null;
@@ -664,7 +673,7 @@
     var text = b.textContent;
     sure = id;
     sureAt = Date.now();
-    ask(b);
+    ask(b, all);
     setTimeout(function () {
       if (sure !== id) return;
       sure = null;
