@@ -21,6 +21,7 @@ class Base(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name) / "runde" / "r1"
         self.r = R.Round(self.dir, lambda: 1000)              # jetzt = 1 000 000 ms
+        self.r.start = 1                                       # eingeschaltet, bevor irgendetwas gelesen wurde
 
     def things(self, *ids, **same):
         for i in ids:
@@ -82,10 +83,10 @@ class Merging(Base):
         self.r.map, self.r.me = {10: 1}, 7
         own = box("Holz", [[0, 0, 10, 5], [1, 0, 11, 2]], 999_000, twice=True)
         self.put((shape("Holz"), "Holz", [[0, 0, 1, 5]], 900, False))                     # durch den Weg 100 ms jünger
-        self.assertEqual(self.r.merged({"things": [{"id": 10, "name": "x"}, {"id": 11, "name": "y"}], "boxes": [dict(own)]}, "en")["boxes"], [own])
+        self.assertEqual(self.r.merged({"things": [{"id": 10, "name": "x"}, {"id": 11, "name": "y"}], "boxes": [dict(own)]}, "en")["boxes"], [dict(own, all=True)])
         own["cells"].pop()
         self.r.boxes[shape("Holz")]["ts"] += 60_000                                          # ein anderer sah später hinein, gleicher Inhalt
-        self.assertEqual(self.r.merged({"things": [{"id": 10, "name": "x"}, {"id": 11, "name": "y"}], "boxes": [dict(own)]}, "en")["boxes"], [dict(own, ts=1_059_100, by=7)])
+        self.assertEqual(self.r.merged({"things": [{"id": 10, "name": "x"}, {"id": 11, "name": "y"}], "boxes": [dict(own)]}, "en")["boxes"], [dict(own, ts=1_059_100, by=7, all=True)])
 
 
 class Names(Base):

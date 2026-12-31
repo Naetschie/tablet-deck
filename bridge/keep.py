@@ -257,7 +257,7 @@ class Keep:
         d = self.load(gid)
         kind, view = self.kind(gid, d), self.chests.view(gid) if self.bridge.mapfollow.installed() else None
         boxes = view["boxes"] if view else []
-        return {"kind": kind, "map": bool(self.maps(gid)), "chests": view is not None and (kind == "survival" or bool(boxes)),
+        return {"kind": kind, "map": bool(self.maps(gid)), "chests": view is not None and (kind == "survival" or bool(boxes) or bool(self.chests.share and self.chests.share.info(gid))),
                 "crafts": kind == "survival" or any(not r.get("done") for r in d["recipes"]),
                 "boxes": [{"id": b["id"], "title": b["title"]} for b in boxes if not b["own"] and b["id"] > 0]}        # nur in der Runde: nicht fürs Layout
 
@@ -481,7 +481,8 @@ class Keep:
             self.chests.adopt(gid, nid, msg.get("same"))
             await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet
         elif t.startswith("keep_round") and self.chests.share:   # gemeinsame Kisten (share.py)
-            await self.chests.share.command(gid, t, msg)
+            if not await self.chests.share.command(gid, t, msg):
+                await ws.send(json.dumps({"t": "keep_info", "why": "round"}))
             await self.store_changed()
         elif t == "keep_quests_clear":           # andere Figur im selben Spiel
             busy = self.quest_reads.get(gid)

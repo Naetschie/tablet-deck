@@ -256,7 +256,7 @@ class Storage:
 
         def shown(b):
             return {"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"]), **({"twice": True} if b["id"] in twice else {}),
-                    **({"by": b["who"], "shared": True} if "who" in b else {}), **({"taught": True} if b.get("own") and chests.similar(b["title"], d.get("taught", [])) else {})}
+                    **({"by": b["who"], "shared": True} if "who" in b else {}), **({"all": True} if b.get("all") else {}), **({"taught": True} if b.get("own") and chests.similar(b["title"], d.get("taught", [])) else {})}
         marked = [b for b in d["boxes"] if b.get("mark") and not b.get("loot")]
         twice = {b["id"] for b in marked if b.get("twice") or any(o is not b and shape(o["title"]) == shape(b["title"]) for o in marked)}
         loot = sorted((b for b in d["boxes"] if b.get("loot")), key=lambda b: (-b["ts"], -b["id"]))
@@ -300,8 +300,8 @@ class Storage:
             left = [b for b in d["boxes"] if b["id"] != box]
             if len(left) == len(d["boxes"]):
                 return bool(self.share and self.share.dropped(gid, box=box))         # vielleicht gibt es sie nur in der Runde
-            if self.share and (title := next((b["title"] for b in d["boxes"] if b["id"] == box and b.get("mark") and not b.get("own")), None)):
-                self.share.dropped(gid, title)
+            if self.share and (own := next((b for b in d["boxes"] if b["id"] == box), None)):
+                self.share.dropped(gid, own)
             if own := next((b["title"] for b in d["boxes"] if b["id"] == box and b.get("own")), None):
                 d["taught"] = [t for t in d.get("taught", []) if not chests.similar(own, [t])]
                 d["frames"] = {k: f for k, f in d.get("frames", {}).items() if k != "own"}       # und seine Maße
@@ -519,8 +519,8 @@ class Storage:
                 box.pop("loot", None)
             if box.get("loot") and self.open["ids"].get(n) != box["id"]:
                 box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
-            if self.share and mark and not p["hidden"] and self.open["ids"].get(n) != box["id"] and self.share.active(gid):
-                box["seen"] = now                # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
+            if self.share and mark and not p["hidden"] and self.open["ids"].get(n) != box["id"]:
+                self.share.looked(gid, box["title"], now)        # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
             if half := box.pop("half", None):
                 if half := [q for q in half if tuple(q) in p["hidden"]]:
                     box["half"] = half
