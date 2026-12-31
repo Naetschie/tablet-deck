@@ -912,7 +912,8 @@ class MapFollow:
                 return
             if time.monotonic() - job["at"] < LOAD_S:
                 return self.watch(ws, job)
-            log.warning("Karte %s: Aufnahme abgerissen", "/".join(job["key"]))
+            log.warning("Karte %s: Aufnahme abgerissen, das Tablet meldet sich nicht mehr (%s Durchgang, %d Bilder)", "/".join(job["key"]),
+                        "genauer" if job.get("fine") else "erster", len(job["parts"]))
             del self.shots[ws]
             self.tours.pop(ws, None)
             self.fails[job["key"]] = self.fails.get(job["key"], 0) + 1
