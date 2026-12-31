@@ -675,6 +675,7 @@ class Bridge:
 
     async def report_problem(self, ws, msg):
         """„Problem melden“ (bridge/report.py): Vorschau zeigen oder genau diese abschicken."""
+        dev = self.device_of(ws)
         try:
             if msg["t"] == "report_open":
                 gid = self.keep.gid(self.device_of(ws))
@@ -686,10 +687,18 @@ class Bridge:
         except Exception:                       # noqa: BLE001 - die Seite wartet auf eine Antwort
             log.exception("Problem melden")
             out = {"t": "report_done", "why": "error"}
+        if not out:
+            return
         try:
             await ws.send(json.dumps(i18n.fields(out, "msg")))
-        except Exception:                       # noqa: BLE001 - gerade getrennt
-            pass
+        except Exception:                       # noqa: BLE001 - gerade getrennt, z. B. von USB auf WLAN: Die Antwort bekommt die nächste Seite dieses Geräts
+            if out["t"] == "report_done" and dev:
+                for other in [w for w in self.clients if w is not ws and self.device_of(w) == dev and self.game_view(w)]:
+                    try:
+                        return await other.send(json.dumps(i18n.fields(out, "msg")))
+                    except Exception:           # noqa: BLE001
+                        pass
+                self.report.missed(dev, out)
 
     async def kind_changed(self, gid):
         """Neue Art eines Spiels: Spiel-Ansicht und Layout-Editor richten sich danach."""
@@ -1538,6 +1547,8 @@ class Bridge:
         try:
             self.drop_view(ws)
             await ws.send(json.dumps(self.hello_msg(ws)))
+            if self.game_view(ws) and (late := self.report.missed(self.device_of(ws))):
+                await ws.send(json.dumps(i18n.fields(late, "msg")))
             if self.volume_state:
                 await ws.send(json.dumps(self.volume_msg()))
             if self.mixer_state:

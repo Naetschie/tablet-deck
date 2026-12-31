@@ -8,6 +8,7 @@
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
   var report = false;                       // „Problem melden“ ist am PC eingeschaltet
+  var wrote = "", sent = null, sentTimer = 0;          // Text dazu: bleibt, bis die Meldung sicher liegt. sent: unterwegs, die Antwort fehlt noch
   var $ = function (id) { return document.getElementById(id); };
   var reading = false, wasReading = false, ending = false, endTimer = 0;               // der Hub liest gerade beim Scrollen mit
   var state = { items: [], notes: [], quests: [], recipes: [], stock: [], marks: [], hide: [], macros: { game: [], all: [] } }, tab = "main";
@@ -1169,14 +1170,16 @@
       opts.push(el("h3", "", T("Bereich mit dem Rezept am PC neu ziehen")), spots);
     }
     if (report) opts.push(el("h3", "", T("Etwas geht nicht?")), button(T("Problem melden"), function () {
-      closeSheet(); say(T("Stellt die Meldung zusammen …")); Hub.send({ t: "report_open" });
+      if (!Hub.connected) { info("error"); return; }
+      closeSheet(); say(T("Stellt die Meldung zusammen …"), "", 30000); Hub.send({ t: "report_open" });
     }, "act wide"));
     openSheet(state.name || T("Mehr"), "", opts, T("Schließen"), " three");
   }
   // Vorschau: Gesendet wird genau das, was hier steht. Der Hub hält es so lange fest
   function askReport(m) {
     var words = el("textarea", "wide"), pic = null, opts = [words];
-    words.maxLength = 2000; words.rows = 3;
+    words.maxLength = 2000; words.rows = 3; words.value = wrote;
+    words.oninput = function () { wrote = words.value; };
     words.placeholder = T("Was hast du gemacht, und was ist schiefgegangen?");
     words.setAttribute("aria-label", words.placeholder);
     if (m.picture) {
@@ -1191,9 +1194,13 @@
       opts.push(pic, img);
     }
     opts.push(button(m.server ? T("Senden") : T("Als ZIP speichern"), function () {
+      if (!Hub.connected) { say(T("Keine Verbindung zum PC"), "fail", 6000); return; }
       closeSheet(); say(m.server ? T("Sendet …") : T("Speichert …"));
-      Hub.send({ t: "report_send", id: m.id, text: words.value, picture: !!pic && !img.hidden });
-    }, "act go wide"), el("h3", "", T("Das wird gesendet. Namen, Adressen und Seriennummern sind ersetzt. Tippen zeigt den Text")));
+      sent = { t: "report_send", id: m.id, text: words.value, picture: !!pic && !img.hidden };
+      clearTimeout(sentTimer);
+      sentTimer = setTimeout(function () { reported({ why: "late" }); }, 120000);
+      Hub.send(sent);
+    }, "act go wide"), el("h3", "", T("Das wird gesendet. Dein Name, deine Geräte und Adressen sind ersetzt, Namen aus dem Spiel bleiben. Tippen zeigt den Text")));
     m.files.forEach(function (f) {
       var text = el("pre", "wide"), b = button(f.name, function () {
         if (!text.textContent) text.textContent = f.text;
@@ -1210,9 +1217,12 @@
       : T("Du bist mit keinem Koop-Server verbunden. Die Meldung wird am PC gespeichert, schick sie dann selbst weiter."), opts, T("Abbrechen"), " long");
   }
   function reported(m) {
+    clearTimeout(sentTimer); sent = null;
+    if (m.number || m.file) wrote = "";
     if (m.number) say(T("Danke! Deine Meldung hat die Nummer {0}.", m.number), "ok", 12000);
     else if (m.file) say((m.msg ? m.msg + " " : "") + T("Am PC gespeichert: {0}", m.file), m.msg ? "fail" : "ok", 20000);
-    else say(m.why === "old" ? T("Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal.") : T("Das hat nicht geklappt. Näheres steht am PC in bridge.log."), "fail", 12000);
+    else say(m.why === "old" ? T("Diese Vorschau ist abgelaufen, öffne „Problem melden“ noch einmal. Dein Text ist noch da.")
+      : m.why === "late" ? T("Keine Antwort vom PC. Sieh dort im Ordner „meldungen“ nach, bevor du es noch einmal versuchst.") : T("Das hat nicht geklappt. Näheres steht am PC in bridge.log."), "fail", 12000);
   }
 
   function show(name) {
@@ -1407,7 +1417,10 @@
   });
   Games.start({ send: Hub.send, place: $("look"), toggle: box });     // offen: Die Karte läge sonst darüber
   Hub.on(function (m) {
-    if (m.t === "hello") report = m.report === true;
+    if (m.t === "hello") {
+      report = m.report === true;
+      if (sent) Hub.send(sent);             // die Verbindung war weg: Der Hub sagt, was daraus wurde, und sendet nichts doppelt
+    }
     if (Games.on(m)) return;
     var g = m.view || m.game || (m.t === "view" ? m.last : null);
     if (m.t === "hello" && m.keep === false) location.replace("/");   // im WLAN gesperrt: nur Tasten-Panels

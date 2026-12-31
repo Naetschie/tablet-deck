@@ -219,6 +219,7 @@ class Hub(Temp):
     async def test_macro_and_backup_messages_only_with_the_game_view(self):
         for host, on, calls in (("192.0.2.7", False, 0), ("192.0.2.7", None, 3), ("127.0.0.1", False, 3)):
             me = mock.MagicMock(clients={}, client_panel={}, volume_state=None, mixer_state=None, cfg={"wlan_games": on}, require_secret=True)
+            me.report.missed.return_value = None
             me.wlan_games = lambda me=me: hub.Bridge.wlan_games(me)
             me.game_view = lambda ws, me=me: hub.Bridge.game_view(me, ws)
             me.hello_msg.return_value = {}

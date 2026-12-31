@@ -73,7 +73,7 @@ MAX_DB = 2 * 1024 ** 3          # Bytes. Danach gibt es keine neuen Runden, Kist
 RESERVE = 1.25                  # bis zum so Vielfachen davon bleiben vorhandene Kisten aktuell
 MAX_WAITING = 50                # Verbindungen, die sich noch nicht vorgestellt haben. Wird es enger, fliegt die älteste
 MAX_BEHIND = 4 * 1024 * 1024    # so viele Bytes darf ein Hub mit dem Abholen zurückliegen, dann wird er getrennt
-MAX_REPORTS, MAX_A_DAY = 200, 5                 # Meldungen insgesamt und je Person am Tag
+MAX_REPORTS, MAX_A_DAY, MAX_MINE = 200, 5, 20   # Meldungen insgesamt, je Person am Tag und je Person, solange sie hier liegen
 MAX_PARTS, MAX_PART = 80, 21000                 # eine Meldung: höchstens so viele Teile mit so vielen Bytes
 REPORT_DAYS = 30                # danach werden sie gelöscht
 HISTORY = 10                    # frühere Stände je Kiste
@@ -249,8 +249,16 @@ class Store:
                 pid = self.db.execute("INSERT INTO persons (discord, name, created, seen) VALUES (?, ?, ?, ?)", (discord, name, now(), now())).lastrowid
             self.db.execute("DELETE FROM devices WHERE key = ?", (digest(key),))             # derselbe Hub, jetzt mit einem anderen Konto
             self.db.execute("INSERT INTO devices (person, key, seen) VALUES (?, ?, ?)", (pid, digest(key), now()))
-            self.db.execute("DELETE FROM devices WHERE person = ? AND id NOT IN (SELECT id FROM devices WHERE person = ? ORDER BY seen DESC, id DESC LIMIT ?)", (pid, pid, MAX_DEVICES))
         return self.device(key)
+
+    def signed_in(self, me):
+        """Das neue Gerät darf bleiben: Erst jetzt weicht das am längsten nicht gesehene."""
+        with self:
+            self.db.execute("DELETE FROM devices WHERE person = ? AND id NOT IN (SELECT id FROM devices WHERE person = ? ORDER BY seen DESC, id DESC LIMIT ?)", (me["id"], me["id"], MAX_DEVICES))
+
+    def not_signed_in(self, me):
+        with self:
+            self.db.execute("DELETE FROM devices WHERE id = ?", (me["device"],))
 
     def device(self, key):
         d = self.one("SELECT d.id device, p.* FROM devices d JOIN persons p ON p.id = d.person WHERE d.key = ?", digest(key))
@@ -402,10 +410,14 @@ class Store:
             data = base64.b64decode(data, validate=True)
         except (binascii.Error, ValueError):
             raise Refused("bad_data") from None
+        if not data:
+            raise Refused("bad_data")
         if n == 0:
             self.room_left()
             if self.one("SELECT COUNT(*) n FROM reports WHERE person = ? AND created > ?", me["id"], now() - 24 * 3600 * 1000)["n"] >= MAX_A_DAY:
                 raise Refused("reports")
+            if self.one("SELECT COUNT(*) n FROM reports WHERE person = ?", me["id"])["n"] >= MAX_MINE:
+                raise Refused("full")
             if self.one("SELECT COUNT(*) n FROM reports")["n"] >= MAX_REPORTS:
                 raise Refused("full")
             rid = self.db.execute("INSERT INTO reports (person, created) VALUES (?, ?)", (me["id"], now())).lastrowid
@@ -663,12 +675,18 @@ class Server:
                 if not KEY.fullmatch(key := text(msg, "key", 80)):
                     raise Refused("bad_key")
                 found = await self.login(ws, key) if msg["t"] == "login" else self.store.device(key)
+                try:
+                    if len({m["device"] for m in self.who.values() if m["id"] == found["id"]} - {found["device"]}) >= MAX_HERE:
+                        raise Refused("devices")
+                    if len(self.live) >= MAX_LIVE and found["device"] not in self.live:
+                        raise Refused("full")
+                except Refused:
+                    if msg["t"] == "login":      # sonst sammeln sich Geräte an, die es nicht gibt, und verdrängen echte
+                        self.store.not_signed_in(found)
+                    raise
                 if msg["t"] == "login":          # neues Gerät, vielleicht neuer Name: Die anderen Hubs und die Mitspieler erfahren es
+                    self.store.signed_in(found)
                     self.changed(self.store.near(found["id"]))
-                if sum(m["id"] == found["id"] and m["device"] != found["device"] for m in self.who.values()) >= MAX_HERE:
-                    raise Refused("devices")
-                if len(self.live) >= MAX_LIVE and found["device"] not in self.live:
-                    raise Refused("full")
             except Refused as e:
                 if str(e) == "denied":
                     await asyncio.sleep(DENY_S)

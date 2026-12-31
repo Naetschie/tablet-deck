@@ -1,10 +1,12 @@
 """Problem melden (bridge/report.py): Bereinigen, Vorschau, Senden an den echten Koop-Server über 127.0.0.1, sonst als ZIP."""
+import asyncio
 import base64
 import contextlib
 import io
 import json
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -12,6 +14,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from bridge import report as R
+from bridge.__main__ import Bridge
 from tests import test_koop, test_koop_server as srv
 
 k = srv.k
@@ -30,6 +33,26 @@ class Cleaning(unittest.TestCase):
                     "token", "beispiel", "Kopfhörer", "Boxen", "Wohnzimmer", "abcdefghijkl"):
             self.assertNotIn(bad, out)
         self.assertRegex(out, r"^12:00:01.123 Client verbunden: (<IP \d>) \(2 aktiv\)\nClient getrennt: \1\nClient verbunden: (?!\1)<IP \d>\n")       # Gleiches bleibt gleich
+
+    def test_names_in_unusual_places(self):
+        out = R.Clean({"Mika"})("\n".join((
+            "Audio-Ausgabe 'Kopfhörer von Lena' nicht gefunden, bleibe bei Lautsprecher (Lenas AirPods)", r"C:\Users\O'Brien\x und 'C:\Users\Mika' weg", r"D:\OneDrive - Musterfirma\x",
+            r"\\LENAS-NAS\filme\x", r"open('\\\\LENAS-NAS\\filme')", "Webseite ans Tablet: nas:8080", "lena-muster.me", r"Steam\userdata\12345678\config, 76561198000000001",
+            "Peer ::ffff:192.168.77.5", "key sk-" + "ant-api03-abcDEF-ghi456", "AbCdEfGh.Ab3dEf-hIj4kLmN_oPqRsTuVwXyZ-12")))
+        for bad in ("Lena", "LENA", "Brien", "Musterfirma", "nas:", "muster", "12345678", "7656119", "77.5", "ghi456", "hIj4"):
+            self.assertNotIn(bad, out)
+        self.assertIn("' weg", out)
+
+    def test_code_and_program_files_stay(self):
+        text = "\n".join(("Traceback (most recent call last):", '  File "P:\\deck\\bridge\\keep.py", line 12, in x', "    log.info(m.at, x[::2])", "x[::2]", "VictorGameSteam-Win64-Shipping.exe",
+                          "Spiel stalker-2-heart-of-chornobyl", r"'C:\\Program Files (x86)\\Steam\\x'", r"'bridge\\keep.py'"))
+        self.assertEqual(R.Clean()(text), text)
+
+    def test_long_lines_do_not_stop_the_hub(self):
+        for text in ("wort" * 50_000, "a." * 50_000, "a-" * 50_000, "a:" * 50_000, "a1B" * 60_000, "\\\\a" * 30_000, "C:\\Users\\" + "o'b" * 30_000):
+            at = time.process_time()
+            R.Clean({"Mika"})(text)
+            self.assertLess(time.process_time() - at, 2, text[:10])
 
     def test_useful_things_stay(self):
         text = "\n".join(("15:59:30.075 Bridge läuft: http://127.0.0.1:8765  (Modus: keyboard)", "Profil star-citizen/std--live geladen (mitgeliefert): 5 Seiten", "Spiel: S.T.A.L.K.E.R. 2",
@@ -77,7 +100,8 @@ class Sending(test_koop.Hub):
             got = {n: z.read(n) for n in z.namelist()}
         self.assertEqual((got.pop("nachricht.txt").decode(), got.pop("bild.jpg")), ("Kisten fehlen", self.shot[0]))
         self.assertEqual({n: b.decode() for n, b in got.items()}, shown)
-        self.assertEqual((await r.send(m["id"], "", False))["why"], "old")       # nicht zweimal
+        self.assertEqual(await r.send(m["id"], "", False), done)                 # nach einem Abriss noch einmal gefragt: gleiche Antwort, keine zweite Meldung
+        self.assertEqual(self.store.one("SELECT COUNT(*) n FROM reports")["n"], 1)
         self.assertFalse((self.dir / "meldungen").exists())
         m = await r.prepare("spiel", set(), {}, None)                               # Bild nur, wenn angekreuzt
         n = (await r.send(m["id"], "", False))["number"]
@@ -92,7 +116,7 @@ class Sending(test_koop.Hub):
         with zipfile.ZipFile(self.dir / done["file"].replace("\\", "/")) as z:
             self.assertEqual(z.read("nachricht.txt"), b"Hallo")
         m = await r.prepare("spiel", set(), {}, None)
-        with mock.patch.object(R.Reports, "write", side_effect=OSError), self.assertLogs("bridge", "ERROR"):
+        with mock.patch.object(r, "write", side_effect=OSError), self.assertLogs("bridge", "ERROR"):
             self.assertEqual((await r.send(m["id"], "", False))["why"], "disk")
         self.assertIn("file", await r.send(m["id"], "", False))                    # Vorschau ist noch da
 
@@ -103,6 +127,43 @@ class Sending(test_koop.Hub):
             done = await r.send(m["id"], "", False)
         self.assertIn("morgen", done["msg"])
         self.assertTrue((self.dir / done["file"].replace("\\", "/")).exists())
+
+    async def test_restart_while_sending_keeps_the_file(self):
+        r = self.reports(SimpleNamespace(account={"id": 1}))
+        m = await r.prepare("spiel", set(), {}, None)
+        started = asyncio.Event()
+
+        async def hang(data):
+            started.set()
+            await asyncio.Event().wait()
+        with mock.patch.object(r, "upload", hang):
+            job = asyncio.ensure_future(r.send(m["id"], "Mein Text", False))
+            await started.wait()
+            self.assertIsNone(await r.send(m["id"], "Mein Text", False))             # läuft schon
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+        (name,) = (self.dir / "meldungen").iterdir()
+        with zipfile.ZipFile(name) as z:
+            self.assertEqual(z.read("nachricht.txt"), b"Mein Text")
+
+    async def test_answer_finds_the_device_after_a_cut(self):
+        """USB weg, WLAN da: Die alte Seite gibt es nicht mehr, die neue bekommt die Antwort."""
+        r, done = self.reports(SimpleNamespace(account=None)), {"t": "report_done", "number": 7}
+        got = []
+
+        async def send(data):
+            got.append(json.loads(data))
+
+        async def cut(data):
+            raise ConnectionError
+        old, new = mock.Mock(send=cut, dev="a"), mock.Mock(send=send, dev="a")
+        hub = SimpleNamespace(report=r, clients={old: {}}, device_of=lambda ws: ws.dev, game_view=lambda ws: True)
+        with mock.patch.object(r, "send", mock.AsyncMock(return_value=done)):
+            await Bridge.report_problem(hub, old, {"t": "report_send"})
+            self.assertEqual((r.missed("b"), r.missed("a"), r.missed("a")), (None, done, None))
+            hub.clients[new] = {}
+            await Bridge.report_problem(hub, old, {"t": "report_send"})
+        self.assertEqual((got, r.missed("a")), ([done], None))
 
     async def test_off_and_old(self):
         r = self.reports(SimpleNamespace(account=None))
@@ -126,13 +187,15 @@ class Server(srv.Base):
         part = base64.b64encode(b"x" * k.MAX_PART).decode()
         n = (await a.ask("report", n=0, data=part))["report"]
         for h, msg, why in ((b, {"n": 1, "report": n, "data": "eA=="}, "bad_report"), (a, {"n": 2, "report": n, "data": "eA=="}, "bad_part"), (a, {"n": 1, "data": "eA=="}, "bad_report"),
-                            (a, {"n": k.MAX_PARTS, "report": n, "data": ""}, "bad_part"), (a, {"n": 1, "report": n, "data": "?"}, "bad_data"), (a, {"n": 1, "report": n, "data": "A" * 28100}, "bad_data")):
+                            (a, {"n": k.MAX_PARTS, "report": n, "data": "eA=="}, "bad_part"), (b, {"n": 0, "data": ""}, "bad_data"), (a, {"n": 1, "report": n, "data": "?"}, "bad_data"), (a, {"n": 1, "report": n, "data": "A" * 28100}, "bad_data")):
             self.assertEqual((await h.ask("report", **msg)).get("why"), why, msg["n"])
         self.assertEqual((await a.ask("report", n=1, report=n, data="eA==", last=True))["t"], "ok")
         self.assertEqual((await a.ask("report", n=2, report=n, data="eA=="))["why"], "bad_report")      # fertig
         for _ in range(k.MAX_A_DAY - 1):
             await a.ask("report", n=0, data="eA==")
         self.assertEqual((await a.ask("report", n=0, data="eA=="))["why"], "reports")
+        with mock.patch.object(k, "MAX_A_DAY", 99), mock.patch.object(k, "MAX_MINE", 5):
+            self.assertEqual((await a.ask("report", n=0, data="eA=="))["why"], "full")
         with mock.patch.object(k, "MAX_REPORTS", 5):
             self.assertEqual((await b.ask("report", n=0, data="eA=="))["why"], "full")
 
