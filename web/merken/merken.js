@@ -833,7 +833,14 @@
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
     groups.forEach(function (g) { rows(box, calm(g), all.filter(function (e) { return e.x.group === g; })); });
     doneFold(box, quests(true), "quests");
-    if (!state.quests.length || reading) return;
+    if (reading) return;
+    if (state.framed) {
+      var again = el("div", "keep line");
+      again.appendChild(el("p", "hint", T("Fehlen Quests oder steht hier Falsches? Zieh den Rahmen am PC neu: um Liste und Text, sonst nichts.")));
+      again.appendChild(button(T("Neuer Rahmen"), function () { readQuests(true); }, "quiet"));
+      box.appendChild(again);
+    }
+    if (!state.quests.length) return;
     var line = el("div", "keep line"), del = button(T("Alle löschen"), function () {
       twice("quests", del, function () { Hub.send({ t: "keep_quests_clear" }); });
     }, "quiet");
@@ -1143,8 +1150,9 @@
       b.appendChild(el("small", "", T("Letztes: {0}", age())));
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
-    if (state.framed) opts.push(el("h3", "", T("Quests")), button(T("Neuer Rahmen"), function () { show(made() ? tab : "main"); draw(); readQuests(true); }, "act wide"));
-    opts.push(el("h3", "", T("Merken")), button(T("Neuer Rahmen"), function () { closeSheet(); Hub.send({ t: "keep_frame" }); }, "act wide"));
+    opts.push(el("h3", "", T("Neuer Rahmen")));
+    if (state.framed) opts.push(button(T("Quests"), function () { show(made() ? tab : "main"); draw(); readQuests(true); }, "act wide"));
+    opts.push(button(T("Merken"), function () { closeSheet(); Hub.send({ t: "keep_frame" }); }, "act wide"));
     var kinds = el("div", "grid wide");
     opts.push(el("h3", "", T("Art des Spiels")), kinds);
     [["rpg", T("Rollenspiel")], ["survival", T("Survival")]].forEach(function (k) {

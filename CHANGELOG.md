@@ -17,6 +17,7 @@ Conan Exiles wird jetzt richtig unterstützt: Karte, Kisten und Rezepte. Was der
 
 ### Quests
 - **Alle löschen** unter den Quests leert die Liste, wenn du im selben Spiel eine andere Figur spielst.
+- **Neuer Rahmen** steht jetzt auch unter den Quests. Liest der Hub zu wenig oder Falsches, ziehst du den Rahmen ums Tagebuch dort neu.
 
 ### Rezepte
 - **Conan Exiles:** **Rezept prüfen** liest Rezepte im Inventar, an der Werkbank und im Baumenü (mit englischem Spiel). Beim Herstellen zeigt das Spiel nur, was nötig ist:

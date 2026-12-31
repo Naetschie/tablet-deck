@@ -115,7 +115,7 @@ Unter der Liste stehen die Werkzeuge:
 | Uhr | **Timer** starten, die laufende Zeit steht daneben |
 | **Merken** | Buch oder Rätsel vom Bildschirm |
 | Stift | **Notiz** am PC schreiben |
-| Drei Punkte | **Spiel wählen**, **Neuer Rahmen** für **Merken** und [Backup vom Spielstand](#backup-vom-spielstand) |
+| Drei Punkte | **Spiel wählen**, **Neuer Rahmen** für Quests und **Merken**, [Backup vom Spielstand](#backup-vom-spielstand) |
 
 #### Layout
 Welche Reiter es gibt und was darin steht, stellst du je Spiel am PC im Editor ein, Reiter **Layout** (am Tablet: drei Punkte → **Am PC
@@ -160,7 +160,7 @@ einstellen**). Jeder Klick ist sofort gespeichert und am Tablet zu sehen, **Rüc
 
 #### Merken und Notizen
 - **Merken:** Buch, Rätsel oder Karte im Spiel öffnen und am Tablet auf **Merken** tippen. Beim ersten Mal ziehst du am PC
-  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Neuer Rahmen** hinter den drei Punkten ändert ihn, Esc bricht ab.
+  mit der Maus einen Rahmen, danach nimmt jeder Tipp sofort denselben Ausschnitt. **Neuer Rahmen** → **Merken** hinter den drei Punkten ändert ihn, Esc bricht ab.
   Der Rahmen gilt je Spiel. Als Titel dient die erste Zeile des Bildes: Die Texterkennung von Windows liest sie auf dem PC,
   ohne Internet. Verzierte Schriften liest sie nicht immer fehlerfrei.
 - **+ Seite** hängt die nächste Buchseite an den gezeigten Eintrag an; in der Liste steht die Seitenzahl. Wischen oder die Pfeile
@@ -181,7 +181,8 @@ einstellen**). Jeder Klick ist sofort gespeichert und am Tablet zu sehen, **Rüc
 Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht in jedem Spiel, weil der Hub nur den Bildschirm liest.
 
 1. Im Spiel das Tagebuch öffnen, am Tablet auf **Einlesen** tippen. Beim ersten Mal ziehst du am PC einen Rahmen um das Tagebuch,
-   danach reicht der Tipp. **Neuer Rahmen** (drei Punkte) ändert ihn.
+   danach reicht der Tipp. In den Rahmen gehören die Liste und der Text der Quest, nicht der ganze Bildschirm. Fehlen Quests oder steht Falsches in der Liste,
+   ziehst du ihn mit **Neuer Rahmen** unter der Liste neu.
 2. Ist die Liste länger als der Bildschirm, scrollst du nach dem Tipp im Spiel weiter, mit kurzen Pausen: Der Hub liest mit, bis du am Tablet auf
    **Fertig** tippst, 20 Sekunden nichts änderst, das Tagebuch schließt oder das Fenster wechselst, höchstens 3 Minuten. Zwischenüberschriften wie „Main“ und „Side“
    gliedern die Liste auch am Tablet. Bekanntes wird ergänzt, nicht verdoppelt.
