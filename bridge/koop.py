@@ -24,14 +24,16 @@ PROTO = 1
 ANSWER_S = 15                   # so lange darf eine Antwort dauern
 OPEN_S = 15
 WAIT_S = (2, 5, 15, 30, 60)     # Pausen zwischen den Versuchen, die letzte wiederholt sich
-MAX_MSG = 8 * 1024 * 1024
+MAX_MSG = 1024 * 1024           # der Server bleibt unter 1 MB
 REPLACED = 4001
 INVITE = re.compile(r"([\w-]{1,40})\.([\w-]{1,80})", re.A)
 DO = ("create", "join", "leave", "rename", "invite", "kick", "delete", "logout", "logout_others", "forget_me")
 FIELDS = ("name", "game", "round", "person")
-FINAL = ("denied", "blocked", "version")        # von selbst noch einmal zu versuchen hilft nicht
+STOP = ("denied", "blocked", "version", "replaced")     # von selbst noch einmal zu versuchen hilft nicht
 WHY = {
     "offline": "Der Koop-Server ist nicht erreichbar.",
+    "broken": "Bei der Verbindung mit dem Koop-Server ist etwas schiefgegangen. Näheres steht in bridge.log.",
+    "unsaved": "Der Zugang lässt sich nicht speichern (secrets/koop.json).",
     "strange": "Unter dieser Adresse antwortet kein richtiger Koop-Server.",
     "denied": "Dieser PC ist nicht mehr angemeldet. Melde dich noch einmal an.",
     "blocked": "Dieses Konto ist auf dem Server gesperrt.",
@@ -75,7 +77,7 @@ def server_url(text):
         host, port = u.hostname, u.port
     except ValueError:
         host = None
-    if not host or u.username or not re.fullmatch(r"[A-Za-z0-9.-]+", host):
+    if not host or u.username or not re.fullmatch(r"[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})*", host):
         raise ValueError("Das ist keine gültige Adresse")
     if u.scheme != "https" and not (u.scheme == "http" and host in ("127.0.0.1", "localhost")):
         raise ValueError("Der Server braucht https")
@@ -102,13 +104,13 @@ def count(v):
 def account(m):
     """Nachricht account -> nur das, was wir kennen, in den erwarteten Typen."""
     rounds = []
-    for r in m.get("rounds") if isinstance(m.get("rounds"), list) else []:
+    for r in m["rounds"][:100] if isinstance(m.get("rounds"), list) else []:         # erst kürzen, dann ansehen
         if isinstance(r, dict) and isinstance(r.get("id"), str) and re.fullmatch(r"[\w-]{1,40}", r["id"], re.A):
-            there = [p for p in r.get("players") or [] if isinstance(p, dict)] if isinstance(r.get("players"), list) else []
+            there = [p for p in r["players"][:50] if isinstance(p, dict)] if isinstance(r.get("players"), list) else []
             rounds.append({"id": r["id"], "name": line(r.get("name")), "game": line(r.get("game"), 60), "lead": r.get("lead") is True,
-                           "players": [{"id": count(p.get("id")), "name": line(p.get("name")), "on": p.get("on") is True, "age": count(p.get("age"))} for p in there[:50]]})
+                           "players": [{"id": count(p.get("id")), "name": line(p.get("name")), "on": p.get("on") is True, "age": count(p.get("age"))} for p in there]})
     return {"name": line(m.get("name")), "person": count(m.get("person")), "devices": count(m.get("devices")), "limit": count(m.get("limit")),
-            "own": count(m.get("own")), "rounds": rounds[:100]}
+            "own": count(m.get("own")), "rounds": rounds}
 
 
 class Koop:
@@ -138,7 +140,7 @@ class Koop:
         c = {**self.setting(), **new}
         self.save("koop", {k: v for k, v in c.items() if v} or None)
 
-    def keys(self):
+    def keys(self, strict=False):
         try:
             d = json.loads(self.path.read_text(encoding="utf-8"))
             return {s: k for s, k in d.items() if isinstance(k, str)} if isinstance(d, dict) else {}
@@ -146,10 +148,19 @@ class Koop:
             return {}
         except (OSError, ValueError) as e:
             log.error("secrets/koop.json nicht lesbar: %s", e.__class__.__name__)
+            if strict and isinstance(e, OSError):       # vielleicht nur kurz gesperrt: nichts daraus schließen und nichts überschreiben
+                raise
             return {}
 
+    def key_for(self, server):
+        """None: nicht angemeldet. Leer: gerade nicht lesbar, also später noch einmal versuchen."""
+        try:
+            return self.keys(strict=True).get(server)
+        except OSError:
+            return ""
+
     def set_key(self, server, key):
-        keys = self.keys()
+        keys = self.keys(strict=True)
         if key:
             keys[server] = key
         else:
@@ -167,7 +178,7 @@ class Koop:
         s = self.setting()
         known = bool(s["server"] and self.keys().get(s["server"]))
         state = ("off" if not s["on"] else "login" if self.signing else "online" if self.account else "out" if not known else
-                 "stopped" if self.why in FINAL + ("replaced",) else "connecting")
+                 "stopped" if self.why in STOP else "connecting")
         return {"t": "koop", "state": state, "on": s["on"], "server": s["server"] or "", "active": s["active"],
                 **({"code": self.code, "url": self.url} if state == "login" else {"code": None, "url": None}),
                 "why": self.note or WHY.get(self.why, ""), "account": self.account}
@@ -198,7 +209,7 @@ class Koop:
             raise ValueError("Adresse des Servers fehlt")
         if not s["on"]:
             self.change(on=True)
-        self.why, self.note, self.signing = None, None, True
+        self.why, self.note, self.signing, self.invite = None, None, True, None
         self.wake.set()
 
     async def choose(self, game, rnd):
@@ -213,16 +224,20 @@ class Koop:
         """Runde verwalten -> Antwort für den Editor; Einladungen kommen mit der Adresse des Servers davor."""
         if what not in DO:
             raise ValueError("Unbekannter Befehl")
-        send = {k: msg[k] for k in FIELDS if k in msg}
+        send, server = {k: msg[k] for k in FIELDS if k in msg}, self.setting()["server"]        # gemerkt: Er kann wechseln, während die Antwort unterwegs ist
         if what == "join":
-            server, code = split_invite(msg.get("invite"))
+            where, code = split_invite(msg.get("invite"))
             send, s = {"invite": code}, self.setting()
-            if server and s["server"] and server != s["server"]:
+            if where and server and where != server:
                 raise ValueError("Diese Einladung gehört zu einem anderen Server. Trag zuerst dessen Adresse ein.")
             if not self.account:                # eine Einladung reicht: Server übernehmen, anmelden, beitreten
-                if server and not s["server"]:
-                    self.change(server=server)
-                await self.sign_in()
+                if where and not server:
+                    self.change(server=where)
+                    s = self.setting()
+                if s["on"] and s["server"] in self.keys() and not self.signing and self.why not in STOP:      # verbindet sich gerade von selbst
+                    self.again()
+                else:
+                    await self.sign_in()
                 self.invite = code
                 return {"invite": None}
         got = await self.ask(what, **send)
@@ -230,19 +245,20 @@ class Koop:
         if what in ("create", "join") and isinstance(rnd, str):
             await self.first(rnd)
         if what in ("logout", "forget_me"):
-            self.set_key(self.setting()["server"], None)
-            self.change(active={})
+            self.set_key(server, None)
+            if self.setting()["server"] == server:
+                self.change(active={})
             self.again()
         invite = got.get("invite")
-        return {"round": rnd if isinstance(rnd, str) else send.get("round"), "invite": f"{self.setting()['server']}/#{invite}" if isinstance(invite, str) and INVITE.fullmatch(invite) else None}
+        return {"round": rnd if isinstance(rnd, str) else send.get("round"), "invite": f"{server}/#{invite}" if isinstance(invite, str) and INVITE.fullmatch(invite) else None}
 
     async def accept(self):
         """Nach dem Anmelden der Einladung folgen, mit der es losging."""
         code, self.invite = self.invite, None
         try:
             await self.do("join", {"invite": code})
-        except ValueError as e:
-            self.note = str(e)
+        except (ValueError, OSError) as e:
+            self.note = str(e) if isinstance(e, ValueError) else "Einstellung nicht gespeichert"
         await self.tell()
 
     async def first(self, rnd):
@@ -251,7 +267,10 @@ class Koop:
             r = next((r for r in (self.account or {}).get("rounds", []) if r["id"] == rnd), None)
             if r:
                 if r["game"] not in self.setting()["active"]:
-                    await self.choose(r["game"], rnd)
+                    try:
+                        await self.choose(r["game"], rnd)
+                    except (OSError, ValueError) as e:  # die Runde gibt es trotzdem, und die Einladung darf nicht verloren gehen
+                        log.warning("Koop: Auswahl der Runde nicht gespeichert (%s)", e.__class__.__name__)
                 return
             await asyncio.sleep(0.1)
 
@@ -281,8 +300,8 @@ class Koop:
         while True:
             self.wake.clear()
             s = self.setting()
-            key = s["on"] and s["server"] and self.keys().get(s["server"])
-            if s["on"] and s["server"] and (self.signing or key and self.why not in FINAL + ("replaced",)):
+            key = s["on"] and s["server"] and self.key_for(s["server"])
+            if s["on"] and s["server"] and (self.signing or key and self.why not in STOP):
                 talk, wake = asyncio.ensure_future(self.talk(s["server"], key)), asyncio.ensure_future(self.wake.wait())
                 try:
                     await asyncio.wait([talk, wake], return_when=asyncio.FIRST_COMPLETED)
@@ -290,14 +309,12 @@ class Koop:
                     for t in (talk, wake):
                         t.cancel()
                     await asyncio.gather(talk, wake, return_exceptions=True)
-                if not talk.cancelled() and talk.exception():
-                    log.error("Koop: unerwarteter Fehler", exc_info=talk.exception())
-                was_on = talk.done() and not talk.cancelled() and not talk.exception() and talk.result()
+                was_on = not talk.cancelled() and not talk.exception() and talk.result()
                 tries = 0 if was_on else tries + 1
             await self.tell()
             pause = None
             s = self.setting()
-            if s["on"] and s["server"] and self.keys().get(s["server"]) and self.why not in FINAL + ("replaced",):
+            if s["on"] and s["server"] and self.key_for(s["server"]) is not None and self.why not in STOP:
                 pause = self.wait[min(tries, len(self.wait) - 1)] * random.uniform(0.8, 1.2)       # nach einem Neustart des Servers nicht alle auf einmal
             try:
                 await asyncio.wait_for(self.wake.wait(), pause)
@@ -307,7 +324,7 @@ class Koop:
 
     async def talk(self, server, key):
         """Eine Verbindung von Anfang bis Ende -> War sie angemeldet?"""
-        signing, online = self.signing, False
+        signing, online, asked = self.signing, False, False
         if signing:
             key = secrets.token_urlsafe(32)
         try:
@@ -317,13 +334,21 @@ class Koop:
                 async for raw in ws:
                     try:
                         m = json.loads(raw)
-                    except ValueError:
+                    except (ValueError, RecursionError):
                         continue
                     if not isinstance(m, dict):
                         continue
                     if m.get("t") == "account":
+                        if signing and not asked:       # anmelden kann nur, wer vorher im Browser war
+                            self.why = "strange"
+                            break
                         if signing:             # erst jetzt: Eine abgebrochene Anmeldung lässt den alten Zugang in Ruhe
-                            self.set_key(server, key)
+                            try:
+                                self.set_key(server, key)
+                            except OSError as e:
+                                log.error("Koop: Zugang nicht gespeichert (%s)", e.__class__.__name__)
+                                self.why = "unsaved"
+                                break
                             signing = self.signing = False      # nur hier: Sonst schluckt eine Nachricht auf der alten Verbindung den nächsten Klick auf Anmelden
                             log.info("Koop: angemeldet")
                         elif not online:
@@ -336,7 +361,8 @@ class Koop:
                             job = asyncio.create_task(self.accept())
                             self.jobs.add(job)
                             job.add_done_callback(self.jobs.discard)
-                    elif m.get("t") == "login" and signing:
+                    elif m.get("t") == "login" and signing and not asked:       # je Anmeldung nur ein Browserfenster
+                        asked = True
                         if not await self.open_browser(server, m):
                             self.why = "strange"        # nichts mehr lesen: Sonst könnte er die Anmeldung trotzdem noch abschließen
                             break
@@ -352,20 +378,23 @@ class Koop:
                 log.warning("Koop: Verbindung weg (%s)", e.__class__.__name__)
             if getattr(getattr(e, "rcvd", None), "code", None) == REPLACED:
                 self.why = "replaced"
-            if not self.why and not online:
-                self.why = "login_late" if self.code else "offline"
+        except Exception:                       # noqa: BLE001 - sonst bliebe die Anmeldung ohne Meldung stehen
+            log.exception("Koop: unerwarteter Fehler")
+            self.why = "broken"
         finally:
             self.ws = self.account = self.code = self.url = None
             for f in self.asked.values():
                 if not f.done():
                     f.set_exception(asyncio.TimeoutError())
+        if not online and not self.why:
+            self.why = "offline"
         if signing:                             # gescheitert. Bei einem Abbruch von außen (neu gestartet) kommt es nicht bis hier
             self.signing = False
         return online
 
     async def open_browser(self, server, m):
         url, code = m.get("url"), m.get("code")
-        if not (isinstance(url, str) and len(url) < 500 and url.startswith(server + "/login?") and re.fullmatch(r"[\w-]{4,8}", str(code), re.A)):
+        if not (isinstance(url, str) and re.fullmatch(re.escape(server) + r"/login\?s=[\w-]{1,80}", url, re.A) and re.fullmatch(r"[\w-]{4,8}", str(code), re.A)):
             log.error("Koop: Der Server nennt eine fremde Adresse zum Anmelden, sie wird nicht geöffnet")
             return False
         self.url, self.code = url, str(code)
@@ -381,4 +410,7 @@ class Koop:
         there, s = {r["id"] for r in self.account["rounds"]}, self.setting()
         left = {g: r for g, r in s["active"].items() if r in there}
         if left != s["active"]:
-            self.change(active=left)
+            try:
+                self.change(active=left)
+            except (OSError, ValueError) as e:
+                log.warning("Koop: Einstellung nicht gespeichert (%s)", e.__class__.__name__)

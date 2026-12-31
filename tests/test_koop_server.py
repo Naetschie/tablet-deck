@@ -292,8 +292,8 @@ class Koop(Base):
         self.assertLess(most, 2 * 1024 * 1024)
         behind = ws.transport.get_write_buffer_size()
         self.assertTrue(100_000 < behind < 2 * 1024 * 1024, behind)
+        b = await self.hub("B")
         with mock.patch.object(k, "MAX_BEHIND", behind - 1):        # und die anderen warten nicht auf ihn
-            b = await self.hub("B")
             await b.ask("box", key="x", title="X", cells=[], age=0)
             while b.players["A"]["on"]:                             # die Nachricht kann schon mit der vorigen Antwort gekommen sein
                 await b.until(lambda m: "players" in m)
@@ -450,7 +450,7 @@ class Koop(Base):
                 self.assertEqual((await a.ask("thing", icon=i, seen=rev))["why"], "bad_icon")
         for t_ in ("hello", "gibtsnicht", "__init__"):
             self.assertEqual((await a.ask(t_))["why"], "bad_message")
-        for raw in ("", "[]", "{", "null", "[" * 50000, b"\x00", '{"t":["box"]}'):
+        for raw in ("", "[]", "{", "null", "[" * 30000, b"\x00", '{"t":["box"]}'):
             await a.ws.send(raw)
             self.assertEqual((await a.until(lambda m: m["t"] == "error"))["why"], "bad_message")
         self.assertEqual(self.store.one("SELECT rev FROM rounds")["rev"], rev)
@@ -567,7 +567,9 @@ class Rounds(Base):
         self.assertEqual((await b.until(lambda m: m["t"] == "closed"))["round"], self.round)
         self.assertEqual((await b.ask("box", key="x", title="X", cells=[], age=0))["why"], "no_round")
         self.assertEqual((await b.ask("join", invite=self.invite))["why"], "bad_invite")
-        self.assertEqual((self.store.all("SELECT * FROM votes"), list(a.players)), ([], ["A"]))
+        self.assertEqual(self.store.all("SELECT * FROM votes"), [])
+        while list(a.players) != ["A"]:
+            await a.until(lambda m: "players" in m)
 
     async def test_leave_away_and_delete(self):
         a, b = await self.hub("A"), await self.hub("B")
@@ -584,6 +586,16 @@ class Rounds(Base):
         for table in ("rounds", "members", "things", "boxes", "history", "votes"):
             self.assertEqual(self.store.all(f"SELECT * FROM {table}"), [], table)
         self.assertEqual(self.server.rooms, {})
+
+    async def test_overview_shows_who_is_online(self):
+        a = await self.hub("A", enter=False)                        # nur in den Einstellungen, in keiner Runde
+
+        def on():
+            return [p["name"] for p in a.account["rounds"][0]["players"] if p["on"]]
+        b = await self.hub("B")
+        await a.until(lambda m: on() == ["B"])
+        await b.ws.close()
+        await a.until(lambda m: not on())
 
     async def test_limit_of_own_rounds(self):
         a = await self.hub("A", enter=False)
@@ -944,7 +956,7 @@ class SignIn(Base):
         ws = await self.dial(compression="deflate")
         self.assertEqual(ws.protocol.extensions, [])                # der Server packt nichts aus
         for first in ({"t": "hello", "v": 1, "key": "x" * 40}, {"t": "login", "v": 1, "key": secrets.token_urlsafe(24)}):
-            with self.subTest(first=first["t"]), mock.patch.object(k, "DENY_S", 5), self.assertNoLogs("koop", "ERROR"):
+            with self.subTest(first=first["t"]), mock.patch.object(k, "DENY_S", 1), self.assertNoLogs("koop", "ERROR"):
                 ws = await self.dial(compression=None)
                 there = max(self.listening.connections, key=lambda c: c.remote_address[1] == ws.local_address[1])
                 await ws.send(json.dumps(first))
@@ -976,6 +988,27 @@ class SignIn(Base):
         for n in range(100):
             await a.ws.send(json.dumps({"t": "history", "key": "x", "ref": 1000 + n}))
         await a.until(lambda m: m.get("ref") == 1099)
+
+    async def test_backlog_does_not_stay_forever(self):
+        """Hub hört auf zu lesen und meldet sich nie wieder: Die Verbindung geht trotzdem zu, auch ohne Runde."""
+        with mock.patch.object(k, "SEND_S", 0.3):
+            h = await self.hub("A", enter=False)
+            there = next(iter(self.server.who))
+            h.ws.transport.pause_reading()
+            self.addCleanup(h.ws.transport.abort)
+            while there.transport.get_write_buffer_size() < 500_000:      # mehr, als die Leitung selbst puffert
+                h.ws.transport.write((b"\x89\xfd" + bytes(4) + bytes(125)) * 500)
+                await asyncio.sleep(0)
+            await self.gone(there)
+            h.ws.transport.abort()                                  # sonst wartet das Schließen auf ihn
+        with mock.patch.multiple(k, SMALL=1000, MAX_BUFFERS=1000):                 # und vorher zählt sie bei der Summe mit
+            h = await self.hub("A", enter=False)
+            there = next(iter(self.server.who))
+            real = there.transport
+            there.transport = mock.Mock(wraps=real, get_write_buffer_size=lambda: 5000)
+            self.server.look()
+            there.transport.abort.assert_called_once()
+            there.transport = real
 
     async def test_all_backlogs_together_have_a_limit(self):
         await self.hub("A"), await self.hub("B")

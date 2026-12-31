@@ -139,6 +139,47 @@ class Hub(srv.Base):
             await p.sign_in()
             await p.until(lambda: p.why == "login_late")
 
+    async def test_new_invite_uses_the_known_access(self):
+        a, b = await self.person("A"), await self.person("Lena")
+        made = await a.do("create", {"name": "Hardcore", "game": "conan-exiles"})
+        b.account = None                        # verbindet sich gerade
+        await b.do("join", {"invite": made["invite"]})
+        await b.until(lambda: b.account and b.account["rounds"])
+        self.assertEqual(len(b.opened), 1)      # kein zweites Mal zu Discord
+
+    async def test_waiting_invite_is_forgotten_with_the_login(self):
+        p = self.start("")
+        await p.do("join", {"invite": f"{self.http}/#{self.invite}"})
+        await p.until(lambda: p.code)
+        next(iter(self.server.logins.open.values())).done.set_exception(srv.d.Failed("no"))
+        await p.until(lambda: p.info()["state"] == "out")
+        p.discord = "Lena"
+        await p.sign_in()
+        await p.until(lambda: p.account)
+        await asyncio.sleep(0.05)
+        self.assertEqual(p.account["rounds"], [])
+
+    async def test_disk_errors_are_told_and_lose_nothing(self):
+        p = self.start("Mika")
+        with mock.patch.object(K.os, "replace", side_effect=PermissionError), self.assertLogs("koop", "ERROR"):
+            await p.sign_in()
+            await p.until(lambda: p.info()["why"] and p.info()["state"] == "out")
+        self.assertEqual((p.info()["why"], p.info()["state"], list(p.path.parent.iterdir())), (K.WHY["unsaved"], "out", []))
+        await p.sign_in()
+        await p.until(lambda: p.account)
+        p.set_key("https://anderer.example", "x" * 40)
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError), self.assertLogs("koop", "ERROR"), self.assertRaises(OSError):
+            p.set_key(self.http, None)
+        self.assertEqual(len(p.keys()), 2)
+        with mock.patch.object(p, "save", side_effect=PermissionError), self.assertLogs("koop", "WARNING"):       # config.json gesperrt: Einladung trotzdem da
+            self.assertTrue((await p.do("create", {"name": "X", "game": "enshrouded"}))["invite"])
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError), self.assertLogs("koop", "ERROR"):
+            for ws in list(self.server.who):
+                ws.transport.abort()
+            await p.until(lambda: not p.account)
+            await asyncio.sleep(0.05)
+        await p.until(lambda: p.account)        # von selbst wieder da
+
     async def test_rounds(self):
         a, b = await self.person("A"), await self.person("B")
         made = await a.do("create", {"name": "Hardcore", "game": "conan-exiles", "t": "quatsch", "ref": 5})
@@ -175,7 +216,7 @@ class Hub(srv.Base):
         await p.until(lambda: p.account and p.account["rounds"])
         await p.until(lambda: p.info()["active"])
         self.assertEqual(p.info()["active"], {"enshrouded": self.round})
-        q = self.start("Kai")
+        q = self.start("Lena")
         await q.do("join", {"invite": f"{self.http}/#{self.invite[:-3]}abc"})
         await q.until(lambda: q.info()["why"])
         self.assertEqual((q.info()["why"], q.info()["state"]), (K.WHY["bad_invite"], "online"))
@@ -235,6 +276,24 @@ class Hub(srv.Base):
                             None, {"id": "../x"}, {"id": 5}, {"id": "ok", "name": 7, "players": [1, {"id": -1, "name": None, "on": 1, "age": "x"}]}, {"id": "ok2", "players": 3}]})):
                 await ws.send(raw)
             await ws.wait_closed()
+        async def pushy(ws):                    # richtige Adresse, aber hundertmal, und dazwischen Unsinn
+            m = json.loads(await ws.recv())
+            if m["t"] == "login":
+                await ws.send("[" * 100000)
+                for n in range(100):
+                    await ws.send(json.dumps({"t": "login", "url": f"{base}/login?s={n}", "code": "1234"}))
+                await ws.close(1001)
+        async with serve(pushy, "127.0.0.1", 0) as s:
+            base = f"http://127.0.0.1:{s.sockets[0].getsockname()[1]}"
+            p = self.start("")
+            await p.switch(server=base)
+            await p.sign_in()
+            await p.until(lambda: p.info()["state"] == "out")
+            self.assertEqual((p.opened, p.info()["why"]), ([base + "/login?s=0"], K.WHY["offline"]))
+            with mock.patch.object(K, "connect", side_effect=ZeroDivisionError), self.assertLogs("koop", "ERROR"):
+                await p.sign_in()
+                await p.until(lambda: p.info()["state"] == "out")
+            self.assertEqual(p.info()["why"], K.WHY["broken"])
         async with serve(evil, "127.0.0.1", 0) as s:
             p = self.start("Mika")
             await p.switch(server=f"http://127.0.0.1:{s.sockets[0].getsockname()[1]}")
@@ -255,7 +314,7 @@ class Parts(unittest.TestCase):
     def test_server_url(self):
         for text, want in (("koop.example", "https://koop.example"), (" https://Koop.Example:444/login?x#y ", "https://koop.example:444"), ("http://localhost:8770", "http://localhost:8770")):
             self.assertEqual(K.server_url(text), want)
-        for bad in ("", None, 5, "http://koop.example", "ftp://x", "https://a:b@koop.example", "https://", "https://koop.example:x", "https://a b", "javascript:alert(1)", "x" * 300):
+        for bad in ("", None, 5, "http://koop.example", "ftp://x", "https://a:b@koop.example", "https://", "https://koop.example:x", "https://a b", "https://a..b", "https://" + "a" * 64, "javascript:alert(1)", "x" * 300):
             with self.subTest(bad=str(bad)[:30]), self.assertRaises(ValueError):
                 K.server_url(bad)
 

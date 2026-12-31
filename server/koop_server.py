@@ -59,12 +59,12 @@ import discord_login
 
 log = logging.getLogger("koop")
 PROTO = 1
-MAX_MSG = 64 * 1024
+MAX_MSG = 32 * 1024             # Die größte echte Nachricht ist ein Symbol mit rund 14 KB
 MAX_ICON = 10 * 1024
 MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16
 MAX_ROUNDS = 3                  # eigene Runden je Person, solange der Betreiber nichts anderes einstellt (Befehl grenze)
 MAX_JOINED, MAX_DEVICES = 50, 10                # je Person
-MAX_PERSONS, MAX_LIVE = 5000, 500               # Personen insgesamt, verbundene Hubs
+MAX_PERSONS, MAX_LIVE = 5000, 200               # Personen insgesamt, verbundene Hubs
 MAX_DB = 2 * 1024 ** 3          # Bytes. Danach gibt es keine neuen Runden, Kisten, Dinge und Personen mehr
 RESERVE = 1.25                  # bis zum so Vielfachen davon bleiben vorhandene Kisten aktuell
 MAX_WAITING = 50                # Verbindungen, die sich noch nicht vorgestellt haben. Wird es enger, fliegt die älteste
@@ -163,6 +163,15 @@ class Conn(ServerConnection):
     """Zwei Grenzen, die der Bibliothek fehlen: Viele winzige Nachrichten aus einem Paket landen dort alle im Speicher, und Antworten auf Pings
     stauen sich ohne Ende, wenn die Gegenseite nicht liest."""
     known = False                                # angemeldet
+    stuck = None                                 # läuft, solange die Gegenseite nichts abholt
+
+    def pause_writing(self):
+        super().pause_writing()
+        self.stuck = asyncio.get_running_loop().call_later(SEND_S, self.transport.abort)      # der Ping der Bibliothek hängt dann selbst fest
+
+    def resume_writing(self):
+        super().resume_writing()
+        self.stuck.cancel()
 
     def data_received(self, data):
         super().data_received(data)
@@ -666,7 +675,7 @@ class Server:
         if rnd and self.rooms.get(rnd, {}).pop(ws, None):
             try:
                 self.store.db.execute("UPDATE members SET seen = ? WHERE round = ? AND person = ?", (now(), rnd, me["id"]))
-                self.tell_players(rnd)
+                self.changed(self.store.in_round(rnd))
             except sqlite3.Error as e:
                 log.error("Runde %s: Abmelden nicht gespeichert: %s", rnd, e)
         if rnd and not self.rooms.get(rnd):
@@ -706,6 +715,7 @@ class Server:
         broadcast([ws], json.dumps({"t": "ready", "round": rid, "rev": at, "epoch": self.epoch}))
         self.rooms.setdefault(rid, {})[ws], me["room"] = me["id"], rid
         self.tell_players(rid)
+        self.changed(self.store.in_round(rid))   # auch wer die Runde nur in der Übersicht sieht
         return True
 
     @staticmethod
@@ -791,6 +801,10 @@ class Server:
         if version != self.version:
             self.version = version
             self.changed({me["id"] for me in self.who.values()})
+        size = {ws: ws.transport.get_write_buffer_size() for ws in self.who}
+        if sum(size.values()) > MAX_BUFFERS:     # auch wer gerade nichts bekommt, belegt Speicher
+            for ws in [w for w, n in size.items() if n > SMALL]:
+                ws.transport.abort()
         self.logins.tidy()
         for person, (left, at) in list(self.left.items()):           # wieder aufgefüllt: vergessen
             if left + (time.monotonic() - at) * PER_S >= BURST:

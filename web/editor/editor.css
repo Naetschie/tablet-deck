@@ -340,7 +340,7 @@ button.recording { border-color: var(--danger); color: var(--danger); }
 #devList .accent input:disabled + span { opacity: .5; }
 /* Einstellungen: Mit Freunden teilen */
 #koCode { display: block; font: 700 32px/1.2 var(--fm); letter-spacing: .15em; margin: 4px 0; }
-#koState:empty { display: none; }
+#koState:empty, #koErr:empty { display: none; }
 #koRounds h4 { font-size: 13px; color: var(--dim); margin: 12px 0 4px; }
 #koRounds li, #koRounds .manage .row { flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 #koRounds li > label { font-size: 14px; color: var(--tx); }
