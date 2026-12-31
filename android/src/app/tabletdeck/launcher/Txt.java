@@ -68,6 +68,7 @@ final class Txt {
         EN.put("Nur eingelesene Karten springen mit, wenn du im Spiel das Gebiet wechselst.", "Only maps that have been read follow you when you change areas in the game.");
         EN.put("Vollbild", "Full screen");
         EN.put("Große Karte", "Large map");
+        EN.put("Mein Zeichen zeigen", "Show my marker");
         EN.put("Die Karte bremst dieses Gerät.", "The map slows down this device.");
         EN.put("Der Light-Modus zeichnet Karten in geringerer Auflösung und gibt verdeckte Seiten frei.",
                 "Light mode draws maps at a lower resolution and releases hidden pages.");

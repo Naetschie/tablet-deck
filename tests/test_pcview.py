@@ -278,6 +278,19 @@ class Hub(unittest.IsolatedAsyncioTestCase):
         await self.b.keep.on_message(Page("/ws", "TAB1"), {"t": "keep_shot"})        # am Tablet wie bisher: das Fenster, das vorn ist
         self.assertNotIn("only", order.call_args[0][0])
 
+    async def test_showing_the_own_mark_and_the_backpack(self):
+        """Anlernen geht am PC wie am Tablet, nur steht dort keine Karte."""
+        page, f, k = Page("/ws", DEV), self.b.mapfollow, self.b.keep
+        gid = k.gid(DEV)
+        with mock.patch.object(f, "teachable", return_value=True), mock.patch.object(k.chests, "teachable", return_value=True):
+            f.lessons.found(gid, b"bild", [1920, 1080], area=None, slug="spiel", known=True)
+            m = k.msg(DEV)
+            self.assertEqual([m[x] for x in ("pc", "map", "learn", "relearn", "learnbag")], [True, False, True, True, True])
+        self.assertTrue(pcview.allowed({"t": "keep_learn", "what": "map", "again": True}))
+        await k.on_message(page, {"t": "keep_learn", "what": "map", "again": True})
+        got = page.last("keep_lesson")
+        self.assertEqual((got["size"], f.lessons.still(gid, got["id"])), ([1920, 1080], b"bild"))
+
     async def test_map_key_is_only_watched_for_a_tablet_or_an_open_map(self):
         f, page = self.b.mapfollow, Page("/ctl", DEV)
         f.installed, f.active, f._libs = lambda: True, mock.Mock(return_value=None), lambda: None

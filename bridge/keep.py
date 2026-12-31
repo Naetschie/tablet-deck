@@ -219,7 +219,8 @@ class Keep:
                 x = dict(x, near=self.bridge.mapfollow.near(x["at"]) if here else None)
             return x
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
-                "map": bool(self.maps(gid)), "here": here, "kind": self.kind(gid, d), "learn": self.bridge.mapfollow.teachable(gid), "learnbag": self.chests.teachable(gid),
+                "map": bool(self.maps(gid)), "here": here, "kind": self.kind(gid, d), "learn": self.bridge.mapfollow.teachable(gid), "relearn": self.bridge.mapfollow.again(gid),
+                "learnbag": self.chests.teachable(gid),
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
@@ -234,7 +235,7 @@ class Keep:
         die App über die Seite, der Browser kann das nicht; dort öffnet ein Knopf sie in einem eigenen Tab."""
         out = self.layouts.of(gid, dev)
         if dev == pcview.DEV:
-            out.update(pc=True, map=False, learn=False, learnbag=False, maplink=next(iter(self.maps(gid).values()), None), keys=False, macros={"game": [], "all": []})
+            out.update(pc=True, map=False, maplink=next(iter(self.maps(gid).values()), None), keys=False, macros={"game": [], "all": []})
         return out
 
     def facts(self, gid):
@@ -361,7 +362,8 @@ class Keep:
             await self.refresh()
 
     async def box(self, ws, msg):
-        """Platz für die Karte auf der Seite (Anteile der Seite) oder keiner. pop: Popup der Seite, dort spart der Launcher die Karte aus."""
+        """Platz für die Karte auf der Seite (Anteile der Seite) oder keiner. pop: Popup der Seite, dort spart der Launcher die Karte aus.
+        mark: Der Launcher zeigt auf der Karte den Knopf, mit dem man sein Zeichen neu zeigt."""
         b, pop = (v if isinstance(v, list) and len(v) == 4 and all(
             isinstance(n, (int, float)) and not isinstance(n, bool) and 0 <= n <= 1 for n in v) else None
             for v in (msg.get("box"), msg.get("pop")))
@@ -370,7 +372,7 @@ class Keep:
             self.boxes[ws] = dev
         else:
             self.boxes.pop(ws, None)
-        self.maps_at[dev] = {"t": "panel_map", "game": self.gid(dev), "box": b, "pop": pop, "set": msg.get("set") is True}
+        self.maps_at[dev] = {"t": "panel_map", "game": self.gid(dev), "box": b, "pop": pop, "set": msg.get("set") is True, "mark": msg.get("mark") is True}
         await self.bridge.ctl_keep(self.maps_at[dev], dev)
 
     async def store_changed(self):

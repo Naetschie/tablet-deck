@@ -61,7 +61,7 @@ Die Oberfläche des Tablets gibt es auch als Fenster am PC, etwa für den zweite
   [Position](#9-karten), auch ohne Tablet. Eine neue Karte liest es einmal ein, dafür muss das Fenster kurz zu sehen sein. Das geht nur mit Edge; mit
   Chrome und bei anderen Kartenseiten öffnet sich ein normaler Tab.
 - In der Übersicht steht an Stelle der Karte der gewählte Eintrag, der Knopf **Karte im Browser öffnen** zeigt sie daneben. Nummern und Marken gibt es
-  nur auf der Karte am Tablet.
+  nur auf der Karte am Tablet. Dein [Zeichen](#9-karten) und deinen Rucksack kannst du dem Hub auch hier zeigen.
 - **Web** (↗) öffnet einen neuen Tab.
 - **Eigenes Edge-Profil:** Das Fenster teilt sich nichts mit deinem normalen Browser und meldet sich nicht mit deinem Microsoft-Konto an. Bei Map Genie meldest du dich dort einmal neu an.
   Nach einem Update alle seine Fenster einmal schließen, sonst bleibt der alte Stand der Karte geladen.
@@ -470,11 +470,12 @@ das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
   die Karte zum sichtbaren Ausschnitt, ohne Punkt.
 - **Mein Zeichen zeigen** steht im Panel unter der Karte, solange der Hub dich auf der Karte im Spiel nicht findet (bei Spielen, deren Zeichen er schon kennt, erst nach
   zwei Versuchen). Tipp auf dem Standbild erst ungefähr, dann in der Vergrößerung genau auf dein Zeichen, sieh nach, ob der Kreis richtig sitzt, und tipp auf **Stimmt**.
-  Beim nächsten Öffnen der Karte im Spiel gilt es. Sitzt der Punkt danach falsch: `eigene.json` im Ordner `mapfollow` am PC löschen (vergisst alle gezeigten Zeichen) und
-  den Hub neu starten.
+  Beim nächsten Öffnen der Karte im Spiel gilt es. Findet der Hub dich, aber an der falschen Stelle, zeig dein Zeichen neu: mit dem Fadenkreuz unten links auf der
+  Karte im Panel oder in der [Übersicht am PC](#fenster-am-pc) mit **Mein Zeichen zeigen** unter dem Eintrag. Beides gibt es, sobald du die Karte im Spiel einmal
+  geöffnet hast. Alle gezeigten Zeichen vergisst der Hub, wenn du `eigene.json` im Ordner `mapfollow` am PC löschst und ihn neu startest.
 - **Ein kurzer Blick genügt:** Der PC nimmt sofort nach dem Tastendruck eine kurze Bilderserie auf und wertet sie auch
   dann noch aus, wenn die Karte schon wieder zu ist.
 - **Was aufgenommen wird:** nur der Bereich des Spielfensters (samt Einblendungen darüber), nur nach einem Druck auf die Kartentaste und nur, wenn das Spiel vorn
-  ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Nur wenn deine Position fehlt, bleibt dort das letzte Bild
-  für **Mein Zeichen zeigen**, bis der Hub dich findet oder neu startet; ans Tablet geht es erst, wenn du auf den Knopf tippst. Im exklusiven Vollbild kann die Aufnahme
+  ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Nur das letzte Bild jedes Spiels, auf dem die Karte
+  zu sehen war, bleibt dort für **Mein Zeichen zeigen**, bis der Hub neu startet; ans Tablet geht es erst, wenn du auf den Knopf tippst. Im exklusiven Vollbild kann die Aufnahme
   schwarz sein, dann hilft randloses Fenster.

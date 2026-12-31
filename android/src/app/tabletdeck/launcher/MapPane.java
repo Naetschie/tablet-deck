@@ -40,6 +40,8 @@ public class MapPane extends FrameLayout {
     final LinearLayout left, right;
     final View grow;         // nur im Panel: zur großen Karten-Kachel
     final View again;        // nur im Panel: neu laden, falls die Karte hängt oder die falsche steht
+    final View mark;         // nur im Panel: eigenes Zeichen neu zeigen, falls der Hub etwas Falsches findet
+    boolean markable;        // es gibt ein Bild dafür
     android.graphics.Rect box;   // Platz im Panel; null = Karten-Kachel, füllt alles
     android.graphics.Rect hole;  // Fläche des Popups der Panel-Seite, in Koordinaten von content; null = keins
     final TextView pillTitle, pillSub, pillCover;
@@ -142,6 +144,11 @@ public class MapPane extends FrameLayout {
         ap.setMargins(a.dp(64), 0, 0, a.dp(8));
         again.setVisibility(GONE);
         addView(again, ap);
+        mark = iconButton(R.drawable.ic_locate, Txt.t("Mein Zeichen zeigen"), v -> a.teachMark());
+        LayoutParams mp = new LayoutParams(a.dp(48), a.dp(48), Gravity.BOTTOM | Gravity.START);
+        mp.setMargins(a.dp(120), 0, 0, a.dp(8));
+        mark.setVisibility(GONE);
+        addView(mark, mp);
 
         // Auswahl-Menü (Overlay)
         scrim = new View(a);
@@ -503,8 +510,15 @@ public class MapPane extends FrameLayout {
         setLayoutParams(p);
         grow.setVisibility(r != null && a.mapsTile() != null ? VISIBLE : GONE);
         again.setVisibility(r != null ? VISIBLE : GONE);
+        mark.setVisibility(r != null && markable ? VISIBLE : GONE);
         View around = (View) getParent();                  // hochkant liegt die Spalte unter der Karte
         edge.setVisibility(r != null && around != null && r.right < around.getWidth() ? VISIBLE : GONE);
+    }
+
+    void setMarkable(boolean on) {
+        if (on == markable) return;
+        markable = on;
+        place();
     }
 
     /** Neu laden. Steht noch die Karte eines anderen Spiels, die gewählte; eine in der Seite gewechselte Karte desselben Spiels bleibt. */

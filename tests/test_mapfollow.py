@@ -166,8 +166,12 @@ class Flow(unittest.IsolatedAsyncioTestCase):
             with mock.patch.object(m, "position", lambda *a: {"map": key, "n": 30, **hit}):
                 await f.follow(gid, {"key": "M", "player": player}, {key: U + "a"})
             return f.teachable(gid)
-        here, lost, view = {"x": 1, "y": 0, "dir": None}, {"area": (0, 0, 9, 9)}, {"x": 1, "y": 0, "dir": None, "view": True, "area": (0, 0, 9, 9)}
+        lost = {"area": (0, 0, 9, 9)}
+        here = {"x": 1, "y": 0, "dir": None, **lost}
+        view = {**here, "view": True}
+        self.assertEqual((f.again(gid), (await f.learn(gid, {"again": True}))["why"]), (False, "gone"))
         self.assertFalse(await opened(here, "center"))
+        self.assertTrue(f.again(gid))                                           # gefunden, vielleicht falsch: Zeigen geht trotzdem
         self.assertTrue(await opened(view))                                     # Zeichen unbekannt: gleich fragen
         self.assertFalse(await opened(here))                                    # gefunden: Der Knopf ist weg
         known = {"rim": 170, "dark": 0.2, "area": [0.3, 0.5]}
@@ -219,13 +223,38 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         def look(_rule, _urls, series):
             hit = hits.pop(0)
             time.sleep(0.1)
-            series.miss = (b"bild", [1920, 1080], hit["area"]) if "area" in hit else None
+            series.shot = b"bild", [1920, 1080], hit["area"]
             return hit
         with mock.patch.object(f, "look", look), mock.patch.object(f, "_capture", lambda *a: None):
             old = asyncio.ensure_future(f.follow(gid, {"key": "M", "player": None}, {key: U + "a"}))
             await asyncio.sleep(0.03)
             await asyncio.gather(old, f.follow(gid, {"key": "M", "player": None}, {key: U + "a"}))
         self.assertEqual((f.teachable(gid), f.lessons.still(gid, nr)), (False, None))
+
+    async def test_teaching_again(self):
+        """Der Hub findet etwas Falsches: Der Nutzer zeigt sein Zeichen trotzdem, auch wenn dabei die Karte noch einmal aufgeht."""
+        f = self.make()
+        f.bridge.keep, gid = mock.AsyncMock(), "spiel"
+        f.libs = mock.Mock(), mock.Mock()
+        hit, known = {"map": ("spiel", "a"), "x": 1, "y": 0, "n": 30}, {"rim": 170, "dark": 0.2, "area": [0.3, 0.5]}
+
+        async def opened(jpg):
+            look = m.Look()
+            look.shot = jpg, [1920, 1080], None
+            await f.missed(gid, {"player": known}, look, hit)
+        await opened(b"eins")
+        self.assertEqual((f.teachable(gid), f.bridge.keep.moved.await_count), (False, 1))        # die Seiten erfahren, dass es den Knopf gibt
+        self.assertEqual((await f.learn(gid, {}))["why"], "gone")                                # angeboten wird es nicht
+        start = await f.learn(gid, {"again": True})
+        self.assertTrue(start["again"])
+        await opened(b"zwei")
+        self.assertEqual((f.lessons.still(gid, start["id"]), f.bridge.keep.moved.await_count), (b"eins", 1))
+        with mock.patch.object(m, "teach", return_value=[({**known, "rim": 140}, (960, 540, 10))]):
+            seen = await f.learn(gid, {"id": start["id"], "at": [0.5, 0.5]})
+        self.assertEqual((await f.learn(gid, {"id": start["id"], "ok": seen["nr"]}))["why"], "learned")
+        self.assertEqual((f.rule("spiel")["player"]["rim"], f.lessons.open), (140, {}))
+        again = await f.learn(gid, {"again": True})                                              # wieder falsch: gleich noch einmal
+        self.assertEqual(f.lessons.still(gid, again["id"]), b"zwei")
 
     async def test_tour_reads_all_maps_and_returns(self):
         f, ws = self.make(("a", "b", "c")), FakeWs()
@@ -499,7 +528,9 @@ class Keys(unittest.IsolatedAsyncioTestCase):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         f = m.MapFollow(FakeBridge(), store=Path(d.name))
-        f.installed, f.libs, f.refs = (lambda: True), (None, None), {("spiel", "a"): object()}
+        cv = mock.Mock()
+        cv.imencode.return_value = True, mock.Mock(tobytes=lambda: b"bild")
+        f.installed, f.libs, f.refs = (lambda: True), (cv, None), {("spiel", "a"): object()}
         f.bridge.ctl_clients = {1: None}
         t0 = time.monotonic()
 
@@ -509,13 +540,13 @@ class Keys(unittest.IsolatedAsyncioTestCase):
             self.bursts.append(look)
             start = time.monotonic()
             while time.monotonic() - start < 0.2 and not look.stop.is_set():
-                look.frames.append((time.monotonic() - start, bool(look.frames) and opened(len(times) - len(left))))
+                look.frames.append((time.monotonic() - start, mock.Mock(shape=(1080, 1920, 3), open=bool(look.frames) and opened(len(times) - len(left)))))
                 time.sleep(0.05)
             look.done.set()
 
         def position(cv, np, img, refs, player):
             time.sleep(0.15)
-            return {"map": ("spiel", "a"), "x": 1, "y": 0, "dir": None, "n": 50} if img else None
+            return {"map": ("spiel", "a"), "x": 1, "y": 0, "dir": None, "n": 50, "area": None} if img.open else None
         f._capture, left, down = capture, sorted(times), []
 
         def key(vk):                                     # je Druck einmal True, auch wenn die Abfrage hängt

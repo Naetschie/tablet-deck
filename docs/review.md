@@ -9,6 +9,8 @@ Code als Vermutung kennzeichnen. Projektüberblick: `README.md`, Beitragsregeln:
   Pfade/IDs aus Eingaben per `fullmatch` geprüft (kein `..`, `\`, `:`)? Fremde Webseiten ohne JS-Schnittstelle?
 - **Ende-zu-Ende:** Passen Hub, Tablet-Seite und Launcher zusammen (Nachrichtenfelder, Fehlerfälle, Neuverbinden,
   Hub-Neustart, USB↔WLAN-Wechsel)? Was passiert, wenn eine Datei fehlt oder kaputt ist?
+- **Alle drei Wege:** Geht die Änderung am Tablet per USB und per WLAN und im Fenster am PC (Gerät „gamingPC“, `bridge/pcview.py`)?
+  Ist sie auf allen drei getestet, und steht im Commit oder in der Doku, was auf einem davon nicht geht und warum?
 - **Gehaltene Tasten:** Kann eine Taste hängen bleiben (Panelwechsel, Ansichtswechsel, Verbindungsabbruch,
   gelöschtes Panel)? Wird gelöst, wer gedrückt hat?
 - **Touch/Android:** Schlucken unsichtbare Views Berührungen? Läuft etwas im Schlaf (Handler vs. AlarmManager)?

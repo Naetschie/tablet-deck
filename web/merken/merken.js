@@ -199,6 +199,7 @@
     acts.textContent = "";
     pager.textContent = "";
     if (state.maplink && reader()) acts.appendChild(button(T("Karte im Browser öffnen"), function () { (window.parent.openMap || window.open)(state.maplink, "_blank", "noopener"); }));
+    if (state.pc && (state.learn || state.relearn) && reader()) acts.appendChild(button(T("Mein Zeichen zeigen"), function () { teach("map", !state.learn); }));      // am Tablet steht das bei der Karte
     if (!e && made() && (shows("quests") || !shows("kept"))) {
       empty(state.quests.length ? T("Alle Quests erledigt.") : T("Hier steht nach dem Einlesen, was im Tagebuch zur Quest steht."));
       return;
@@ -894,7 +895,7 @@
       : [r.left / w, r.top / h, r.width / w, r.height / h].map(function (v) { return Math.min(1, Math.max(0, +v.toFixed(5))); });
   }
   function box() {
-    var m = { t: "keep_map_box", box: area("mapbox"), pop: area("view"), set: !!placing }, key = JSON.stringify([m, state.game]);
+    var m = { t: "keep_map_box", box: area("mapbox"), pop: area("view"), set: !!placing, mark: !!state.relearn && !state.learn }, key = JSON.stringify([m, state.game]);
     if (!Hub.connected || key === boxSent) return;
     boxSent = key;
     Hub.send(m);
@@ -1001,7 +1002,8 @@
   });
   $("learn").firstChild.textContent = T("Deine Position fehlt hier.");
   $("teachgo").textContent = T("Mein Zeichen zeigen");
-  function teach(what) { if (Hub.connected) { shut(); Hub.send({ t: "keep_learn", what: what }); } else info("error"); }
+  function teach(what, again) { if (Hub.connected) { shut(); Hub.send({ t: "keep_learn", what: what, again: !!again }); } else info("error"); }
+  window.deckTeach = function () { teach("map", true); };        // Knopf des Launchers auf der Karte: Vielleicht ist das Gefundene falsch
   $("teachgo").addEventListener("click", function () { teach("map"); });
   function noBag(to) {                                // Rucksack fehlt: wie er kommt, und wenn der Hub ihn nicht erkennt, der Knopf zum Zeigen
     to.appendChild(el("p", "hint", state.learnbag ? T("Der Hub erkennt deinen Rucksack nicht. Lass dein Inventar im Spiel offen und tipp hier.") : T("Öffne im Spiel dein Inventar, dann steht hier, was darin ist.")));
@@ -1016,7 +1018,7 @@
       draw();
       return m.why === "learned" ? say(ASK[m.what][4], "ok", 8000) : say(ASK[m.what][5], "", 8000);
     }
-    if (m.size) lesson = { what: m.what, tab: tab, id: m.id, size: m.size, at: null, tap: null, skip: 0, mark: null };
+    if (m.size) lesson = { what: m.what, again: m.again, tab: tab, id: m.id, size: m.size, at: null, tap: null, skip: 0, mark: null };
     else if (!lesson || lesson.what !== m.what || lesson.id !== m.id || !lesson.wait) return;
     else {
       lesson.wait = false;
@@ -1172,7 +1174,7 @@
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current(), l = plan();
     document.body.style.setProperty("--side", Fields.side(window.innerWidth, l.width) + "px");
-    if (lesson && (lesson.tab !== tab || lesson.what === "map" && !mapped())) lesson = null;            // anderer Reiter
+    if (lesson && (lesson.tab !== tab || lesson.what === "map" && !mapped() && !reader())) lesson = null;            // anderer Reiter
     $("mapbox").hidden = !mapped() || !!lesson;
     $("learn").hidden = !mapped() || !!lesson || !state.learn || !!placing;
     document.querySelector("main").className = lesson ? "teach" : $("learn").hidden ? "" : "short";
@@ -1303,7 +1305,7 @@
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
-    if (lesson && !(lesson.what === "bag" ? m.learnbag : m.learn)) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
+    if (lesson && !(lesson.again || (lesson.what === "bag" ? m.learnbag : m.learn))) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
     if (was && !was.off && entry(tab) && entry(tab).off) show(first());                       // gerade am PC ausgeblendet
     if (ran && made() && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt
     ends = m.left == null ? null : Date.now() + m.left * 1000;

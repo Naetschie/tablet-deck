@@ -467,7 +467,8 @@ public class HomeActivity extends Activity {
 
     // ---- Karte im Panel: Die Seite /merken/ meldet über den Hub, wo Platz ist; dort liegt dann dieselbe Karte wie in der
     // Karten-Kachel über der Seite.
-    JSONObject panelMap;   // {game, box: [x, y, b, h] als Anteil der Seite, pop: ebenso für das Popup, set: Tipp setzt eine Stelle} oder null
+    JSONObject panelMap;   // {game, box: [x, y, b, h] als Anteil der Seite, pop: ebenso für das Popup, set: Tipp setzt eine Stelle,
+                           // mark: eigenes Zeichen lässt sich neu zeigen} oder null
     String mapPins;        // letzte Marken vom Hub (für eine später erzeugte MapPane)
 
     void panelMap(String json) {
@@ -512,6 +513,7 @@ public class HomeActivity extends Activity {
         needMaps();
         boolean was = maps.getVisibility() == View.VISIBLE;
         maps.setBox(r);
+        maps.setMarkable(panelMap.optBoolean("mark"));
         org.json.JSONArray pop = panelMap.optJSONArray("pop");
         maps.setHole(pop == null ? null : part(pop, pw, ph));
         maps.follow.setPlacing(panelMap.optBoolean("set"));
@@ -521,6 +523,13 @@ public class HomeActivity extends Activity {
         for (PopPane p : new PopPane[]{sound, bright}) if (p != null && p.isOpen()) raise(p);
         if (noHubBanner != null) noHubBanner.bringToFront();
         if (!was || !maps.visible) maps.onShown();
+    }
+
+    /** Knopf auf der Karte: Die Seite darunter öffnet das Standbild, auf dem der Nutzer sein Zeichen zeigt. */
+    void teachMark() {
+        Tile t = find(mode);
+        WebView w = t == null ? null : webViews.get(t.id);
+        if (w != null) w.evaluateJavascript("window.deckTeach&&deckTeach()", null);
     }
 
     static android.graphics.Rect part(org.json.JSONArray b, int w, int h) {

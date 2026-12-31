@@ -487,7 +487,8 @@ def features(cv, np, img):
 
 
 def position(cv, np, img, refs, player):
-    """Bild gegen alle Karten des Spiels -> {"map", "x", "y", "dir", "n"}; "map" ohne "x" = Karte erkannt, Figur nicht ("area": Bereich der Karte im Bild)."""
+    """Bild gegen alle Karten des Spiels -> {"map", "x", "y", "dir", "n"}; "map" ohne "x" = Karte erkannt, Figur nicht.
+    "area": Bereich der Karte im Bild, "view": statt der Figur nur die Mitte des Ausschnitts, siehe lacks()."""
     seen, best = {}, None
 
     def look(ref, h):
@@ -534,7 +535,12 @@ def position(cv, np, img, refs, player):
             return {"map": name, "n": n, "area": area}
         at, turn = mark
     x, y = refs[name].world(M @ np.array([at[0], at[1], 1.0]))
-    return {"map": name, "x": x, "y": y, "dir": turn, "n": n}
+    return {"map": name, "x": x, "y": y, "dir": turn, "n": n, "area": area}
+
+
+def lacks(hit):
+    """Karte erkannt, aber nicht, wo die Figur steht?"""
+    return "x" not in hit or bool(hit.get("view"))
 
 
 def same(a, b, tol=0.004):
@@ -708,7 +714,8 @@ class Look:
         self.frames = []
         self.stop, self.done = threading.Event(), threading.Event()        # Aufnahme beenden / ist beendet
         self.closed = threading.Event()                                    # Karte schon wieder zu
-        self.miss = None                                                   # Karte erkannt, Figur nicht: (Punkte, Bild, Bereich der Karte), am Ende (JPEG, [Breite, Höhe], Bereich)
+        self.best = {}                                                     # Fehlt die Figur? -> (Punkte, Bild, Bereich der Karte) mit den meisten Punkten
+        self.shot = None                                                   # am Ende davon das zum Ergebnis passende: (JPEG, [Breite, Höhe], Bereich)
         self.stale = threading.Event()                                     # überholt, bevor die Auswertung begann
 
 
@@ -1092,33 +1099,40 @@ class MapFollow:
 
             def find(img):
                 hit = position(*self.libs, img, refs, rule["player"])
-                if hit and "area" in hit and (not look.miss or hit["n"] >= look.miss[0]):
-                    look.miss = hit["n"], img, hit["area"]
+                if hit and hit["n"] >= look.best.get(lacks(hit), (0,))[0]:
+                    look.best[lacks(hit)] = hit["n"], img, hit["area"]
                 return hit
             hit = evaluate(look.frames, look.done, look.closed, find)
-            if hit and "area" in hit and look.miss:              # gleich hier: missed() darf nicht warten, sonst überholt es eine neuere Serie
-                _, img, area = look.miss
+            if hit:                              # gleich hier: missed() darf nicht warten, sonst überholt es eine neuere Serie
+                _, img, area = look.best[lacks(hit)]
                 cv = self.libs[0]
-                look.miss = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 95])[1].tobytes(), [img.shape[1], img.shape[0]], area
-            else:
-                look.miss = None
+                look.shot = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 95])[1].tobytes(), [img.shape[1], img.shape[0]], area
             return hit
         finally:
             look.stop.set()
             look.done.wait(2)
             look.frames.clear()
+            look.best.clear()
 
-    # -------- Anlernen: Der Nutzer zeigt am Tablet auf einem Standbild sein Zeichen, aber nur, wo es nicht von selbst gefunden wird
+    # -------- Anlernen: Der Nutzer zeigt am Tablet auf einem Standbild sein Zeichen. Angeboten, wo es nicht von selbst gefunden wird, sonst ein
+    # kleiner Knopf auf der Karte: Vielleicht ist das Gefundene falsch
     async def missed(self, gid, rule, look, hit):
-        was = self.teachable(gid)
-        if "area" not in hit:
-            self.lessons.drop(gid)
-        elif look.miss:
-            jpg, size, area = look.miss
-            self.lessons.miss(gid, jpg, size, area=area, slug=hit["map"][0], known=rule["player"] is not None)
-        look.miss = None
-        if was != self.teachable(gid):
+        was = self.teachable(gid), self.again(gid)
+        if look.shot:
+            jpg, size, area = look.shot
+            more = {"area": area, "slug": hit["map"][0], "known": rule["player"] is not None}
+            if lacks(hit):
+                self.lessons.miss(gid, jpg, size, **more)
+                self.lessons.last[gid] = self.lessons.lost[gid]
+            else:
+                self.lessons.found(gid, jpg, size, **more)
+        look.shot = None
+        if was != (self.teachable(gid), self.again(gid)):
             await self.bridge.keep.moved()
+
+    def again(self, gid):
+        """Gibt es ein Bild, auf dem der Nutzer sein Zeichen neu zeigen kann?"""
+        return gid in self.lessons.last
 
     def teachable(self, gid):
         """Fehlt die eigene Position, und lässt sich das ändern? Mit bekanntem Zeichen erst beim zweiten Mal: Manchmal liegt nur etwas darüber."""
