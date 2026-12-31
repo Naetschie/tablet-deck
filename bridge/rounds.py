@@ -36,6 +36,7 @@ MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16      # wie de
 MAX_VOTES = 64                  # je Ding, auch von früheren Mitspielern
 MAX_ICON = 10 * 1024
 FULL = "too_many", "full"       # abgelehnt, weil dort kein Platz ist
+SURE_MS = 1_800_000             # so lange gilt „Ja, dieselbe Welt“ für eine Kiste, die er noch einmal öffnen soll
 RETRY_MS = 600_000              # Abgelehntes nach so langer Zeit noch einmal versuchen
 SLACK_MS = 2000                 # so viel jünger wirkt eine Lesung durch den Weg über den Server: Die eigene käme sonst als neuere zurück
 ROUND = re.compile(r"[\w-]{1,40}", re.A)
@@ -122,7 +123,7 @@ class Round:
         self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu der eines anderen passt
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
         self.edits, self.last = 0, None         # zählt Änderungen an Dingen und map; letzter Vergleich
-        self.me, self.odd, self.hold, self.sure = 0, {}, False, set()       # eigene Person; passen nicht zur Runde: Schlüssel -> Zeit der Lesung; angehalten; vom Nutzer bestätigt
+        self.me, self.odd, self.hold, self.sure = 0, {}, False, {}       # eigene Person; passen nicht zur Runde: Schlüssel -> Zeit der Lesung; angehalten; vom Nutzer bestätigt: Schlüssel -> wann
         self.new = None                         # laufender Abgleich: things, boxes, votes, top, full
         self.pics.clear()
 
@@ -304,7 +305,7 @@ class Round:
             # Liegt von vorher noch etwas, das der Server nicht hat, ist offen, aus welcher Welt es stammt
             if on and not any(at > self.home and self.sent.get(k) != at for k, at in self.given.items()) and not any(at > self.home for at in self.drops.values()):
                 self.home = self.now()
-            self.start, self.odd, self.hold, self.sure = self.now() if on else None, {}, False, set()
+            self.start, self.odd, self.hold, self.sure = self.now() if on else None, {}, False, {}
             if self.dir.is_dir() or on:
                 self.save()
 
@@ -335,6 +336,13 @@ class Round:
         Auf den Namen allein ist kein Verlass: „Holz“ heißt auch die Kiste in der Solo-Welt. Danach richten sich Senden, Anzeige und Löschen."""
         k, at = shape(own["title"]), self.seen(own)
         return bool(self.start and at >= self.start or self.given.get(k) == at)
+
+    @locked
+    def foreign(self, own, cells):
+        """Füllt diese vorige eigene Lesung keinen verdeckten Platz? cells: was jetzt zu sehen ist. Vielleicht stammt sie aus einer anderen Welt (dann stimmt auch sonst
+        nichts überein), oder ein Freund sah später hinein."""
+        k, seen = shape(own["title"]), {c[2] for c in own["cells"] if [c[0], c[1]] not in own.get("half", [])}      # half: dort steht nur noch, was davor war
+        return bool(self.start and (self.hold or k in self.odd or own["cells"] and not seen & {c[2] for c in cells} or not self.belongs(own) or k in self.boxes and not self.newer(own, k)))
 
     def newer(self, own, k):
         """Gilt die eigene Lesung noch (oder das Löschen von eben), oder die der Runde?"""
@@ -367,11 +375,11 @@ class Round:
         for k, b in sorted(out.items(), key=lambda e: e[1]["at"]):
             theirs = {self.root(c[2]) for c in self.boxes[k]["cells"]} if k in self.boxes and not self.boxes[k]["gone"] else set()
             ours = {self.root(self.map[c[2]]) if c[2] in self.map else -c[2] for c in b["cells"]}
-            if k in self.odd or k in self.sure or len(theirs) < 3 or len(ours) < 3 or not self.newer(b, k):
+            if k in self.odd or k in self.sure and b["at"] < self.sure[k] + SURE_MS or len(theirs) < 3 or len(ours) < 3 or not self.newer(b, k):
                 continue                        # sagt nichts darüber, ob es dieselbe Welt ist
             # Holz allein liegt in jeder Welt. Und nur, was ein anderer las, beweist etwas: Eine eigene Kiste aus der Solo-Welt passt immer zu sich selbst
             if self.boxes[k]["by"] != self.me and 2 * len(theirs & ours) >= min(len(theirs), len(ours)):
-                if not self.odd:
+                if not self.odd and not self.hold:
                     self.home = max(self.home, b["at"])
             elif not theirs & ours:
                 self.odd[k] = b["at"]
@@ -446,7 +454,7 @@ class Round:
     def trust(self):
         """„Ja, dieselbe Welt“: Was er ab jetzt öffnet, zählt, auch die unpassenden. Von vorhin bleibt es offen, vielleicht kam er eben erst zurück."""
         self.forget()
-        self.sure |= set(self.odd)
+        self.sure |= dict.fromkeys(self.odd, self.now())
         self.odd, self.hold, self.start, self.home = {}, False, self.now(), self.now()
         self.save()
 

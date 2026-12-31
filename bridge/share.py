@@ -88,10 +88,10 @@ class Share:
             except OSError as e:
                 log.warning("Koop: Stand der Runde nicht gespeichert (%s)", e.__class__.__name__)
 
-    def foreign(self, gid, box):
-        """Stammt diese eigene Kiste noch aus einer anderen Welt als der, in der wir gerade sind?"""
+    def foreign(self, gid, box, cells):
+        """Siehe Round.foreign"""
         r = self.active(gid)
-        return bool(r and r.start and not r.belongs(box))
+        return bool(r and r.foreign(box, cells))
 
     def when(self, gid, began, now):
         """Zeit einer Lesung. War die Kiste schon offen, als die Runde eingeschaltet wurde, gilt der Anfang: Vielleicht war das noch die andere Welt."""
@@ -300,7 +300,7 @@ class Share:
                 continue
             r.sent[key] = r.given[key] = b["at"]
             r.refused.pop(key, None)
-            r.sure.discard(key)
+            r.sure.pop(key, None)
         for key, at in list(r.drops.items()) if not r.hold else ():
             try:
                 await self.koop.ask("drop", key=key, age=self.age(r, at))

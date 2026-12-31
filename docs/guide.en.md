@@ -522,10 +522,11 @@ This is off by default.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
 - **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you, and the
   tablet asks whether you are in the shared world right now. From two such chests on, the hub sends nothing at all until you answer.
+  **It does not notice everything:** chests with new names or with fewer than three different things are sent without asking.
   - **Yes, the same world:** open the chest again, then it is sent. Whatever had not been sent before stays with you: the hub cannot know which world it came from.
+    Chests you removed without a network have to be removed again, too.
   - **No, I am playing alone**, or you turn the round off without answering: everything unsent stays with you. If some of it was from the shared world while you had no network, open or remove it
     there again.
-  - **It does not notice everything:** chests with new names or with fewer than three different things are sent without asking.
 - **Without a network** you see the last state of the round. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
 

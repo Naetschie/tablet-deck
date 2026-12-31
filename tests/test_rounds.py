@@ -91,6 +91,24 @@ class Merging(Base):
         self.r.switch(False)
         self.assertEqual((list(self.r.drops), list(self.r.given)), (["früher"], ["oma"]))
 
+    def test_nothing_is_cleared_while_the_question_stands(self):
+        """Ein Freund las beide unpassenden inzwischen selbst. Eine Kiste, die zufällig passt, gibt trotzdem nichts frei. „Ja“ gilt nicht ewig."""
+        self.things(*range(1, 9))
+        self.r.map = {i: i for i in range(1, 9)}
+        cells = lambda *ids: [[n, 0, i, 1] for n, i in enumerate(ids)]  # noqa: E731
+        self.put(*((k, k.title(), cells(1, 2, 3), 9000, False) for k in ("aa", "bb", "cc")))
+        solo = [box("Aa", cells(6, 7, 8), 995_000), box("Bb", cells(5, 6, 7), 995_001, 2)]
+        self.assertEqual(self.r.unsent(solo), [])
+        self.r.drops = {"weg": 995_500}
+        self.put(*((k, k.title(), cells(1, 2, 3), 1000, False) for k in ("aa", "bb")))
+        self.assertEqual((self.r.unsent([*solo, box("Cc", cells(1, 2, 7), 996_000, 3)]), self.r.odd, self.r.hold, self.r.home), ([], {}, True, 0))
+        self.r.switch(False)
+        self.assertEqual((self.r.drops, self.r.given), ({}, {}))
+        self.r.switch(True)
+        self.r.sure = {"aa": self.r.now()}
+        titles = lambda later: [b["title"] for b in self.r.unsent([box("Aa", cells(6, 7, 8), self.r.now() + later)])]  # noqa: E731
+        self.assertEqual((titles(R.SURE_MS - 1), titles(R.SURE_MS + 1)), (["Aa"], []))
+
     def test_one_common_thing_proves_no_common_world(self):
         self.things(*range(1, 9))
         self.r.map = {i: i for i in range(1, 9)}
