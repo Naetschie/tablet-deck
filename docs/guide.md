@@ -196,6 +196,7 @@ Der Bereich **Quests** holt die Aufgaben aus dem Tagebuch des Spiels. Das geht i
 4. Steht eine Quest nicht mehr im Tagebuch, wandert sie beim Einlesen nach **Erledigt (n)**. Das passiert nur, wenn ihre Nachbarn im Bild
    direkt untereinander stehen. Hat das Spiel die Liste umsortiert oder war ein Teil nicht zu sehen, bleibt alles, wie es ist. **Rückgängig** holt sie zurück,
    und taucht sie wieder auf, kommt sie von selbst wieder. Alles andere, auch falsch Gelesenes, nimmst du mit **Erledigt** heraus.
+   **Alle löschen** unter der Liste entfernt alle Quests, auch erledigte, etwa für eine andere Figur im selben Spiel.
 
 **Ort setzen** gibt der Quest eine Nummer auf der Karte. Gelesen wird auf dem PC, das Bild wird danach gelöscht: mit RapidOCR, wenn es
 eingerichtet ist (`.\install.ps1 -Reader`), sonst mit der Texterkennung von Windows. RapidOCR ist genauer, vor allem bei verzierten Schriften, braucht aber

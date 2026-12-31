@@ -1,4 +1,5 @@
 """Rezept vom Bildschirm (bridge/recipes.py) und die Suche nach Fundorten im Hub (bridge/keep.py)."""
+import asyncio
 import json
 import unittest
 from pathlib import Path
@@ -143,6 +144,19 @@ class Hub(Base):
         self.keep.save("spiel", k)
         await self.send("keep_chest_clear")
         self.assertEqual((self.keep.chests.load("spiel")["boxes"], self.keep.load("spiel")["stock"]), ([], []))
+
+    async def test_other_character_clears_the_quests(self):
+        def quests():
+            return len(self.keep.load("spiel")["quests"])
+        d = self.keep.load("spiel")
+        d["quests"] = [{"id": i, "title": "Holz", "by": "", "group": "", "text": "", "done": bool(i), "at": None} for i in range(2)]
+        self.keep.save("spiel", d)
+        self.keep.scans["quests"] = asyncio.get_running_loop().create_future()      # liest gerade
+        await self.send("keep_quests_clear")
+        self.assertEqual(quests(), 2)
+        self.keep.scans["quests"].set_result(None)
+        await self.send("keep_quests_clear")
+        self.assertEqual(quests(), 0)
 
     async def test_read_find_and_ask(self):
         self.assertEqual(await self.read([]), "recipe_none")

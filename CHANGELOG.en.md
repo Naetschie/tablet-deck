@@ -12,6 +12,9 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 - **Games with "Enhanced" in their name** are now also found on Map Genie without that addition, for example Conan Exiles Enhanced.
 - **Conan Exiles:** the map shows your position and the direction you are facing, even if you are not in the middle of the map in the game.
 
+### Quests
+- **Delete all** below the quests empties the list, for when you play a different character in the same game.
+
 ### Chests
 - **Conan Exiles:** chests and the backpack are read. Put a `#` in the name of a chest and open it: the first time, this is also how the hub finds the
   backpack, which carries the name of your character there.

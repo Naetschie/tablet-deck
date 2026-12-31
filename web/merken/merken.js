@@ -813,6 +813,14 @@
     all.forEach(function (e) { if (groups.indexOf(e.x.group) < 0) groups.push(e.x.group); });
     groups.forEach(function (g) { rows(box, calm(g), all.filter(function (e) { return e.x.group === g; })); });
     doneFold(box, quests(true), "quests");
+    if (!state.quests.length || reading) return;
+    var line = el("div", "keep line"), del = button(T("Alle löschen"), function () {
+      twice("quests", del, function () { Hub.send({ t: "keep_quests_clear" }); });
+    }, "quiet");
+    line.appendChild(el("p", "hint", T("Andere Figur? Löscht alle Quests, auch erledigte.")));
+    if (sure === "quests") ask(del);
+    line.appendChild(del);
+    box.appendChild(line);
   }
   function drawMarks(box) {
     var names = labels(), chips = el("div", "marks");

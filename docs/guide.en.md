@@ -195,6 +195,7 @@ The **Quests** area gets your tasks from the journal of the game. It works in ev
 4. A quest that is no longer in the journal moves to **Done (n)** when you read the list. That only happens if its neighbours stand directly
    below each other in the picture. If the game sorted the list differently or a part was not visible, everything stays as it is. **Undo** brings it back, and if it
    shows up again, it returns by itself. Take everything else, misread entries included, off the list with **Done**.
+   **Delete all** below the list removes all quests, completed ones too, for example for a different character in the same game.
 
 **Set place** gives the quest a number on the map. Reading happens on the PC, and the picture is deleted afterwards: with RapidOCR if it is
 set up (`.\install.ps1 -Reader`), otherwise with the text recognition of Windows. RapidOCR is more accurate, above all with ornate fonts, but takes one to

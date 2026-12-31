@@ -10,6 +10,9 @@
 - **Spiele mit „Enhanced“ im Namen** findet die Suche bei Map Genie jetzt auch ohne diesen Zusatz, etwa Conan Exiles Enhanced.
 - **Conan Exiles:** Die Karte zeigt deine Position und Blickrichtung, auch wenn du im Spiel nicht in der Mitte der Karte stehst.
 
+### Quests
+- **Alle löschen** unter den Quests leert die Liste, wenn du im selben Spiel eine andere Figur spielst.
+
 ### Kisten
 - **Conan Exiles:** Kisten und Rucksack werden gelesen. Gib einer Kiste ein `#` in den Namen und öffne sie: Daran erkennt der Hub beim ersten Mal auch den
   Rucksack, der dort wie deine Figur heißt.
