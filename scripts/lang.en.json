@@ -133,6 +133,7 @@
  "Autostart nicht entfernt (PowerShell als Administrator): Unregister-ScheduledTask 'Tablet Deck Bridge'": "Autostart not removed (PowerShell as administrator): Unregister-ScheduledTask 'Tablet Deck Bridge'",
  "Das hält den Ordner vielleicht noch fest: {0}": "This may still be holding on to the folder: {0}",
  "Lässt er sich nicht löschen: diese Programme schließen oder den PC neu starten.": "If it cannot be deleted: close these programs or restart the PC.",
+ "Nicht zu erkennen, ob hier noch ein Hub läuft (Python oder psutil fehlt): bitte vorher über das Taskleisten-Symbol beenden": "Cannot tell whether a hub is still running here (Python or psutil is missing): please quit it via the tray icon first",
  "Hub und Autostart": "Hub and autostart",
  "Was auf diesem PC läuft": "What is running on this PC",
  "Der Hub läuft aus einem anderen Ordner und bleibt unberührt: {0}": "The hub runs from another folder and is left alone: {0}",

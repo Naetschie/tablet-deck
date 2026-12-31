@@ -9,6 +9,7 @@ $root = (Split-Path -Parent $PSScriptRoot).TrimEnd('\')
 foreach ($f in "lang", "install-helpers", "update-helpers") { . (Join-Path $PSScriptRoot "$f.ps1") }
 if ($Language) { Set-DeckLanguage $Language }
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+$env:PYTHONIOENCODING = "utf-8"   # wie in install.ps1
 
 function Step($t) { Write-Host "`n== $(Tr $t)" -ForegroundColor Cyan }
 function Ok($t)   { Write-Host "   ok: $(Tr $t)" -ForegroundColor Green }
@@ -53,7 +54,9 @@ $hubMine = $hubDir -eq $root
 $sensorsDest = Join-Path $env:ProgramFiles "TabletDeck\sensors"
 $sensorsMine = if ($sensorTask) { "$($sensorTask.Actions[0].Arguments)".TrimEnd('"', '\', '.').EndsWith("--data `"$root", [StringComparison]::OrdinalIgnoreCase) }
     else { [bool]$hubTask -and $hubMine -and (Test-Path -LiteralPath $sensorsDest) }
-$python = Find-Python
+# Zuerst das Python, mit dem der Hub läuft: Ein später installiertes kennt psutil vielleicht nicht
+$python = @($(if ($hubMine -and $hubTask) { Join-Path (Split-Path "$($hubTask.Actions[0].Execute)".Trim('"')) "python.exe" }), (Find-Python)) |
+    Where-Object { $_ -and (Get-Command $_ -ErrorAction SilentlyContinue) -and (Invoke-Native $_ -c "import psutil").Code -eq 0 } | Select-Object -First 1
 $any = '-m bridge(\.\w+)?( |$)'; $watch = '-m bridge\.supervise( |$)'
 
 Step "Was auf diesem PC läuft"
@@ -63,7 +66,8 @@ $running = $own + @(Get-FolderProcess $root) | Sort-Object ProcessId -Unique
 if ($hubMine -and $hubTask) { Note "Autostart: Aufgabe 'Tablet Deck Bridge'" }
 if ($sensorsMine) { Note "Sensor-Helfer: $sensorsDest (Administratorrechte)" }
 $running | Group-Object Name | ForEach-Object { Note "$($_.Count) x $($_.Name)" }
-if (-not $running -and -not $sensorsMine -and -not ($hubMine -and $hubTask)) { Ok "nichts mehr" }
+if (-not $python) { Warn "Nicht zu erkennen, ob hier noch ein Hub läuft (Python oder psutil fehlt): bitte vorher über das Taskleisten-Symbol beenden" }
+elseif (-not $running -and -not $sensorsMine -and -not ($hubMine -and $hubTask)) { Ok "nichts mehr" }
 if ($Check) { exit 0 }
 if ($own -and -not ($own | Where-Object CommandLine -match $watch)) {   # hart beendet könnte eine Taste hängen bleiben
     Warn "Der Hub wurde von Hand gestartet (start.bat): bitte über das Taskleisten-Symbol beenden, dann deinstallieren.bat erneut starten"
@@ -77,7 +81,7 @@ if (-not $Yes) {
     $a = try { Read-Host "   $(Tr 'Tablet Deck von diesem PC entfernen?') [$key/N]" } catch { "" }
     if ("$a" -notmatch '^\s*[jy]') { Note "Nichts geändert."; exit 1 }
 }
-$left = 0
+$left = if ($python) { 0 } else { 1 }
 
 if ($own -or ($hubMine -and $hubTask)) {
     Step "Hub und Autostart"
@@ -104,6 +108,7 @@ if ($python -and (Test-Path -LiteralPath (Join-Path $root "tools\headtrack\versi
     $r = Invoke-Native $python -m bridge.headtrack.setup --remove
     Pop-Location
     $r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { if ($r.Code -eq 0) { Ok $_ } else { Warn $_ } }
+    if ($r.Code -ne 0) { $left++ }
 }
 
 if ($sensorsMine) {
