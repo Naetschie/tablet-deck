@@ -39,11 +39,19 @@ async function position(m) {
   if (path(tab.url) !== path(m.url)) await chrome.tabs.update(tab.id, { url: m.url });       // die neue Karte fragt den Hub selbst nach der Position
   else send(tab, m);
 }
+// Fadenkreuz auf der Karte: Das Standbild erscheint in der Übersicht, sie kommt dafür nach vorn. Ist sie zu, verschwindet das Fadenkreuz
+async function teach(m, map) {
+  const [t] = await chrome.tabs.query({ url: HERE });
+  if (!t) return send(map, { t: "mark", on: false });
+  send(t, m);
+  const w = await chrome.windows.get(t.windowId);
+  await chrome.windows.update(w.id, w.state === "minimized" ? { state: "normal", focused: true } : { focused: true });
+}
 
 chrome.runtime.onMessage.addListener(async (m, sender) => {
   if (sender.origin === "https://mapgenie.io") {
     const tab = await mapTab();
-    if (tab && sender.tab && sender.tab.id === tab.id) toWindow(m);
+    if (tab && sender.tab && sender.tab.id === tab.id) m.t === "map_mark" ? teach(m, tab) : toWindow(m);
     return;
   }
   if (m.url) m.url = String(m.url).replace(/^https:\/\/www\./, "https://");

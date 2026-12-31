@@ -1003,7 +1003,12 @@
   $("learn").firstChild.textContent = T("Deine Position fehlt hier.");
   $("teachgo").textContent = T("Mein Zeichen zeigen");
   function teach(what, again) { if (Hub.connected) { shut(); Hub.send({ t: "keep_learn", what: what, again: !!again }); } else info("error"); }
-  window.deckTeach = function () { teach("map", true); };        // Knopf des Launchers auf der Karte: Vielleicht ist das Gefundene falsch
+  window.deckTeach = function () {                    // Fadenkreuz auf der Karte (Launcher, am PC im Kartenfenster): Vielleicht ist das Gefundene falsch
+    if (state.pc && !reader()) Fields.shown(Fields.view(state.view), facts()).some(function (t) { show(t.id); return reader(); });       // Reiter mit Platz für das Standbild
+    teach("map", !state.learn);
+  };
+  function tellPc(url) { if (window.parent !== window && window.parent.deckMark) window.parent.deckMark(url); }
+  window.addEventListener("pagehide", function () { tellPc(null); });
   $("teachgo").addEventListener("click", function () { teach("map"); });
   function noBag(to) {                                // Rucksack fehlt: wie er kommt, und wenn der Hub ihn nicht erkennt, der Knopf zum Zeigen
     to.appendChild(el("p", "hint", state.learnbag ? T("Der Hub erkennt deinen Rucksack nicht. Lass dein Inventar im Spiel offen und tipp hier.") : T("Öffne im Spiel dein Inventar, dann steht hier, was darin ist.")));
@@ -1305,6 +1310,7 @@
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
+    if (m.pc) tellPc(m.learn || m.relearn ? m.maplink || null : null);
     if (lesson && !(lesson.again ? m.relearn : lesson.what === "bag" ? m.learnbag : m.learn)) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
     if (was && !was.off && entry(tab) && entry(tab).off) show(first());                       // gerade am PC ausgeblendet
     if (ran && made() && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt

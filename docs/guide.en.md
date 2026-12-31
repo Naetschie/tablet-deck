@@ -463,7 +463,8 @@ viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
 - **Show my marker** is below the map in the panel as long as the hub cannot find you on the map in the game (in games whose marker it already knows, only after two
   attempts). On the still picture, tap roughly on your marker first, then exactly on it in the enlarged view, check that the circle is in the right place, and tap **Yes**.
   It applies the next time you open the map in the game. If the hub finds you, but in the wrong place, show your marker again: with the crosshair at the
-  bottom left of the map in the panel, or in the [window on the PC](#window-on-the-pc) with **Show my marker** below the entry. Both appear once you have opened the
+  bottom left of the map in the panel. On the PC it is in the map window as well, a click brings the [overview](#window-on-the-pc) with the still picture to the front
+  (without Edge: **Show my marker** below the entry there). Both appear once you have opened the
   map in the game. To make the hub forget all markers you have shown, delete `eigene.json` in the `mapfollow` folder on the PC and restart the hub.
 - **A quick look is enough:** right after the key press the PC takes a short series of pictures and still evaluates them
   when the map is already closed again.

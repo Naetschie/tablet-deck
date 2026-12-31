@@ -55,8 +55,24 @@
   window.addEventListener("message", function (e) {
     if (e.source !== window || !e.data) return;
     if (e.data.mapHere) { draw(); toMap({ t: "hello" }); }      // Die Erweiterung kommt beim Start erst nach der Seite
-    if (e.data.fromMap && window.deckMap) window.deckMap(JSON.stringify(e.data.fromMap));
+    var m = e.data.fromMap;
+    if (m && m.t === "map_mark") return teach();
+    if (m && m.t === "map_ready") cross();                 // neue Kartenseite: Das Fadenkreuz fehlt dort noch
+    if (m && window.deckMap) window.deckMap(JSON.stringify(m));
   });
+  // Fadenkreuz im Kartenfenster. own: Karte des Spiels, dessen Zeichen man zeigen kann, meldet web/merken/ aus seinem Rahmen
+  var own = null;
+  window.deckMark = function (url) { if (url !== own) { own = url; cross(); } };
+  function cross() {
+    var css = getComputedStyle(document.documentElement);
+    toMap({ t: "mark", on: !!own, url: own || "https://mapgenie.io/", label: T("Mein Zeichen zeigen"), back: css.getPropertyValue("--s1"), ink: css.getPropertyValue("--tx") });
+  }
+  function teach() {
+    var t = tiles.filter(function (x) { return x.path === "/"; })[0];
+    if (!t) return;
+    show(t.id);
+    try { frames[t.id].contentWindow.deckTeach(); } catch (e) {}      // lädt gerade oder zeigt Tasten
+  }
   window.openMap = function (url) {
     if (follows() && /^https:\/\/(www\.)?mapgenie\.io\//.test(url)) toMap({ t: "open", url: url });
     else window.open(url, "_blank", "noopener");
@@ -153,6 +169,7 @@
           if (!first && w !== window && w.deckTheme) w.deckTheme();
         } catch (e) {}
       });
+      cross();
     },
     setLight: function (on) {
       light = on;

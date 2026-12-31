@@ -471,7 +471,8 @@ das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
 - **Mein Zeichen zeigen** steht im Panel unter der Karte, solange der Hub dich auf der Karte im Spiel nicht findet (bei Spielen, deren Zeichen er schon kennt, erst nach
   zwei Versuchen). Tipp auf dem Standbild erst ungefähr, dann in der Vergrößerung genau auf dein Zeichen, sieh nach, ob der Kreis richtig sitzt, und tipp auf **Stimmt**.
   Beim nächsten Öffnen der Karte im Spiel gilt es. Findet der Hub dich, aber an der falschen Stelle, zeig dein Zeichen neu: mit dem Fadenkreuz unten links auf der
-  Karte im Panel oder in der [Übersicht am PC](#fenster-am-pc) mit **Mein Zeichen zeigen** unter dem Eintrag. Beides gibt es, sobald du die Karte im Spiel einmal
+  Karte im Panel. Am PC steht es genauso im Kartenfenster, ein Klick darauf holt die [Übersicht](#fenster-am-pc) mit dem Standbild nach vorn (ohne Edge: dort
+  **Mein Zeichen zeigen** unter dem Eintrag). Beides gibt es, sobald du die Karte im Spiel einmal
   geöffnet hast. Alle gezeigten Zeichen vergisst der Hub, wenn du `eigene.json` im Ordner `mapfollow` am PC löschst und ihn neu startest.
 - **Ein kurzer Blick genügt:** Der PC nimmt sofort nach dem Tastendruck eine kurze Bilderserie auf und wertet sie auch
   dann noch aus, wenn die Karte schon wieder zu ist.
