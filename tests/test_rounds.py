@@ -1,0 +1,144 @@
+"""Stand einer Koop-Runde (bridge/rounds.py): ablegen, zuordnen, zusammenlegen."""
+import base64
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from bridge import mapfollow, rounds as R
+from bridge.storage import shape
+
+LIBS = mapfollow.libs()
+
+
+def box(title, cells, ts, i=1, **kw):
+    return {"id": i, "title": title, "own": False, "ts": ts, "cells": cells, "mark": True, **kw}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name) / "runde" / "r1"
+        self.r = R.Round(self.dir, lambda: 1000)              # jetzt = 1 000 000 ms
+
+    def things(self, *ids, **same):
+        for i in ids:
+            self.r.things[i] = {"pic": f"runde-{i:016x}.jpg", "same": None}
+
+    def put(self, *boxes):
+        self.r.state(None, None, {"boxes": [{"key": k, "title": t, "cells": c, "age": age, "by": 7, "gone": gone} for k, t, c, age, gone in boxes]})
+
+
+class Merging(Base):
+    def test_newest_reading_wins_and_the_rest_stays_local(self):
+        self.things(1, 2)
+        self.r.map = {10: 1}
+        self.put((shape("holz"), "Holz", [[0, 0, 1, 5], [1, 0, 2, 3]], 1000, False), (shape("alt"), "Alt", [[0, 0, 1, 9]], 900_000, False), (shape("erz"), "Erz", [[0, 0, 2, 1]], 5, False),
+                 (shape("weg"), "Weg", [], 5, True), (shape("rest"), "Rest", [], 5, True))
+        d = {"things": [{"id": 10, "name": "Wood"}], "boxes": [
+            box("Holz", [[0, 0, 10, 1]], 500_000, 1), box("Alt", [[0, 0, 10, 2]], 500_000, 2), box("Weg", [[0, 0, 10, 2]], 500_000, 3),
+            box("Rest", [[0, 0, 10, 2]], 999_999, 4),                              # nach dem Löschen wieder geöffnet
+            {"id": 5, "title": "Holz", "own": True, "ts": 1, "cells": []}, {"id": 6, "title": "Erz", "own": False, "ts": 1, "cells": [], "loot": True}]}
+        before = json.dumps(d)
+        out = self.r.merged(json.loads(before), "en")
+        got = {b["id"]: b for b in out["boxes"]}
+        new = next(i for i in got if i < 0)
+        self.assertEqual(sorted(got), [new, 1, 2, 4, 5, 6])
+        self.assertEqual((got[1]["cells"], got[1]["ts"], got[1]["by"]), ([[0, 0, 10, 5], [1, 0, -2, 3]], 999_000, 7))
+        self.assertEqual((got[2]["cells"], got[4]["cells"], got[new]["title"]), ([[0, 0, 10, 2]], [[0, 0, 10, 2]], "Erz"))
+        self.assertEqual([t["id"] for t in out["things"]], [10, -2])
+        self.assertEqual({b["id"] for b in self.r.merged(json.loads(before), "en")["boxes"]}, set(got))      # Nummern bleiben
+
+    def test_merged_things_count_as_one(self):
+        self.things(1, 2, 3)
+        self.r.things[3]["same"] = 2
+        self.r.things[2]["same"] = 1
+        self.r.map = {10: 3}
+        self.put(("a", "A", [[0, 0, 1, 1], [1, 0, 2, 1], [2, 0, 3, 1]], 0, False))
+        self.assertEqual({c[2] for c in self.r.merged({"things": [{"id": 10, "name": "x"}], "boxes": []}, "en")["boxes"][0]["cells"]}, {10})
+
+    def test_nonsense_from_the_server_is_dropped(self):
+        self.things(1)
+        self.r.state(None, None, {"boxes": [None, {}, {"key": "a"}, {"key": "b", "title": 5, "age": 1, "cells": [[0, 0, 1, 1], [0, 0, 99, 1], [-1, 0, 1, 1], [0, 0, 1, "x"], [0, 0, True, 1], [0]]},
+                                            {"key": "c", "title": "C", "age": -1, "cells": []}], "votes": [5, {"thing": 9, "player": 1, "name": "x"}, {"thing": 1, "player": 1, "name": ""}], "things": "x"})
+        self.assertEqual((list(self.r.boxes), self.r.boxes["b"]["cells"], self.r.votes), (["b"], [[0, 0, 1, 1]], {}))
+        self.r.state(None, None, {"boxes": [{"key": f"k{i}", "title": "x", "age": 1, "cells": []} for i in range(500)]})
+        self.assertEqual(len(self.r.boxes), R.MAX_BOXES)
+
+
+class Names(Base):
+    def vote(self, *votes):
+        self.things(1)
+        self.r.votes = {1: {p: {"lang": lang, "name": n, "hand": hand} for p, (lang, n, hand) in enumerate(votes, 1)}}
+        return self.r.name(1, "en")
+
+    def test_votes(self):
+        for votes, want in (
+                ((), ("", False, None)),
+                ((("en", "Iron Bar", False), ("en", "Iron Bar", False), ("en", "Copper Bar", False)), ("Iron Bar", False, None)),
+                ((("en", "Copper Bar", True), ("en", "Iron Bar", False), ("en", "Iron Bar", False)), ("Copper Bar", False, None)),           # von Hand
+                ((("en", "Lron Bar", False), ("en", "Iron Bar", False), ("en", "Iron Bar", False), ("en", "Cloth", False), ("en", "Cloth", False)), ("Iron Bar", False, None)),
+                ((("en", "Iron Bar", False), ("en", "Cloth", False)), ("Cloth", True, None)),                                                    # Gleichstand
+                ((("de", "Eisenbarren", False),), ("Eisenbarren", False, "de")),
+                ((("de", "Eisenbarren", False), ("de", "Eisenbarren", False), ("en", "Iron Bar", False)), ("Iron Bar", False, None)),
+                ((("en", "Fireball I", False), ("en", "Fireball II", False), ("en", "Fireball II", False)), ("Fireball II", False, None))):
+            with self.subTest(votes=votes):
+                self.assertEqual(self.vote(*votes), want)
+
+    def test_former_players_do_not_count_and_own_names_stay(self):
+        self.vote(("en", "Cloth", False), ("en", "Iron Bar", False), ("en", "Iron Bar", False))
+        self.assertEqual(self.r.name(1, "en", {1})[0], "Cloth")
+        self.r.map = {10: 1, 11: 1}
+        d = self.r.merged({"things": [{"id": 10, "name": "Meins"}, {"id": 11, "name": ""}], "boxes": []}, "en")
+        self.assertEqual([t["name"] for t in d["things"]], ["Meins", "Iron Bar"])
+
+
+@unittest.skipUnless(LIBS, "OpenCV fehlt")
+class Pictures(Base):
+    def setUp(self):
+        super().setUp()
+        self.cv, self.np = LIBS
+        rnd = self.np.random.default_rng(1)
+        self.pic = [self.cv.resize(rnd.integers(0, 255, (6, 6, 3), self.np.uint8), (64, 64), interpolation=self.cv.INTER_CUBIC) for _ in range(6)]
+
+    def jpg(self, pic, quality=92):
+        return base64.b64encode(self.cv.imencode(".jpg", pic, [self.cv.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()).decode()
+
+    def test_same_icons_find_each_other(self):
+        self.r.state(self.cv, self.np, {"things": [{"id": i + 1, "icon": self.jpg(p, 60)} for i, p in enumerate(self.pic[:4])]})
+        new, ask = self.r.match(self.cv, self.np, {10: self.pic[2], 11: self.pic[5], 12: self.pic[0]})
+        self.assertEqual((self.r.map, new, ask), ({10: 3, 12: 1}, [11], []))
+        self.assertEqual(self.r.match(self.cv, self.np, {10: self.pic[2]}), ([], []))         # schon bekannt
+        self.assertEqual(self.r.map, {10: 3})                                                     # und was es nicht mehr gibt, ist vergessen
+
+    def test_only_mutual_and_close_pairs(self):
+        np = self.np
+        self.assertEqual(R.pairs(np, np.array([[.05, .5], [.04, .5], [.9, .15], [.9, .3]])), ({1: 0}, [(2, 1)]))
+        self.assertEqual(R.pairs(np, np.zeros((0, 3))), ({}, []))
+
+    def test_bad_pictures(self):
+        big = self.jpg(self.cv.resize(self.pic[0], (128, 64)))
+        cut = base64.b64encode(base64.b64decode(self.jpg(self.pic[0]))[:40]).decode()
+        self.r.state(self.cv, self.np, {"things": [{"id": i, "icon": x} for i, x in enumerate((big, cut, "?", None, "QUJD", "A" * 30_000), 1)]})
+        self.assertEqual((self.r.things, self.dir.exists()), ({}, False))
+
+    def test_interrupted_new_start_keeps_the_old_state_on_disk(self):
+        self.r.state(self.cv, self.np, {"things": [{"id": 1, "icon": self.jpg(self.pic[0])}], "boxes": [{"key": "a", "title": "A", "age": 5, "cells": [[0, 0, 1, 2]]}],
+                                        "votes": [{"thing": 1, "player": 3, "lang": "de", "name": "Holz", "hand": True}]})
+        self.r.match(self.cv, self.np, {10: self.pic[0]})
+        self.r.ready(5, "e1")
+        same = lambda a, b: self.assertEqual(*[[getattr(x, k) for k in ("rev", "epoch", "things", "boxes", "votes", "map")] for x in (a, b)])  # noqa: E731
+        same(R.Round(self.dir), self.r)
+        old, first = R.Round(self.dir), self.r.things[1]["pic"]
+        self.r.welcome(True)
+        self.r.state(self.cv, self.np, {"things": [{"id": 1, "icon": self.jpg(self.pic[1])}]})        # Abriss: ready kommt nicht
+        same(R.Round(self.dir), old)
+        self.assertTrue((self.dir / first).is_file())
+        self.r.ready(9, "e2")
+        self.assertEqual([f.name for f in self.dir.glob("*.jpg")], [self.r.things[1]["pic"]])
+        (self.dir / "stand.json").write_text('{"rev": 1}', encoding="utf-8")
+        with self.assertLogs("koop", "WARNING"):
+            self.assertEqual(R.Round(self.dir).rev, 0)
+        self.r.delete()
+        self.assertFalse(self.dir.exists())
