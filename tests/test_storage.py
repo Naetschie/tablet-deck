@@ -1168,7 +1168,9 @@ class Picture(unittest.TestCase):
                     look(img)
                     switch(True)                                        # im Fenster am PC, die Kiste steht dahinter noch offen
                 cam.grab.return_value = np.zeros_like(img)              # beim Zurückkommen kurz noch schwarz
-                s.watch("spiel")
+                for _ in range(3):
+                    clock[0] += 0.3
+                    s.watch("spiel")
                 self.assertEqual(look(img), [])
                 look(np.zeros_like(img))
                 self.assertEqual(look(img), ["Lager"])

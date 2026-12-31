@@ -420,22 +420,24 @@ class Sharing(tk.Hub):
 
     async def test_switched_off_before_the_hub_could_ask(self):
         a, b = await self.hub("A"), await self.hub("B")
-        for t, *things in (("Aa", 1, 2, 3), ("Bb", 1, 2, 4)):
+        for t, *things in (("Aa", 1, 2, 3), ("Bb", 1, 2, 4), ("Weg", 3, 4, 5)):
             self.read(b, t, *things)
-        await a.until(lambda: len(self.sees(a)) == 2)
+        await a.until(lambda: len(self.sees(a)) == 3)
         shared = self.sees(b)
         with mock.patch.object(tk.K, "connect", side_effect=OSError):
             await a.ws.close()
             await a.until(lambda: not a.account)
             self.read(a, "Aa", 6, 7, 8)
             self.read(a, "Bb", 3, 5, 6)
+            self.read(a, "Solo", 8)
+            a.chests.drop(GAME, next(x["id"] for x in a.chests.view(GAME)["boxes"] if x["title"] == "Weg"))
             await a.choose(GAME, None)
         await self.switch(a)
         await a.until(lambda: a.sharer.info(GAME)["hold"])
         await self.switch(a, False)
         await self.switch(a)                                    # wieder zusammen: Die Frage kommt nicht noch einmal
-        self.assertEqual(await self.quiet(a, b), [shared] * 2)
-        self.assertFalse(a.sharer.info(GAME)["hold"])
+        self.assertEqual(await self.quiet(a, b), [{**shared, "Solo": ["Ding 8"]}, shared])
+        self.assertEqual((a.sharer.info(GAME)["hold"], a.sharer.info(GAME)["offer"]), (False, ["Solo"]))
 
     async def test_half_seen_chest_can_be_removed_offline(self):
         a, b = await self.hub("A"), await self.hub("B")

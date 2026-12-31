@@ -30,6 +30,7 @@ log = logging.getLogger("kisten")
 LOOK_S = 0.5, 0.15              # Abstand der Blicke: nichts offen, Kiste offen
 GATE_H = 360                    # so klein ist das Bild, in dem nach einem Raster gesucht wird
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
+BACK_S = 1.5                    # so lange bleibt das Bild nach dem Fensterwechsel vielleicht schwarz
 RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird trotzdem gelesen
 AGAIN_S = 0.5                   # so lange muss etwas stehen, das vor Kurzem schon gelesen wurde: Es flackert vielleicht nur
 SAME_BOX = 0.8                  # gleiche Überschrift: so gut muss der Inhalt passen (0,5 = dieselben Dinge, aber andere Mengen)
@@ -157,7 +158,7 @@ class Storage:
         self.lock = threading.RLock()            # gelesen wird in einem eigenen Thread
         self.data, self.pics = {}, {}            # Spiel -> Liste; Spiel -> {Ding: Symbol}
         self.began = {}                          # wann das jeweils aufging
-        self.away = None                         # (Spiel, wann aufgegangen): war offen, als ein anderes Fenster davorkam
+        self.away = None                         # [Spiel, wann aufgegangen, seit wann danach nichts zu sehen ist]: war offen, als ein anderes Fenster davorkam
         self.visit = 0                           # zählt, wie oft etwas offen war
         self.frames, self.gate = [], threading.Lock()      # noch nicht gelesene Bilder (Spiel, visit, Bild), das neueste hinten
         self.lost = 0                            # so viele Bilder passten nicht mehr dazu oder waren nicht zu lesen, das Tablet meldet es
@@ -604,7 +605,7 @@ class Storage:
         win = foreground()
         if not win or not self.bridge.mapfollow._is_game(gid, win[0]):
             if self.before is not None:          # nur ein anderes Fenster davor, etwa um am PC die Runde einzuschalten
-                self.away = gid, self.began.get(self.visit)
+                self.away = [gid, self.began.get(self.visit), None]
             return self.closed()
         view = cam.grab(win[1])
         high, wide = view.shape[:2]
@@ -617,6 +618,9 @@ class Storage:
             self.missed += 1
             if self.missed > 1:
                 self.closed()
+            if self.away and self.away[2] is None:
+                self.away[2] = time.monotonic()
+            elif self.away and time.monotonic() - self.away[2] > BACK_S:
                 self.away = None
             return
         self.missed = 0

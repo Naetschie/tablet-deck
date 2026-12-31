@@ -119,7 +119,7 @@ class Round:
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, {}, []
         self.still, self.looked, self.lang = False, {}, None
-        self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet oder eine Kiste gelesen, die zu ihrer passt
+        self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu ihrer passt
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
         self.edits, self.last = 0, None         # zählt Änderungen an Dingen und map; letzter Vergleich
         self.me, self.odd, self.hold, self.sure = 0, set(), False, False       # eigene Person; Kisten, die nicht zur Runde passen; angehalten; vom Nutzer bestätigt
@@ -303,7 +303,9 @@ class Round:
                 self.given = {k: at for k, at in self.given.items() if k not in self.odd}
             if self.hold and not on:                # „Nein, ich spiele allein“: Was er seither las oder löschte, war nicht für die Runde
                 self.drops, self.given = ({k: at for k, at in d.items() if at <= self.home} for d in (self.drops, self.given))
-            self.home = self.now() if on else self.home
+            # Liegt von vorher noch etwas, das der Server nicht hat, ist offen, aus welcher Welt es stammt: Erst die Antwort oder eine passende Kiste klärt das
+            if on and not any(at > self.home and self.sent.get(k) != at for k, at in self.given.items()) and not any(at > self.home for at in self.drops.values()):
+                self.home = self.now()
             self.start, self.odd, self.hold, self.sure = self.now() if on else None, set(), False, False
             if self.dir.is_dir() or on:
                 self.save()
@@ -489,7 +491,7 @@ class Round:
         for k, b in self.boxes.items():
             own = max(mine.get(k, []), key=self.seen, default=None)
             half = bool(own and own.get("half"))        # noch nicht ganz gesehen: Darunter steht vielleicht Altes aus einer anderen Welt
-            if half and not b["gone"] and self.newer(None, k):      # eben entfernt, der Server weiß es noch nicht
+            if half and not b["gone"] and self.newer(None, k) and own["ts"] <= self.drops[k]:      # eben entfernt, der Server weiß es noch nicht
                 d["boxes"] = [x for x in d["boxes"] if x not in mine.get(k, [])]
                 continue
             if self.newer(own, k) and (b["gone"] or not half) or b["gone"] and own and not self.belongs(own):
