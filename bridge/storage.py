@@ -523,7 +523,7 @@ class Storage:
                 box.pop("loot", None)
             if box.get("loot") and self.open["ids"].get(n) != box["id"]:
                 box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
-            other = bool(self.share and mark and self.share.foreign(gid, box, cells))      # die vorige Lesung ist überholt oder stammt aus einer anderen Welt
+            other = bool(self.share and mark and self.share.foreign(gid, box, cells, self.open["ids"].get(n) == box["id"]))      # die vorige Lesung ist überholt oder stammt aus einer anderen Welt
             if half := box.pop("half", None):
                 if half := [q for q in half if tuple(q) in p["hidden"]]:
                     box["half"] = half
@@ -548,7 +548,9 @@ class Storage:
             if other and p["hidden"]:            # was jetzt darunter liegt, war noch nicht zu sehen: Das Alte bleibt in der eigenen Liste, geteilt wird erst danach
                 box["half"] = sorted(map(list, p["hidden"]))
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
-                if not other and c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
+                if other and c[3] is None:
+                    c[3] = self.share.count(gid, p["title"], c)
+                elif c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
                     c[3] = o[3]
             if p["hidden"]:
                 cells += [c for at, c in old.items() if at not in p["cells"] and at in p["hidden"]]

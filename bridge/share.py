@@ -88,10 +88,14 @@ class Share:
             except OSError as e:
                 log.warning("Koop: Stand der Runde nicht gespeichert (%s)", e.__class__.__name__)
 
-    def foreign(self, gid, box, cells):
+    def foreign(self, gid, box, cells, same):
         """Siehe Round.foreign"""
         r = self.active(gid)
-        return bool(r and r.foreign(box, cells))
+        return bool(r and r.foreign(box, cells, same))
+
+    def count(self, gid, title, cell):
+        r = self.active(gid)
+        return r and r.count(title, cell)
 
     def when(self, gid, began, now):
         """Zeit einer Lesung. War die Kiste schon offen, als die Runde eingeschaltet wurde, gilt der Anfang: Vielleicht war das noch die andere Welt."""

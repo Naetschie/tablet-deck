@@ -527,6 +527,7 @@ This is off by default.
     Chests you removed without a network have to be removed again, too.
   - **No, I am playing alone**, or you turn the round off without answering: everything unsent stays with you. If some of it was from the shared world while you had no network, open or remove it
     there again.
+- **Covered places:** if a tooltip covers a place, the chest is sometimes sent only once that place has been visible.
 - **Without a network** you see the last state of the round. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
 

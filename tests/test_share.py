@@ -74,6 +74,11 @@ class Sharing(tk.Hub):
     def sees(p):
         return {b["title"]: sorted(i["name"] for i in b["items"]) for b in p.chests.view(GAME)["boxes"]}
 
+    def named(self, p):
+        """Wie sees(), aber erst, wenn alle Namen da sind."""
+        out = self.sees(p)
+        return {} if any("" in names for names in out.values()) else out
+
     async def quiet(self, *hubs):
         await asyncio.sleep(0.4)
         return [self.sees(p) for p in hubs]
@@ -105,7 +110,7 @@ class Sharing(tk.Hub):
         a, b = await self.hub("A"), await self.hub("B", order=(8, 7, 6, 5, 4, 3, 2, 1))
         self.read(a, "Links", 1, 2, 3, 4, 5)
         self.read(b, "Rechts", 5, 4, 3, 2, 1)
-        await a.until(lambda: len(self.sees(a)) == 2 and all(len(x) == 5 for x in self.sees(a).values()))
+        await a.until(lambda: len(self.named(a)) == 2 and all(len(x) == 5 for x in self.sees(a).values()))
         await b.until(lambda: self.sees(b) == self.sees(a))
         self.assertEqual(self.store.one("SELECT COUNT(*) n FROM things")["n"], 5)
 
@@ -134,7 +139,7 @@ class Sharing(tk.Hub):
         a, b = await self.hub("A"), await self.hub("B")
         for title, things in (("Holz", (1, 2, 3)), ("Erz", (2, 3, 4))):
             self.read(a, title, *things)
-        await b.until(lambda: len(self.sees(b)) == 2)
+        await b.until(lambda: len(self.named(b)) == 2)
         was = self.sees(a)
         self.read(b, "Holz", 6, 7, 8)
         self.assertEqual(await self.quiet(a), [was])
@@ -154,7 +159,7 @@ class Sharing(tk.Hub):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1)
         self.read(a, "Erz", 2)
-        await b.until(lambda: len(self.sees(b)) == 2)
+        await b.until(lambda: len(self.named(b)) == 2)
         ids = {x["title"]: x["id"] for x in b.chests.view(GAME)["boxes"]}
         self.assertTrue(b.chests.drop(GAME, ids["Holz"]))        # gibt es bei B nur aus der Runde
         self.assertEqual(list(self.sees(b)), ["Erz"])
@@ -168,7 +173,7 @@ class Sharing(tk.Hub):
     async def test_offline_keeps_all_and_catches_up(self):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
         connect = mock.patch.object(tk.K, "connect", side_effect=OSError)
         connect.start()
         await a.ws.close()
@@ -183,7 +188,7 @@ class Sharing(tk.Hub):
     async def test_after_a_restart_only_news_is_fetched(self):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
         await self.quiet()
         stand = json.loads((b.sharer.active(GAME).dir / "stand.json").read_text(encoding="utf-8"))
         again = S.Share(b, b.keep)
@@ -262,7 +267,7 @@ class Sharing(tk.Hub):
             await a.choose(GAME, self.round)
         await self.switch(a, False)
         await self.switch(a)
-        await b.until(lambda: self.sees(b))                       # das gehört in die Runde und kommt nach, „Solo“ nie
+        await b.until(lambda: self.named(b))                       # das gehört in die Runde und kommt nach, „Solo“ nie
         self.assertEqual(await self.quiet(b), [{"Holz": ["Ding 1", "Ding 2", "Ding 3"]}])
 
     async def test_votes_come_back_after_a_backup_and_a_new_language(self):
@@ -284,7 +289,7 @@ class Sharing(tk.Hub):
     async def test_full_disk_keeps_the_connection(self):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
         await self.quiet()
         ws = b.ws
         with mock.patch.object(S, "AGAIN_S", 0.3), mock.patch.object(S.Round, "icon", side_effect=OSError("voll")) as icon, self.assertLogs("koop", "WARNING"):
@@ -328,7 +333,7 @@ class Sharing(tk.Hub):
     async def solo_twin(self, a, b):
         """„Holz“ steht in beiden Welten, zu sehen ist die der Runde."""
         self.read(b, "Holz", 1, 2)
-        await a.until(lambda: self.sees(a))
+        await a.until(lambda: self.named(a))
         await self.switch(a, False)
         self.read(a, "Holz", 6, 7)
         await self.switch(a)
@@ -361,7 +366,7 @@ class Sharing(tk.Hub):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1, 2)
         self.read(a, "Weg", 3)
-        await b.until(lambda: len(self.sees(b)) == 2)
+        await b.until(lambda: len(self.named(b)) == 2)
         b.chests.drop(GAME, next(x["id"] for x in b.chests.view(GAME)["boxes"] if x["title"] == "Weg"))
         await a.until(lambda: list(self.sees(a)) == ["Holz"])
         await self.switch(a, False)
@@ -399,7 +404,7 @@ class Sharing(tk.Hub):
             a.chests.open = None
             a.sharer.poke()
         self.read(b, "Holz", 1, 2, 3)
-        await a.until(lambda: self.sees(a))
+        await a.until(lambda: self.named(a))
         self.read(a, "Holz", 6, 7, 8)
         await a.until(lambda: a.sharer.info(GAME)["odd"])
         covered()
@@ -417,7 +422,7 @@ class Sharing(tk.Hub):
         """Die eigene Lesung ist der Stand der Runde, dann dieselbe Überschrift in der Solo-Welt: Was verdeckt ist, macht die Kiste nicht zu einer, die passt."""
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1, 2, 3, 4)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 2", "Ding 3", "Ding 4"]})
         shared, solo = self.sees(b), {(0, 0): (5, 1), (1, 0): (6, 1), (2, 0): (7, 1), (3, 0): (8, 1)}
         for gone in ((1, 0), (2, 0)):
             time.sleep(0.01)
@@ -426,12 +431,38 @@ class Sharing(tk.Hub):
             a.sharer.poke()
             self.assertEqual(await self.quiet(b), [shared])
         self.assertEqual(a.sharer.info(GAME)["odd"], ["Holz"])
+        a.chests.take(GAME, [{"title": "#Holz", "own": False, "hidden": {(3, 0)}, "cells": {(0, 0): (5, 1)}}], None, int(time.time() * 1000))
+        a.chests.open = None
+        a.sharer.poke()
+        self.assertEqual((await self.quiet(b), a.sharer.info(GAME)["odd"]), ([shared], ["Holz"]))       # halb gesehen: Die Frage bleibt
+
+    async def test_emptied_while_a_place_is_covered(self):
+        """Alles herausgenommen, ein leerer Platz liegt unter dem Hinweisfenster: Die Kiste war seither offen, es ist also dieselbe."""
+        a, b = await self.hub("A"), await self.hub("B")
+        for hidden, cells in ((set(), {(0, 0): (1, 5)}), ({(4, 0)}, {})):
+            time.sleep(0.01)
+            a.chests.take(GAME, [{"title": "#Holz", "own": False, "hidden": hidden, "cells": cells}], None, int(time.time() * 1000), 1)
+            a.sharer.poke()
+            await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1"] if cells else []})
+        self.assertEqual(self.sees(a), {"Holz": []})
+
+    async def test_unreadable_count_comes_from_the_round(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1, 2)
+        await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 2"]})
+        self.read(b, "Holz", 1, 3)
+        await a.until(lambda: self.sees(a) == {"Holz": ["Ding 1", "Ding 3"]})
+        a.chests.take(GAME, [{"title": "#Holz", "own": False, "hidden": set(), "cells": {(0, 0): (1, None), (1, 0): (4, None)}}], None, int(time.time() * 1000))
+        a.chests.open = None
+        a.sharer.poke()
+        await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 4"]})
+        self.assertEqual([c[3] for c in b.sharer.active(GAME).boxes[shape("Holz")]["cells"]], [5, None])
 
     async def test_kept_places_do_not_count_as_a_match(self):
         """Solo halb gesehen, der verdeckte Platz behielt „Ding 1“ von vorher: Zurück in der gemeinsamen Welt beweist das nichts."""
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1, 2, 3)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
         self.read(b, "Holz", 2, 3, 4)
         await a.until(lambda: "Ding 4" in self.sees(a)["Holz"])
         for hidden, cells in (({(0, 0)}, {(1, 0): (6, 1), (2, 0): (7, 1)}), ({(1, 0)}, {(0, 0): (4, 1), (2, 0): (1, 1), (3, 0): (2, 1)})):
@@ -449,7 +480,7 @@ class Sharing(tk.Hub):
         a.chests.take(GAME, [panel], None, int(time.time() * 1000))
         a.chests.open = None
         a.sharer.poke()
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
         self.assertEqual(b.sharer.active(GAME).boxes[shape("Holz")]["cells"][0][3], None)
 
     async def test_playing_alone_keeps_the_solo_world_at_home(self):
@@ -457,7 +488,7 @@ class Sharing(tk.Hub):
         a, b = await self.hub("A"), await self.hub("B")
         for t, *things in (("Aa", 1, 2, 3), ("Bb", 1, 2, 4), ("Weg", 3, 4, 5)):
             self.read(b, t, *things)
-        await a.until(lambda: len(self.sees(a)) == 3)
+        await a.until(lambda: len(self.named(a)) == 3)
         shared = self.sees(b)
         with mock.patch.object(tk.K, "connect", side_effect=OSError):
             await a.ws.close()
@@ -478,9 +509,9 @@ class Sharing(tk.Hub):
         """Runde vergessen: Eine neue Kiste aus der Solo-Welt geht hinaus. Noch einmal geöffnet passt sie zu sich selbst, das gibt „Aa“ nicht frei."""
         a, b = await self.hub("A"), await self.hub("B")
         self.read(b, "Aa", 1, 2, 3)
-        await a.until(lambda: self.sees(a))
+        await a.until(lambda: self.named(a))
         self.read(a, "Neu", 5, 6, 7)
-        await b.until(lambda: len(self.sees(b)) == 2)
+        await b.until(lambda: len(self.named(b)) == 2)
         self.read(a, "Aa", 6, 7, 8)
         await a.until(lambda: a.sharer.info(GAME)["odd"])
         self.read(a, "Neu", 5, 6, 7)
@@ -492,7 +523,7 @@ class Sharing(tk.Hub):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(b, "Aa", 1, 2, 3)
         self.read(b, "Bb", 1, 2, 4)
-        await a.until(lambda: len(self.sees(a)) == 2)
+        await a.until(lambda: len(self.named(a)) == 2)
         shared = self.sees(b)
         self.read(a, "Aa", 6, 7, 8)
         await a.until(lambda: a.sharer.info(GAME)["odd"])
@@ -507,7 +538,7 @@ class Sharing(tk.Hub):
         a, b = await self.hub("A"), await self.hub("B")
         for t, *things in (("Aa", 1, 2, 3), ("Bb", 1, 2, 4), ("Weg", 3, 4, 5)):
             self.read(b, t, *things)
-        await a.until(lambda: len(self.sees(a)) == 3)
+        await a.until(lambda: len(self.named(a)) == 3)
         shared = self.sees(b)
         with mock.patch.object(tk.K, "connect", side_effect=OSError):
             await a.ws.close()
@@ -539,7 +570,7 @@ class Sharing(tk.Hub):
     async def test_covered_reading_belongs_after_switching(self):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1, 2)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
         with mock.patch.object(tk.K, "connect", side_effect=OSError):
             await a.ws.close()
             await a.until(lambda: not a.account)
@@ -553,7 +584,7 @@ class Sharing(tk.Hub):
         """Ohne das Ding wäre die Kiste für die anderen falsch. Ist wieder Platz, kommt sie ganz."""
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
 
         def room(_self, reserve=0):
             if not reserve:
@@ -578,7 +609,7 @@ class Sharing(tk.Hub):
     async def test_full_server_still_takes_changes(self):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
 
         def room(_self, reserve=0):
             if not reserve:
@@ -630,7 +661,7 @@ class Sharing(tk.Hub):
     async def test_almost_the_same_is_asked_once(self):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1, 2)
-        await b.until(lambda: self.sees(b))
+        await b.until(lambda: self.named(b))
         r = b.sharer.active(GAME)
         r.asks = [[2, 1], [2, 99]]
         ask = b.sharer.info(GAME)["asks"]

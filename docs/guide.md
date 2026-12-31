@@ -534,6 +534,7 @@ Ab Werk ist das aus.
   - **Ja, dieselbe Welt:** Öffne die Kiste noch einmal, dann geht sie hinaus. Was vorher nicht gesendet war, bleibt bei dir: Der Hub weiß nicht, aus welcher Welt es stammt.
     Kisten, die du ohne Netz entfernt hast, entfernst du ebenfalls noch einmal.
   - **Nein, ich spiele allein**, oder du schaltest ohne Antwort aus: Alles Ungesendete bleibt bei dir. War ohne Netz etwas aus der gemeinsamen Welt dabei, öffne oder entferne es dort noch einmal.
+- **Verdeckte Plätze:** Liegt ein Hinweisfenster über einem Platz, geht die Kiste manchmal erst hinaus, wenn er einmal zu sehen war.
 - **Ohne Netz** siehst du den letzten Stand der Runde. Neues reicht der Hub nach.
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 

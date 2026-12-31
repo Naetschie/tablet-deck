@@ -36,7 +36,7 @@ MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16      # wie de
 MAX_VOTES = 64                  # je Ding, auch von früheren Mitspielern
 MAX_ICON = 10 * 1024
 FULL = "too_many", "full"       # abgelehnt, weil dort kein Platz ist
-SURE_MS = 1_800_000             # so lange gilt „Ja, dieselbe Welt“ für eine Kiste, die er noch einmal öffnen soll
+SURE_MS = 600_000               # so lange gilt „Ja, dieselbe Welt“ für eine Kiste, die er noch einmal öffnen soll
 RETRY_MS = 600_000              # Abgelehntes nach so langer Zeit noch einmal versuchen
 SLACK_MS = 2000                 # so viel jünger wirkt eine Lesung durch den Weg über den Server: Die eigene käme sonst als neuere zurück
 ROUND = re.compile(r"[\w-]{1,40}", re.A)
@@ -338,11 +338,17 @@ class Round:
         return bool(self.start and at >= self.start or self.given.get(k) == at)
 
     @locked
-    def foreign(self, own, cells):
-        """Füllt diese vorige eigene Lesung keinen verdeckten Platz? cells: was jetzt zu sehen ist. Vielleicht stammt sie aus einer anderen Welt (dann stimmt auch sonst
+    def foreign(self, own, cells, same=False):
+        """Füllt diese vorige eigene Lesung keinen verdeckten Platz? cells: was jetzt zu sehen ist; same: Die Kiste ist seither offen. Vielleicht stammt sie aus einer anderen Welt (dann stimmt auch sonst
         nichts überein), oder ein Freund sah später hinein."""
         k, seen = shape(own["title"]), {c[2] for c in own["cells"] if [c[0], c[1]] not in own.get("half", [])}      # half: dort steht nur noch, was davor war
-        return bool(self.start and (self.hold or k in self.odd or own["cells"] and not seen & {c[2] for c in cells} or not self.belongs(own) or k in self.boxes and not self.newer(own, k)))
+        return bool(self.start and (self.hold or k in self.odd or not same and own["cells"] and not seen & {c[2] for c in cells} or not self.belongs(own) or k in self.boxes and not self.newer(own, k)))
+
+    @locked
+    def count(self, title, cell):
+        """Menge an diesem Platz nach dem Stand der Runde, wenn dort dasselbe Ding liegt"""
+        b, thing = self.boxes.get(shape(title)), self.map.get(cell[2])
+        return next((n for c, r, t, n in b["cells"] if [c, r] == cell[:2] and self.root(t) == self.root(thing)), None) if b and thing else None
 
     def newer(self, own, k):
         """Gilt die eigene Lesung noch (oder das Löschen von eben), oder die der Runde?"""
@@ -371,7 +377,8 @@ class Round:
         self.nothing = {t: v for t, v in self.nothing.items() if self.now() - v[1] < RETRY_MS}
         out = {k: b for k, b in out.items() if self.start and self.refused.get(k, (0,))[0] != b["at"] and b["at"] != self.sent.get(k) and self.belongs(b) and b["at"] > self.drops.get(k, 0)}
         # Eine unpassende bleibt zurück, bis er sie noch einmal öffnet: Was er später liest, sagt nur, wo er dann ist
-        self.odd = {k: at for k, at in self.odd.items() if k in out and out[k]["at"] == at and (k not in self.boxes or self.newer(out[k], k))}
+        half = {shape(b["title"]) for b in boxes if b.get("half")} - set(out)       # wieder offen, aber noch nicht ganz zu sehen: Die Frage bleibt
+        self.odd = {k: at for k, at in self.odd.items() if k in half or k in out and out[k]["at"] == at and (k not in self.boxes or self.newer(out[k], k))}
         for k, b in sorted(out.items(), key=lambda e: e[1]["at"]):
             theirs = {self.root(c[2]) for c in self.boxes[k]["cells"]} if k in self.boxes and not self.boxes[k]["gone"] else set()
             ours = {self.root(self.map[c[2]]) if c[2] in self.map else -c[2] for c in b["cells"]}
