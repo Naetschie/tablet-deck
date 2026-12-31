@@ -6,7 +6,8 @@ kann die eigene Liste nicht beschädigen, und Runde verlassen heißt nur, den Or
 Dem Server traut der Hub nicht: Felder und Längen werden geprüft, Symbole neu gespeichert, Dateinamen vergibt der Hub selbst.
 stand.json: {"rev", "epoch", "things": {Nummer: {"pic", "same"}}, "boxes": {Schlüssel: {"title", "cells", "ts", "by", "gone"}}, "votes": {Nummer: {Person: {"lang", "name", "hand"}}},
  "map": {eigenes Ding: Ding der Runde}, "top": höchste rev eines Dings, "start": seit wann eingeschaltet, "sent": {Schlüssel: Zeit der gesendeten Lesung},
- "drops": {Schlüssel: wann aus der Liste genommen}, "given": [ausdrücklich dazugegebene Schlüssel], "asks": [[Ding, vielleicht dasselbe]], "me": eigene Person}. "same" zeigt immer auf eine kleinere Nummer. Zeiten in ms nach der Uhr dieses PCs; der Server schickt nur, wie alt etwas ist.
+ "drops": {Schlüssel: wann aus der Liste genommen}, "given": [ausdrücklich dazugegebene Schlüssel], "asks": [[Ding, vielleicht dasselbe]], "me": eigene Person,
+ "still": nicht mehr nach Kisten von früher fragen}. "same" zeigt immer auf eine kleinere Nummer. Zeiten in ms nach der Uhr dieses PCs; der Server schickt nur, wie alt etwas ist.
 
 Ein Abgleich (welcome bis ready) wird daneben gesammelt und gilt erst, wenn er vollständig ist: Reißt er ab, bleibt der alte Stand. Netz und Kisten laufen in
 verschiedenen Threads, darum hält jede Methode die Sperre der Runde. Wer auch storage.lock braucht, nimmt die zuerst."""
@@ -83,7 +84,7 @@ def locked(f):
     return run
 
 
-KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me"
+KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still"
 
 
 class Round:
@@ -100,7 +101,7 @@ class Round:
                           for k, b in d["boxes"].items()}
             self.votes = {int(i): {int(p): {"lang": v["lang"] + "", "name": v["name"] + "", "hand": v["hand"] is True} for p, v in vs.items()} for i, vs in d["votes"].items()}
             self.map = {int(a): int(b) for a, b in d["map"].items()}
-            self.me = d.get("me", 0) + 0
+            self.me, self.still = d.get("me", 0) + 0, d.get("still") is True
             self.top, self.start = d.get("top", 0) + 0, d.get("start") and d["start"] + 0
             self.sent, self.drops = ({k: v + 0 for k, v in d.get(n, {}).items()} for n in ("sent", "drops"))
             self.given, self.asks = [k + "" for k in d.get("given", [])], [[a + 0, b + 0] for a, b in d.get("asks", [])]
@@ -113,6 +114,7 @@ class Round:
     def clear(self):
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, [], []
+        self.still = False
         self.me, self.odd, self.hold, self.sure = 0, set(), False, False       # eigene Person; Kisten, die nicht zur Runde passen; angehalten; vom Nutzer bestätigt
         self.new = None                         # laufender Abgleich: things, boxes, votes, top, full
         self.pics.clear()
@@ -323,6 +325,22 @@ class Round:
     @locked
     def give(self, keys):
         self.given = list(dict.fromkeys(self.given + keys))[-MAX_BOXES:]
+        self.save()
+
+    @locked
+    def rest(self):
+        self.still = True
+        self.save()
+
+    @locked
+    def doubts(self, lang, players=None):
+        """Fast gleiche Symbole, nach denen noch zu fragen ist -> [{"a", "b", "pics", "names"}]"""
+        self.asks = [p for p in self.asks if all(i in self.things for i in p) and self.root(p[0]) != self.root(p[1])]
+        return [{"a": a, "b": b, "pics": [self.things[i]["pic"] for i in (a, b)], "names": [self.name(i, lang, players)[0] for i in (a, b)]} for a, b in self.asks]
+
+    @locked
+    def answered(self, a, b):
+        self.asks = [p for p in self.asks if p != [a, b]]
         self.save()
 
     @locked

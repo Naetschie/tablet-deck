@@ -30,6 +30,7 @@ class Share:
         self.goal = self.at = None              # (Spiel, Runde), die gerade betreten wird; und die, in der wir sind
         self.wake, self.fresh = asyncio.Event(), False
         self.told = {}                          # (Runde, Ding) -> zuletzt genannter Name
+        self.shown = None                       # was die Tablets zuletzt über ihre Runden erfuhren
         self.said = None                        # zuletzt geloggter Fehler
         koop.share = self.chests.share = self
 
@@ -51,7 +52,7 @@ class Share:
         if not r:
             return d
         people = self.players.get(r.dir.name)
-        d = r.merged(d, self.lang(), {p: v["lang"] for p, v in people.items()} if people else None)
+        d = r.merged(d, self.lang(), self.speak(r.dir.name))
         for b in d["boxes"]:
             if b.get("by"):
                 b["who"] = (people or {}).get(b["by"], {}).get("name", "") if b["by"] != r.me else ""
@@ -131,8 +132,9 @@ class Share:
                     self.said = why
                     log.warning("Koop: Kisten gerade nicht abgeglichen (%s)", why, exc_info=not isinstance(e, (ValueError, OSError)))
                 wait = AGAIN_S if self.koop.account else 0
-            if self.fresh:
-                self.fresh = False
+            info = {g: self.info(g) for g in self.koop.setting()["active"]}
+            if self.fresh or info != self.shown:
+                self.fresh, self.shown = False, info
                 await self.keep.refresh()
             if wait:
                 await asyncio.sleep(wait)
@@ -243,22 +245,52 @@ class Share:
                 self.told[r.dir.name, thing] = name
         await asyncio.to_thread(r.save)
 
-    # -------- vom Nutzer
-    def offer(self, gid):
+    # -------- am Tablet
+    def offer(self, gid, r):
         """Kisten mit #, die es vor der Runde schon gab und dort fehlen -> [Überschrift]"""
-        r = self.active(gid)
-        if not r:
-            return []
         with self.chests.lock:
-            return sorted({b["title"] for b in self.chests.calm(gid)["boxes"] if r.mine(b) and shape(b["title"]) not in r.boxes and r.seen(b) < r.start and shape(b["title"]) not in r.given})
+            return sorted({b["title"] for b in self.chests.calm(gid)["boxes"] if r.mine(b) and shape(b["title"]) not in r.boxes and r.seen(b) < (r.start or 0) and shape(b["title"]) not in r.given})
 
-    def give(self, gid, titles):
-        if r := self.active(gid):
-            r.give([shape(t) for t in titles if isinstance(t, str)])
-            self.poke()
+    def speak(self, rid):
+        """{Person: Sprache} oder None, solange noch niemand bekannt ist"""
+        return {p: v["lang"] for p, v in self.players[rid].items()} if self.players.get(rid) else None
 
-    def confirm(self, gid):
-        """„Ja, das ist unsere gemeinsame Welt“"""
-        if r := self.active(gid):
-            r.trust()
-            self.poke()
+    def info(self, gid):
+        """Fürs Tablet: Runden dieses Spiels, die eingeschaltete und was dazu zu fragen ist. None: nichts zu teilen."""
+        s = self.koop.setting()
+        if not s["on"]:
+            return None
+        r = self.active(gid)
+        rounds = [{"id": x["id"], "name": x["name"]} for x in (self.koop.account or {}).get("rounds", []) if x["game"] == gid]
+        if r and not any(x["id"] == r.dir.name for x in rounds):
+            rounds.append({"id": r.dir.name, "name": ""})        # ohne Netz: wenigstens ausschalten
+        if not rounds:
+            return None
+        out = {"rounds": rounds, "active": r.dir.name if r else None}
+        if r:
+            out |= {"on": self.at == (gid, r.dir.name), "hold": r.hold, "offer": self.offer(gid, r), "still": r.still, "asks": r.doubts(self.lang(), self.speak(r.dir.name))[:1],
+                    "with": sorted(p["name"] for i, p in self.players.get(r.dir.name, {}).items() if p["on"] and i != r.me)}
+        return out
+
+    async def command(self, gid, t, msg):
+        """Tipp auf der Seite. Danach zeigt sie den neuen Stand."""
+        r = self.active(gid)
+        try:
+            if t == "keep_round":
+                await self.koop.choose(gid, msg.get("round"))
+            elif t == "keep_round_give" and r:
+                there = self.offer(gid, r)
+                r.give([shape(x) for x in there if msg.get("title") in (None, x)])
+            elif t == "keep_round_rest" and r:
+                r.rest()
+            elif t == "keep_round_world" and r:
+                r.trust()
+            elif t == "keep_round_same" and r and number(a := msg.get("a"), 1, 2 ** 53) and number(b := msg.get("b"), 1, 2 ** 53):
+                if msg.get("yes") is True:
+                    if self.at != (gid, r.dir.name):
+                        raise ValueError("Nicht mit dem Koop-Server verbunden")
+                    await self.koop.ask("same", a=a, b=b)
+                r.answered(a, b)
+        except (ValueError, OSError) as e:
+            log.warning("Koop: „%s“ ging gerade nicht (%s)", t, e)
+        self.poke()

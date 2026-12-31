@@ -115,10 +115,10 @@ class Sharing(tk.Hub):
         self.read(a, "Alt", 2, at=self.now + 1)
         await self.switch(a)
         self.assertEqual(await self.quiet(b), [{}])
-        self.assertEqual(a.sharer.offer(GAME), ["Alt", "Solo"])
-        a.sharer.give(GAME, ["Alt", None])
+        self.assertEqual(a.sharer.info(GAME)["offer"], ["Alt", "Solo"])
+        await a.sharer.command(GAME, "keep_round_give", {"title": "Alt"})
         await b.until(lambda: self.sees(b) == {"Alt": ["Ding 2"]})
-        self.assertEqual(a.sharer.offer(GAME), ["Solo"])
+        self.assertEqual(a.sharer.info(GAME)["offer"], ["Solo"])
         self.read(a, "Solo", 1)                                 # wieder geöffnet, gleicher Inhalt: gehört also zu dieser Welt
         await b.until(lambda: "Solo" in self.sees(b))
 
@@ -143,7 +143,7 @@ class Sharing(tk.Hub):
             self.read(b, "Neu", 5)
             await b.until(lambda: b.sharer.active(GAME).hold)
         self.assertEqual(await self.quiet(a), [was])
-        b.sharer.confirm(GAME)
+        await b.sharer.command(GAME, "keep_round_world", {})
         await a.until(lambda: self.sees(a) == {"Holz": ["Ding 6", "Ding 7", "Ding 8"], "Erz": ["Ding 5", "Ding 6", "Ding 7"], "Neu": ["Ding 5"]})
 
     async def test_dropped_for_all(self):
@@ -194,6 +194,35 @@ class Sharing(tk.Hub):
         with mock.patch.object(S.Round.save.__globals__["os"], "replace", side_effect=AssertionError):
             await self.quiet()
         self.assertIsNone(a.sharer.said)
+
+    async def test_what_the_tablet_shows(self):
+        a, b = await self.hub("A", on=False), await self.hub("B")
+        self.assertEqual(a.sharer.info(GAME), {"rounds": [{"id": self.round, "name": "Unsere Welt"}], "active": None})
+        self.assertIsNone(a.sharer.info("valheim"))
+        await a.sharer.command(GAME, "keep_round", {"round": self.round})
+        await a.until(lambda: a.sharer.info(GAME)["on"] and a.sharer.info(GAME)["with"] == ["B"])
+        await a.sharer.command(GAME, "keep_round_rest", {})
+        self.assertTrue(a.sharer.info(GAME)["still"])
+        with self.assertLogs("koop", "WARNING"):
+            await a.sharer.command(GAME, "keep_round", {"round": "fremd"})
+        await a.sharer.command(GAME, "keep_round", {"round": None})
+        await b.until(lambda: b.sharer.info(GAME)["with"] == [])
+        await b.switch(on=False)
+        self.assertIsNone(b.sharer.info(GAME))
+
+    async def test_almost_the_same_is_asked_once(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1, 2)
+        await b.until(lambda: self.sees(b))
+        r = b.sharer.active(GAME)
+        r.asks = [[2, 1], [2, 99]]
+        ask = b.sharer.info(GAME)["asks"]
+        self.assertEqual([(q["a"], q["b"], len(q["pics"])) for q in ask], [(2, 1, 2)])
+        await b.sharer.command(GAME, "keep_round_same", {"a": 2, "b": 1, "yes": True})
+        await a.until(lambda: a.sharer.active(GAME).things[2]["same"] == 1)
+        self.assertEqual(b.sharer.info(GAME)["asks"], [])
+        for bad in ({"a": "x"}, {"a": 1, "b": True}, {}):
+            await b.sharer.command(GAME, "keep_round_same", bad)
 
     async def test_left_round_is_forgotten(self):
         await self.hub("A")

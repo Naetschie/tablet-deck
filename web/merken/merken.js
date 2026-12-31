@@ -195,7 +195,7 @@
   // ---------------- Bild, Notiz oder Quest: Popup über der Karte, ohne Karte links
   function wide() { return tab === "craft" || tab === "chest"; }                       // Reiter ohne Karte
   function visible() { return !wide() && (open || reader()); }
-  function chests() { return !!state.chests && (state.kind === "survival" || !!state.chests.boxes.length); }
+  function chests() { return !!state.chests && (state.kind === "survival" || !!state.chests.boxes.length || !!state.koop); }
   function crafts() { return state.kind === "survival" || !!state.recipes.length; }    // Reiter „Rezepte“: immer oder sobald eins gelesen ist
   function empty(text) {
     img = null;
@@ -534,7 +534,43 @@
     acts.appendChild(button(x.like ? T("Nein, neue Kiste") : T("Behalten"), send(null), x.like ? "act" : "act go"));
     return acts;
   }
+  function drawRound(list) {                          // gemeinsame Kisten: mit welcher Runde, und was der Hub dazu wissen muss
+    var k = state.koop, now = k && k.active, acts, say = function (t, more) { return function () { Hub.send(Object.assign({ t: t }, more)); }; };
+    if (!k) return;
+    function part(text) { acts = el("div", "keep"); acts.appendChild(el("p", "hint", text)); list.appendChild(acts); }
+    part(!now ? T("Nur deine eigenen Kisten") : !k.on ? T("Runde gerade nicht erreichbar. Neues wird nachgereicht.") :
+      k.with.length ? T("Gemeinsame Kisten, gerade dabei: {0}", k.with.join(", ")) : T("Gemeinsame Kisten, sonst ist gerade niemand da"));
+    [{ id: null, name: T("Allein") }].concat(k.rounds).forEach(function (r) {
+      var b = button(r.name || T("Runde"), say("keep_round", { round: r.id }), "act" + (r.id === now ? " go" : ""));
+      b.setAttribute("aria-pressed", r.id === now);
+      acts.appendChild(b);
+    });
+    if (!now) return;
+    if (k.hold) {
+      part(T("In mehreren Kisten liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin schickt der Hub nichts."));
+      acts.appendChild(button(T("Ja, dieselbe Welt"), say("keep_round_world"), "act"));
+      acts.appendChild(button(T("Nein, ich spiele allein"), say("keep_round", { round: null }), "act"));
+    } else if (k.asks.length) {
+      var q = k.asks[0];
+      part(T("Ist das dasselbe?"));
+      q.pics.forEach(function (p, n) {
+        var one = el("span", "same"), im = el("img");
+        im.src = src(p);
+        im.alt = "";
+        one.appendChild(im);
+        one.appendChild(el("small", "", q.names[n] || T("Ohne Namen")));
+        acts.appendChild(one);
+      });
+      acts.appendChild(button(T("Ja"), say("keep_round_same", { a: q.a, b: q.b, yes: true }), "act"));
+      acts.appendChild(button(T("Nein"), say("keep_round_same", { a: q.a, b: q.b }), "act"));
+    } else if (k.offer.length && !k.still) {
+      part(T("Von früher und nur bei dir: {0}. Gehören sie zu dieser Welt?", k.offer.map(calm).join(", ")));
+      acts.appendChild(button(T("Alle teilen"), say("keep_round_give"), "act"));
+      acts.appendChild(button(T("Nicht mehr fragen"), say("keep_round_rest"), "act"));
+    }
+  }
   function drawBoxes(list) {
+    drawRound(list);
     if (state.learnbag) noBag(list);
     if (!state.chests.boxes.length && !looted().length) return;
     var pickBox = function (id, name, note, items) {
@@ -565,7 +601,7 @@
       list.appendChild(all);
     }
     state.chests.boxes.forEach(function (x) {
-      pickBox(x.id, boxName(x), x.twice ? T("Name doppelt vergeben") : "", x.items);
+      pickBox(x.id, boxName(x), x.twice ? T("Name doppelt vergeben") : x.by ? T("von {0}", x.by) : "", x.items);
       if (x !== b) return;
       var more = el("div", "keep line");
       more.appendChild(el("p", "hint", T("Geändert {0}", when(x.ts))));
@@ -577,6 +613,12 @@
         more.appendChild(del);
       }
       list.appendChild(more);
+      if (state.koop && state.koop.active && state.koop.offer.indexOf(x.title) >= 0) {
+        var mine = el("div", "keep line");
+        mine.appendChild(el("p", "hint", T("Nur bei dir")));
+        mine.appendChild(button(T("Teilen"), function () { Hub.send({ t: "keep_round_give", title: x.title }); }, "quiet"));
+        list.appendChild(mine);
+      }
       if (x.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", calm(x.title))));
     });
     if (loot.length) list.appendChild(el("h2", "", T("Zuletzt geöffnet")));

@@ -240,6 +240,7 @@ class Keep:
                 "quests": [self.shown(gid, more(q)) for q in d["quests"]], "framed": bool(d["qshare"]),
                 "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshares"]), "rareas": sorted(d["rshares"]),
                 "chests": self.chests.view(gid) if self.bridge.mapfollow.installed() else None,
+                "koop": self.chests.share.info(gid) if self.chests.share else None,
                 "macros": self.bridge.macro_store.buttons(gid),
                 "save": {"last": self.bridge.saves.last(gid)} if self.bridge.saves.source(gid) else None}
 
@@ -479,6 +480,9 @@ class Keep:
         elif t == "keep_chest_own" and isinstance(nid, int):   # nur geöffnete Kiste behalten, eigener Typ: Ein älterer Hub würde sie sonst löschen
             self.chests.adopt(gid, nid, msg.get("same"))
             await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet
+        elif t.startswith("keep_round") and self.chests.share:   # gemeinsame Kisten (share.py)
+            await self.chests.share.command(gid, t, msg)
+            await self.store_changed()
         elif t == "keep_quests_clear":           # andere Figur im selben Spiel
             busy = self.quest_reads.get(gid)
             if busy and not busy.done():         # das eben Gelesene käme gleich wieder
