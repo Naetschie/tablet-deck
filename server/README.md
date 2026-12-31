@@ -3,34 +3,49 @@
 Gleicht Kisten zwischen den Hubs einer Spielrunde ab. **Der Hub kann ihn noch nicht nutzen, die Anbindung folgt.**
 Der Server läuft für sich auf einem eigenen Rechner. Die Hubs bauen die Verbindung auf, kein Mitspieler öffnet einen Port.
 
+Angemeldet wird mit Discord. Jeder mit einem Discord-Konto kann sich anmelden und Runden anlegen, ab Werk drei je Person. In eine Runde kommt man
+nur mit Einladung. Wer sie anlegt, leitet sie: einladen, entfernen, umbenennen, löschen.
+
 ## Installieren
-Gebraucht werden Docker und ein Reverse Proxy mit HTTPS. Diesen Ordner auf den Server kopieren, daneben eine `.env`:
+Gebraucht werden Docker und ein Reverse Proxy mit HTTPS.
+
+1. [Discord Developer Portal](https://discord.com/developers/applications): Anwendung anlegen, unter OAuth2 als Redirect
+   `https://<öffentlicher Name>/login/discord` eintragen, Client ID und Client Secret kopieren.
+2. Diesen Ordner auf den Server kopieren, daneben eine `.env` (nur für dich lesbar: `chmod 600 .env`):
 
 ```
 KOOP_BIND=<Adresse des Servers im eigenen Netz>
-KOOP_URL=wss://<öffentlicher Name>
+KOOP_URL=https://<öffentlicher Name>
+KOOP_DISCORD_ID=<Client ID>
+KOOP_DISCORD_SECRET=<Client Secret>
 ```
 
-```
-docker compose up -d --build
-```
-
-Im Reverse Proxy: Name → `<KOOP_BIND>:8770`, WebSockets erlauben, HTTPS erzwingen. Test: `https://<Name>/health` antwortet mit `ok`.
-Ohne HTTPS gehen die Schlüssel der Spieler offen durchs Netz.
+3. `docker compose up -d --build`
+4. Im Reverse Proxy: Name → `<KOOP_BIND>:8770`, WebSockets erlauben, HTTPS erzwingen. Test: `https://<Name>/health` antwortet mit `ok`.
+   Ohne HTTPS gehen die Schlüssel der Spieler offen durchs Netz. Das Zugriffslog des Proxys für diesen Namen am besten abschalten: Darin stehen
+   sonst IP-Adressen und beim Anmelden die (nur einmal gültigen) Codes von Discord.
 
 ## Verwalten
-Runden lassen sich nur auf dem Server anlegen, nicht über das Netz.
+Runden verwalten die Spieler im Hub. Für den Betreiber, jeweils hinter `docker exec koop python /app/koop_server.py`:
 
 | Befehl | Was |
 |---|---|
-| `docker exec koop python /app/koop_server.py neu "Unsere Welt" --spiel enshrouded` | Runde anlegen, zeigt die Einladung |
-| `docker exec koop python /app/koop_server.py liste` | Runden und Spieler |
-| `docker exec koop python /app/koop_server.py einladung <Runde>` | neue Einladung, die alte gilt nicht mehr |
-| `docker exec koop python /app/koop_server.py raus <Nummer>` | Spieler entfernen, trennt ihn nach wenigen Sekunden |
+| `personen` | alle Personen mit Zahl der Runden, Datenmenge und letztem Besuch |
+| `runden` | alle Runden mit Mitspielern |
+| `zeig <Runde>` | Kisten und Namen einer Runde ansehen |
+| `grenze standard 3` | so viele eigene Runden darf jeder anlegen |
+| `grenze <Person> 10` | Ausnahme für eine Person, zurück mit `grenze <Person> standard` |
+| `sperren <Person>`, `entsperren <Person>` | trennt die Person nach wenigen Sekunden, ihre Runden bleiben |
+| `vergessen <Person>` | Person mit allen eigenen Runden löschen |
+| `runde-weg <Runde>` | Runde löschen |
 
-Die Einladung ist geheim: Wer sie hat, kann beitreten. Danach hat jeder Spieler einen eigenen Schlüssel.
+Weitere Grenzen stehen oben in `koop_server.py`, zum Beispiel 16 Spieler je Runde und 2 GB Daten insgesamt. Ist der Platz voll, gibt es nichts
+Neues mehr, bestehende Kisten bleiben aktuell.
 
 ## Daten
-Alles liegt im Volume `koop_data` (SQLite): Spitznamen, Sprache, Kisten, Symbole, Namen der Dinge. Schlüssel nur als Prüfsumme. Im Log stehen
-Nummern von Runden und Spielern, keine Namen, Adressen oder Schlüssel. Je Kiste bleiben die letzten zehn Stände.
-Das Protokoll steht oben in `koop_server.py`.
+Alles liegt im Volume `koop_data` (SQLite): Discord-Nummer und Anzeigename, Runden, Sprache, Kisten, Symbole, Namen der Dinge. Keine E-Mail, kein
+Discord-Token. Schlüssel und Einladungen nur als Prüfsumme. Im Log stehen Nummern von Runden und Personen, keine Namen, Adressen oder Schlüssel.
+Je Kiste bleiben die letzten zehn Stände. Mitspieler sehen den Anzeigenamen. Jeder kann sein Konto selbst löschen (`forget_me`), damit verschwinden
+auch seine Runden und sein Name an den Kisten anderer Runden.
+
+Das Protokoll steht oben in `koop_server.py`, die Anmeldung in `discord_login.py`.

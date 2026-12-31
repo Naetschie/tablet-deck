@@ -1,25 +1,34 @@
 """Koop-Server: gleicht Kisten zwischen den Hubs einer Spielrunde ab. Läuft für sich, ohne den Hub (server/README.md).
 
 Der Server versteht nichts vom Spiel: Er speichert, vergibt Nummern und verteilt. Symbole vergleicht der Hub, Namen zählt der Hub aus.
-Eine Runde = ein Spiel und eine Welt. Angelegt wird sie nur auf dem Server selbst (python koop_server.py neu ...), nie über das Netz.
+Person = ein Discord-Konto (discord_login.py), mit einem oder mehreren Geräten. Ein Gerät ist ein Hub mit eigenem Schlüssel.
+Runde = ein Spiel und eine Welt. Wer sie anlegt, leitet sie; hinein kommt man nur mit Einladung.
 
-Nachrichten sind JSON mit "t". Jede Änderung einer Runde bekommt die nächste Nummer "rev"; nach einer Unterbrechung holt ein Hub alles ab "since".
-Hub -> Server
-  hello  v, round, key, name, lang (zwei Buchstaben), since und epoch vom letzten Mal, dazu secret (Beitritt, aus der Einladung) oder player (danach).
-         key denkt sich der Hub aus und speichert ihn, bevor er beitritt: Geht die Antwort verloren, tritt er mit demselben noch einmal bei
-  thing  icon (JPEG, Base64), seen: höchste rev eines Dings, die der Hub kennt. Kennt er nicht alle, kommt "stale": erst vergleichen, dann noch einmal
-  same   a, b: zwei Dinge sind dasselbe
-  box    key, title, cells [[Spalte, Zeile, Ding, Menge oder null]], age: Alter der Lesung in ms (die Uhren der PCs gehen verschieden)
-  drop   key, age: Kiste gibt es nicht mehr
-  vote   thing, name, hand: So heißt das Ding in der Sprache des Spielers; hand = von Hand bestätigt
+Nachrichten sind JSON mit "t"; "ref" aus einer Nachricht steht in der Antwort darauf.
+Anmelden, als erste Nachricht
+  login   v, key: neues Gerät. key denkt sich der Hub aus und speichert ihn vorher. Antwort login mit url (im Browser öffnen) und code (im Hub anzeigen),
+          nach dem Anmelden account. Geht das verloren: hello mit demselben key versuchen
+  hello   v, key: bekanntes Gerät. Antwort account oder error denied
+  account name, person, limit, own (eigene Runden), rounds [{id, name, game, lead, players}]. Kommt von selbst wieder, wenn sich daran etwas ändert
+Runden verwalten
+  create  name, game -> ok mit round und invite. Die Einladung kennt danach nur noch der Hub, der Server speichert eine Prüfsumme
+  join    invite; leave round; und nur für die Leitung: rename round, name; invite round (die alte gilt nicht mehr); kick round, person (die Einladung
+          gilt danach auch nicht mehr); delete round
+  forget_me  Person, Geräte, Stimmen und eigene Runden löschen
+Mitspielen, je Verbindung in höchstens einer Runde
+  enter   round, lang (zwei Buchstaben), since und epoch vom letzten Mal -> welcome, state (things, boxes, votes, players; mehrere hintereinander), ready.
+          Jede Änderung einer Runde bekommt die nächste Nummer rev, nach einer Unterbrechung kommt alles ab since.
+          ready nennt rev und epoch. Der Hub speichert beide nur zusammen und erst dann: Reißt der Abgleich vorher ab, beginnt er sonst mitten im neuen Stand.
+          welcome mit full: Der Hub verwirft seinen Stand der Runde und bekommt alles neu, auch die Nummern der Dinge können andere sein
+  away    Runde verlassen, ohne auszutreten. closed (vom Server): Runde gelöscht oder entfernt worden
+  thing   icon (JPEG, Base64), seen: höchste rev eines Dings, die der Hub kennt. Kennt er nicht alle, kommt "stale": erst vergleichen, dann noch einmal
+  same    a, b: zwei Dinge sind dasselbe
+  box     key, title, cells [[Spalte, Zeile, Ding, Menge oder null]], age: Alter der Lesung in ms (die Uhren der PCs gehen verschieden)
+  drop    key, age: Kiste gibt es nicht mehr
+  vote    thing, name, hand: So heißt das Ding in der Sprache des Spielers; hand = von Hand bestätigt.
+          Stimmen zählen nur, wenn der Spieler in players steht und dort dieselbe Sprache hat
   history key: frühere Stände einer Kiste
-Server -> Hub
-  welcome, state (things, boxes, votes, players; mehrere hintereinander), ready, ok, old, stale, history, error
-  ready nennt rev und epoch. Der Hub speichert beide nur zusammen und erst dann: Reißt der Abgleich vorher ab, beginnt er sonst mitten im neuen Stand.
-  welcome mit full: Der Hub verwirft seinen Stand der Runde und bekommt alles neu, auch die Nummern der Dinge können andere sein.
-  Stimmen zählen nur, wenn der Spieler in players steht und dort dieselbe Sprache hat.
-  Schließt der Server mit 4001, hat sich derselbe Spieler woanders angemeldet: nicht von selbst neu verbinden.
-"ref" aus einer Nachricht steht in der Antwort darauf."""
+Schließt der Server mit 4001, hat sich dasselbe Gerät noch einmal verbunden: nicht von selbst neu verbinden."""
 import argparse
 import asyncio
 import base64
@@ -38,13 +47,21 @@ import time
 from http import HTTPStatus
 
 from websockets.asyncio.server import broadcast, serve
+from websockets.datastructures import Headers
 from websockets.exceptions import ConnectionClosed
+from websockets.http11 import Response
+
+import discord_login
 
 log = logging.getLogger("koop")
 PROTO = 1
 MAX_MSG = 64 * 1024
 MAX_ICON = 10 * 1024
 MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16
+MAX_ROUNDS = 3                  # eigene Runden je Person, solange der Betreiber nichts anderes einstellt (Befehl grenze)
+MAX_JOINED, MAX_DEVICES = 50, 10                # je Person
+MAX_PERSONS, MAX_LIVE = 5000, 500               # Personen insgesamt, verbundene Hubs
+MAX_DB = 2 * 1024 ** 3          # Bytes. Danach gibt es keine neuen Runden, Dinge und Personen mehr
 MAX_WAITING = 50                # Verbindungen, die sich noch nicht vorgestellt haben. Wird es enger, fliegt die älteste
 MAX_BEHIND = 4 * 1024 * 1024    # so viele Bytes darf ein Hub mit dem Abholen zurückliegen, dann wird er getrennt
 HISTORY = 10                    # frühere Stände je Kiste
@@ -56,15 +73,23 @@ GONE_S = 5                      # so oft wird nachgesehen, ob ein Spieler entfer
 CLOSE_S = 3
 SEND_S = 60                     # so lange darf ein Hub eine Nachricht liegen lassen
 REPLACED = 4001
+HTTP_S = 25                     # so lange darf der Rückweg von Discord dauern, mit allen Anfragen dorthin
+GAME = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 KEY = re.compile(r"[\w-]{32,80}", re.A)
 LANG = re.compile(r"[a-z]{2}")
 THINGS_AT_ONCE, BOXES_AT_ONCE, VOTES_AT_ONCE = 40, 20, 500      # je Nachricht, damit sie unter 1 MB bleibt
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS rounds (id TEXT PRIMARY KEY, name TEXT NOT NULL, game TEXT NOT NULL, secret TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 0,
-  evicted INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS players (id INTEGER PRIMARY KEY AUTOINCREMENT, round TEXT NOT NULL, name TEXT NOT NULL, lang TEXT NOT NULL, key TEXT NOT NULL,
-  seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS persons (id INTEGER PRIMARY KEY AUTOINCREMENT, discord TEXT NOT NULL UNIQUE, name TEXT NOT NULL, rounds INTEGER,
+  blocked INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY AUTOINCREMENT, person INTEGER NOT NULL, key TEXT NOT NULL UNIQUE, seen INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS devices_person ON devices (person);
+CREATE TABLE IF NOT EXISTS rounds (id TEXT PRIMARY KEY, name TEXT NOT NULL, game TEXT NOT NULL, lead INTEGER NOT NULL, secret TEXT NOT NULL,
+  created INTEGER NOT NULL, rev INTEGER NOT NULL DEFAULT 0, evicted INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS rounds_lead ON rounds (lead);
+CREATE TABLE IF NOT EXISTS members (round TEXT, person INTEGER, lang TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY (round, person));
+CREATE INDEX IF NOT EXISTS members_person ON members (person);
 CREATE TABLE IF NOT EXISTS things (round TEXT, id INTEGER, icon BLOB NOT NULL, same INTEGER, rev INTEGER NOT NULL, PRIMARY KEY (round, id));
 CREATE TABLE IF NOT EXISTS boxes (round TEXT, key TEXT, title TEXT NOT NULL, cells TEXT NOT NULL, ts INTEGER NOT NULL, by TEXT NOT NULL,
   gone INTEGER NOT NULL, rev INTEGER NOT NULL, PRIMARY KEY (round, key));
@@ -130,6 +155,7 @@ class Store:
         self.close = self.db.close
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")          # die Befehle unten laufen neben dem Server
+        self.db.execute("PRAGMA synchronous=NORMAL")        # bei Stromausfall fehlt höchstens das Letzte, die Datei bleibt heil
         self.db.executescript(SCHEMA)
 
     def one(self, sql, *args):
@@ -153,57 +179,162 @@ class Store:
             if self.db.in_transaction:           # auch nach gescheitertem COMMIT (Platte voll), sonst ginge danach nichts mehr
                 self.db.execute("ROLLBACK")
 
-    # -------- Verwalten
-    def create(self, name, game):
-        rnd, secret = secrets.token_hex(6), secrets.token_urlsafe(24)
-        self.db.execute("INSERT INTO rounds (id, name, game, secret) VALUES (?, ?, ?, ?)", (rnd, name, game, digest(secret)))
-        return rnd, secret
+    # -------- Personen und Geräte
+    def room_left(self):
+        used = self.one("PRAGMA page_count")[0] - self.one("PRAGMA freelist_count")[0]       # Gelöschtes bleibt in der Datei, wird aber wieder benutzt
+        if used * self.one("PRAGMA page_size")[0] > MAX_DB:
+            raise Refused("full")
 
-    def invite(self, rnd):
-        """Neue Einladung, die alte gilt nicht mehr. Wer schon dabei ist, bleibt es."""
-        secret = secrets.token_urlsafe(24)
-        return secret if self.db.execute("UPDATE rounds SET secret = ? WHERE id = ?", (digest(secret), rnd)).rowcount else None
+    def default(self):
+        r = self.one("SELECT value FROM settings WHERE name = 'rounds'")
+        return r["value"] if r else MAX_ROUNDS
 
-    def remove(self, player):
+    def sign_in(self, discord, name, key):
+        """Discord sagt, wer es ist: Person und Gerät eintragen -> wie device()"""
         with self:
-            p = self.one("SELECT round FROM players WHERE id = ?", player)
+            p = self.one("SELECT * FROM persons WHERE discord = ?", discord)
+            if p and p["blocked"]:
+                raise Refused("blocked")
             if p:
-                self.db.execute("DELETE FROM players WHERE id = ?", (player,))
-                self.db.execute("DELETE FROM votes WHERE player = ?", (player,))
-                self.bump(p["round"])
-        return bool(p)
-
-    # -------- Spieler
-    def login(self, msg):
-        """-> (Runde, Spieler)"""
-        rnd = self.one("SELECT * FROM rounds WHERE id = ?", text(msg, "round", 40))
-        name, lang, key = text(msg, "name", 24), text(msg, "lang", 2), text(msg, "key", 80)
-        if not LANG.fullmatch(lang):
-            raise Refused("bad_lang")
-        if not KEY.fullmatch(key):
-            raise Refused("bad_key")
-        with self:
-            if "secret" in msg:
-                if not hmac.compare_digest(digest(text(msg, "secret", 80)), rnd["secret"] if rnd else ""):
-                    raise Refused("denied")
-                p = self.one("SELECT * FROM players WHERE round = ? AND key = ?", rnd["id"], digest(key))       # die Antwort auf den ersten Beitritt ging verloren
-            else:
-                p = self.one("SELECT * FROM players WHERE id = ? AND round = ?", number(msg.get("player"), 1, 2 ** 53, "player"), rnd["id"] if rnd else "")
-                if not hmac.compare_digest(digest(key), p["key"] if p else ""):
-                    raise Refused("denied")
-            others = [q["name"].casefold() for q in self.all("SELECT * FROM players WHERE round = ? AND id != ?", rnd["id"], p["id"] if p else 0)]
-            if name.casefold() in others:
-                raise Refused("name_taken")
-            if p:
-                self.db.execute("UPDATE players SET name = ?, lang = ?, seen = ? WHERE id = ?", (name, lang, now(), p["id"]))
-                if p["lang"] != lang:            # eine Stimme je Ding: So bleibt ihre Zahl begrenzt
-                    self.db.execute("DELETE FROM votes WHERE player = ?", (p["id"],))
                 pid = p["id"]
-            elif len(others) >= MAX_PLAYERS:
-                raise Refused("full")
+                self.db.execute("UPDATE persons SET name = ?, seen = ? WHERE id = ?", (name, now(), pid))
             else:
-                pid = self.db.execute("INSERT INTO players (round, name, lang, key, seen) VALUES (?, ?, ?, ?, ?)", (rnd["id"], name, lang, digest(key), now())).lastrowid
-            return rnd, self.one("SELECT * FROM players WHERE id = ?", pid)
+                self.room_left()
+                if self.one("SELECT COUNT(*) n FROM persons")["n"] >= MAX_PERSONS:
+                    raise Refused("full")
+                pid = self.db.execute("INSERT INTO persons (discord, name, created, seen) VALUES (?, ?, ?, ?)", (discord, name, now(), now())).lastrowid
+            self.db.execute("DELETE FROM devices WHERE key = ?", (digest(key),))             # derselbe Hub, jetzt mit einem anderen Konto
+            self.db.execute("INSERT INTO devices (person, key, seen) VALUES (?, ?, ?)", (pid, digest(key), now()))
+            self.db.execute("DELETE FROM devices WHERE person = ? AND id NOT IN (SELECT id FROM devices WHERE person = ? ORDER BY seen DESC, id DESC LIMIT ?)", (pid, pid, MAX_DEVICES))
+        return self.device(key)
+
+    def device(self, key):
+        d = self.one("SELECT d.id device, p.* FROM devices d JOIN persons p ON p.id = d.person WHERE d.key = ?", digest(key))
+        if not d:
+            raise Refused("denied")
+        if d["blocked"]:
+            raise Refused("blocked")
+        with self:
+            self.db.execute("UPDATE devices SET seen = ? WHERE id = ?", (now(), d["device"]))
+            self.db.execute("UPDATE persons SET seen = ? WHERE id = ?", (now(), d["id"]))
+        return {"id": d["id"], "name": d["name"], "device": d["device"], "lang": ""}
+
+    def allowed(self, me):
+        """Gilt das Gerät noch? Der Betreiber sperrt mit einem Befehl, während die Verbindung steht."""
+        d = self.one("SELECT p.blocked FROM devices d JOIN persons p ON p.id = d.person WHERE d.id = ?", me["device"])
+        if not d or d["blocked"]:
+            raise Refused("blocked" if d else "denied")
+
+    def limit(self, person):
+        p = self.one("SELECT rounds FROM persons WHERE id = ?", person)
+        return self.default() if not p or p["rounds"] is None else p["rounds"]
+
+    def in_round(self, rnd):
+        return {m["person"] for m in self.all("SELECT person FROM members WHERE round = ?", rnd)}
+
+    # -------- Runden verwalten, je -> (Antwort, wen es betrifft)
+    def mine(self, me, msg, lead=True):
+        """Runde, in der die Person ist (lead: die sie leitet)."""
+        r = self.one("SELECT r.* FROM rounds r JOIN members m ON m.round = r.id AND m.person = ? WHERE r.id = ?", me["id"], text(msg, "round", 40))
+        if not r:
+            raise Refused("no_round")
+        if lead and r["lead"] != me["id"]:
+            raise Refused("not_lead")
+        return r["id"]
+
+    def new_invite(self, rnd):
+        secret = secrets.token_urlsafe(24)
+        self.db.execute("UPDATE rounds SET secret = ? WHERE id = ?", (digest(secret), rnd))
+        return f"{rnd}.{secret}"
+
+    def create(self, me, msg):
+        name, game = text(msg, "name", 40), text(msg, "game", 60)
+        if not GAME.fullmatch(game):
+            raise Refused("bad_game")
+        self.room_left()
+        if self.one("SELECT COUNT(*) n FROM rounds WHERE lead = ?", me["id"])["n"] >= self.limit(me["id"]):
+            raise Refused("limit")
+        self.may_join(me)
+        rnd = secrets.token_hex(8)
+        self.db.execute("INSERT INTO rounds (id, name, game, lead, secret, created) VALUES (?, ?, ?, ?, '', ?)", (rnd, name, game, me["id"], now()))
+        self.db.execute("INSERT INTO members (round, person, lang, seen) VALUES (?, ?, '', ?)", (rnd, me["id"], now()))
+        log.info("Person %d legt Runde %s an (%s)", me["id"], rnd, game)
+        return {"t": "ok", "round": rnd, "invite": self.new_invite(rnd)}, {me["id"]}
+
+    def may_join(self, me):
+        if self.one("SELECT COUNT(*) n FROM members WHERE person = ?", me["id"])["n"] >= MAX_JOINED:
+            raise Refused("too_many")
+
+    def join(self, me, msg):
+        rnd, _, secret = text(msg, "invite", 120).partition(".")
+        r = self.one("SELECT * FROM rounds WHERE id = ?", rnd)
+        if not hmac.compare_digest(digest(secret), r["secret"] if r else ""):
+            raise Refused("bad_invite")
+        there = self.in_round(rnd)
+        if me["id"] not in there:
+            if len(there) >= MAX_PLAYERS:
+                raise Refused("round_full")
+            self.may_join(me)
+            self.db.execute("INSERT INTO members (round, person, lang, seen) VALUES (?, ?, '', ?)", (rnd, me["id"], now()))
+        return {"t": "ok", "round": rnd}, there | {me["id"]}
+
+    def out(self, rnd, person):
+        self.db.execute("DELETE FROM members WHERE round = ? AND person = ?", (rnd, person))
+        self.db.execute("DELETE FROM votes WHERE round = ? AND player = ?", (rnd, person))
+
+    def leave(self, me, msg):
+        rnd = self.mine(me, msg, lead=False)
+        if self.one("SELECT lead FROM rounds WHERE id = ?", rnd)["lead"] == me["id"]:
+            raise Refused("lead_stays")          # sonst gehört sie niemandem mehr: löschen
+        there = self.in_round(rnd)
+        self.out(rnd, me["id"])
+        return {"t": "ok"}, there
+
+    def rename(self, me, msg):
+        rnd = self.mine(me, msg)
+        self.db.execute("UPDATE rounds SET name = ? WHERE id = ?", (text(msg, "name", 40), rnd))
+        return {"t": "ok"}, self.in_round(rnd)
+
+    def invite(self, me, msg):
+        return {"t": "ok", "invite": self.new_invite(self.mine(me, msg))}, set()
+
+    def kick(self, me, msg):
+        rnd, person = self.mine(me, msg), number(msg.get("person"), 1, 2 ** 53, "person")
+        there = self.in_round(rnd)
+        if person == me["id"] or person not in there:
+            raise Refused("bad_person")
+        self.out(rnd, person)
+        return {"t": "ok", "invite": self.new_invite(rnd)}, there
+
+    def remove(self, rnd):
+        there = self.in_round(rnd)
+        for table in ("things", "boxes", "history", "votes", "members"):
+            self.db.execute(f"DELETE FROM {table} WHERE round = ?", (rnd,))
+        self.db.execute("DELETE FROM rounds WHERE id = ?", (rnd,))
+        return there
+
+    def delete(self, me, msg):
+        rnd = self.mine(me, msg)
+        log.info("Person %d löscht Runde %s", me["id"], rnd)
+        return {"t": "ok"}, self.remove(rnd)
+
+    def forget_me(self, me, msg):
+        hit = self.forget(me["id"])
+        log.info("Person %d hat sich gelöscht", me["id"])
+        return {"t": "ok"}, hit
+
+    def forget(self, person):
+        hit = {person}
+        for r in self.all("SELECT id FROM rounds WHERE lead = ?", person):
+            hit |= self.remove(r["id"])
+        for m in self.all("SELECT round FROM members WHERE person = ?", person):
+            hit |= self.in_round(m["round"])
+            self.out(m["round"], person)
+            for table in ("boxes", "history"):   # der Name steht auch an dem, was die Person gelesen hat
+                self.db.execute(f"UPDATE {table} SET by = '' WHERE round = ? AND by = (SELECT name FROM persons WHERE id = ?)", (m["round"], person))
+        self.db.execute("DELETE FROM devices WHERE person = ?", (person,))
+        self.db.execute("DELETE FROM persons WHERE id = ?", (person,))
+        return hit
 
     # -------- Stand
     @staticmethod
@@ -244,6 +375,7 @@ class Store:
                 "SELECT * FROM things WHERE round = ? AND rev > ? ORDER BY rev LIMIT ?", rnd, seen, THINGS_AT_ONCE)]}, None
         if last["n"] >= MAX_THINGS:
             raise Refused("too_many")
+        self.room_left()
         self.db.execute("INSERT INTO things (round, id, icon, rev) VALUES (?, ?, ?, ?)", (rnd, last["id"] + 1, raw, self.bump(rnd)))
         row = self.thing(self.one("SELECT * FROM things WHERE round = ? AND id = ?", rnd, last["id"] + 1))
         return {"t": "ok", "id": row["id"]}, {"things": [row]}
@@ -294,6 +426,8 @@ class Store:
             for table in ("boxes", "history"):
                 self.db.execute(f"DELETE FROM {table} WHERE round = ? AND key = ?", (rnd, old["key"]))
             self.db.execute("UPDATE rounds SET evicted = ? WHERE id = ?", (self.bump(rnd), rnd))     # wer die Löschung verpasst hat, bekommt alles neu
+        if not was:
+            self.room_left()
         cells = json.dumps(sorted(cells, key=lambda c: (c[1], c[0])), separators=(",", ":"))
         if was and (was["cells"] != cells or was["gone"] != gone):
             self.db.execute("INSERT INTO history (round, key, title, cells, ts, by, gone) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -328,34 +462,54 @@ class Store:
 
 class Server:
     DO = {"thing": Store.add_thing, "same": Store.add_same, "box": Store.add_box, "drop": Store.add_drop, "vote": Store.add_vote, "history": Store.get_history}
+    MANAGE = {"create": Store.create, "join": Store.join, "leave": Store.leave, "rename": Store.rename, "invite": Store.invite, "kick": Store.kick,
+              "delete": Store.delete, "forget_me": Store.forget_me}
 
-    def __init__(self, store):
-        self.store, self.rooms = store, {}       # Runde -> {Verbindung: Nummer des Spielers}
-        self.live = {}                           # Nummer des Spielers -> seine Verbindung, schon während des ersten Abgleichs
+    def __init__(self, store, url="", client="", secret=""):
+        self.store, self.rooms = store, {}       # Runde -> {Verbindung: Nummer der Person}
+        self.live = {}                           # Gerät -> seine Verbindung
+        self.who = {}                            # Verbindung -> {"id": Person, "name", "device", "lang", "room": Runde oder None}
         self.waiting = {}                        # noch nicht angemeldet, älteste zuerst
-        self.told = {}                           # Runde -> Nummern der Spieler, die alle zuletzt erfahren haben
+        self.told = {}                           # Runde -> Personen, die alle zuletzt erfahren haben
         self.epoch = secrets.token_hex(4)        # je Start neu: Nach dem Zurückspielen einer Sicherung passen die rev der Hubs sonst scheinbar noch
         self.closing = set()
+        self.logins = discord_login.Logins(url, client, secret, store.sign_in)
 
     def players(self, rnd):
         here = set(self.rooms.get(rnd, {}).values())
         return [{"id": p["id"], "name": p["name"], "lang": p["lang"], "on": p["id"] in here, "age": max(0, now() - p["seen"])}
-                for p in self.store.all("SELECT * FROM players WHERE round = ? ORDER BY id", rnd)]
+                for p in self.store.all("SELECT p.id, p.name, m.lang, m.seen FROM members m JOIN persons p ON p.id = m.person WHERE m.round = ? ORDER BY p.id", rnd)]
+
+    def account(self, me):
+        rounds = self.store.all("SELECT r.* FROM rounds r JOIN members m ON m.round = r.id WHERE m.person = ? ORDER BY r.created, r.id", me["id"])
+        return {"t": "account", "person": me["id"], "name": me["name"], "limit": self.store.limit(me["id"]), "own": sum(r["lead"] == me["id"] for r in rounds),
+                "rounds": [{"id": r["id"], "name": r["name"], "game": r["game"], "lead": r["lead"] == me["id"], "players": self.players(r["id"])} for r in rounds]}
+
+    def changed(self, persons):
+        """Verbundene Hubs dieser Personen erfahren ihren neuen Stand. Wer nicht mehr zu seiner Runde gehört, fliegt aus ihr."""
+        for ws, me in list(self.who.items()):
+            if me["id"] in persons:
+                if me["room"] and me["id"] not in self.store.in_round(me["room"]):
+                    broadcast([ws], json.dumps({"t": "closed", "round": me["room"]}))
+                    self.leave(ws, me)
+                broadcast([ws], json.dumps(self.account(me)))
+        for rnd in {me["room"] for me in self.who.values() if me["id"] in persons and me["room"]}:
+            self.tell_players(rnd)
 
     def rev(self, rnd):
         return self.store.one("SELECT rev FROM rounds WHERE id = ?", rnd)["rev"]
 
-    def tell(self, rnd, part, rev=None):
+    def tell(self, rnd, part, rev):
         """An alle in der Runde, ohne auf langsame zu warten. Wer zu weit zurückliegt, wird getrennt und holt es beim nächsten Verbinden nach."""
         room = self.rooms.get(rnd, {})
         for ws in [w for w in room if w.transport.get_write_buffer_size() > MAX_BEHIND]:
             ws.transport.abort()
-        broadcast(room, json.dumps({"t": "state", "rev": self.rev(rnd) if rev is None else rev, **part}))
+        broadcast(room, json.dumps({"t": "state", "round": rnd, "rev": rev, **part}))
 
     def tell_players(self, rnd):
-        there = self.players(rnd)
-        self.told[rnd] = {p["id"] for p in there}
-        self.tell(rnd, {"players": there})
+        self.told[rnd] = self.store.in_round(rnd)
+        if row := self.store.one("SELECT rev FROM rounds WHERE id = ?", rnd):       # sonst gerade gelöscht
+            self.tell(rnd, {"players": self.players(rnd)}, row["rev"])
 
     def close(self, ws, code, why):
         task = asyncio.create_task(shut(ws, code, why))
@@ -368,16 +522,19 @@ class Server:
             del self.waiting[old]
             old.transport.abort()
         self.waiting[ws] = True
-        rnd = player = None
+        me = None
         try:
             try:
                 msg = self.parse(await asyncio.wait_for(ws.recv(), HELLO_S))
-                if msg.get("t") != "hello":
+                if msg.get("t") not in ("hello", "login"):
                     raise Refused("hello_first")
                 if msg.get("v") != PROTO:
                     raise Refused("version")
-                since = number(msg.get("since", 0), 0, 2 ** 53, "since")
-                rnd, player = self.store.login(msg)
+                if not KEY.fullmatch(key := text(msg, "key", 80)):
+                    raise Refused("bad_key")
+                found = await self.login(ws, key) if msg["t"] == "login" else self.store.device(key)
+                if len(self.live) >= MAX_LIVE and found["device"] not in self.live:
+                    raise Refused("full")
             except Refused as e:
                 if str(e) == "denied":
                     await asyncio.sleep(DENY_S)
@@ -387,14 +544,17 @@ class Server:
             except TimeoutError:
                 await shut(ws, 1008, "hello_first")
                 return
-            self.waiting.pop(ws, None)
-            if old := self.live.get(player["id"]):
-                self.close(old, REPLACED, "replaced")
-            self.live[player["id"]] = ws
-            if not await self.catch_up(ws, rnd, player, since if msg.get("epoch") == self.epoch else 0):
+            except sqlite3.Error as e:
+                log.error("Anmelden gescheitert: %s", e)
+                await shut(ws, 1011, "storage")
                 return
-            log.info("Runde %s: Spieler %d da (%d verbunden)", rnd["id"], player["id"], len(self.rooms[rnd["id"]]))
-            await self.serve(ws, rnd["id"], player)
+            self.waiting.pop(ws, None)
+            if old := self.live.get(found["device"]):
+                self.close(old, REPLACED, "replaced")
+            me = {**found, "room": None}
+            self.live[me["device"]], self.who[ws] = ws, me
+            await send(ws, self.account(me))
+            await self.serve(ws, me)
         except (ConnectionClosed, Gone):
             pass
         except Exception:                        # noqa: BLE001 - die Bibliothek meldet hier nichts mehr, siehe command()
@@ -402,40 +562,75 @@ class Server:
             await shut(ws, 1011, "error")
         finally:
             self.waiting.pop(ws, None)
-            if player is not None:
-                self.leave(ws, rnd["id"], player["id"])
+            if me:
+                if self.live.get(me["device"]) is ws:
+                    del self.live[me["device"]]
+                self.leave(ws, me)
+                self.who.pop(ws, None)
 
-    def leave(self, ws, rnd, player):
-        if self.live.get(player) is ws:
-            del self.live[player]
-        if self.rooms.get(rnd, {}).pop(ws, None):
+    async def login(self, ws, key):
+        """Neues Gerät: Adresse für den Browser schicken und warten, bis Discord Bescheid gibt -> wie Store.device()"""
+        if not self.logins.ready:
+            raise Refused("no_login")
+        self.waiting.pop(ws, None)               # zählt jetzt zu den angefangenen Anmeldungen, die haben eine eigene Grenze
+        one, url = self.logins.start(key)
+        gone = asyncio.ensure_future(ws.wait_closed())
+        try:
+            await send(ws, {"t": "login", "url": url, "code": one.code, "seconds": discord_login.LOGIN_S})
+            await asyncio.wait([one.done, gone], timeout=discord_login.LOGIN_S, return_when=asyncio.FIRST_COMPLETED)
+            if one.done.cancelled() or not one.done.done():
+                raise Refused("login_late")
+            return one.done.result()
+        except discord_login.Failed as e:
+            raise Refused("login_" + str(e)) from None
+        finally:
+            gone.cancel()
+            self.logins.drop(one)
+
+    def leave(self, ws, me):
+        """Aus dem Raum, die Person bleibt in der Runde."""
+        rnd, me["room"] = me["room"], None
+        if rnd and self.rooms.get(rnd, {}).pop(ws, None):
             try:
-                self.store.db.execute("UPDATE players SET seen = ? WHERE id = ?", (now(), player))
+                self.store.db.execute("UPDATE members SET seen = ? WHERE round = ? AND person = ?", (now(), rnd, me["id"]))
                 self.tell_players(rnd)
             except sqlite3.Error as e:
                 log.error("Runde %s: Abmelden nicht gespeichert: %s", rnd, e)
-            log.info("Runde %s: Spieler %d weg", rnd, player)
-        if not self.rooms.get(rnd):
+        if rnd and not self.rooms.get(rnd):
             self.rooms.pop(rnd, None)
+            self.told.pop(rnd, None)
 
-    async def catch_up(self, ws, rnd, player, since):
-        """Verpasstes schicken, so schnell der Hub es abholt. Was währenddessen dazukommt, folgt hinterher. -> dabei?"""
-        rid, now_rev = rnd["id"], self.rev(rnd["id"])
-        full = since == 0 or since > now_rev or since < rnd["evicted"]
+    async def enter(self, ws, me, msg):
+        """In eine Runde gehen: Verpasstes schicken, so schnell der Hub es abholt. Was währenddessen dazukommt, folgt hinterher. -> Verbindung noch gut?"""
+        lang, since = text(msg, "lang", 2), number(msg.get("since", 0), 0, 2 ** 53, "since")
+        if not LANG.fullmatch(lang):
+            raise Refused("bad_lang")
+        self.leave(ws, me)
+        with self.store as store:
+            rid = store.mine(me, msg, lead=False)
+            rnd = store.one("SELECT * FROM rounds WHERE id = ?", rid)
+            if store.one("SELECT lang FROM members WHERE round = ? AND person = ?", rid, me["id"])["lang"] != lang:
+                store.db.execute("DELETE FROM votes WHERE round = ? AND player = ?", (rid, me["id"]))       # eine Stimme je Ding: So bleibt ihre Zahl begrenzt
+            store.db.execute("UPDATE members SET lang = ?, seen = ? WHERE round = ? AND person = ?", (lang, now(), rid, me["id"]))
+        me["lang"], now_rev = lang, rnd["rev"]
+        full = since == 0 or since > now_rev or since < rnd["evicted"] or msg.get("epoch") != self.epoch
         at = 0 if full else since
-        await send(ws, {"t": "welcome", "v": PROTO, "round": rnd["name"], "game": rnd["game"], "player": player["id"], "full": full})
-        while (last := self.rev(rid)) != at:
-            for part in self.store.since(rid, at, last):
-                await send(ws, {"t": "state", "rev": 0, **part})     # erst "ready" bestätigt den Stand: Reißt es vorher ab, kommt alles noch einmal
-            at = last
+        await send(ws, {"t": "welcome", "round": rid, "full": full})
+        while (last := self.store.one("SELECT rev FROM rounds WHERE id = ?", rid)) and last["rev"] != at:
+            for part in self.store.since(rid, at, last["rev"]):
+                await send(ws, {"t": "state", "round": rid, "rev": 0, **part})       # erst "ready" bestätigt den Stand: Reißt es vorher ab, kommt alles noch einmal
+            at = last["rev"]
         # Ab hier ohne await: Zwischen dem letzten Blick auf rev und dem Eintrag in den Raum darf nichts dazwischenkommen
-        if self.live.get(player["id"]) is not ws:                    # inzwischen woanders angemeldet
+        if self.live.get(me["device"]) is not ws:                    # inzwischen noch einmal verbunden
+            await shut(ws, REPLACED, "replaced")
             return False
+        if not last or me["id"] not in self.store.in_round(rid):     # inzwischen gelöscht oder entfernt
+            raise Refused("no_round")
         if self.store.one("SELECT evicted FROM rounds WHERE id = ?", rid)["evicted"] > now_rev:
             await shut(ws, 1012, "again")        # eine schon geschickte Kiste ist spurlos weg: Beim nächsten Versuch kommt alles neu
             return False
-        broadcast([ws], json.dumps({"t": "ready", "rev": at, "epoch": self.epoch}))
-        self.rooms.setdefault(rid, {})[ws] = player["id"]
+        broadcast([ws], json.dumps({"t": "ready", "round": rid, "rev": at, "epoch": self.epoch}))
+        self.rooms.setdefault(rid, {})[ws], me["room"] = me["id"], rid
         self.tell_players(rid)
         return True
 
@@ -449,10 +644,10 @@ class Server:
             raise Refused("bad_message")
         return msg
 
-    async def serve(self, ws, rnd, player):
+    async def serve(self, ws, me):
         left, at = BURST, time.monotonic()
         async for raw in ws:
-            if self.live.get(player["id"]) is not ws:                # ersetzt: Was noch im Eingang lag, zählt nicht mehr
+            if self.live.get(me["device"]) is not ws:                # ersetzt: Was noch im Eingang lag, zählt nicht mehr
                 await shut(ws, REPLACED, "replaced")                 # selbst, sonst schließt die Bibliothek mit 1000, und der Hub verbindet neu
                 return
             left, at = min(BURST, left + (time.monotonic() - at) * PER_S), time.monotonic()
@@ -461,57 +656,95 @@ class Server:
                 await send(ws, {"t": "error", "why": "too_fast"})
                 await shut(ws, 1008, "too_fast")
                 return
-            ref = None
+            ref = news = hit = None
             try:
                 msg = self.parse(raw)
                 ref = msg.get("ref") if type(msg.get("ref")) is int else None
-                do = self.DO.get(msg["t"]) if isinstance(msg.get("t"), str) else None
-                if not do:
+                kind, rnd = msg.get("t") if isinstance(msg.get("t"), str) else "", me["room"]
+                self.store.allowed(me)
+                if kind == "enter":
+                    if not await self.enter(ws, me, msg):
+                        return
+                    answer = {"t": "ok"}
+                elif kind == "away":
+                    self.leave(ws, me)
+                    answer = {"t": "ok"}
+                elif kind in self.MANAGE:
+                    with self.store:
+                        answer, hit = self.MANAGE[kind](self.store, me, msg)
+                elif kind in self.DO:
+                    with self.store:
+                        if not rnd or me["id"] not in self.store.in_round(rnd):
+                            raise Refused("no_round")
+                        answer, news = self.DO[kind](self.store, rnd, me, msg)
+                        rev = self.rev(rnd)
+                else:
                     raise Refused("bad_message")
-                with self.store:
-                    if not self.store.one("SELECT 1 FROM players WHERE id = ?", player["id"]):
-                        raise Refused("denied")
-                    answer, news = do(self.store, rnd, player, msg)
-                    rev = self.store.one("SELECT rev FROM rounds WHERE id = ?", rnd)["rev"]
             except Refused as e:
-                answer, news = {"t": "error", "why": str(e)}, None
+                answer = {"t": "error", "why": str(e)}
+                if str(e) == "bad_invite":
+                    await asyncio.sleep(DENY_S)
             except sqlite3.Error as e:           # Platte voll, Datei gesperrt: Der Hub versucht es später noch einmal
-                log.error("Runde %s: Speichern gescheitert: %s", rnd, e)
-                answer, news = {"t": "error", "why": "storage"}, None
+                log.error("Speichern gescheitert: %s", e)
+                answer = {"t": "error", "why": "storage"}
             if news:
                 self.tell(rnd, news, rev)
+            if hit:
+                self.changed(hit)
             await send(ws, {**answer, **({"ref": ref} if ref is not None else {})})
+            if answer.get("why") in ("denied", "blocked") or kind == "forget_me" and answer["t"] == "ok":
+                await shut(ws, 1008, "denied")
+                return
 
     async def watch(self):
-        """Entfernte Spieler trennen."""
+        """Was der Betreiber mit einem Befehl ändert, kommt so auch bei den Verbundenen an."""
         while True:
             await asyncio.sleep(GONE_S)
-            for rnd, room in list(self.rooms.items()):
-                try:
-                    there = {p["id"] for p in self.store.all("SELECT id FROM players WHERE round = ?", rnd)}
-                    if there != self.told.get(rnd):
-                        self.tell_players(rnd)
-                except sqlite3.Error as e:
-                    log.error("Runde %s nicht lesbar: %s", rnd, e)
-                    continue
-                for ws in [w for w, p in room.items() if p not in there]:
-                    self.close(ws, 1008, "denied")
+            try:
+                self.look()
+            except Exception:                    # noqa: BLE001 - sonst wirkt bis zum nächsten Start keine Sperre mehr
+                log.exception("Nachsehen gescheitert")
+
+    def look(self):
+        for ws, me in list(self.who.items()):
+            try:
+                self.store.allowed(me)
+            except Refused as e:
+                self.close(ws, 1008, str(e))
+        for rnd in list(self.rooms):
+            if self.store.in_round(rnd) != self.told.get(rnd):
+                self.changed(set(self.rooms[rnd].values()))
 
 
-def health(ws, request):
-    if request.path == "/health":
-        return ws.respond(HTTPStatus.OK, "ok\n")
+HEAD = [("Cache-Control", "no-store"), ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"),
+        ("Referrer-Policy", "no-referrer"), ("X-Content-Type-Options", "nosniff"), ("X-Robots-Tag", "noindex"), ("Content-Type", "text/html; charset=utf-8")]
 
 
-def listen(store, host, port):
-    server = Server(store)
-    # Ein Browser schickt immer Origin, ein Hub nie: Fremde Webseiten kommen so gar nicht erst herein
-    return server, serve(server.handle, host, port, max_size=MAX_MSG, origins=[None], process_request=health, server_header=None,
-                         open_timeout=HELLO_S, close_timeout=CLOSE_S)
+def listen(store, host, port, url="", client="", secret=""):
+    server = Server(store, url, client, secret)
+
+    async def web(ws, request):
+        """Alles, was kein Hub ist. None: weiter als WebSocket."""
+        path = request.path.partition("?")[0]
+        if path == "/health":
+            return ws.respond(HTTPStatus.OK, "ok\n")
+        if path in ("/login", "/login/discord") and server.logins.ready:
+            status, head, body = await server.logins.page(request.path, request.headers)
+            body = body.encode()
+            return Response(status, HTTPStatus(status).phrase, Headers([*HEAD, *head, ("Content-Length", str(len(body))), ("Connection", "close")]), body)
+        if "Upgrade" not in request.headers:
+            return ws.respond(HTTPStatus.NOT_FOUND, "Tablet Deck\n")
+    # Ein Browser schickt beim WebSocket immer Origin, ein Hub nie: Fremde Webseiten kommen so gar nicht erst herein
+    return server, serve(server.handle, host, port, max_size=MAX_MSG, origins=[None], process_request=web, server_header=None,
+                         open_timeout=HTTP_S, close_timeout=CLOSE_S)
 
 
 async def main(path, port):
-    server, listening = listen(Store(path), "", port)
+    env = os.environ.get
+    url = env("KOOP_URL", "").rstrip("/")
+    server, listening = listen(Store(path), "", port, url, env("KOOP_DISCORD_ID", ""), env("KOOP_DISCORD_SECRET", ""))
+    if not server.logins.ready:
+        log.warning("KOOP_DISCORD_ID und KOOP_DISCORD_SECRET fehlen: Neue Geräte können sich nicht anmelden")
     stop = asyncio.Event()
     for s in (signal.SIGTERM, signal.SIGINT):
         try:
@@ -540,12 +773,15 @@ def command(argv=None):
     p = argparse.ArgumentParser(description="Koop-Server für Tablet Deck. Ohne Befehl läuft der Server.")
     p.add_argument("--db", default=os.environ.get("KOOP_DB") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "koop.db"))
     sub = p.add_subparsers(dest="cmd")
-    new = sub.add_parser("neu", help="Runde anlegen, zeigt die Einladung")
-    new.add_argument("name")
-    new.add_argument("--spiel", required=True, help="Kennung des Spiels im Hub, z. B. enshrouded")
-    sub.add_parser("liste", help="Runden und Spieler zeigen")
-    sub.add_parser("einladung", help="neue Einladung, die alte gilt nicht mehr").add_argument("runde")
-    sub.add_parser("raus", help="Spieler entfernen").add_argument("spieler", type=int)
+    sub.add_parser("personen", help="alle Personen mit Runden und Datenmenge")
+    sub.add_parser("runden", help="alle Runden mit Mitspielern")
+    sub.add_parser("zeig", help="Kisten und Namen einer Runde ansehen").add_argument("runde")
+    limit = sub.add_parser("grenze", help="eigene Runden je Person: grenze standard 3, grenze 17 10, grenze 17 standard")
+    limit.add_argument("wer")
+    limit.add_argument("zahl")
+    for name, what in (("sperren", "Person sperren, trennt sie nach wenigen Sekunden"), ("entsperren", "Sperre aufheben"), ("vergessen", "Person mit allen eigenen Runden löschen")):
+        sub.add_parser(name, help=what).add_argument("person", type=int)
+    sub.add_parser("runde-weg", help="Runde löschen").add_argument("runde")
     a = p.parse_args(argv)
     if not a.cmd:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -553,28 +789,59 @@ def command(argv=None):
         asyncio.run(main(a.db, int(os.environ.get("KOOP_PORT", "8770"))))
         return 0
     with contextlib.closing(Store(a.db)) as store:
-        return manage(store, a, os.environ.get("KOOP_URL", "ws://localhost:8770").rstrip("/"))
+        with store:
+            return manage(store, a)
 
 
-def manage(store, a, url):
-    if a.cmd == "neu":
-        rnd, secret = store.create(a.name, a.spiel)
-        print(f"Runde {rnd} angelegt. Einladung (geheim, nur an Mitspieler):\n{url}/#{rnd}.{secret}")
-    elif a.cmd == "einladung":
-        secret = store.invite(a.runde)
-        print(f"{url}/#{a.runde}.{secret}" if secret else "Diese Runde gibt es nicht.")
-        return 0 if secret else 1
-    elif a.cmd == "raus":
-        there = store.remove(a.spieler)
-        print("Entfernt. Die Einladung gilt weiter, bei Bedarf mit „einladung“ erneuern." if there else "Diesen Spieler gibt es nicht.")
-        return 0 if there else 1
+def manage(store, a):
+    def day(ms):
+        return time.strftime("%d.%m.%Y %H:%M", time.localtime(ms / 1000))
+
+    def size(where, *args):
+        n = store.one(f"SELECT COUNT(*) n, COALESCE(SUM(LENGTH(icon)), 0) b FROM things WHERE {where}", *args)
+        return f"{n['n']} Dinge, {n['b'] / 1e6:.1f} MB"
+    if a.cmd == "personen":
+        print(f"Standard: {store.default()} eigene Runden je Person")
+        for q in store.all("SELECT * FROM persons ORDER BY id"):
+            own = [r["id"] for r in store.all("SELECT id FROM rounds WHERE lead = ?", q["id"])]
+            print(f"{q['id']}  {q['name']}  Discord {q['discord']}  Runden {len(own)}/{store.limit(q['id'])}, {size('round IN (SELECT id FROM rounds WHERE lead = ?)', q['id'])}, "
+                  f"zuletzt {day(q['seen'])}{'  GESPERRT' if q['blocked'] else ''}")
+        return 0
+    if a.cmd == "runden":
+        for r in store.all("SELECT * FROM rounds ORDER BY created"):
+            who = store.all("SELECT p.id, p.name FROM members m JOIN persons p ON p.id = m.person WHERE m.round = ? ORDER BY p.id", r["id"])
+            boxes = store.one("SELECT COUNT(*) n FROM boxes WHERE round = ? AND gone = 0", r["id"])["n"]
+            print(f"{r['id']}  {r['name']} ({r['game']})  {boxes} Kisten, {size('round = ?', r['id'])}  Leitung {r['lead']}  Spieler: {', '.join(str(w['id']) + ' ' + w['name'] for w in who)}")
+        return 0
+    if a.cmd in ("zeig", "runde-weg"):
+        if not store.one("SELECT 1 FROM rounds WHERE id = ?", a.runde):
+            print("Diese Runde gibt es nicht.")
+            return 1
+        if a.cmd == "runde-weg":
+            store.remove(a.runde)
+            print("Gelöscht.")
+            return 0
+        for b in store.all("SELECT * FROM boxes WHERE round = ? ORDER BY title", a.runde):
+            print(f"Kiste {b['title']}  von {b['by'] or '?'}, {day(b['ts'])}, {len(json.loads(b['cells']))} Felder{'  entfernt' if b['gone'] else ''}")
+        print("Namen: " + ", ".join(v["name"] for v in store.all("SELECT DISTINCT name FROM votes WHERE round = ? ORDER BY name", a.runde)))
+        return 0
+    if a.cmd == "grenze":
+        n = None if a.zahl == "standard" else int(a.zahl) if a.zahl.isdecimal() and int(a.zahl) <= 1000 else -1
+        if n == -1 or a.wer == "standard" and n is None or a.wer != "standard" and not a.wer.isdecimal():
+            print("So: grenze standard 3, grenze <Person> 10 oder grenze <Person> standard")
+            return 1
+        if a.wer == "standard":
+            store.db.execute("INSERT OR REPLACE INTO settings (name, value) VALUES ('rounds', ?)", (n,))
+            done = 1
+        else:
+            done = store.db.execute("UPDATE persons SET rounds = ? WHERE id = ?", (n, int(a.wer))).rowcount
+    elif a.cmd == "vergessen":
+        done = bool(store.one("SELECT 1 FROM persons WHERE id = ?", a.person))
+        store.forget(a.person)
     else:
-        for r in store.all("SELECT * FROM rounds"):
-            n = store.one("SELECT (SELECT COUNT(*) FROM boxes WHERE round = ?1 AND gone = 0) b, (SELECT COUNT(*) FROM things WHERE round = ?1) t", r["id"])
-            print(f"{r['id']}  {r['name']} ({r['game']}): {n['b']} Kisten, {n['t']} Dinge")
-            for q in store.all("SELECT * FROM players WHERE round = ? ORDER BY id", r["id"]):
-                print(f"    {q['id']}  {q['name']} ({q['lang']}), zuletzt {time.strftime('%d.%m.%Y %H:%M', time.localtime(q['seen'] / 1000))}")
-    return 0
+        done = store.db.execute("UPDATE persons SET blocked = ? WHERE id = ?", (int(a.cmd == "sperren"), a.person)).rowcount
+    print("Erledigt." if done else "Diese Person gibt es nicht.")
+    return 0 if done else 1
 
 
 if __name__ == "__main__":

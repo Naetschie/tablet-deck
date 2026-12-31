@@ -1,4 +1,5 @@
-# Einstellungen in .env daneben: KOOP_BIND (Adresse, auf der der Reverse Proxy den Server erreicht), KOOP_URL (wss://..., steht in den Einladungen)
+# Einstellungen in .env daneben: KOOP_BIND (Adresse, auf der der Reverse Proxy den Server erreicht), KOOP_URL (https://..., dorthin schickt Discord
+# nach dem Anmelden zurück), KOOP_DISCORD_ID und KOOP_DISCORD_SECRET (README.md)
 name: koop
 services:
   koop:
@@ -9,7 +10,9 @@ services:
     restart: unless-stopped
     ports: ["${KOOP_BIND:-127.0.0.1}:8770:8770"]
     environment:
-      KOOP_URL: ${KOOP_URL:-ws://localhost:8770}
+      KOOP_URL: ${KOOP_URL:-http://localhost:8770}
+      KOOP_DISCORD_ID: ${KOOP_DISCORD_ID:-}
+      KOOP_DISCORD_SECRET: ${KOOP_DISCORD_SECRET:-}
     volumes: [data:/data]
     read_only: true
     tmpfs: [/tmp]

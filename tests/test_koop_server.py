@@ -1,7 +1,9 @@
-"""Koop-Server (server/koop_server.py): Beitritt, Abgleich, Streitfälle, Grenzen. Echte Verbindungen über 127.0.0.1."""
+"""Koop-Server (server/koop_server.py): Personen, Runden, Abgleich, Streitfälle, Grenzen. Echte Verbindungen über 127.0.0.1, Discord ist nachgestellt."""
 import asyncio
 import base64
 import contextlib
+import hashlib
+import http.server
 import io
 import json
 import os
@@ -9,7 +11,13 @@ import secrets
 import sqlite3
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+import zlib
 from pathlib import Path
 from unittest import mock
 
@@ -17,6 +25,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
+import discord_login as d  # noqa: E402
 import koop_server as k  # noqa: E402
 
 
@@ -33,6 +42,8 @@ class Hub:
     def take(self, m):
         if m["t"] == "welcome":
             self.welcome = m
+        elif m["t"] == "account":
+            self.account = m
         elif m["t"] in ("state", "ready"):
             self.rev, self.epoch = max(self.rev, m["rev"]), m.get("epoch", self.epoch)
             self.things.update({x["id"]: x for x in m.get("things", [])})
@@ -57,14 +68,18 @@ class Hub:
         return (await self.ask("thing", icon=icon(n), seen=max([x["rev"] for x in self.things.values()], default=0)))["id"]
 
 
-class Koop(unittest.IsolatedAsyncioTestCase):
+def discord(name):
+    return str(10 ** 6 + zlib.crc32(name.encode()))
+
+
+class Base(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = os.path.join(tmp.name, "koop.db")
         self.store = k.Store(self.path)
         self.addCleanup(self.store.db.close)
-        self.round, self.secret = self.store.create("Unsere Welt", "enshrouded")
+        self.round, self.invite = self.new_round("A", "Unsere Welt")
         p = mock.patch.object(k, "DENY_S", 0)
         p.start()
         self.addCleanup(p.stop)
@@ -79,17 +94,39 @@ class Koop(unittest.IsolatedAsyncioTestCase):
         self.listening.close()
         await self.listening.wait_closed()
 
+    def new_round(self, lead, name, game="enshrouded"):
+        me = self.store.sign_in(discord(lead), lead, secrets.token_urlsafe(24))
+        with self.store:
+            answer, _ = self.store.create(me, {"name": name, "game": game})
+        return answer["round"], answer["invite"]
+
     async def dial(self, **kw):
         ws = await connect(f"ws://127.0.0.1:{self.port}", **kw)
         self.open.append(ws)
         return ws
 
-    async def hub(self, name="A", lang="en", wait=True, **msg):
+    async def hello(self, key):
         h = Hub(await self.dial())
-        h.key = msg.pop("key", None) or secrets.token_urlsafe(24)
-        await h.ws.send(json.dumps({"t": "hello", "v": 1, "round": self.round, "name": name, "lang": lang, "key": h.key, **(msg or {"secret": self.secret})}))
-        if wait:
-            await h.until(lambda m: m["t"] == "state" and "players" in m)
+        h.key = key
+        await h.ws.send(json.dumps({"t": "hello", "v": 1, "key": key}))
+        return h
+
+    async def hub(self, name="A", lang="en", key=None, enter=True, **msg):
+        """Angemeldeter Hub dieser Person, in der Runde des Tests. key: dasselbe Gerät noch einmal."""
+        if not key:
+            self.store.sign_in(discord(name), name, key := secrets.token_urlsafe(24))
+        h = await self.hello(key)
+        await h.until(lambda m: m["t"] == "account")
+        h.person = h.account["person"]
+        if enter:
+            if self.round not in [r["id"] for r in h.account["rounds"]]:
+                self.assertEqual((await h.ask("join", invite=self.invite))["t"], "ok")
+            self.assertEqual((await h.ask("enter", round=self.round, lang=lang, **msg))["t"], "ok")
+        return h
+
+    async def entering(self, h, **msg):
+        """enter schicken, ohne auf etwas zu warten."""
+        await h.ws.send(json.dumps({"t": "enter", "round": self.round, "lang": "en", **msg}))
         return h
 
     async def why(self, h):
@@ -98,6 +135,13 @@ class Koop(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(h.ws.recv(), 5)
         return m["why"]
 
+    async def off(self, h, name):
+        """Warten, bis dieser Mitspieler bei h als offline ankommt."""
+        while h.players.get(name, {"on": True})["on"]:
+            await h.until(lambda m: "players" in m)
+
+
+class Koop(Base):
     async def test_box_reaches_others(self):
         a, b = await self.hub("A"), await self.hub("B", "de")
         t = await a.thing(1)
@@ -168,7 +212,7 @@ class Koop(unittest.IsolatedAsyncioTestCase):
         a = await self.hub("A")
         await a.ask("box", key="x", title="X", cells=[], age=0)
         await a.ws.close()
-        me = {"player": a.welcome["player"], "key": a.key, "epoch": a.epoch}
+        me = {"key": a.key, "epoch": a.epoch}
         b = await self.hub("B")
         await b.ask("box", key="y", title="Y", cells=[], age=0)
         again = await self.hub("A", since=a.rev, **me)
@@ -189,23 +233,30 @@ class Koop(unittest.IsolatedAsyncioTestCase):
 
     async def test_wrong_keys(self):
         a = await self.hub("A")
-        pid, good = a.welcome["player"], secrets.token_urlsafe(24)
-        for msg, why in (({"secret": "falsch"}, "denied"), ({"secret": ""}, "bad_secret"), ({"player": pid, "key": good}, "denied"), ({"player": pid + 1, "key": a.key}, "denied"),
-                         ({"since": 0}, "bad_player"), ({"player": pid, "key": self.secret}, "denied"), ({"secret": self.secret, "key": "kurz"}, "bad_key"),
-                         ({"secret": self.secret, "lang": "xx1"}, "bad_lang"), ({"secret": self.secret, "lang": "DE"}, "bad_lang")):
-            with self.subTest(msg=msg):
-                self.assertEqual(await self.why(await self.hub("Z", wait=False, **msg)), why)
-        other, _ = self.store.create("Andere", "conan-exiles")
-        for rnd in (other, "gibtsnicht"):
-            self.assertEqual(await self.why(await self.hub("A", wait=False, player=pid, key=a.key, round=rnd)), "denied")
-        self.assertEqual(self.store.one("SELECT COUNT(*) n FROM players")["n"], 1)
-        self.assertEqual(await self.why(await self.hub("a", wait=False)), "name_taken")
+        for key, why in ((secrets.token_urlsafe(24), "denied"), (self.invite.split(".")[1], "denied"), ("kurz", "bad_key"), ("ä" * 32, "bad_key"), (5, "bad_key"), (None, "bad_key")):
+            with self.subTest(key=key):
+                self.assertEqual(await self.why(await self.hello(key)), why)
+        rnd, secret = self.invite.split(".")
+        b = await self.hub("B", enter=False)
+        for invite in (rnd + ".falsch", rnd + ".", rnd, "." + secret, "x." + secret):
+            with self.subTest(invite=invite):
+                self.assertEqual((await b.ask("join", invite=invite))["why"], "bad_invite")
+        for round_ in (rnd, "gibtsnicht"):
+            self.assertEqual((await b.ask("enter", round=round_, lang="en"))["why"], "no_round")
+        for lang in ("xx1", "DE", "d1"):
+            self.assertEqual((await a.ask("enter", round=rnd, lang=lang))["why"], "bad_lang")
+        self.assertEqual(self.store.one("SELECT COUNT(*) n FROM members")["n"], 1)
 
     async def test_joining_twice_is_one_player(self):
-        a = await self.hub("A")                                     # die Antwort ging verloren, der Hub weiß nichts von seiner Nummer
-        again = await self.hub("A", key=a.key, secret=self.secret)
-        self.assertEqual((again.welcome["player"], len(again.players)), (a.welcome["player"], 1))
-        with self.assertRaises(ConnectionClosed) as e:              # und je Spieler gibt es nur eine Verbindung
+        await self.hub("B")
+        b = await self.hub("B")                                     # zweiter PC derselben Person
+        self.assertEqual((await b.ask("join", invite=self.invite))["t"], "ok")
+        self.assertEqual((list(b.players), len(self.server.rooms[self.round])), (["A", "B"], 2))
+
+    async def test_one_connection_per_device(self):
+        a = await self.hub("A")
+        again = await self.hub("A", key=a.key)
+        with self.assertRaises(ConnectionClosed) as e:
             await a.until(lambda m: False)
         self.assertEqual(e.exception.rcvd.code, k.REPLACED)
         self.assertEqual((await again.ask("history", key="x"))["t"], "history")
@@ -214,7 +265,7 @@ class Koop(unittest.IsolatedAsyncioTestCase):
         a = await self.hub("A")
         t = await a.thing(1)
         await a.ask("vote", thing=t, name="Twigs", hand=True)
-        b = await self.hub("A", "de", key=a.key, player=a.welcome["player"])
+        b = await self.hub("A", "de", key=a.key)
         self.assertEqual(self.store.all("SELECT * FROM votes"), [])
         await b.ask("vote", thing=t, name="Äste")
         self.assertEqual([(v["lang"], v["name"]) for v in self.store.all("SELECT * FROM votes")], [("de", "Äste")])
@@ -251,7 +302,7 @@ class Koop(unittest.IsolatedAsyncioTestCase):
                     self.store.db.execute("INSERT INTO things (round, id, icon, rev) VALUES (?, ?, ?, ?)", (self.round, i, os.urandom(k.MAX_ICON), self.store.bump(self.round)))
         a = await self.hub(name, **msg)
         self.addCleanup(a.ws.transport.abort)
-        ws = self.server.live[a.welcome["player"]]
+        ws = self.server.live[self.store.device(a.key)["device"]]
         a.ws.transport.pause_reading()
         for _ in range(30):
             await a.ws.send(json.dumps({"t": "thing", "icon": icon(1), "seen": 0}))
@@ -267,9 +318,9 @@ class Koop(unittest.IsolatedAsyncioTestCase):
     async def test_replaced_hub_that_does_not_read_is_cut_off(self):
         with mock.patch.object(k, "CLOSE_S", 0.1):
             a, first = await self.stuck()
-            b, second = await self.stuck(key=a.key, player=a.welcome["player"])
+            b, second = await self.stuck(key=a.key)
             await self.gone(first)
-            c = await self.hub("A", key=a.key, player=a.welcome["player"])
+            c = await self.hub("A", key=a.key)
             await self.gone(second)
             self.assertEqual((len(self.server.rooms[self.round]), (await c.ask("history", key="x"))["t"]), (1, "history"))
         for h in (a, b):
@@ -294,7 +345,7 @@ class Koop(unittest.IsolatedAsyncioTestCase):
         a = await self.hub("A")
         t = await a.thing(1)
         with mock.patch.object(self.server, "close"):               # die alte Verbindung ist noch offen
-            b = await self.hub("A", "de", key=a.key, player=a.welcome["player"])
+            b = await self.hub("A", "de", key=a.key)
             await a.ws.send(json.dumps({"t": "vote", "thing": t, "name": "Twigs", "hand": True}))
             with self.assertRaises(ConnectionClosed) as e:
                 await a.until(lambda m: False)
@@ -311,10 +362,12 @@ class Koop(unittest.IsolatedAsyncioTestCase):
                 yield part
                 self.server.live = dict.fromkeys(self.server.live)  # derselbe Spieler hat sich gerade woanders angemeldet
         with mock.patch.object(k.Store, "since", slow):
-            b, got = await self.hub("B", wait=False), []
+            b, got = await self.hub("B", enter=False), []
+            await b.ask("join", invite=self.invite)
+            await self.entering(b)
             with self.assertRaises(ConnectionClosed):
                 await b.until(lambda m: got.append(m["t"]))
-        self.assertEqual((got, len(self.server.rooms[self.round])), (["welcome", "state"], 1))
+        self.assertEqual(([x for x in got if x != "account"], len(self.server.rooms[self.round])), (["welcome", "state"], 1))
 
     async def test_box_pushed_out_during_the_first_sync(self):
         a = await self.hub("A")
@@ -330,11 +383,13 @@ class Koop(unittest.IsolatedAsyncioTestCase):
                     store.add_drop(rnd, {"name": "A"}, {"key": "x", "age": 0})
                     store.add_box(rnd, {"name": "A"}, {"key": "z", "title": "Z", "cells": [], "age": 0})
         with mock.patch.object(k.Store, "since", slow), mock.patch.object(k, "MAX_BOXES", 2):
-            b = await self.hub("B", wait=False)
+            b = await self.hub("B", enter=False)
+            await b.ask("join", invite=self.invite)
+            await self.entering(b)
             with self.assertRaises(ConnectionClosed) as e:
                 await b.until(lambda m: m["t"] == "ready")
         self.assertEqual(e.exception.rcvd.code, 1012)
-        self.assertEqual(set((await self.hub("B", key=b.key, player=b.welcome["player"])).boxes), {"y", "z"})
+        self.assertEqual(set((await self.hub("B", key=b.key)).boxes), {"y", "z"})
 
     async def test_changes_during_the_first_sync_arrive(self):
         a = await self.hub("A")
@@ -354,9 +409,9 @@ class Koop(unittest.IsolatedAsyncioTestCase):
     async def test_rounds_stay_apart(self):
         a = await self.hub("A")
         await a.ask("box", key="x", title="X", cells=[], age=0)
-        mine, secret = self.round, None
-        self.round, secret = self.store.create("Andere", "enshrouded")
-        b = await self.hub("A", secret=secret)
+        mine = self.round
+        self.round, self.invite = self.new_round("A", "Andere")
+        b = await self.hub("A")                                     # zweiter PC in der anderen Runde
         self.assertEqual((b.boxes, list(b.players)), ({}, ["A"]))
         await b.ask("box", key="y", title="Y", cells=[], age=0)
         await a.ask("history", key="x")
@@ -366,10 +421,14 @@ class Koop(unittest.IsolatedAsyncioTestCase):
     async def test_nothing_secret_is_stored_or_logged(self):
         with self.assertLogs("koop", "INFO") as logs:
             a = await self.hub("Stefanie")
-            await (await self.hub("B", wait=False, secret="falschesgeheimnis")).until(lambda m: m["t"] == "error")
+            made = await a.ask("create", name="Geheimwelt", game="enshrouded")
+            await a.ask("join", invite=made["round"] + ".falschesgeheimnis")
+            await self.why(await self.hello("falscher-schluessel-" * 2))
         raw = b"".join(Path(p).read_bytes() for p in (self.path, self.path + "-wal") if os.path.exists(p))
-        for s in (self.secret, a.key, "falschesgeheimnis"):
+        for s in (self.invite.split(".")[1], made["invite"].split(".")[1], a.key, "falschesgeheimnis", "falscher-schluessel-"):
             self.assertNotIn(s.encode(), raw)
+            self.assertNotIn(s, str(logs.output))
+        for s in (discord("Stefanie"), "Geheimwelt"):
             self.assertNotIn(s, str(logs.output))
         self.assertNotIn("Stefanie", str(logs.output))
         self.assertNotIn("127.0.0.1", str(logs.output))
@@ -402,30 +461,15 @@ class Koop(unittest.IsolatedAsyncioTestCase):
         await a.ws.send("x" * (k.MAX_MSG + 1))
         with self.assertRaises(ConnectionClosed):
             await a.until(lambda m: False)
-        with mock.patch.object(k, "BURST", 5), mock.patch.object(k, "PER_S", 0):
-            b = await self.hub("B")
+        with mock.patch.object(k, "BURST", 7), mock.patch.object(k, "PER_S", 0):
+            b = await self.hub("B")                                 # beitreten und hineingehen zählen mit
             for _ in range(5):
                 await b.ask("history", key="x")
             with self.assertRaises(ConnectionClosed):
                 await b.ask("history", key="x")
 
-    async def test_removed_player_is_cut_off(self):
-        a, b = await self.hub("A"), await self.hub("B")
-        t = await a.thing(1)
-        await a.ask("vote", thing=t, name="Twigs")
-        with contextlib.closing(k.Store(self.path)) as other:                   # wie der Befehl: eine zweite Verbindung zur Datei
-            self.assertTrue(other.remove(a.welcome["player"]))
-        self.assertEqual((await a.ask("box", key="x", title="X", cells=[], age=0))["why"], "denied")
-        with mock.patch.object(k, "GONE_S", 0.01):
-            watch = asyncio.create_task(self.server.watch())
-            await b.until(lambda m: "players" in m and len(m["players"]) == 1)
-            watch.cancel()
-        self.assertEqual(self.store.all("SELECT * FROM votes"), [])
-        h = await self.hub("A", wait=False, player=a.welcome["player"], key=a.key)
-        self.assertEqual(await self.why(h), "denied")
-
     async def test_limits(self):
-        with mock.patch.multiple(k, MAX_THINGS=1, MAX_BOXES=2, MAX_PLAYERS=1):
+        with mock.patch.multiple(k, MAX_THINGS=1, MAX_BOXES=2, MAX_PLAYERS=1, MAX_JOINED=1):
             a = await self.hub("A")
             await a.thing(1)
             self.assertEqual((await a.ask("thing", icon=icon(2), seen=a.rev))["why"], "too_many")
@@ -435,9 +479,11 @@ class Koop(unittest.IsolatedAsyncioTestCase):
             await a.ask("drop", key="x", age=0)
             self.assertEqual((await a.ask("box", key="z", title="Z", cells=[], age=0))["t"], "ok")       # eine gelöschte macht Platz
             self.assertEqual({b["key"] for b in self.store.all("SELECT key FROM boxes")}, {"y", "z"})
-            late = await self.hub("A", key=a.key, player=a.welcome["player"], epoch=a.epoch, since=3)      # kennt x noch
+            late = await self.hub("A", key=a.key, epoch=a.epoch, since=3)      # kennt x noch
             self.assertEqual((late.welcome["full"], set(late.boxes)), (True, {"y", "z"}))
-            self.assertEqual(await self.why(await self.hub("B", wait=False)), "full")
+            b = await self.hub("B", enter=False)
+            self.assertEqual((await b.ask("join", invite=self.invite))["why"], "round_full")
+            self.assertEqual((await late.ask("create", name="Noch eine", game="enshrouded"))["why"], "too_many")
 
     async def test_full_disk_loses_nothing_and_recovers(self):
         a = await self.hub()
@@ -485,24 +531,361 @@ class Koop(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(silent[0].recv(), 2)
 
 
+class Rounds(Base):
+    """Verwalten über den Hub: Wer darf was, und wer erfährt es."""
+    async def test_create_invite_join(self):
+        b, c = await self.hub("B", enter=False), await self.hub("C", enter=False)
+        made = await b.ask("create", name="Hardcore", game="conan-exiles")
+        self.assertEqual((await c.ask("join", invite=made["invite"]))["round"], made["round"])
+        await b.until(lambda m: m["t"] == "account" and len(m["rounds"][0]["players"]) == 2)
+        self.assertEqual((b.account["own"], b.account["limit"], b.account["rounds"][0]["lead"], b.account["rounds"][0]["name"]), (1, 3, True, "Hardcore"))
+        self.assertEqual((c.account["own"], c.account["rounds"][0]["lead"], [p["name"] for p in c.account["rounds"][0]["players"]]), (0, False, ["B", "C"]))
+        fresh = (await b.ask("invite", round=made["round"]))["invite"]
+        d_ = await self.hub("D", enter=False)
+        self.assertEqual(((await d_.ask("join", invite=made["invite"]))["why"], (await d_.ask("join", invite=fresh))["t"]), ("bad_invite", "ok"))
+        for name, game in (("", "x"), ("a\nb", "x"), ("x" * 41, "x"), ("ok", "../x"), ("ok", "Groß"), ("ok", "")):
+            self.assertEqual((await b.ask("create", name=name, game=game))["t"], "error")
+
+    async def test_only_the_lead_manages(self):
+        a, b, c = await self.hub("A"), await self.hub("B"), await self.hub("C", enter=False)
+        for t, msg in (("rename", {"name": "X"}), ("invite", {}), ("kick", {"person": a.person}), ("delete", {})):
+            with self.subTest(t=t):
+                self.assertEqual((await b.ask(t, round=self.round, **msg))["why"], "not_lead")
+                self.assertEqual((await c.ask(t, round=self.round, **msg))["why"], "no_round")
+        self.assertEqual((await a.ask("leave", round=self.round))["why"], "lead_stays")
+        for person in (a.person, c.person, 999, -1, "1", None):
+            self.assertEqual((await a.ask("kick", round=self.round, person=person))["t"], "error")
+        self.assertEqual((await a.ask("rename", round=self.round, name="Neue Welt"))["t"], "ok")
+        await b.until(lambda m: m["t"] == "account" and m["rounds"][0]["name"] == "Neue Welt")
+
+    async def test_kicked_player_is_out_and_the_invite_is_dead(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        t = await a.thing(1)
+        await b.ask("vote", thing=t, name="Twigs")
+        self.assertIn("invite", await a.ask("kick", round=self.round, person=b.person))
+        self.assertEqual((await b.until(lambda m: m["t"] == "closed"))["round"], self.round)
+        self.assertEqual((await b.ask("box", key="x", title="X", cells=[], age=0))["why"], "no_round")
+        self.assertEqual((await b.ask("join", invite=self.invite))["why"], "bad_invite")
+        self.assertEqual((self.store.all("SELECT * FROM votes"), list(a.players)), ([], ["A"]))
+
+    async def test_leave_away_and_delete(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        await b.ask("away")
+        await self.off(a, "B")
+        self.assertEqual((await b.ask("history", key="x"))["why"], "no_round")
+        await b.ask("leave", round=self.round)
+        self.assertEqual(b.account["rounds"], [])
+        await b.ask("join", invite=self.invite)
+        await b.ask("enter", round=self.round, lang="de")
+        await a.ask("box", key="x", title="X", cells=[[0, 0, await a.thing(1), 1]], age=0)
+        await a.ask("delete", round=self.round)
+        await b.until(lambda m: m["t"] == "closed")
+        for table in ("rounds", "members", "things", "boxes", "history", "votes"):
+            self.assertEqual(self.store.all(f"SELECT * FROM {table}"), [], table)
+        self.assertEqual(self.server.rooms, {})
+
+    async def test_limit_of_own_rounds(self):
+        a = await self.hub("A", enter=False)
+        for n in (2, 3):
+            self.assertEqual((await a.ask("create", name=str(n), game="enshrouded"))["t"], "ok")
+        self.assertEqual((await a.ask("create", name="4", game="enshrouded"))["why"], "limit")
+        with self.store:
+            self.store.db.execute("UPDATE persons SET rounds = 4 WHERE id = ?", (a.person,))
+        last = await a.ask("create", name="4", game="enshrouded")
+        self.assertEqual((await a.ask("create", name="5", game="enshrouded"))["why"], "limit")
+        await a.ask("delete", round=last["round"])
+        self.assertEqual((await a.ask("create", name="5", game="enshrouded"))["t"], "ok")
+        b = await self.hub("B")                                     # mitspielen zählt nicht
+        self.assertEqual((await b.ask("create", name="1", game="enshrouded"))["t"], "ok")
+
+    async def test_full_server_takes_nothing_new_and_deleting_helps(self):
+        a = await self.hub("A")
+        await a.ask("box", key="x", title="X", cells=[], age=9000)
+        with self.store:
+            for i in range(1, 101):
+                self.store.db.execute("INSERT INTO things (round, id, icon, rev) VALUES (?, ?, ?, ?)", (self.round, i, os.urandom(k.MAX_ICON), 0))
+        with mock.patch.object(k, "MAX_DB", 500_000):
+            self.assertEqual((await a.ask("create", name="X", game="enshrouded"))["why"], "full")
+            self.assertEqual((await a.ask("thing", icon=icon(1), seen=10 ** 6))["why"], "full")
+            self.assertEqual((await a.ask("box", key="y", title="Y", cells=[], age=0))["why"], "full")
+            self.assertEqual((await a.ask("box", key="x", title="X", cells=[], age=0))["t"], "ok")        # was es schon gibt, bleibt aktuell
+            with self.assertRaises(k.Refused):
+                self.store.sign_in("123456", "Neu", secrets.token_urlsafe(24))
+            await a.ask("delete", round=self.round)
+            self.assertEqual((await a.ask("create", name="X", game="enshrouded"))["t"], "ok")
+
+    async def test_blocked_by_command(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        with contextlib.closing(k.Store(self.path)) as other, other:                # wie der Befehl: eine zweite Verbindung zur Datei
+            other.db.execute("UPDATE persons SET blocked = 1 WHERE id = ?", (b.person,))
+        self.server.look()
+        with self.assertRaises(ConnectionClosed):
+            await b.until(lambda m: False)
+        await self.off(a, "B")
+        self.assertEqual(await self.why(await self.hello(b.key)), "blocked")
+        with self.assertRaises(k.Refused):
+            self.store.sign_in(discord("B"), "B", secrets.token_urlsafe(24))
+        c = await self.hub("C")
+        with contextlib.closing(k.Store(self.path)) as other, other:
+            other.db.execute("UPDATE persons SET blocked = 1 WHERE id = ?", (c.person,))
+        self.assertEqual((await c.ask("box", key="x", title="X", cells=[], age=0))["why"], "blocked")      # auch ohne look()
+
+    async def test_round_deleted_by_command(self):
+        a = await self.hub("A")
+        with contextlib.closing(k.Store(self.path)) as other, other:
+            other.remove(self.round)
+        with mock.patch.object(k, "GONE_S", 0.01):
+            watch = asyncio.create_task(self.server.watch())
+            await a.until(lambda m: m["t"] == "closed")
+            await a.until(lambda m: m["t"] == "account" and not m["rounds"])
+            with mock.patch.object(self.server, "look", side_effect=ZeroDivisionError), self.assertLogs("koop", "ERROR"):
+                await asyncio.sleep(0.05)
+            self.assertFalse(watch.done())                          # ein Fehler beendet das Nachsehen nicht
+            watch.cancel()
+
+    async def test_forget_me(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        t = await b.thing(1)
+        await b.ask("box", key="x", title="X", cells=[[0, 0, t, 1]], age=9000)
+        await b.ask("box", key="x", title="X", cells=[[0, 0, t, 2]], age=0)
+        await b.ask("vote", thing=t, name="Twigs")
+        own = await b.ask("create", name="Eigene", game="enshrouded")
+        self.assertEqual((await b.ask("forget_me"))["t"], "ok")
+        self.assertEqual(await self.why(await self.hello(b.key)), "denied")
+        self.assertEqual([p["name"] for p in self.store.all("SELECT * FROM persons")], ["A"])
+        self.assertEqual({x["by"] for table in ("boxes", "history") for x in self.store.all(f"SELECT * FROM {table}")}, {""})
+        self.assertIsNone(self.store.one("SELECT 1 FROM rounds WHERE id = ?", own["round"]))
+        await a.until(lambda m: "players" in m and len(m["players"]) == 1)
+        self.assertEqual(len(self.store.all("SELECT * FROM boxes")), 1)             # die Kiste gehört der Runde
+
+    async def test_old_devices_drop_out(self):
+        with mock.patch.object(k, "MAX_DEVICES", 2):
+            keys = [secrets.token_urlsafe(24) for _ in range(3)]
+            for key in keys:
+                self.store.sign_in(discord("Z"), "Z", key)
+        with self.assertRaises(k.Refused):
+            self.store.device(keys[0])
+        self.assertEqual({self.store.device(key)["name"] for key in keys[1:]}, {"Z"})
+
+
+class FakeDiscord(http.server.BaseHTTPRequestHandler):
+    """Prüft, was der Server schickt, wie die Doku von Discord es verlangt."""
+    def do_POST(self):
+        q = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers["Content-Length"])).decode()))
+        s = self.server
+        s.seen.append((self.path, q))
+        if self.path == "/token":
+            challenge = base64.urlsafe_b64encode(hashlib.sha256(q["code_verifier"].encode()).digest()).rstrip(b"=").decode()
+            ok = q["client_secret"] == "app-geheim" and q["client_id"] == "4711" and q["code"] == "gut" and challenge == s.challenge and q["redirect_uri"] == s.redirect
+            return self.out(200 if ok else 400, s.token if ok else {"error": "invalid_grant"})
+        self.out(200, {})
+
+    def do_GET(self):
+        self.out(200 if self.headers["Authorization"] == "Bearer tok" else 401, self.server.me)
+
+    def out(self, status, data):
+        raw = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, *_):
+        pass
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None
+
+
+class SignIn(Base):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.fake = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeDiscord)
+        self.fake.seen, self.fake.token, self.fake.me = [], {"access_token": "tok"}, {"id": "80351110224678912", "username": "mika_1", "global_name": "Mika"}
+        threading.Thread(target=self.fake.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(self.fake.server_close)
+        self.addCleanup(self.fake.shutdown)
+        to = f"http://127.0.0.1:{self.fake.server_port}"
+        for p in (mock.patch.multiple(d, TOKEN=to + "/token", REVOKE=to + "/revoke", ME=to + "/me"),):
+            p.start()
+            self.addCleanup(p.stop)
+        self.url = f"http://127.0.0.1:{self.port}"
+        self.fake.redirect = self.url + "/login/discord"
+        self.server.logins = d.Logins(self.url, "4711", "app-geheim", self.store.sign_in)
+
+    async def get(self, url, cookie="", lang="de-DE,de;q=0.9"):
+        """-> (Status, Kopfzeilen, Seite)"""
+        def go():
+            req = urllib.request.Request(url, headers={"Accept-Language": lang, **({"Cookie": cookie} if cookie else {})})
+            try:
+                with urllib.request.build_opener(NoRedirect).open(req, timeout=5) as r:
+                    return r.status, r.headers, r.read().decode()
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, e.headers, e.read().decode()
+        return await asyncio.to_thread(go)
+
+    async def begin(self, key=None):
+        h = Hub(await self.dial())
+        h.key = key or secrets.token_urlsafe(24)
+        await h.ws.send(json.dumps({"t": "login", "v": 1, "key": h.key}))
+        h.login = await h.until(lambda m: m["t"] == "login")
+        return h
+
+    async def browser(self, h):
+        """Erste Seite öffnen -> (Cookie, Adresse, zu der Discord danach zurückschickt)"""
+        status, head, body = await self.get(h.login["url"])
+        self.assertEqual(status, 200)
+        self.assertIn(f"<b>{h.login['code']}</b>", body)
+        to = body.split('href="')[1].split('"')[0].replace("&amp;", "&")
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(to).query))
+        self.assertTrue(to.startswith("https://discord.com/oauth2/authorize?"))
+        self.assertEqual((q["scope"], q["code_challenge_method"], q["redirect_uri"], q["client_id"], q["response_type"]), ("identify", "S256", self.fake.redirect, "4711", "code"))
+        self.fake.challenge = q["code_challenge"]
+        self.assertIn("HttpOnly", head["Set-Cookie"])
+        self.assertIn("default-src 'none'", head["Content-Security-Policy"])
+        return head["Set-Cookie"].split(";")[0], f"{self.fake.redirect}?state={q['state']}&iss=https%3A%2F%2Fdiscord.com"
+
+    async def test_sign_in(self):
+        with self.assertLogs("koop", "INFO") as logs:
+            k.log.info("damit assertLogs etwas hat")
+            h = await self.begin()
+            cookie, back = await self.browser(h)
+            status, _, body = await self.get(back + "&code=gut", cookie)
+            self.assertEqual(status, 200, body)
+            self.assertIn("Angemeldet als Mika", body)
+            await h.until(lambda m: m["t"] == "account")
+        self.assertEqual((h.account["name"], h.account["rounds"], h.account["limit"]), ("Mika", [], 3))
+        self.assertEqual((await h.ask("join", invite=self.invite))["t"], "ok")      # dieselbe Verbindung geht gleich weiter
+        self.assertEqual([p for p, _ in self.fake.seen], ["/token", "/revoke"])
+        raw = b"".join(Path(p).read_bytes() for p in (self.path, self.path + "-wal") if os.path.exists(p))
+        for s in (h.key, "app-geheim", "mika_1"):
+            self.assertNotIn(s.encode(), raw)
+            self.assertNotIn(s, str(logs.output))
+        self.assertEqual((await self.get(back + "&code=gut", cookie))[0], 410)       # jeder Rückweg nur einmal
+        again = await self.hello(h.key)
+        await again.until(lambda m: m["t"] == "account")
+
+    async def test_second_pc_and_new_name_are_the_same_person(self):
+        persons = []
+        for name in ("Mika", "Mika\u202e\n <b>"):
+            self.fake.me["global_name"] = name
+            h = await self.begin()
+            cookie, back = await self.browser(h)
+            body = (await self.get(back + "&code=gut", cookie))[2]
+            await h.until(lambda m: m["t"] == "account")
+            persons.append(h.account["person"])
+        self.assertEqual((persons[0], h.account["name"]), (persons[1], "Mika <b>"))
+        self.assertIn("Mika &lt;b&gt;", body)
+
+    async def test_a_link_from_somebody_else_does_not_work(self):
+        h = await self.begin()
+        cookie, back = await self.browser(h)                        # der Angreifer war selbst auf der ersten Seite und verschickt nur den Weg zu Discord
+        for c in ("", "koop_login=falsch", "koop_login=ä", "koop_login="):
+            self.assertEqual((await self.get(back + "&code=gut", urllib.parse.quote(c, safe="=") if c else ""))[0], 410)
+        self.assertEqual((await self.get(h.login["url"]))[0], 410)  # und ein zweiter Browser kommt nicht dazu
+        self.assertEqual(self.fake.seen, [])
+        self.assertEqual((await self.get(back.replace("discord.com", "evil.example") + "&code=gut", cookie))[0], 410)
+        self.assertEqual((await self.get(back + "&code=gut", cookie))[0], 200)       # beim Richtigen geht es noch
+
+    async def test_what_can_go_wrong(self):
+        with self.assertLogs("koop", "WARNING"):
+            for code, me, token, why in (("&error=access_denied", None, None, "login_no"), ("&code=falsch", None, None, "login_down"), ("&code=gut", {"id": "../1"}, None, "login_down"),
+                                         ("&code=gut", {}, None, "login_down"), ("&code=gut", None, {}, "login_down")):
+                with self.subTest(code=code, me=me, token=token):
+                    with mock.patch.object(self.fake, "me", self.fake.me if me is None else me), mock.patch.object(self.fake, "token", self.fake.token if token is None else token):
+                        h = await self.begin()
+                        cookie, back = await self.browser(h)
+                        await self.get(back + code, cookie)
+                        self.assertEqual(await self.why(h), why)
+        with mock.patch.object(k, "MAX_PERSONS", 1):
+            h = await self.begin()
+            cookie, back = await self.browser(h)
+            self.assertIn("full", (await self.get(back + "&code=gut", cookie, "en"))[2])
+            self.assertEqual(await self.why(h), "login_full")
+        self.assertEqual([p["name"] for p in self.store.all("SELECT * FROM persons")], ["A"])
+
+    async def test_logins_end(self):
+        with mock.patch.object(d, "LOGIN_S", 0.2):
+            h = await self.begin()
+            self.assertEqual(await self.why(h), "login_late")
+        self.assertEqual((await self.get(h.login["url"]))[0], 410)
+        h = await self.begin()
+        await h.ws.close()
+        async with asyncio.timeout(3):
+            while self.server.logins.open:                          # Hub weg: Der Link gilt nicht mehr
+                await asyncio.sleep(0.01)
+        with mock.patch.object(d, "MAX_OPEN", 2):
+            many = [await self.begin() for _ in range(4)]
+            self.assertEqual(len(self.server.logins.open), 2)
+            self.assertEqual(await self.why(many[0]), "login_late")
+
+    async def test_slow_discord_blocks_nobody(self):
+        real, wait = d.ask, threading.Event()
+        self.addCleanup(wait.set)
+
+        def slow(*a, **kw):
+            wait.wait(5)
+            return real(*a, **kw)
+        h = await self.begin()
+        cookie, back = await self.browser(h)
+        with mock.patch.object(d, "ask", slow):
+            page = asyncio.create_task(self.get(back + "&code=gut", cookie))
+            await asyncio.sleep(0.05)
+            at = time.monotonic()
+            await self.hub("A")
+            self.assertLess(time.monotonic() - at, 1)
+            self.assertFalse(page.done())
+            wait.set()
+            self.assertEqual((await page)[0], 200)
+
+    async def test_without_discord(self):
+        self.server.logins = d.Logins(self.url, "", "", self.store.sign_in)
+        h = Hub(await self.dial())
+        await h.ws.send(json.dumps({"t": "login", "v": 1, "key": secrets.token_urlsafe(24)}))
+        self.assertEqual(await self.why(h), "no_login")
+        self.assertEqual([(await self.get(self.url + p))[0] for p in ("/login", "/", "/koop.db")], [404, 404, 404])
+
+
 class Commands(unittest.TestCase):
     def run_it(self, *args):
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, KOOP_URL="wss://koop.example/"):
+        with contextlib.redirect_stdout(out):
             code = k.command(["--db", self.path, *args])
         return code, out.getvalue()
 
     def test_commands(self):
-        with tempfile.TemporaryDirectory() as d:
-            self.path = os.path.join(d, "k.db")
-            code, out = self.run_it("neu", "Unsere Welt", "--spiel", "enshrouded")
-            self.assertRegex(out, r"wss://koop\.example/#[0-9a-f]{12}\.[\w-]{32}\n")
-            rnd = out.split("#")[1].split(".")[0]
-            new = self.run_it("einladung", rnd)
-            self.assertEqual(new[0], 0)
-            self.assertNotEqual(new[1].strip(), out.split("\n")[1])
-            self.assertIn("Unsere Welt (enshrouded): 0 Kisten, 0 Dinge", self.run_it("liste")[1])
-            self.assertEqual((self.run_it("einladung", "x")[0], self.run_it("raus", "7")[0]), (1, 1))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.path = os.path.join(tmp, "k.db")
+            with contextlib.closing(k.Store(self.path)) as store:
+                me = store.sign_in("80351110224678912", "Mika", secrets.token_urlsafe(24))
+                with store:
+                    rnd = store.create(me, {"name": "Unsere Welt", "game": "enshrouded"})[0]["round"]
+                    store.add_box(rnd, me, {"key": "x", "title": "STORAGE 1", "cells": [], "age": 0})
+                    thing = store.add_thing(rnd, me, {"icon": icon(1), "seen": 0})[0]["id"]
+                    store.add_vote(rnd, {**me, "lang": "de"}, {"thing": thing, "name": "Zweige"})
+                limit = lambda: store.limit(me["id"])  # noqa: E731
+                who = str(me["id"])
+                self.assertIn(f"{who}  Mika  Discord 80351110224678912  Runden 1/3, 1 Dinge", self.run_it("personen")[1])
+                self.assertRegex(self.run_it("runden")[1], rf"{rnd}  Unsere Welt \(enshrouded\)  1 Kisten, 1 Dinge.*Spieler: {who} Mika")
+                shown = self.run_it("zeig", rnd)[1]
+                self.assertIn("STORAGE 1", shown)
+                self.assertIn("Zweige", shown)
+                self.assertEqual((self.run_it("grenze", who, "10")[0], limit()), (0, 10))
+                self.assertEqual((self.run_it("grenze", "standard", "5")[0], limit()), (0, 10))
+                self.assertEqual((self.run_it("grenze", who, "standard")[0], limit()), (0, 5))
+                self.assertEqual((self.run_it("grenze", who, "0")[0], limit()), (0, 0))
+                for bad in (("grenze", who, "-1"), ("grenze", who, "viele"), ("grenze", "standard", "standard"), ("grenze", "x", "1"), ("grenze", "99", "1"),
+                            ("sperren", "99"), ("vergessen", "99"), ("zeig", "x"), ("runde-weg", "x")):
+                    self.assertEqual(self.run_it(*bad)[0], 1, bad)
+                self.run_it("sperren", who)
+                self.assertIn("GESPERRT", self.run_it("personen")[1])
+                self.run_it("entsperren", who)
+                self.assertNotIn("GESPERRT", self.run_it("personen")[1])
+                self.assertEqual(self.run_it("vergessen", who)[0], 0)
+                self.assertEqual((store.all("SELECT * FROM persons"), store.all("SELECT * FROM rounds")), ([], []))
 
 
 if __name__ == "__main__":
