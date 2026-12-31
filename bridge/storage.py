@@ -260,7 +260,7 @@ class Storage:
                 "loot": [{**shown(b), "like": (o := relative(b, boxes)) and {"id": o["id"], "title": o["title"]}} for b in loot]}
 
     def mine(self, gid):
-        """{key(Name): (Menge im Rucksack und in allen Kisten, [Überschriften der Kisten])} für Rezepte, in denen das Spiel nicht sagt, was da ist."""
+        """{key(Name): (Menge im Rucksack und in allen Kisten, [Überschriften der Kisten], eine Menge war nicht zu lesen)} für Rezepte, in denen das Spiel nicht sagt, was da ist."""
         out = {}
         with self.lock:
             d = self.calm(gid)
@@ -268,8 +268,8 @@ class Storage:
             for b in d["boxes"]:
                 for _, _, t, n in b["cells"] if not b.get("loot") else ():
                     if t in names:
-                        was, at = out.get(names[t], (0, []))
-                        out[names[t]] = was + (n or 0), at + [b["title"]] if not b.get("own") and b["title"] not in at else at
+                        was, at, more = out.get(names[t], (0, [], False))
+                        out[names[t]] = was + (n or 0), at + [b["title"]] if not b.get("own") and b["title"] not in at else at, more or n is None
         return out
 
     def stored(self, gid):

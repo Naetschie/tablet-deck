@@ -115,6 +115,7 @@ def user32():
     u.SetForegroundWindow.argtypes = u.IsWindow.argtypes = [w.HWND]
     u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.c_void_p]
     u.ClipCursor.argtypes = [ctypes.c_void_p]
+    u.GetWindowRect.argtypes = [w.HWND, ctypes.c_void_p]
     u.IsWindowVisible.argtypes = u.IsIconic.argtypes = [w.HWND]
     u.ShowWindow.argtypes = [w.HWND, ctypes.c_int]
     return u
@@ -187,7 +188,7 @@ class Snip:
         self.looking = None                              # laufendes Mitlesen: {"ref", "dir", "parts", "still", "rest", "since", "until", "n"}
         self.grabs = {}                                  # dafür: Ausschnitt -> Grabber
         self.mouse = (0, None, None)                     # letzter Blick: (Zeit, Fenster vorn, Stelle)
-        self.rest = None                                 # (Fenster, Stelle), wo die Maus zuletzt ruhte: Wer am PC auf „Rezept prüfen“ klickt, ist mit ihr schon draußen
+        self.rest, self.over = {}, True                  # Fenster -> Stelle, wo die Maus darin zuletzt ruhte; war das Spiel beim Auftrag vorn? Wer am PC auf „Rezept prüfen“ klickt, ist mit ihr schon draußen
         self.ref = None                                  # Kennung des Auftrags, geht mit jeder Meldung zurück
 
     def tell(self, ev, **more):
@@ -246,6 +247,7 @@ class Snip:
         hit = game_window(self.u, exe) if exe else None
         if hit:
             self.game, self.box = hit
+            self.over = self.u.GetForegroundWindow() == self.game        # sonst steht die Maus auf dem Knopf im Fenster davor
             if self.u.GetForegroundWindow() != self.game:
                 self.raise_(self.game)
                 time.sleep(0.3)                          # bis es gezeichnet ist
@@ -254,7 +256,7 @@ class Snip:
             return False
         fg = foreground()
         if fg:
-            self.game, self.box = self.u.GetForegroundWindow(), fg[1]
+            self.game, self.box, self.over = self.u.GetForegroundWindow(), fg[1], True
         return bool(fg)
 
     def close(self):
@@ -290,7 +292,7 @@ class Snip:
         return True
 
     def watch_mouse(self):
-        """Nur die letzte Stelle, nur im Arbeitsspeicher."""
+        """Je Fenster nur die letzte Stelle, nur im Arbeitsspeicher."""
         now = time.monotonic()
         if not self.u or now - self.mouse[0] < REST_MS / 1000:
             return
@@ -298,17 +300,22 @@ class Snip:
         if not self.u.GetCursorPos(ctypes.byref(p)):     # z. B. Bildschirm gesperrt
             return
         seen = self.u.GetForegroundWindow(), (p.x, p.y)
-        if seen == self.mouse[1:]:
-            self.rest = seen
+        if seen == self.mouse[1:] and self.rest.get(seen[0]) != seen[1]:
+            r = w.RECT()                                 # auf dem Weg zum Knopf ist das Spiel noch vorn, die Maus aber schon draußen
+            if self.u.GetWindowRect(seen[0], ctypes.byref(r)) and r.left <= p.x < r.right and r.top <= p.y < r.bottom:
+                self.rest.pop(seen[0], None)
+                self.rest[seen[0]] = seen[1]
+                for old in list(self.rest)[:-4]:
+                    del self.rest[old]
         self.mouse = now, *seen
 
     def pointer(self):
         """Stelle der Maus im Bild des Spiels als Anteil: jetzt, sonst wo sie dort zuletzt ruhte -> [x, y] oder None"""
         x, y, r, b = self.box
         p = w.POINT()
-        spots = [(p.x, p.y)] if self.u and self.u.GetCursorPos(ctypes.byref(p)) else []
-        if self.rest and self.rest[0] == self.game:
-            spots.append(self.rest[1])
+        spots = [(p.x, p.y)] if self.u and self.over and self.u.GetCursorPos(ctypes.byref(p)) else []
+        if self.game in self.rest:
+            spots.append(self.rest[self.game])
         return next(([round((i - x) / (r - x), 5), round((j - y) / (b - y), 5)] for i, j in spots if x <= i < r and y <= j < b), None)
 
     def frame(self):

@@ -264,7 +264,7 @@ class Keep:
 
     def shown_recipes(self, gid, d):
         stored, mine = self.chests.stored(gid), self.chests.mine(gid)
-        out = recipes.view(d, {k: n for k, (n, _) in mine.items()})
+        out = recipes.view(d, {k: n for k, (n, *_) in mine.items()})
         for p, own in ((p, r.get("own")) for r in out for p in r["parts"]):
             w = d["where"].get(p["name"])
             p["where"] = {"text": w["text"], "src": sorted({ai_hints.host(u) for u in w["src"]})} if w else None
@@ -272,6 +272,8 @@ class Keep:
             p["english"] = en[0] if en else None
             p["asking"] = (gid, p["name"]) in self.asking
             p["chest"] = stored.get(quests.key(p["name"]), "")
+            if own and mine.get(quests.key(p["name"]), (0, [], False))[2]:
+                p["more"] = True                 # eine Menge war nicht zu lesen: mindestens so viele
             if own and p["chest"]:               # hier zählt der Hub selbst: dann auch sagen, wo es liegt
                 at = mine[quests.key(p["name"])][1]
                 p["chest"] += f" ({', '.join(at[:2])}{' …' if len(at) > 2 else ''})"
@@ -948,7 +950,8 @@ class Keep:
                 found.append(self.read_recipe(cut, True))
             finally:
                 cut.unlink(missing_ok=True)
-        return max((f for f in found if f), key=lambda f: len(f["parts"]), default=None) or self.read_recipe(path, False, mouse, True)
+        found = [f for f in found if f and (f.get("sure") or not sure)]          # im falschen Bereich stehen vielleicht nur Gesundheit und Gewicht
+        return max(found, key=lambda f: (bool(f.get("sure")), len(f["parts"])), default=None) or self.read_recipe(path, False, mouse, True)
 
     def read_recipe(self, path, framed, mouse=None, strict=False):
         """Ein Durchgang reicht meist und ist beim ganzen Bildschirm viermal so schnell."""
@@ -994,7 +997,8 @@ class Keep:
         if area:
             d["rshares"][area] = share
         if found:
-            d["rsure"] = d["rsure"] or bool(found.get("sure"))
+            # Selbst gezeigt und ohne die feste Zeile gelesen: Dann schreibt das Spiel sie nicht immer, etwa in einer anderen Sprache
+            d["rsure"] = bool(found.get("sure")) or d["rsure"] and not area
             recipes.merge(d, found, int(time.time() * 1000))
         self.save(gid, d)
         log.info("Rezept eingelesen: %s, %d Materialien", gid, len(found["parts"]) if found else 0)

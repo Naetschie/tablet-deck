@@ -44,6 +44,7 @@ def counted(text):
 
 
 HEAD = re.compile(r"\s*Required Ingredients\s*[:;.]?\s*", re.I)       # Conan Exiles, Baumenü; bisher nur englisch gesehen
+FAR = 20                                                         # höchstens so viele Zeilenhöhen steht die Überschrift darüber, weiter oben sind Reiter
 TIP = re.compile(r"^\s*[^\W\d]+\s*:\s*|\s+\d{4,6}\s*$")               # Conan: „Recipe: Stone Hatchet 51011“, die Nummer sieht nur ein Admin
 
 
@@ -88,7 +89,7 @@ def pointed(lines, mouse):
 def capital(lines, z):
     """Überschrift in Großbuchstaben über der Zeile z, die unterste in derselben Spalte -> Zeile oder None"""
     over = [w for w in lines if w["y"] + w["h"] <= z["y"] + 0.002 and letters(w["t"]) >= 3 and sum(map(str.isupper, w["t"])) >= 0.7 * letters(w["t"])
-            and w["x"] < z["x"] + z["w"] and w["x"] + w["w"] > z["x"] - 0.03]
+            and w["x"] < z["x"] + z["w"] and w["x"] + w["w"] > z["x"] - 0.03 and z["y"] - w["y"] < FAR * z["h"]]
     return max(over, key=lambda w: w["y"], default=None)
 
 
@@ -123,6 +124,8 @@ def parse(lines, framed=False, mouse=None, strict=False):
             rows.append({"at": hit[0], "end": z["x"] + z["w"], "from": hit[1], "have": c[1], "need": c[2]})
     mark = next((z for z in lines if HEAD.fullmatch(z["t"])), None)
     head = capital(lines, mark) if mark else pointed(lines, mouse)
+    if head and not mark and any(key(head["t"]) == key(r["at"]["t"]) for r in rows):
+        head = None                              # die Maus steht auf einem Material, nicht auf dem Rezept
     if at := mark or head:                       # nur was darunter in derselben Spalte steht
         under = [r for r in rows if r["at"]["y"] > at["y"] and at["x"] - 0.1 < r["at"]["x"] < at["x"] + at["w"] + 0.05]
         if mark or under:

@@ -382,7 +382,7 @@
     if (p.from) words.appendChild(el("small", "", p.from));
     if (p.chest) words.appendChild(el("small", "", T("In Kisten: {0}", p.chest)));
     b.appendChild(words);
-    b.appendChild(el("span", "count", p.have + "/" + (p.need || "?")));
+    b.appendChild(el("span", "count", amount({ n: p.have, more: p.more }) + "/" + (p.need || "?")));
     b.addEventListener("click", function () {
       if (state.map && tab === "craft") show("main");  // die Fundorte stehen auf der Karte
       seek(on ? null : p, id);

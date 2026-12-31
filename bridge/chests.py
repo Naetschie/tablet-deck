@@ -7,6 +7,8 @@ Andersherum geht es auch („bare“, so wie Conan): Nur die leeren Felder haben
 obere Ecke im Feld unter der Maus liegt, und der Rucksack heißt wie die Figur. Er ist dann das Fenster neben der Kiste mit # im Namen.
 Braucht OpenCV (wie bridge/mapfollow.py)."""
 import re
+import threading
+import time
 from difflib import SequenceMatcher
 
 from .ocr import letters, title
@@ -668,7 +670,8 @@ def pointed(cv, np, gray, over, panels):
 
 def recognize(cv, pics, ocr, folder):
     """Bilder kurz ablegen und lesen lassen -> je Bild Zeilen."""
-    files = [folder / f"lesen-kiste-{i}.png" for i in range(len(pics))]
+    run = f"{time.time_ns()}-{threading.get_ident()}"        # Kisten und Rezepte lesen gleichzeitig, jeder braucht eigene Dateien
+    files = [folder / f"lesen-kiste-{run}-{i}.png" for i in range(len(pics))]
     try:
         for f, p in zip(files, pics):
             f.write_bytes(cv.imencode(".png", p, [cv.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes())

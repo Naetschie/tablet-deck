@@ -84,6 +84,7 @@ class Mouse(unittest.TestCase):
         self.assertEqual(recipes.pointed(tip, [0.4, 0.79])["y"], 0.1)
         self.assertEqual(self.names(tip, [0.4, 0.79]), ["Holz", "Seil"])
         self.assertIsNone(recipes.pointed(tip, [0.4, 0.5]))
+        self.assertEqual(self.names(self.TWO + [z("Seil", 0.8, 0.02, 0.41, 0.1)], [0.4, 0.79]), ["Harz", "Lehm", "Stein"])      # nur ein Material
         self.assertIsNone(recipes.pointed(self.TWO + [z("Rezept: Speer", 0.8, 0.02, 0.41, 0.1)], [0.4, 0.79]))
 
     def test_last_resting_place_in_the_game(self):
@@ -93,18 +94,29 @@ class Mouse(unittest.TestCase):
         def cursor(ref):
             ref._obj.x, ref._obj.y = at
             return 1
-        s.u = SimpleNamespace(GetCursorPos=cursor, GetForegroundWindow=lambda: front[0])
-        s.mouse, s.rest, s.game, s.box = (0, None, None), None, 7, (100, 10, 300, 110)
-        with mock.patch.object(snip.time, "monotonic", side_effect=[1, 2, 3, 3.1, 4]):
+
+        def rect(hwnd, ref):
+            r = ref._obj
+            r.left, r.top, r.right, r.bottom = (100, 10, 300, 110) if hwnd == 7 else (800, 0, 1000, 100)
+            return 1
+        s.u = SimpleNamespace(GetCursorPos=cursor, GetForegroundWindow=lambda: front[0], GetWindowRect=rect)
+        s.mouse, s.rest, s.over, s.game, s.box = (0, None, None), {}, True, 7, (100, 10, 300, 110)
+        with mock.patch.object(snip.time, "monotonic", side_effect=[1, 2, 3, 3.1, 4, 5, 6, 7]):
             s.watch_mouse()
-            self.assertIsNone(s.rest)                # erst ein Blick
+            self.assertEqual(s.rest, {})             # erst ein Blick
             s.watch_mouse()
             self.assertEqual(s.pointer(), [0.25, 0.5])
             at[:] = 299, 60                          # auf dem Weg hinaus
             s.watch_mouse()
             s.watch_mouse()                          # zu früh
-            at[:], front[0] = [900, 60], 8           # auf dem Knopf im Fenster am PC
+            at[:] = 900, 60                          # wartet über dem Knopf im Fenster am PC, erst ist das Spiel noch vorn, dann dieses
             s.watch_mouse()
+            s.watch_mouse()
+            front[0] = 8
+            s.watch_mouse()
+            s.watch_mouse()
+        self.assertEqual((s.pointer(), s.rest), ([0.25, 0.5], {7: (150, 60), 8: (900, 60)}))
+        at[:], s.over = [120, 20], False             # der Knopf liegt über dem Spiel: Dort zeigt die Maus nicht auf ein Rezept
         self.assertEqual(s.pointer(), [0.25, 0.5])
         s.game = 9                                   # ruhte in einem anderen Fenster
         self.assertIsNone(s.pointer())
@@ -139,8 +151,26 @@ class Icons(unittest.TestCase):
             return [[{"t": "10 10 10", "x": 0.1, "y": (30 + 32 * zoom * i + 4) / (64 * zoom + 60), "w": 0.1, "h": 0.02} for i in range(2)] for _, zoom, _ in chests.SHEETS]
         with mock.patch.object(chests, "digits", side_effect=[None, (pic, 3), "?", None, (pic, 2), None]), mock.patch.object(chests, "recognize", side_effect=lambda cv, pics, ocr, folder: ocr(pics)):
             self.assertEqual(craft.needs(*LIBS, img, line, ["A", "B", "C"], read, Path(".")), [1, 10, 0])
+        self.assertEqual(craft.needs(*LIBS, img, dict(line, h=12 / 800), ["A", "B", "C"], read, Path(".")), [0, 0, 0])        # 720 Bildzeilen
         self.assertEqual(craft.needs(*LIBS, img * 0, line, ["A", "B", "C"], read, Path(".")), [0, 0, 0])       # Symbole noch nicht gezeichnet
 
+
+    def test_two_readers_at_once_do_not_mix(self):
+        import tempfile
+        import threading
+        both, got = threading.Barrier(2, timeout=5), {}
+        with tempfile.TemporaryDirectory() as t:
+            def read(n):
+                def ocr(files):
+                    both.wait()                      # beide haben geschrieben
+                    seen = [int(LIBS[0].imread(str(f))[0, 0, 0]) for f in files]
+                    both.wait()
+                    return seen
+                got[n] = chests.recognize(LIBS[0], [LIBS[1].full((9, 9, 3), n, "uint8")], ocr, Path(t))
+            jobs = [threading.Thread(target=read, args=(n,)) for n in (11, 99)]
+            [j.start() for j in jobs]
+            [j.join() for j in jobs]
+            self.assertEqual((got, list(Path(t).iterdir())), ({11: [11], 99: [99]}, []))
 
     def test_two_looks(self):
         for a, b, n in ((None, None, 1), (None, 5, 5), (5, None, 5), (0, 5, 5), (None, 0, 0), (0, 0, 0), (5, 5, 5), (1, 10, 0)):
@@ -279,7 +309,14 @@ class Hub(Base):
         got = self.keep.see_recipe(pic, False, list(d["rshares"].values()))
         self.assertEqual([p["name"] for p in got["parts"]], ["Holz", "Harz"])                 # der Bereich, in dem mehr steht
         self.assertIsNone(self.keep.see_recipe(pic, False, [[0, 0, 0.3, 0.3]]))               # nichts darin: daneben zählt nur Sicheres
+        self.assertIsNone(self.keep.see_recipe(pic, False, [[0, 0, 0.5, 0.5]], None, True))   # feste Zeile bekannt: hier fehlt sie
+        three = [z(f"{n} 1/2", y, 0.02) for n, y in (("A-Teil", 0.1), ("B-Teil", 0.2), ("C-Teil", 0.3))]
+        self.keep.read_fast = self.keep.read_best = lambda path: BUILD if path.stem.endswith("-0") else three
+        self.assertEqual(self.keep.see_recipe(pic, False, list(d["rshares"].values()))["title"], "PRESERVATION BOX")         # sicher geht vor mehr
         self.assertEqual(sorted(p.name for p in pic.parent.glob("lesen-*")), ["lesen-1.png"])
+        self.assertTrue(self.keep.load("spiel")["rsure"])
+        self.keep.take_recipe("spiel", {"title": "Bogen", "parts": [{"name": "Holz", "from": "", "have": 1, "need": 2}]}, [0, 0, 1, 1], "bag")
+        self.assertFalse(self.keep.load("spiel")["rsure"])                 # selbst gezeigt, ohne die Zeile
 
     async def test_old_frame_stays(self):
         d = self.keep.load("spiel")
@@ -291,8 +328,11 @@ class Hub(Base):
         d["things"] += [{"id": 1, "name": "Alchemical Base 14181", "alt": []}, {"id": 2, "name": "Fish Gill Potion", "alt": []}]
         d["boxes"] += [{"id": 1, "title": "Ich", "own": True, "ts": 1, "cells": [[0, 0, 1, 2]]}, {"id": 2, "title": "Lager", "own": False, "ts": 1, "cells": [[0, 0, 1, 5]]},
                        {"id": 3, "title": "Fremd", "own": False, "loot": True, "ts": 1, "cells": [[0, 0, 2, 9]]}]
+        d["boxes"][1]["cells"].append([1, 0, 1, None])
         with mock.patch.object(k, "libs", return_value=None):
             self.assertEqual(await self.read(BENCH), "recipe")
+        self.assertEqual([p.get("more") for p in self.keep.msg()["recipes"][0]["parts"]], [None, True, None, None])
+        d["boxes"][1]["cells"].pop()
         parts = self.keep.msg()["recipes"][0]["parts"]
         self.assertEqual([(p["have"], p["need"], p["chest"]) for p in parts], [(0, 0, ""), (7, 0, "5 (Lager)"), (0, 0, ""), (0, 0, "")])
 

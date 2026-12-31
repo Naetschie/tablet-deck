@@ -8,6 +8,7 @@ from .quests import clean
 HEAD = re.compile(r"\s*Items Required\s*[:;.]\s*(.*)", re.I)      # bisher nur englisch gesehen
 MAX_NAMES = 12
 SIDE = 96                       # so groß sind die Symbole bei 1440 Zeilen
+MIN_H = 14                      # niedriger ist die Zeile nur bei etwa 720 Bildzeilen: Die Zahlen sind dann nicht verlässlich zu lesen
 BLANK = 5                       # so wenig streuen die Farben, wenn alle Felder noch leer sind (gemessen 2, sonst mindestens 8)
 STEP = 1.043                    # Abstand der Symbole, gemessen an ihrer Seite
 
@@ -81,7 +82,7 @@ def needs(cv, np, img, z, names, ocr, folder):
     zählen zwei Blicke, wie es ist und aufgehellt. Bei weniger als 1440 Zeilen ist die Schrift dünner und dunkler."""
     places = slots(cv, np, img, z, len(names))
     inner = [img[max(0, int(y - 0.4 * s)):int(y + 0.4 * s), max(0, int(x - 0.4 * s)):int(x + 0.4 * s)] for x, y, s in places]
-    if not any(i.size and i.std() >= BLANK for i in inner):          # noch nicht gezeichnet: Leere Felder hießen sonst „1 Stück“
+    if z["h"] * img.shape[0] < MIN_H or not any(i.size and i.std() >= BLANK for i in inner):          # noch nicht gezeichnet: Leere Felder hießen sonst „1 Stück“
         return [0] * len(names)
     cuts = [chests.digits(cv, np, img, *q) for q in places] + [chests.digits(cv, np, *bright(cv, np, img, *q)) for q in places]
     found = [c for c in cuts if isinstance(c, tuple)]
