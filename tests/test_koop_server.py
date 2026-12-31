@@ -773,7 +773,7 @@ class Rounds(Base):
         with mock.patch.object(k, "MAX_DEVICES", 2):
             keys = [secrets.token_urlsafe(24) for _ in range(3)]
             for key in keys:
-                self.store.sign_in(discord("Z"), "Z", key)
+                self.store.signed_in(self.store.sign_in(discord("Z"), "Z", key))
         with self.assertRaises(k.Refused):
             self.store.device(keys[0])
         self.assertEqual({self.store.device(key)["name"] for key in keys[1:]}, {"Z"})

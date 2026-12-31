@@ -184,7 +184,7 @@ class Koop:
         """Stand für den Editor. Nie der Schlüssel."""
         s = self.setting()
         known = bool(s["server"] and self.keys().get(s["server"]))
-        state = ("off" if not s["on"] else "login" if self.signing else "online" if self.account else "out" if not known else
+        state = ("off" if not s["on"] else "login" if self.signing else "online" if self.account else "out" if not known and self.why != "unreadable" else
                  "stopped" if self.why in STOP else "connecting")
         return {"t": "koop", "state": state, "on": s["on"], "server": s["server"] or "", "active": s["active"],
                 **({"code": self.code, "url": self.url} if state == "login" else {"code": None, "url": None}),

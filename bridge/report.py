@@ -2,9 +2,11 @@
 
 Ab Werk aus (config.json "report", ⚙ Einstellungen). Es geht nie etwas von selbst hinaus: Die Seite zeigt den fertigen, bereinigten Text, gesendet
 wird genau dieser. Ohne Server oder Anmeldung liegt dasselbe Paket als ZIP im Ordner meldungen/.
-Clean ersetzt, was Personen oder das Heimnetz verrät, durch Platzhalter mit Nummer: Gleiches bleibt so im Log als Gleiches erkennbar."""
+Clean ersetzt, was Personen oder das Heimnetz verrät, durch Platzhalter mit Nummer: Gleiches bleibt so im Log als Gleiches erkennbar.
+Namen aus dem Spiel (Figur, Kisten) bleiben stehen: Ohne sie ließe sich ein Lesefehler nicht nachvollziehen, die Vorschau sagt das dazu."""
 import asyncio
 import base64
+import bisect
 import io
 import ipaddress
 import json
@@ -26,19 +28,27 @@ MAX_ZIP = 1_600_000             # der Server nimmt 80 Teile
 PART = 21_000                   # Bytes je Nachricht, als Base64 unter seinen 32 KB
 MAX_DRAFTS = 4
 KEEP_S = 1800                   # so lange gilt eine Vorschau
+LATE_S = 600                    # so lange wartet eine Antwort auf ein Gerät, dessen Verbindung beim Senden abriss
 PIC_WIDTH = 1600
 
 IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
 IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?![\w:])")
 MAC = re.compile(r"(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])")
-MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-HOME = re.compile(r"(?i)([a-z]:[\\/]+Users[\\/]+)([^\\/\"'<>|:*?\r\n]+)")
+MAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+HOME = re.compile(r"(?i)([a-z]:[\\/]+Users[\\/]+)([^\\/\"'<>|:*?\r\n]+(?:'[^\\/\"'<>|:*?\r\n]+(?=[\\/]))*)")       # O'Brien: Apostroph nur, wenn der Pfad weitergeht
+CLOUD = re.compile(r"(?i)(OneDrive - )([^\\/\"'<>|:*?\r\n]+)")                           # Name der Firma oder Schule
+SHARE = re.compile(r"(?m)((?:^|(?<=[\s\"'(=„]))\\\\(?:\\\\)?)([\w.-]+)(?=\\)")                # \\rechner\ordner, auch mit verdoppelten Strichen
+PAGE = re.compile(r"(Webseite ans Tablet: )(\S+)")
+STEAM = re.compile(r"(?<!\d)7656119\d{10}(?!\d)|(?<=userdata[\\/])\d+|(?<=userdata\\\\)\d+")
 URL = re.compile(r"(?i)\b((?:https?|wss?)://)([^\s/\"'<>)]+)([^\s\"'<>)]*)")
-HOST = re.compile(r"(?i)(?<![\w.@-])(?:[a-z0-9_-]+\.)+(?:de|com|net|org|io|gg|tv|eu|at|ch|uk|info|dev|app|local|lan|box|home|internal)(?![\w.-]*\w)")
+HOST = re.compile(r"(?i)(?<![\w.@-])(?:[a-z0-9_-]+\.)+(?:de|com|net|org|io|gg|tv|me|eu|at|ch|uk|nl|fr|it|pl|us|xyz|info|dev|app|cloud|online|local|lan|box|home|internal)(?![\w.-]*\w)")
 SERIAL = re.compile(r"(?:Tablet|Gerät|Hauptgerät:) ((?=\w*\d)[A-Za-z0-9]{6,}|[A-Z0-9]{6,})(?!\w)")
 CODE = re.compile(r"(?<!\w)(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{10,}(?!\w)")               # Seriennummern ohne „Tablet“ davor
-TOKEN = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[A-Za-z0-9_]{24,}[\w-]*")
+TOKEN = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[A-Za-z0-9_]{24,}[\w-]*"
+                   r"|(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Z])(?=[\w-]*[a-z])(?![\w-]*(?:Win64|WinGDK|Shipping))[\w-]{24,}")       # mit Bindestrich, aber keine Spieldatei
 SOUND = re.compile(r"(Audio-Ausgabe zurück auf |Ausgabegerät )(.+?)( \(statt .*| wechseln| nicht wählbar|$)", re.M)
+LOST = re.compile(r"(Audio-Ausgabe ')(.+)(' nicht gefunden, bleibe bei )(.+)")
+SOURCE = re.compile(r"(?m)^ {4}.*$")            # Quellzeile in einem Traceback: „log.info(“ ist keine Adresse
 OPEN = {"127.0.0.1", "0.0.0.0", "::1", "::"}
 PLAIN = {"tablet", "gamingpc", "handy", "bridge", "hub", "user", "admin", "pc"}       # als Name so häufig, dass Ersetzen nur den Text zerstört
 
@@ -58,6 +68,8 @@ class Clean:
             a = ipaddress.ip_address(m[0].partition("%")[0])
         except ValueError:
             return m[0]                         # Uhrzeit, Versionsnummer
+        if a.version == 6 and len(re.findall(r"\w", m[0])) < 4:        # „x[::2]“
+            return m[0]
         return m[0] if str(a) in OPEN else self.put("IP", str(a))
 
     def url(self, m):
@@ -73,14 +85,21 @@ class Clean:
             self.names.append((m[1], "Seriennummer"))
         text = HOME.sub(lambda m: m[1] + self.put("Name", m[2]), text)
         text = SOUND.sub(lambda m: m[1] + "<Ausgabe>" + ("" if m[3].startswith(" (statt") else m[3]), text)
+        text = LOST.sub(r"\1<Ausgabe>\3<Ausgabe>", text)
+        text = CLOUD.sub(lambda m: m[1] + self.put("Name", m[2]), text)
+        text = SHARE.sub(lambda m: m[1] + self.put("Adresse", m[2]), text)
+        text = PAGE.sub(lambda m: m[1] + self.put("Adresse", m[2]), text)
+        text = STEAM.sub(lambda m: self.put("Steam-Konto", m[0]), text)
         text = MAIL.sub(lambda m: self.put("Mail", m[0]), text)
         text = URL.sub(self.url, text)
         text = MAC.sub(lambda m: self.put("MAC", m[0]), text)
-        text = IPV4.sub(self.ip, IPV6.sub(self.ip, text))
+        text = IPV6.sub(self.ip, IPV4.sub(self.ip, text))              # so herum, sonst bleibt von ::ffff:192.168.7.5 die Hälfte
         for name, kind in sorted(set(self.names), key=lambda n: -len(n[0])):
             if len(name) >= 3 and name.lower() not in PLAIN:
                 text = re.sub(rf"(?<![^\W_]){re.escape(name)}(?![^\W_])", lambda m, k=kind: self.put(k, m[0]), text, flags=re.I)
-        text = HOST.sub(lambda m: self.put("Adresse", m[0]), text)
+        code = [m.span() for m in SOURCE.finditer(text)] if "Traceback (most recent" in text else []
+        inside = lambda i: (n := bisect.bisect(code, (i, len(text)))) and i < code[n - 1][1]       # noqa: E731
+        text = HOST.sub(lambda m: m[0] if inside(m.start()) else self.put("Adresse", m[0]), text)
         text = CODE.sub(lambda m: self.put("Seriennummer", m[0]), text)
         return TOKEN.sub("<Schlüssel>", text)
 
@@ -150,6 +169,8 @@ class Reports:
         self.store = Path(store) if store else self.root / "gemerkt"
         self.drafts = {}                        # Nummer -> (wann, {Dateiname: Bytes}, Bild oder None)
         self.jobs = set()
+        self.running, self.done = set(), {}     # wird gerade gesendet; Nummer -> Antwort (die Seite fragt nach einem Abriss noch einmal)
+        self.late = {}                          # Gerät -> (wann, Antwort), beim Senden war es weg
 
     @property
     def on(self):
@@ -197,27 +218,54 @@ class Reports:
                 "picture": base64.b64encode(shot).decode() if shot else None}
 
     async def send(self, n, text, with_picture):
-        """Schickt genau das Gezeigte -> Antwort für die Seite"""
+        """Schickt genau das Gezeigte -> Antwort für die Seite. None: läuft schon, die Antwort kommt von dort"""
+        if isinstance(n, str) and n in self.done:
+            return self.done[n]
+        if isinstance(n, str) and n in self.running:
+            return None
         draft = self.drafts.pop(n, None) if isinstance(n, str) else None
         if not draft or not self.on or self.clock() - draft[0] >= KEEP_S:
             return {"t": "report_done", "why": "old"}
-        text = text[:MAX_TEXT] if isinstance(text, str) else ""
-        data = await asyncio.to_thread(self.pack, draft[1], text, draft[2] if with_picture is True else None)
-        why = None
+        self.running.add(n)
+        try:
+            out = await self.deliver(n, draft, text[:MAX_TEXT] if isinstance(text, str) else "", with_picture is True)
+        except BaseException:
+            self.drafts[n] = draft
+            raise
+        finally:
+            self.running.discard(n)
+        if out.get("why") == "disk":
+            self.drafts[n] = draft              # noch einmal versuchen
+        else:
+            self.done = dict([*self.done.items(), (n, out)][-MAX_DRAFTS:])
+        return out
+
+    async def deliver(self, n, draft, text, with_picture):
+        """Erst als ZIP speichern, dann senden: Bricht etwas ab oder startet der Hub neu, ist nichts verloren. Kommt es an, verschwindet die ZIP."""
+        data, why, name = await asyncio.to_thread(self.pack, draft[1], text, draft[2] if with_picture else None), None, None
+        try:
+            name = await asyncio.to_thread(self.write, data, n)
+        except OSError as e:
+            log.error("Problem melden: ZIP nicht gespeichert (%s)", e.__class__.__name__)
         if self.koop.account:
             try:
                 log.info("Problem gemeldet: Nummer %s", number := await self.upload(data))
+                if name:
+                    await asyncio.to_thread(self.unwrite, name)
                 return {"t": "report_done", "number": number}
             except ValueError as e:             # auch Refused. Nichts geht verloren, die Datei gibt es trotzdem
                 why = str(e)
                 log.warning("Problem melden: nicht angekommen (%s)", why)
-        try:
-            name = await asyncio.to_thread(self.write, data)
-        except OSError as e:
-            log.error("Problem melden: ZIP nicht gespeichert (%s)", e.__class__.__name__)
-            self.drafts[n] = draft              # noch einmal versuchen
-            return {"t": "report_done", "why": "disk"}
-        return {"t": "report_done", "file": name, "msg": why}
+        return {"t": "report_done", "file": f"meldungen\\{name}", "msg": why} if name else {"t": "report_done", "why": "disk"}
+
+    def missed(self, dev, out=None):
+        """Mit out: Antwort für ein Gerät aufheben, das gerade weg ist. Ohne: abholen."""
+        now = self.clock()
+        self.late = {d: v for d, v in self.late.items() if now - v[0] < LATE_S}
+        if out:
+            self.late[dev] = now, out
+            return None
+        return self.late.pop(dev, (0, None))[1]
 
     @staticmethod
     def pack(files, text, shot):
@@ -241,9 +289,17 @@ class Reports:
                 raise ValueError("Der Koop-Server antwortet nicht")
         return number
 
-    def write(self, data):
+    def write(self, data, n):
         folder = self.root / "meldungen"
         folder.mkdir(exist_ok=True)
-        name = time.strftime("meldung-%Y-%m-%d-%H%M%S.zip")
+        name = time.strftime(f"meldung-%Y-%m-%d-%H%M%S-{n}.zip")
         (folder / name).write_bytes(data)
-        return f"meldungen\\{name}"
+        return name
+
+    def unwrite(self, name):
+        """Ist angekommen. Den Ordner auch, wenn sonst nichts darin liegt."""
+        try:
+            (self.root / "meldungen" / name).unlink()
+            (self.root / "meldungen").rmdir()
+        except OSError:
+            pass

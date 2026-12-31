@@ -76,6 +76,18 @@ class Hub(srv.Base):
         await p.until(lambda: p.account)
         return p
 
+    async def test_refused_pc_leaves_no_device_behind(self):
+        """Vierter PC: Seine Anmeldung darf keine echten Geräte verdrängen."""
+        await self.person("Mika")
+        devices = lambda: [r["id"] for r in self.store.all("SELECT id FROM devices ORDER BY id")]  # noqa: E731
+        before = devices()
+        with mock.patch.object(srv.k, "MAX_HERE", 1), mock.patch.object(srv.k, "MAX_DEVICES", len(before)):
+            other = self.start("Mika")
+            await other.switch(on=True, server=self.http)
+            await other.sign_in()
+            await other.until(lambda: other.why == "devices")
+        self.assertEqual((devices(), other.keys()), (before, {}))
+
     async def test_sign_in_and_come_back(self):
         p = self.start("Mika")
         await p.until(lambda: p.info()["state"] == "out")
