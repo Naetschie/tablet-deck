@@ -27,14 +27,14 @@ def icon(n=0, size=40):
 class Hub:
     """So benimmt sich ein Hub: Alles Empfangene landet in den Listen, ask() wartet auf die Antwort mit derselben Nummer."""
     def __init__(self, ws):
-        self.ws, self.n, self.rev = ws, 0, 0
+        self.ws, self.n, self.rev, self.epoch = ws, 0, 0, None
         self.things, self.boxes, self.votes, self.players, self.welcome = {}, {}, {}, {}, None
 
     def take(self, m):
         if m["t"] == "welcome":
             self.welcome = m
         elif m["t"] in ("state", "ready"):
-            self.rev = max(self.rev, m["rev"])
+            self.rev, self.epoch = max(self.rev, m["rev"]), m.get("epoch", self.epoch)
             self.things.update({x["id"]: x for x in m.get("things", [])})
             self.boxes.update({x["key"]: x for x in m.get("boxes", [])})
             self.votes.update({(x["thing"], x["player"], x["lang"]): x for x in m.get("votes", [])})
@@ -168,7 +168,7 @@ class Koop(unittest.IsolatedAsyncioTestCase):
         a = await self.hub("A")
         await a.ask("box", key="x", title="X", cells=[], age=0)
         await a.ws.close()
-        me = {"player": a.welcome["player"], "key": a.key, "epoch": a.welcome["epoch"]}
+        me = {"player": a.welcome["player"], "key": a.key, "epoch": a.epoch}
         b = await self.hub("B")
         await b.ask("box", key="y", title="Y", cells=[], age=0)
         again = await self.hub("A", since=a.rev, **me)
@@ -296,10 +296,25 @@ class Koop(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(self.server, "close"):               # die alte Verbindung ist noch offen
             b = await self.hub("A", "de", key=a.key, player=a.welcome["player"])
             await a.ws.send(json.dumps({"t": "vote", "thing": t, "name": "Twigs", "hand": True}))
-            with self.assertRaises(ConnectionClosed):
+            with self.assertRaises(ConnectionClosed) as e:
                 await a.until(lambda m: False)
+        self.assertEqual(e.exception.rcvd.code, k.REPLACED)
         await b.ask("vote", thing=t, name="Äste")
         self.assertEqual([(v["lang"], v["name"]) for v in self.store.all("SELECT * FROM votes")], [("de", "Äste")])
+
+    async def test_replaced_during_the_first_sync(self):
+        await (await self.hub("A")).thing(1)
+        real = k.Store.since
+
+        def slow(store, rnd, rev, last):
+            for part in real(store, rnd, rev, last):
+                yield part
+                self.server.live = dict.fromkeys(self.server.live)  # derselbe Spieler hat sich gerade woanders angemeldet
+        with mock.patch.object(k.Store, "since", slow):
+            b, got = await self.hub("B", wait=False), []
+            with self.assertRaises(ConnectionClosed):
+                await b.until(lambda m: got.append(m["t"]))
+        self.assertEqual((got, len(self.server.rooms[self.round])), (["welcome", "state"], 1))
 
     async def test_box_pushed_out_during_the_first_sync(self):
         a = await self.hub("A")
@@ -420,7 +435,7 @@ class Koop(unittest.IsolatedAsyncioTestCase):
             await a.ask("drop", key="x", age=0)
             self.assertEqual((await a.ask("box", key="z", title="Z", cells=[], age=0))["t"], "ok")       # eine gelöschte macht Platz
             self.assertEqual({b["key"] for b in self.store.all("SELECT key FROM boxes")}, {"y", "z"})
-            late = await self.hub("A", key=a.key, player=a.welcome["player"], epoch=a.welcome["epoch"], since=3)      # kennt x noch
+            late = await self.hub("A", key=a.key, player=a.welcome["player"], epoch=a.epoch, since=3)      # kennt x noch
             self.assertEqual((late.welcome["full"], set(late.boxes)), (True, {"y", "z"}))
             self.assertEqual(await self.why(await self.hub("B", wait=False)), "full")
 

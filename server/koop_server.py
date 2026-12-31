@@ -15,6 +15,7 @@ Hub -> Server
   history key: frühere Stände einer Kiste
 Server -> Hub
   welcome, state (things, boxes, votes, players; mehrere hintereinander), ready, ok, old, stale, history, error
+  ready nennt rev und epoch. Der Hub speichert beide nur zusammen und erst dann: Reißt der Abgleich vorher ab, beginnt er sonst mitten im neuen Stand.
   welcome mit full: Der Hub verwirft seinen Stand der Runde und bekommt alles neu, auch die Nummern der Dinge können andere sein.
   Stimmen zählen nur, wenn der Spieler in players steht und dort dieselbe Sprache hat.
   Schließt der Server mit 4001, hat sich derselbe Spieler woanders angemeldet: nicht von selbst neu verbinden.
@@ -422,7 +423,7 @@ class Server:
         rid, now_rev = rnd["id"], self.rev(rnd["id"])
         full = since == 0 or since > now_rev or since < rnd["evicted"]
         at = 0 if full else since
-        await send(ws, {"t": "welcome", "v": PROTO, "round": rnd["name"], "game": rnd["game"], "player": player["id"], "full": full, "epoch": self.epoch})
+        await send(ws, {"t": "welcome", "v": PROTO, "round": rnd["name"], "game": rnd["game"], "player": player["id"], "full": full})
         while (last := self.rev(rid)) != at:
             for part in self.store.since(rid, at, last):
                 await send(ws, {"t": "state", "rev": 0, **part})     # erst "ready" bestätigt den Stand: Reißt es vorher ab, kommt alles noch einmal
@@ -433,7 +434,7 @@ class Server:
         if self.store.one("SELECT evicted FROM rounds WHERE id = ?", rid)["evicted"] > now_rev:
             await shut(ws, 1012, "again")        # eine schon geschickte Kiste ist spurlos weg: Beim nächsten Versuch kommt alles neu
             return False
-        broadcast([ws], json.dumps({"t": "ready", "rev": at}))
+        broadcast([ws], json.dumps({"t": "ready", "rev": at, "epoch": self.epoch}))
         self.rooms.setdefault(rid, {})[ws] = player["id"]
         self.tell_players(rid)
         return True
@@ -452,6 +453,7 @@ class Server:
         left, at = BURST, time.monotonic()
         async for raw in ws:
             if self.live.get(player["id"]) is not ws:                # ersetzt: Was noch im Eingang lag, zählt nicht mehr
+                await shut(ws, REPLACED, "replaced")                 # selbst, sonst schließt die Bibliothek mit 1000, und der Hub verbindet neu
                 return
             left, at = min(BURST, left + (time.monotonic() - at) * PER_S), time.monotonic()
             left -= 1
