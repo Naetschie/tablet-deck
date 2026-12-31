@@ -29,8 +29,8 @@ ME = "https://discord.com/api/v10/users/@me"
 ASK_S = 5                       # je Anfrage an Discord
 LOGIN_S = 600                   # so lange gilt eine angefangene Anmeldung
 MAX_OPEN = 200                  # angefangene Anmeldungen. Wird es enger, fällt die älteste weg
+MAX_EACH, MAX_STARTS = 5, 30    # je Adresse: gleichzeitig offen, angefangen in LOGIN_S
 AT_ONCE = 5                     # Anfragen an Discord gleichzeitig
-COOKIE = "koop_login"
 
 TEXTS = {
     "de": {"title": "Anmelden", "check": "Steht in Tablet Deck gerade diese Zahl?",
@@ -54,8 +54,8 @@ a{{display:inline-block;margin:1em 0;padding:.6em 1.2em;border-radius:.4em;backg
 
 
 class Login:
-    def __init__(self, key):
-        self.key, self.state, self.code = key, secrets.token_urlsafe(24), f"{secrets.randbelow(10000):04d}"
+    def __init__(self, key, addr):
+        self.addr, self.key, self.state, self.code = addr, key, secrets.token_urlsafe(24), f"{secrets.randbelow(10000):04d}"
         self.verifier, self.browser, self.at = secrets.token_urlsafe(48), None, time.monotonic()
         self.done = asyncio.get_running_loop().create_future()       # -> was accept() liefert
 
@@ -77,17 +77,29 @@ def clean(name):
 
 class Logins:
     def __init__(self, url, client, secret, accept):
+        self.cookie = "__Host-koop_login" if url.startswith("https") else "koop_login"       # __Host-: Kein anderer Name derselben Domain kann es setzen
         self.url, self.client, self.secret, self.accept = url, client, secret, accept        # accept(Discord-Nummer, Name, Schlüssel) -> Ergebnis, wirft bei Ablehnung
+        self.starts = {}                         # Adresse -> [Zahl, seit wann]
         self.open, self.gate = {}, asyncio.Semaphore(AT_ONCE)
 
     @property
     def ready(self):
         return bool(self.client and self.secret)
 
-    def start(self, key):
+    def start(self, key, addr=""):
+        """-> (Anmeldung, Adresse für den Browser) oder None: von dort kamen zu viele. Einer allein soll nicht alle anderen verdrängen."""
+        at = time.monotonic()
+        self.starts = {a: s for a, s in self.starts.items() if at - s[1] < LOGIN_S}
+        count = self.starts.setdefault(addr, [0, at])
+        if count[0] >= MAX_STARTS:
+            return None
+        count[0] += 1
+        same = [o for o in self.open.values() if o.addr == addr]
+        if len(same) >= MAX_EACH:
+            self.drop(same[0])
         while len(self.open) >= MAX_OPEN:
             self.drop(next(iter(self.open.values())))
-        one = Login(key)
+        one = Login(key, addr)
         self.open[one.state] = one
         return one, f"{self.url}/login?s={one.state}"
 
@@ -104,7 +116,7 @@ class Logins:
         lang = "de" if (head.get("Accept-Language") or "").strip().lower().startswith("de") else "en"
         parts = urllib.parse.urlsplit(path)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(parts.query, max_num_fields=10).items()} if len(parts.query) < 4000 else {}
-        cookie = next((c.strip()[len(COOKIE) + 1:] for h in head.get_all("Cookie") for c in h.split(";") if c.strip().startswith(COOKIE + "=")), "")
+        cookie = next((c.strip()[len(self.cookie) + 1:] for h in head.get_all("Cookie") for c in h.split(";") if c.strip().startswith(self.cookie + "=")), "")
         if parts.path == "/login":
             return self.first(lang, q, cookie)
         return await self.back(lang, q, cookie)
@@ -124,7 +136,7 @@ class Logins:
         body = (f"<p>{html.escape(t['check'])}</p><b>{one.code}</b><p>{html.escape(t['warn'])}</p><a rel=\"noreferrer\" href=\"{html.escape(to)}\">{html.escape(t['go'])}</a>"
                 f"<p><small>{html.escape(t['kept'])}</small></p>")
         safe = "; Secure" if self.url.startswith("https") else ""
-        return 200, [("Set-Cookie", f"{COOKIE}={one.browser}; Path=/login; Max-Age={LOGIN_S}; HttpOnly; SameSite=Lax{safe}")], PAGE.format(lang=lang, title=t["title"], body=body)
+        return 200, [("Set-Cookie", f"{self.cookie}={one.browser}; Path=/; Max-Age={LOGIN_S}; HttpOnly; SameSite=Lax{safe}")], PAGE.format(lang=lang, title=t["title"], body=body)
 
     async def back(self, lang, q, cookie):
         one = self.find(q.get("state"))

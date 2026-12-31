@@ -25,6 +25,9 @@ KOOP_DISCORD_SECRET=<Client Secret>
    Ohne HTTPS gehen die Schlüssel der Spieler offen durchs Netz. Das Zugriffslog des Proxys für diesen Namen am besten abschalten: Darin stehen
    sonst IP-Adressen und beim Anmelden die (nur einmal gültigen) Codes von Discord.
 
+5. Beim Anmelden bremst der Server je Adresse, dafür muss der Proxy `X-Forwarded-For` setzen. Test: `https://<Name>/ip`, von unterwegs geöffnet,
+   zeigt die eigene öffentliche Adresse. Steht dort eine Adresse aus deinem Netz, zählen alle zusammen, und einer allein kann das Anmelden blockieren.
+
 ## Verwalten
 Runden verwalten die Spieler im Hub. Für den Betreiber, jeweils hinter `docker exec koop python /app/koop_server.py`:
 
@@ -36,15 +39,17 @@ Runden verwalten die Spieler im Hub. Für den Betreiber, jeweils hinter `docker 
 | `grenze standard 3` | so viele eigene Runden darf jeder anlegen |
 | `grenze <Person> 10` | Ausnahme für eine Person, zurück mit `grenze <Person> standard` |
 | `sperren <Person>`, `entsperren <Person>` | trennt die Person nach wenigen Sekunden, ihre Runden bleiben |
+| `abmelden <Person>` | alle Geräte der Person abmelden, sie muss sich neu anmelden |
 | `vergessen <Person>` | Person mit allen eigenen Runden löschen |
 | `runde-weg <Runde>` | Runde löschen |
 
 Weitere Grenzen stehen oben in `koop_server.py`, zum Beispiel 16 Spieler je Runde und 2 GB Daten insgesamt. Ist der Platz voll, gibt es nichts
-Neues mehr, bestehende Kisten bleiben aktuell.
+Neues mehr, bestehende Kisten bleiben aktuell, bis auch eine Reserve von einem Viertel verbraucht ist.
 
 ## Daten
 Alles liegt im Volume `koop_data` (SQLite): Discord-Nummer und Anzeigename, Runden, Sprache, Kisten, Symbole, Namen der Dinge. Keine E-Mail, kein
 Discord-Token. Schlüssel und Einladungen nur als Prüfsumme. Im Log stehen Nummern von Runden und Personen, keine Namen, Adressen oder Schlüssel.
+IP-Adressen merkt sich der Server nur beim Anmelden, zehn Minuten lang und nur im Arbeitsspeicher.
 Je Kiste bleiben die letzten zehn Stände. Mitspieler sehen den Anzeigenamen. Jeder kann sein Konto selbst löschen (`forget_me`), damit verschwinden
 auch seine Runden und sein Name an den Kisten anderer Runden.
 

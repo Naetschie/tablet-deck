@@ -80,7 +80,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.store = k.Store(self.path)
         self.addCleanup(self.store.db.close)
         self.round, self.invite = self.new_round("A", "Unsere Welt")
-        p = mock.patch.object(k, "DENY_S", 0)
+        p = mock.patch.multiple(k, DENY_S=0, TELL_S=0)
         p.start()
         self.addCleanup(p.stop)
         self.server, listening = k.listen(self.store, "127.0.0.1", 0)
@@ -134,6 +134,11 @@ class Base(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ConnectionClosed):
             await asyncio.wait_for(h.ws.recv(), 5)
         return m["why"]
+
+    async def gone(self, *there):
+        async with asyncio.timeout(3):
+            while any(ws in self.listening.all_connections for ws in there):
+                await asyncio.sleep(0.01)
 
     async def off(self, h, name):
         """Warten, bis dieser Mitspieler bei h als offline ankommt."""
@@ -310,11 +315,6 @@ class Koop(Base):
             await asyncio.sleep(0.01)
         return a, ws
 
-    async def gone(self, *there):
-        async with asyncio.timeout(3):
-            while any(ws in self.listening.all_connections for ws in there):
-                await asyncio.sleep(0.01)
-
     async def test_replaced_hub_that_does_not_read_is_cut_off(self):
         with mock.patch.object(k, "CLOSE_S", 0.1):
             a, first = await self.stuck()
@@ -380,8 +380,8 @@ class Koop(Base):
                 yield part
                 if not once:                                        # x ging gerade hinaus
                     once.append(1)
-                    store.add_drop(rnd, {"name": "A"}, {"key": "x", "age": 0})
-                    store.add_box(rnd, {"name": "A"}, {"key": "z", "title": "Z", "cells": [], "age": 0})
+                    store.add_drop(rnd, {"id": 1}, {"key": "x", "age": 0})
+                    store.add_box(rnd, {"id": 1}, {"key": "z", "title": "Z", "cells": [], "age": 0})
         with mock.patch.object(k.Store, "since", slow), mock.patch.object(k, "MAX_BOXES", 2):
             b = await self.hub("B", enter=False)
             await b.ask("join", invite=self.invite)
@@ -400,7 +400,7 @@ class Koop(Base):
         def slow(store, rnd, rev, last):
             for i, part in enumerate(real(store, rnd, rev, last)):
                 if not i and not store.one("SELECT 1 FROM boxes"):  # jemand ist mittendrin schneller
-                    store.add_box(rnd, {"name": "A"}, {"key": "x", "title": "X", "cells": [], "age": 0})
+                    store.add_box(rnd, {"id": 1}, {"key": "x", "title": "X", "cells": [], "age": 0})
                 yield part
         with mock.patch.object(k.Store, "since", slow):
             b = await self.hub("B")
@@ -539,6 +539,7 @@ class Rounds(Base):
         self.assertEqual((await c.ask("join", invite=made["invite"]))["round"], made["round"])
         await b.until(lambda m: m["t"] == "account" and len(m["rounds"][0]["players"]) == 2)
         self.assertEqual((b.account["own"], b.account["limit"], b.account["rounds"][0]["lead"], b.account["rounds"][0]["name"]), (1, 3, True, "Hardcore"))
+        await c.until(lambda m: m["t"] == "account" and m["rounds"])
         self.assertEqual((c.account["own"], c.account["rounds"][0]["lead"], [p["name"] for p in c.account["rounds"][0]["players"]]), (0, False, ["B", "C"]))
         fresh = (await b.ask("invite", round=made["round"]))["invite"]
         d_ = await self.hub("D", enter=False)
@@ -574,7 +575,7 @@ class Rounds(Base):
         await self.off(a, "B")
         self.assertEqual((await b.ask("history", key="x"))["why"], "no_round")
         await b.ask("leave", round=self.round)
-        self.assertEqual(b.account["rounds"], [])
+        await b.until(lambda m: m["t"] == "account" and not m["rounds"])
         await b.ask("join", invite=self.invite)
         await b.ask("enter", round=self.round, lang="de")
         await a.ask("box", key="x", title="X", cells=[[0, 0, await a.thing(1), 1]], age=0)
@@ -604,13 +605,17 @@ class Rounds(Base):
         with self.store:
             for i in range(1, 101):
                 self.store.db.execute("INSERT INTO things (round, id, icon, rev) VALUES (?, ?, ?, ?)", (self.round, i, os.urandom(k.MAX_ICON), 0))
-        with mock.patch.object(k, "MAX_DB", 500_000):
+        with mock.patch.object(k, "MAX_DB", 500_000), mock.patch.object(k, "RESERVE", 4):
             self.assertEqual((await a.ask("create", name="X", game="enshrouded"))["why"], "full")
             self.assertEqual((await a.ask("thing", icon=icon(1), seen=10 ** 6))["why"], "full")
             self.assertEqual((await a.ask("box", key="y", title="Y", cells=[], age=0))["why"], "full")
             self.assertEqual((await a.ask("box", key="x", title="X", cells=[], age=0))["t"], "ok")        # was es schon gibt, bleibt aktuell
             with self.assertRaises(k.Refused):
                 self.store.sign_in("123456", "Neu", secrets.token_urlsafe(24))
+            with mock.patch.object(k, "RESERVE", 1):                # aber auch das hat ein Ende
+                self.assertEqual((await a.ask("box", key="x", title="X", cells=[[0, 0, 1, 1]], age=0))["why"], "full")
+                self.assertEqual((await a.ask("vote", thing=1, name="Twigs"))["why"], "full")
+                self.assertEqual((await a.ask("drop", key="x", age=0))["t"], "ok")
             await a.ask("delete", round=self.round)
             self.assertEqual((await a.ask("create", name="X", game="enshrouded"))["t"], "ok")
 
@@ -653,10 +658,100 @@ class Rounds(Base):
         self.assertEqual((await b.ask("forget_me"))["t"], "ok")
         self.assertEqual(await self.why(await self.hello(b.key)), "denied")
         self.assertEqual([p["name"] for p in self.store.all("SELECT * FROM persons")], ["A"])
-        self.assertEqual({x["by"] for table in ("boxes", "history") for x in self.store.all(f"SELECT * FROM {table}")}, {""})
+        self.assertEqual({x["by"] for x in (await a.ask("history", key="x"))["boxes"]} | {(await self.hub("A")).boxes["x"]["by"]}, {""})
         self.assertIsNone(self.store.one("SELECT 1 FROM rounds WHERE id = ?", own["round"]))
         await a.until(lambda m: "players" in m and len(m["players"]) == 1)
         self.assertEqual(len(self.store.all("SELECT * FROM boxes")), 1)             # die Kiste gehört der Runde
+
+    async def test_kicked_while_still_catching_up(self):
+        a = await self.hub("A")
+        for n in range(3):
+            await a.thing(n)
+        b, real = await self.hub("B", enter=False), k.Store.since
+        await b.ask("join", invite=self.invite)
+
+        def slow(store, rnd, rev, last):
+            for part in real(store, rnd, rev, last):
+                yield part
+                if b.person in store.in_round(rnd):
+                    store.out(rnd, b.person)
+                    store.add_box(rnd, {"id": a.person}, {"key": "x", "title": "GEHEIM", "cells": [], "age": 0})
+        got = []
+        with mock.patch.object(k.Store, "since", slow):
+            await self.entering(b)
+            await b.until(lambda m: got.append(m["t"]) or m["t"] == "error")
+        self.assertEqual((b.boxes, got[-1], b.person in self.server.rooms[self.round].values()), ({}, "error", False))
+
+    async def test_name_at_a_box_follows_the_person(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        await b.ask("box", key="x", title="X", cells=[], age=0)
+        self.store.sign_in(discord("B"), "Neuer Name", secrets.token_urlsafe(24))
+        self.assertEqual((await self.hub("A")).boxes["x"]["by"], "Neuer Name")
+        await b.ask("leave", round=self.round)                      # erst raus, dann gelöscht: Der Name muss trotzdem weg
+        await b.ask("forget_me")
+        self.assertEqual((await self.hub("A")).boxes["x"]["by"], "")
+        self.assertNotIn("Neuer Name", str([tuple(x) for table in ("boxes", "history", "persons") for x in self.store.all(f"SELECT * FROM {table}")]))
+        self.assertEqual((await a.ask("history", key="x"))["t"], "history")
+
+    async def test_many_renames_cost_little(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        with mock.patch.object(k, "TELL_S", 0.2), mock.patch.object(self.server, "account", wraps=self.server.account) as account:
+            for n in range(100):
+                await a.ask("rename", round=self.round, name=str(n))
+            await b.until(lambda m: m["t"] == "account" and m["rounds"][0]["name"] == "99")
+            self.assertLess(account.call_count, 20)
+            count = account.call_count
+            await b.ask("join", invite=self.invite)                 # war schon drin: ändert nichts
+            await asyncio.sleep(0.3)
+            self.assertEqual(account.call_count, count)
+
+    async def test_account_news_respect_the_limit_for_slow_hubs(self):
+        a = await self.hub("A")
+        ws = next(iter(self.server.who))
+        a.ws.transport.pause_reading()
+        self.addCleanup(a.ws.transport.abort)
+        with mock.patch.object(k, "MAX_BEHIND", 100_000):
+            for _ in range(20000):
+                self.server.give([ws], {"t": "account", "x": "x" * 5000})
+                if ws.transport.is_closing():
+                    break
+        self.assertTrue(ws.transport.is_closing())
+        await self.gone(ws)
+        a.ws.transport.abort()                                      # sonst wartet das Schließen auf ihn
+
+    async def test_speed_limit_counts_all_connections_of_a_person(self):
+        with mock.patch.object(k, "BURST", 6), mock.patch.object(k, "PER_S", 0):
+            a = await self.hub("A")                                 # hineingehen zählt mit
+            for _ in range(5):
+                await a.ask("history", key="x")
+            b = await self.hub("A", enter=False)                    # neu verbinden hilft nicht
+            await b.ws.send(json.dumps({"t": "history", "key": "x"}))
+            self.assertEqual(await self.why(b), "too_fast")
+        self.server.look()
+        self.assertEqual(len(self.server.left), 1)
+        with mock.patch.object(k, "PER_S", 10 ** 9):                # wieder aufgefüllt
+            await asyncio.sleep(0.02)
+            self.server.look()
+        self.assertEqual(self.server.left, {})
+
+    async def test_sign_out(self):
+        a, old, b = await self.hub("A", enter=False), await self.hub("A"), await self.hub("B")
+        self.assertEqual(old.account["devices"], 3)                 # eins stammt vom Anlegen der Runde
+        self.assertEqual((await a.ask("logout_others"))["t"], "ok")
+        await self.off(b, "A")
+        self.assertEqual(await self.why(await self.hello(old.key)), "denied")
+        await a.until(lambda m: m["t"] == "account" and m["devices"] == 1)
+        self.assertEqual((await a.ask("logout"))["t"], "ok")
+        self.assertEqual(await self.why(await self.hello(a.key)), "denied")
+        self.assertEqual(len((await self.hub("A", enter=False)).account["rounds"]), 1)       # die Person und ihre Runden bleiben
+
+    async def test_operator_changes_reach_everybody(self):
+        a = await self.hub("A", enter=False)                        # in keiner Runde
+        self.server.look()
+        with contextlib.closing(k.Store(self.path)) as other, other:
+            other.db.execute("UPDATE persons SET rounds = 7 WHERE id = ?", (a.person,))
+        self.server.look()
+        await a.until(lambda m: m["t"] == "account" and m["limit"] == 7)
 
     async def test_old_devices_drop_out(self):
         with mock.patch.object(k, "MAX_DEVICES", 2):
@@ -822,6 +917,51 @@ class SignIn(Base):
             self.assertEqual(len(self.server.logins.open), 2)
             self.assertEqual(await self.why(many[0]), "login_late")
 
+    async def test_one_address_cannot_push_the_others_out(self):
+        def start(addr):
+            return self.server.logins.start("x" * 32, addr)
+        mine = start("192.0.2.1")[0]
+        for _ in range(d.MAX_STARTS):
+            self.assertIsNotNone(start("192.0.2.9"))
+        self.assertIsNone(start("192.0.2.9"))
+        self.assertEqual((mine.done.cancelled(), len(self.server.logins.open)), (False, 1 + d.MAX_EACH))
+        with mock.patch.object(d, "LOGIN_S", 0):
+            self.assertIsNotNone(start("192.0.2.9"))                # nach einer Weile wieder
+        self.assertEqual(list(self.server.logins.starts), ["192.0.2.9"])
+
+    async def test_address(self):
+        for said, want in ((None, "127.0.0.1"), ("203.0.113.5", "203.0.113.5"), ("1.2.3.4, 203.0.113.5", "203.0.113.5"), ("::ffff:203.0.113.5", "203.0.113.5"),
+                           ("2001:db8:1:2:3::4", "2001:db8:1:2::/64"), ("quatsch", "?")):
+            def go(said=said):
+                req = urllib.request.Request(self.url + "/ip", headers={"X-Forwarded-For": said} if said else {})
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.read().decode().strip()
+            self.assertEqual(await asyncio.to_thread(go), want)
+
+    async def test_packed_messages_cost_no_memory(self):
+        ws = await self.dial(compression="deflate")
+        self.assertEqual(ws.protocol.extensions, [])                # der Server packt nichts aus
+        await ws.send(json.dumps({"t": "login", "v": 1, "key": secrets.token_urlsafe(24)}))
+        await ws.recv()
+        there = next(iter(self.listening.connections))
+        task = asyncio.create_task(self.flood(ws))
+        await asyncio.sleep(0.3)
+        self.assertLessEqual(len(there.recv_messages.frames), 40)
+        self.assertFalse(task.done())                               # der Server liest nicht weiter, solange er auf Discord wartet
+        task.cancel()
+        ws.transport.abort()
+
+    @staticmethod
+    async def flood(ws):
+        while True:
+            await ws.send("0" * 60000)
+
+    async def test_https_cookie(self):
+        self.server.logins = d.Logins("https://koop.example", "4711", "app-geheim", self.store.sign_in)
+        h = await self.begin()
+        head = (await self.get(self.url + "/login?" + h.login["url"].split("?")[1]))[1]
+        self.assertRegex(head["Set-Cookie"], r"^__Host-koop_login=[\w-]+; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure$")
+
     async def test_slow_discord_blocks_nobody(self):
         real, wait = d.ask, threading.Event()
         self.addCleanup(wait.set)
@@ -878,12 +1018,13 @@ class Commands(unittest.TestCase):
                 self.assertEqual((self.run_it("grenze", who, "standard")[0], limit()), (0, 5))
                 self.assertEqual((self.run_it("grenze", who, "0")[0], limit()), (0, 0))
                 for bad in (("grenze", who, "-1"), ("grenze", who, "viele"), ("grenze", "standard", "standard"), ("grenze", "x", "1"), ("grenze", "99", "1"),
-                            ("sperren", "99"), ("vergessen", "99"), ("zeig", "x"), ("runde-weg", "x")):
+                            ("sperren", "99"), ("abmelden", "99"), ("vergessen", "99"), ("zeig", "x"), ("runde-weg", "x")):
                     self.assertEqual(self.run_it(*bad)[0], 1, bad)
                 self.run_it("sperren", who)
                 self.assertIn("GESPERRT", self.run_it("personen")[1])
                 self.run_it("entsperren", who)
                 self.assertNotIn("GESPERRT", self.run_it("personen")[1])
+                self.assertEqual((self.run_it("abmelden", who)[0], store.all("SELECT * FROM devices")), (0, []))
                 self.assertEqual(self.run_it("vergessen", who)[0], 0)
                 self.assertEqual((store.all("SELECT * FROM persons"), store.all("SELECT * FROM rounds")), ([], []))
 
