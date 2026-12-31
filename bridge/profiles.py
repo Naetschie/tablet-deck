@@ -67,6 +67,11 @@ def is_bundled(panel):
     return isinstance(panel, str) and panel.startswith(BUNDLED_PREFIX)
 
 
+def steam_id(e):
+    """Steam-AppID eines Bibliotheksspiels als Zahl oder None."""
+    return int(e["steam"]) if str(e.get("steam") or "").isdigit() else None
+
+
 class Exists(ValueError):
     """Panel-Datei gibt es schon (Fehlercode "exists" an den Editor)."""
 
@@ -373,12 +378,12 @@ class Profiles:
         for g in self.games:
             if g["id"] == gid:
                 e = self._lib[0].get(gid)
-                g = dict(g, cover=e.get("cover"), dir=e["dir"]) if e else g
+                if e:
+                    g = dict(g, cover=e.get("cover"), dir=e["dir"], steam=g["steam"] or steam_id(e))
                 return dict(g, maps=user) if user is not None else g
         e = self._lib[2].get(gid)
         if e:
-            steam = int(e["steam"]) if str(e.get("steam") or "").isdigit() else None
-            return {"id": gid, "name": e["name"], "exe": [], "steam": steam, "panels": [],
+            return {"id": gid, "name": e["name"], "exe": [], "steam": steam_id(e), "panels": [],
                     "maps": user if user is not None else self.extra_maps.get(gid, []), "bindings": None,
                     "cover": e.get("cover"), "dir": e["dir"]}
         return None

@@ -4,6 +4,13 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Next version
+
+### Game view
+- **The hub now recognizes survival games from their tags on Steam**, no longer only from a short list of names. No Man's Sky and Satisfactory, for
+  example, now have recipes and chests from the start. For this, the hub sends the Steam number or the name of each game to Steam once. To turn it off:
+  Editor → Settings → **Kind of game**. Your own choice under **Kind of game** still comes first.
+
 ## 6.5 – December 31, 2026
 
 Conan Exiles is now properly supported: map, chests and recipes. Whatever the hub does not find by itself in a game, you show it once.

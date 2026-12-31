@@ -114,7 +114,7 @@ def fake_keep(store, gid):
         if msg.get("why") in ("error", "read_off"):      # der Hub meldet das nur, hier wäre es ein leeres Ergebnis
             raise RuntimeError("Lesen gescheitert, siehe Meldung darüber")
     bridge = SimpleNamespace(
-        game=gid, ctl_device={}, device_of=lambda ws: None, ctl_keep=nothing,
+        cfg={}, game=gid, ctl_device={}, device_of=lambda ws: None, ctl_keep=nothing,
         mapfollow=SimpleNamespace(last=None, installed=lambda: True, here=lambda g: None, near=lambda at: None),
         profiles=SimpleNamespace(game=lambda g: {"id": g, "maps": []}, summary=lambda g: {"name": g, "panels": []}))
     keep = Keep(bridge, store)

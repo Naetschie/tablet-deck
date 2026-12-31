@@ -215,7 +215,9 @@ When crafting, **Conan Exiles** only shows what is required. There the hub itsel
 it has last seen them open. Checked in the inventory and at a workbench, with the game in English. A **?** means that this amount could not be read reliably.
 
 Survival games such as Enshrouded, ARK or Project Zomboid have the **Recipes** tab from the start. In others it appears with the first recipe, or you
-set **three dots** → **Kind of game** to **Survival**.
+set **three dots** → **Kind of game** to **Survival**. The hub finds out which games belong to these from the tags on Steam, once per game; the first
+time, the tab may therefore appear a few seconds later. You can turn this off on the PC in the editor under **⚙ Settings** → **Kind of game**. What you
+choose yourself always comes first.
 
 ![Recipes tab: the open recipes on the left, the stock on the right (made-up game)](bilder/en/spiel-rezepte.png)
 

@@ -2,6 +2,13 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Spiel-Ansicht
+- **Survival-Spiele erkennt der Hub jetzt an den Tags bei Steam**, nicht mehr nur an einer kurzen Namensliste. No Man's Sky und Satisfactory zum Beispiel
+  haben damit von Anfang an Rezepte und Kisten. Dafür schickt der Hub einmal je Spiel dessen Steam-Nummer oder Namen an Steam. Abschalten: Editor →
+  Einstellungen → **Art des Spiels**. Deine eigene Wahl unter **Art des Spiels** geht weiter vor.
+
 ## 6.5 – 31.12.2026
 
 Conan Exiles wird jetzt richtig unterstützt: Karte, Kisten und Rezepte. Was der Hub in einem Spiel nicht von selbst findet, zeigst du ihm einmal.

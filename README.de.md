@@ -97,6 +97,11 @@ Installierte Spiele ohne Eintrag (Steam, Epic, GOG usw.) schlägt der Hub im Hin
 bietet deren Karten direkt in der Karten-Kachel an (Ergebnis 30 Tage in `mapgenie_cache.json`). Dabei gehen die
 Namen der installierten Spiele an mapgenie.io (eine Anfrage je Spiel und Monat).
 
+Ob ein Spiel ein Survival-Spiel ist (Rezepte und Kisten von Anfang an), sieht der Hub an den Tags bei Steam nach, einmal je Spiel, wenn es zum
+ersten Mal gezeigt oder gestartet wird (Ergebnis in `gemerkt/spielarten.json`). **Dafür schickt der Hub das Spiel an Steam:** die Steam-AppID, wenn
+sie bekannt ist, sonst den Namen des Spiels. Abschalten: Editor → Einstellungen → **Art des Spiels** oder `"steam_kinds": false` in config.json; dann
+gilt nur eine eingebaute Namensliste.
+
 `profiles/<spiel>/<panel>.json`: ein Panel (Titel, Seiten, Tasten), live neu geladen. `key` =
 Tastenkombination (z. B. `"LALT+F"`), `mode: "hold-confirm"` löst erst nach `holdMs` Halten aus. Tasten
 ohne Belegung sind gestrichelt. Ein altes `layout.json` (frühe Versionen) wird beim ersten Start als

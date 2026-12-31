@@ -104,6 +104,10 @@ etc.) are looked up on Map Genie in the background and their maps are offered di
 cached for 30 days in `mapgenie_cache.json`). For this, the names of the installed games go to mapgenie.io (one
 request per game and month).
 
+Whether a game is a survival game (recipes and chests from the start), the hub finds out from the tags on Steam, once per game when it is first
+shown or started (result in `gemerkt/spielarten.json`). **For this, the hub sends the game to Steam:** the Steam AppID if it is known, otherwise the name
+of the game. To turn it off: Editor → Settings → **Kind of game**, or `"steam_kinds": false` in config.json; then only a built-in list of names counts.
+
 `profiles/<game>/<panel>.json`: a panel (title, pages, buttons), reloaded live. `key` = key combination (e.g.
 `"LALT+F"`), `mode: "hold-confirm"` only fires after holding for `holdMs`. Buttons without a key are dashed. An old
 `layout.json` (early versions) is imported as `profiles/star-citizen/main.json` on first start; otherwise the bundled

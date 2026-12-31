@@ -58,6 +58,13 @@ class LibraryProfilesTest(unittest.TestCase):
         self.assertEqual(self.p.match_library([str(self.d / "w" / "bin" / "w.exe")]), "w")
         self.assertIsNone(self.p.match_library([str(self.d / "zz" / "a.exe")]))
 
+    def test_steam_number_from_the_library(self):
+        """games.json kennt keine, der Steam-Ordner schon: gilt auch für die Spielart (bridge/steamkind.py)."""
+        (self.d / "sc").mkdir(exist_ok=True)
+        (self.d / "sc" / "StarCitizen.exe").write_bytes(b"")
+        self.p.set_library([lib_entry("x", "X", self.d / "sc", steam="12"), lib_entry("y", "Y", self.d / "y", steam="70"), lib_entry("z", "Z", self.d / "z", steam="34")])
+        self.assertEqual([self.p.game(g)["steam"] for g in ("sc", "hl", "z")], [12, 70, 34])
+
     def test_extra_maps(self):
         self.p.set_library([lib_entry("w", "W", self.d / "w")])
         self.assertNotIn("w", [g["id"] for g in self.p.map_games()])

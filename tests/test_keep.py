@@ -41,7 +41,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
         async def ctl_keep(msg, dev=False):
             self.ctl.append((dev, msg))
         self.bridge = SimpleNamespace(
-            game="spiel", ctl_device={}, device_of=lambda ws: "tab", ctl_keep=ctl_keep,
+            cfg={}, game="spiel", ctl_device={}, device_of=lambda ws: "tab", ctl_keep=ctl_keep,
             mapfollow=SimpleNamespace(last=None, installed=lambda: True, teachable=lambda gid: False, again=lambda gid: False, here=lambda gid: True, near=lambda at: 0.5 if at["lng"] < 2 else None),
             profiles=SimpleNamespace(game=lambda g: g != "weg" and {"id": g, "maps": [{"name": "A", "url": MAP}]}, summary=lambda g: {"name": g.title(), "panels": []}),
             macro_store=Macros(self.dir / "makros.json"), saves=Saves(self.dir / "orte.json", self.dir / "sicherungen", 0))

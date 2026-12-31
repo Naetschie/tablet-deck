@@ -1251,6 +1251,9 @@
   "Dein Konto auf dem Koop-Server löschen?\nDeine eigenen Runden verschwinden für alle Mitspieler. Das lässt sich nicht rückgängig machen.": "Delete your account on the co-op server?\nYour own rounds disappear for all players. This cannot be undone."
  },
  "html": {
+  "Art des Spiels": "Kind of game",
+  "Bei Steam nachsehen": "Look it up on Steam",
+  "Bei Survival-Spielen zeigt die Spiel-Ansicht von Anfang an Rezepte und Kisten. Welche das sind, sieht der Hub an den Tags bei Steam nach, einmal je Spiel. Dafür schickt er die Steam-Nummer des Spiels an Steam, bei Spielen ohne Nummer den Namen. Ausgeschaltet kennt er nur eine kurze Liste. Was du unter „Art des Spiels“ wählst, geht immer vor.": "For survival games, the game view shows recipes and chests from the start. The hub finds out which ones these are from the tags on Steam, once per game. For this it sends the Steam number of the game to Steam, or the name if the game has no number. When turned off, it only knows a short list. What you choose under “Kind of game” always comes first.",
   "Problem melden": "Report a problem",
   "„Problem melden“ anzeigen": "Show “Report a problem”",
   "Zeigt in der Spiel-Ansicht unter „Mehr“ den Punkt „Problem melden“. Tablet Deck schickt nichts von selbst: Du siehst vorher, was gesendet wird. Die Meldung geht an den Betreiber deines Koop-Servers, der sie nach 30 Tagen löscht. Bist du dort nicht angemeldet, landet sie als ZIP im Ordner „meldungen“.": "Adds “Report a problem” under “More” in the game view. Tablet Deck never sends anything on its own: you see what will be sent first. The report goes to the operator of your co-op server, who deletes it after 30 days. If you are not signed in there, it is saved as a ZIP in the “meldungen” folder.",

@@ -84,6 +84,10 @@
         devicesShow(m.devices || [], m.themes);
       } else if (m.t === "error" && (m.req === "device_light" || m.req === "device_theme" || m.req === "device_maker")) {
         status(m.msg, "err"); send({ t: "devices" });   // Auswahl wieder auf den echten Stand
+      } else if (m.t === "steam_kinds") {
+        $("steamKinds").checked = m.on;
+      } else if (m.t === "error" && m.req === "steam_kinds_set") {
+        status(m.msg, "err"); send({ t: "steam_kinds" });
       } else if (m.t === "callouts") {
         voiceShow(m);
       } else if (m.t === "error" && (m.req === "callouts_set" || m.req === "callouts_test")) {
@@ -410,13 +414,14 @@
   }
 
   function openSettings(ai) {                                    // ai: gleich zum Schlüssel springen
-    send({ t: "devices" }); send({ t: "callouts" }); KoopEditor.onOpen();
+    send({ t: "devices" }); send({ t: "callouts" }); send({ t: "steam_kinds" }); KoopEditor.onOpen();
     $("aiKeyIn").value = ""; aiProvTouched = false; aiKeyMsg(T("Wird geladen …")); send({ t: "ai_key_status" });
     if (!$("setDlg").open) $("setDlg").showModal();
     if (ai) $("aiKeyIn").focus();
   }
   $("setBtn").onclick = function () { openSettings(false); };
   $("setPanels").onclick = function () { $("setDlg").close(); showTab("panels"); };
+  $("steamKinds").onchange = function () { send({ t: "steam_kinds_set", on: this.checked }); };
   // Sprache: der Hub merkt sie sich; die Seite lädt danach neu, deshalb vorher nach Ungespeichertem fragen
   $("langSel").value = T.lang;
   $("langSel").onchange = function () {

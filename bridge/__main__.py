@@ -211,6 +211,7 @@ class Bridge:
         self.sc.on_state = self.voice.frame
         self.koop = Koop(ROOT, cfg, self.dashboards.save_setting)       # Mit Freunden teilen (Vorgabe: aus)
         self.koop.on_change = self.send_koop
+        self.keep.steam.on_change = self.kind_changed
         self.report = Reports(ROOT, cfg, self.dashboards.save_setting, self.koop, self.keep.store)      # Problem melden (Vorgabe: aus)
         self.sc.map = StarMap(ROOT / "sc_map.json", lambda: cfg.get("sc_map") is True)     # Systemkarte (Vorgabe: aus)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
@@ -613,6 +614,10 @@ class Bridge:
                             await ws.send(json.dumps(dict(self.voice_msg(), said=said)))
                     elif t in ("koop", "koop_set", "koop_login", "koop_active", "koop_do", "koop_report"):
                         await self.koop_edit(ws, t, msg)
+                    elif t in ("steam_kinds", "steam_kinds_set"):
+                        if t == "steam_kinds_set":
+                            await self.set_steam_kinds(msg.get("on"))
+                        await ws.send(json.dumps({"t": "steam_kinds", "on": self.keep.steam.on()}))
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
                     elif isinstance(t, str) and t.startswith("dash_"):
@@ -685,6 +690,20 @@ class Bridge:
             await ws.send(json.dumps(i18n.fields(out, "msg")))
         except Exception:                       # noqa: BLE001 - gerade getrennt
             pass
+
+    async def kind_changed(self, gid):
+        """Neue Art eines Spiels: Spiel-Ansicht und Layout-Editor richten sich danach."""
+        await self.keep.refresh()
+        await self.fields_changed(gid)
+
+    async def set_steam_kinds(self, on):
+        """Spielart über Steam erkennen (Editor, Einstellungen; bridge/steamkind.py)."""
+        if not isinstance(on, bool):
+            raise ValueError("on muss true oder false sein")
+        self.dashboards.save_setting("steam_kinds", None if on else False)
+        log.info("Spielart über Steam: %s", "an" if on else "aus")
+        self.keep.steam.retry()
+        await self.keep.refresh()
 
     async def koop_edit(self, ws, t, msg):
         """Einstellungen, „Mit Freunden teilen“ (bridge/koop.py)."""
@@ -2478,7 +2497,7 @@ async def main():
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
                      asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
                      asyncio.create_task(watch_loop()), asyncio.create_task(bridge.mapfollow.run()),
-                     asyncio.create_task(bridge.keep.chests.run()), asyncio.create_task(bridge.koop.run())]
+                     asyncio.create_task(bridge.keep.chests.run()), asyncio.create_task(bridge.keep.steam.run()), asyncio.create_task(bridge.koop.run())]
             bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
                 web_port = int(cfg.get("web_proxy_port", 8766))

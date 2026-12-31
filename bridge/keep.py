@@ -1,7 +1,7 @@
 """Gemerktes je Spiel: Bildausschnitte, Notizen und ein Timer. Ausgelöst am Tablet (web/merken/), Rahmen und Text am
 PC (bridge/snip.py, eigener Prozess).
 
-Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel) und
+Ablage: gemerkt/<spiel>/ mit <zeit>.jpg und liste.json, dazu zuletzt.txt (zuletzt gelaufenes Spiel), spielarten.json (bridge/steamkind.py) und
 entwurf-*.json (Notiz, die nicht gespeichert werden konnte: wird nachgeholt). liste.json:
 {"share": letzter Rahmen, "items": [{"id", "files": [...], "done", "at", "n", "title"}], "notes": [{"id", "text", "ts", "done", "at", "n"}],
  "marks": [{"id", "label", "at", "color"}], "hide": [ausgeblendete Marken],
@@ -34,6 +34,7 @@ from PIL import Image
 from . import ai_hints, craft, i18n, ocr, pcview, quests, reader, recipes, saves, themes
 from .fields import Layouts
 from .mapfollow import libs, parse_url
+from .steamkind import SteamKinds
 from .storage import ICON, Storage
 
 log = logging.getLogger("merken")
@@ -107,6 +108,7 @@ class Keep:
         self.cats = {}           # Spiel -> Kategorien seiner Karte (vom Tablet gemeldet)
         self.saving = None       # laufende Sicherung eines Spielstands (Task)
         self.chests = Storage(self)      # Inhalt der Kisten, vom Hub selbst mitgelesen
+        self.steam = SteamKinds(bridge, self.store / "spielarten.json")      # Art der Spiele laut Steam
         for f in self.store.glob("*/lesen-*.png"):      # beim Einlesen beendet
             f.unlink(missing_ok=True)
 
@@ -200,9 +202,15 @@ class Keep:
         return f.read_bytes() if f and f.is_file() else None
 
     def kind(self, gid, d=None):
-        """Art des Spiels: vom Nutzer gewählt, sonst am Namen erkannt."""
-        name = self.bridge.profiles.summary(gid)["name"] if gid != FREE else ""
-        return (d or self.load(gid))["kind"] or ("survival" if SURVIVAL.search(name) else "rpg")
+        """Art des Spiels: vom Nutzer gewählt, sonst laut Steam (steamkind.py), sonst am Namen erkannt. Aufbau/Strategie steht nur in
+        spielarten.json, das Panel sieht dort aus wie beim Rollenspiel."""
+        if chosen := (d or self.load(gid))["kind"]:
+            return chosen
+        if gid == FREE:
+            return "rpg"
+        if steam := self.steam.of(gid):
+            return "survival" if steam == "survival" else "rpg"
+        return "survival" if SURVIVAL.search(self.bridge.profiles.summary(gid)["name"]) else "rpg"
 
     def msg(self, dev=False):
         """Stand für ein Gerät: sein Spiel, sein Layout."""

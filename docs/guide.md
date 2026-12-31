@@ -217,7 +217,9 @@ Beim Herstellen zeigt **Conan Exiles** nur, was nötig ist. Dort zählt der Hub 
 stimmt so weit, wie er sie zuletzt offen gesehen hat. Geprüft im Inventar und an der Werkbank, mit englischem Spiel. Ein **?** heißt: Diese Menge war nicht sicher zu lesen.
 
 Survival-Spiele wie Enshrouded, ARK oder Project Zomboid haben dafür von Anfang an den Reiter **Rezepte**. Bei anderen kommt er mit dem ersten Rezept,
-oder du stellst unter **drei Punkte** → **Art des Spiels** auf **Survival**.
+oder du stellst unter **drei Punkte** → **Art des Spiels** auf **Survival**. Welche Spiele dazugehören, sieht der Hub einmal je Spiel an den Tags bei
+Steam nach; beim ersten Mal kann der Reiter deshalb ein paar Sekunden später erscheinen. Abschalten kannst du das am PC im Editor unter **⚙ Einstellungen** → **Art des Spiels**.
+Was du selbst wählst, geht immer vor.
 
 ![Reiter Rezepte: links die offenen Rezepte, rechts der Bestand (erfundenes Spiel)](bilder/spiel-rezepte.png)
 

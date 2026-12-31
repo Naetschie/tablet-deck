@@ -203,7 +203,7 @@ class Messages(unittest.IsolatedAsyncioTestCase):
             pass
         games = {"spiel": "Spiel", "enshrouded": "Enshrouded", "star-citizen": "Star Citizen"}
         b = self.bridge = SimpleNamespace(
-            game="spiel", ctl_device={}, device_of=lambda ws: ws.dev, ctl_keep=nothing, devices=Devices(d / "devices.json"), editors=set(), editor_url="", opened=[],
+            cfg={}, game="spiel", ctl_device={}, device_of=lambda ws: ws.dev, ctl_keep=nothing, devices=Devices(d / "devices.json"), editors=set(), editor_url="", opened=[],
             mapfollow=SimpleNamespace(last=None, installed=lambda: True, teachable=lambda gid: False, again=lambda gid: False, here=lambda gid: False, near=lambda at: None),
             profiles=SimpleNamespace(game=lambda g: g in games and {"id": g, "maps": [{"name": "A", "url": MAP}] if g == "spiel" else []},
                                      summary=lambda g: {"name": games.get(g, g), "panels": []}, game_ids=lambda: list(games), known=lambda g: g in games),
