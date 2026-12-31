@@ -418,6 +418,37 @@ class Sharing(tk.Hub):
         a.sharer.poke()
         self.assertEqual(await self.quiet(a, b), [shared] * 2)
 
+    async def test_switched_off_before_the_hub_could_ask(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        for t, *things in (("Aa", 1, 2, 3), ("Bb", 1, 2, 4)):
+            self.read(b, t, *things)
+        await a.until(lambda: len(self.sees(a)) == 2)
+        shared = self.sees(b)
+        with mock.patch.object(tk.K, "connect", side_effect=OSError):
+            await a.ws.close()
+            await a.until(lambda: not a.account)
+            self.read(a, "Aa", 6, 7, 8)
+            self.read(a, "Bb", 3, 5, 6)
+            await a.choose(GAME, None)
+        await self.switch(a)
+        await a.until(lambda: a.sharer.info(GAME)["hold"])
+        await self.switch(a, False)
+        await self.switch(a)                                    # wieder zusammen: Die Frage kommt nicht noch einmal
+        self.assertEqual(await self.quiet(a, b), [shared] * 2)
+        self.assertFalse(a.sharer.info(GAME)["hold"])
+
+    async def test_half_seen_chest_can_be_removed_offline(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        await self.solo_twin(a, b)
+        with mock.patch.object(tk.K, "connect", side_effect=OSError):
+            await a.ws.close()
+            await a.until(lambda: not a.account)
+            a.chests.take(GAME, [{"title": "#Holz", "own": False, "hidden": {(1, 0)}, "cells": {(0, 0): (1, None)}}], None, int(time.time() * 1000))
+            a.chests.open = None
+            self.assertTrue(a.chests.drop(GAME, a.chests.view(GAME)["boxes"][0]["id"]))
+            self.assertEqual(self.sees(a), {})
+        await b.until(lambda: not self.sees(b))
+
     async def test_covered_reading_belongs_after_switching(self):
         a, b = await self.hub("A"), await self.hub("B")
         self.read(a, "Holz", 1, 2)

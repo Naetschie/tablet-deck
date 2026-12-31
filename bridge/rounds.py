@@ -299,6 +299,8 @@ class Round:
     def switch(self, on):
         """Eingeschaltet oder aus. Nur was dazwischen gelesen wird, geht hinaus."""
         if on != bool(self.start):
+            if not on:                              # was nicht passte und nicht bestätigt wurde, gehört nicht dazu, auch nicht beim nächsten Einschalten
+                self.given = {k: at for k, at in self.given.items() if k not in self.odd}
             if self.hold and not on:                # „Nein, ich spiele allein“: Was er seither las oder löschte, war nicht für die Runde
                 self.drops, self.given = ({k: at for k, at in d.items() if at <= self.home} for d in (self.drops, self.given))
             self.home = self.now() if on else self.home
@@ -487,6 +489,9 @@ class Round:
         for k, b in self.boxes.items():
             own = max(mine.get(k, []), key=self.seen, default=None)
             half = bool(own and own.get("half"))        # noch nicht ganz gesehen: Darunter steht vielleicht Altes aus einer anderen Welt
+            if half and not b["gone"] and self.newer(None, k):      # eben entfernt, der Server weiß es noch nicht
+                d["boxes"] = [x for x in d["boxes"] if x not in mine.get(k, [])]
+                continue
             if self.newer(own, k) and (b["gone"] or not half) or b["gone"] and own and not self.belongs(own):
                 continue
             if b["gone"]:

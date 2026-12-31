@@ -530,8 +530,9 @@ Ab Werk ist das aus.
 - **Ist das dasselbe?** fragt der Hub, wenn sich zwei Symbole fast gleichen. Die Antwort **Ja** gilt für alle in der Runde.
 - **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Heißt eine Kiste wie eine in der Runde, enthält aber etwas ganz anderes, bleibt sie erst einmal bei dir und das Tablet fragt,
   ob ihr in derselben Welt seid. Liest der Hub danach eine Kiste, die mindestens zur Hälfte zu ihrem Gegenstück in der Runde passt, geht er von derselben Welt aus und schickt auch die andere.
-  Sind es aber schon zwei unpassende, schickt er gar nichts mehr, bis du antwortest. **Er merkt nicht alles:** Kisten mit neuen Namen oder mit weniger als drei
-  verschiedenen Dingen gehen ohne Frage hinaus.
+  Sind es aber schon zwei unpassende, schickt er gar nichts mehr, bis du antwortest. Nach „Nein, ich spiele allein“ bleibt alles bei dir, was du seit der letzten passenden Kiste
+  geöffnet oder entfernt hast. War darunter ohne Netz noch etwas aus der gemeinsamen Welt, öffne oder entferne es dort noch einmal.
+  **Er merkt nicht alles:** Kisten mit neuen Namen oder mit weniger als drei verschiedenen Dingen gehen ohne Frage hinaus.
 - **Ohne Netz** siehst du den letzten Stand der Runde. Neues reicht der Hub nach.
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 

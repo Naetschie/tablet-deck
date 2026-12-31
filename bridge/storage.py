@@ -606,7 +606,6 @@ class Storage:
             if self.before is not None:          # nur ein anderes Fenster davor, etwa um am PC die Runde einzuschalten
                 self.away = gid, self.began.get(self.visit)
             return self.closed()
-        away, self.away = self.away, None
         view = cam.grab(win[1])
         high, wide = view.shape[:2]
 
@@ -618,9 +617,11 @@ class Storage:
             self.missed += 1
             if self.missed > 1:
                 self.closed()
+                self.away = None
             return
         self.missed = 0
         if self.before is None:                  # eben aufgegangen
+            away, self.away = self.away, None
             self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: away[1] if away and away[0] == gid and away[1] else int(time.time() * 1000)}
         now, before, seen = time.monotonic(), self.before, small(SEE_H)
         f = seen.shape[0] / GATE_H
