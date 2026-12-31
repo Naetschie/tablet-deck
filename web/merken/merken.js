@@ -912,6 +912,92 @@
     if (front() !== "map") draw(); else box();          // die Karte erscheint nur zum Antippen
   }
 
+  // ---------------- Eigenes Zeichen zeigen, nur wenn der Hub es auf der Karte im Spiel nicht findet
+  // {id, size: [Breite, Höhe] des Standbilds, at: Mitte der Vergrößerung oder null, tap: letzter Tipp, skip: so viele abgelehnt, mark: [x, y, Radius] oder null}
+  var lesson = null;
+  function lessonScale() {                            // erst das ganze Bild, nach dem ersten Tipp ein Drittel der Höhe
+    var p = $("still"), w = lesson.size[0], h = lesson.size[1], W = p.clientWidth, H = p.clientHeight, s = Math.min(W / w, H / h);
+    if (lesson.at) s = Math.max(s, H / (h * .3));
+    var put = function (at, size, room) { return size * s <= room ? (room - size * s) / 2 : Math.min(0, Math.max(room - size * s, room / 2 - at * size * s)); };
+    return { s: s, x: put(lesson.at ? lesson.at[0] : .5, w, W), y: put(lesson.at ? lesson.at[1] : .5, h, H) };
+  }
+  function drawLesson() {
+    var to = $("teach"), p = $("still"), acts = $("teachacts");
+    to.hidden = !lesson;
+    if (!lesson) { p.textContent = ""; return; }
+    var pic = p.querySelector("img");
+    if (!pic || pic.dataset.id !== String(lesson.id)) {
+      p.textContent = "";
+      pic = el("img");
+      pic.dataset.id = lesson.id;
+      pic.alt = "";
+      pic.draggable = false;
+      pic.src = src("karte-" + lesson.id + ".jpg");
+      p.appendChild(pic);
+      p.appendChild(el("i"));
+    }
+    $("teachtext").textContent = lesson.wait ? T("Sucht …") : lesson.mark ? T("Ist das dein Zeichen?") : lesson.none ? T("Dort ist nichts eindeutig. Tipp genau auf dein Zeichen.")
+      : lesson.at ? T("Jetzt genau auf dein Zeichen") : T("Tipp ungefähr auf dein Zeichen");
+    acts.textContent = "";
+    if (lesson.mark && !lesson.wait) {
+      acts.appendChild(button(T("Stimmt"), function () { Hub.send({ t: "keep_learn", id: lesson.id, ok: true }); }, "act go"));
+      acts.appendChild(button(T("Nein, anderes"), function () { lesson.skip++; askLesson(); }));
+    }
+    if (lesson.at) acts.appendChild(button(T("Ganzes Bild"), function () { lesson.at = lesson.mark = lesson.wait = lesson.none = null; drawLesson(); }));
+    acts.appendChild(button(T("Abbrechen"), function () { lesson = null; draw(); }));
+    // Erst jetzt messen: Text und Knöpfe nehmen dem Bild Platz weg
+    var z = lessonScale(), ring = p.querySelector("i"), m = lesson.mark, w = lesson.size[0] * z.s, h = lesson.size[1] * z.s;
+    pic.style.width = w + "px";
+    pic.style.height = h + "px";
+    pic.style.left = z.x + "px";
+    pic.style.top = z.y + "px";
+    ring.hidden = !m;
+    if (m) {
+      var r = Math.max(m[2] * h + 8, 16);
+      ring.style.left = z.x + m[0] * w - r + "px";
+      ring.style.top = z.y + m[1] * h - r + "px";
+      ring.style.width = ring.style.height = 2 * r + "px";
+    }
+  }
+  function askLesson() {
+    lesson.mark = null;
+    lesson.none = false;
+    lesson.wait = true;
+    Hub.send({ t: "keep_learn", id: lesson.id, at: lesson.tap, skip: lesson.skip });
+    drawLesson();
+  }
+  $("still").addEventListener("click", function (e) {
+    if (!lesson || lesson.wait) return;
+    var z = lessonScale(), b = $("still").getBoundingClientRect();
+    var at = [(e.clientX - b.left - z.x) / (lesson.size[0] * z.s), (e.clientY - b.top - z.y) / (lesson.size[1] * z.s)];
+    if (at[0] < 0 || at[0] > 1 || at[1] < 0 || at[1] > 1) return;
+    if (!lesson.at) { lesson.at = at; return drawLesson(); }
+    lesson.tap = at;
+    lesson.skip = 0;
+    askLesson();
+  });
+  $("learn").firstChild.textContent = T("Deine Position fehlt hier.");
+  $("teachgo").textContent = T("Mein Zeichen zeigen");
+  $("teachgo").addEventListener("click", function () { if (Hub.connected) { shut(); Hub.send({ t: "keep_learn" }); } else info("error"); });
+  new ResizeObserver(function () { if (lesson) drawLesson(); }).observe($("still"));
+  function onLesson(m) {
+    if (m.game !== state.game) return;
+    if (m.why === "error") return info("error");      // nicht gespeichert: „Stimmt“ geht noch einmal
+    if (m.why) {
+      lesson = null;
+      draw();
+      return m.why === "learned" ? say(T("Gemerkt. Öffne die Karte im Spiel noch einmal."), "ok", 8000) : say(T("Das Bild ist nicht mehr da. Öffne die Karte im Spiel noch einmal."), "", 8000);
+    }
+    if (m.size) lesson = { id: m.id, size: m.size, at: null, tap: null, skip: 0, mark: null };
+    else if (!lesson || lesson.id !== m.id || !lesson.wait) return;
+    else {
+      lesson.wait = false;
+      lesson.mark = m.mark;
+      lesson.none = !m.mark;
+    }
+    draw();
+  }
+
   // ---------------- Auswahl an Stelle der Liste
   function openSheet(title, text, opts, close, cols) {
     var s = $("sheet"), grid = el("div", "opts" + (cols || ""));
@@ -1056,7 +1142,11 @@
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current(), l = plan();
     document.body.style.setProperty("--side", Fields.side(window.innerWidth, l.width) + "px");
-    $("mapbox").hidden = !mapped();
+    if (lesson && !mapped()) lesson = null;            // anderer Reiter
+    $("mapbox").hidden = !mapped() || !!lesson;
+    $("learn").hidden = !mapped() || !!lesson || !state.learn || !!placing;
+    document.querySelector("main").classList.toggle("short", !$("learn").hidden);
+    drawLesson();
     $("field").hidden = !made() || front() === "map" || mapped();
     $("chest").hidden = tab !== "chest";
     $("craft").hidden = tab !== "craft";
@@ -1212,6 +1302,7 @@
     else if (m.t === "game" || m.t === "view") { found = null; sub(); }      // der Hub zeigt auf der Karte wieder alles
     else if (m.t === "keep_info") { if (m.why === "marks_full" && placing) place1(null); info(m.why, m); }
     else if (m.t === "keep") take(m);
+    else if (m.t === "keep_lesson") onLesson(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && !placing) {      // auf der Karte angetippt
       if (m.key[0] === "m") showMark(m.key);

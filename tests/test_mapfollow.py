@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import math
 import shutil
 import tempfile
 import threading
@@ -148,6 +149,50 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         await f.on_message(ws, {"t": "map_ready", "url": U + name})
         self.assertEqual([x for x in ws.sent[n:] if x["t"] != "map_state"], [{"t": "map_scan", "url": U + name}])
         await f.on_message(ws, {"t": "map_scanned", "url": U + name, "n": 0, "err": ""})
+
+    async def test_teaching_the_own_mark(self):
+        f = self.make()
+        f.bridge.keep, gid, key = mock.AsyncMock(), "spiel", ("spiel", "a")
+        cv = mock.Mock()
+        cv.imencode.return_value = True, mock.Mock(tobytes=lambda: b"bild")
+        f.libs, f.refs = (cv, mock.Mock()), {key: object()}
+        img = mock.Mock(shape=(1080, 1920, 3))
+
+        async def opened(hit, player=None):              # Karte im Spiel geöffnet
+            def capture(_gid, look):
+                look.frames += [(0.1 * i, img) for i in range(3)]
+                look.done.set()
+            f._capture = capture
+            with mock.patch.object(m, "position", lambda *a: {"map": key, "n": 30, **hit}):
+                await f.follow(gid, {"key": "M", "player": player}, {key: U + "a"})
+            return f.teachable(gid)
+        here, lost, view = {"x": 1, "y": 0, "dir": None}, {"area": (0, 0, 9, 9)}, {"x": 1, "y": 0, "dir": None, "view": True, "area": (0, 0, 9, 9)}
+        self.assertFalse(await opened(here, "center"))
+        self.assertTrue(await opened(view))                                     # Zeichen unbekannt: gleich fragen
+        self.assertFalse(await opened(here))                                    # gefunden: Der Knopf ist weg
+        known = {"rim": 170, "dark": 0.2, "area": [0.3, 0.5]}
+        self.assertEqual([await opened(lost, known), await opened(lost, known)], [False, True])      # bekannt: Vielleicht lag nur etwas darüber
+        self.assertEqual((await f.learn(gid, {"id": 1}))["why"], "gone")
+        first = await f.learn(gid, {})
+        self.assertEqual((first["size"], f.still(gid, first["id"]), f.still(gid, 1)), ([1920, 1080], b"bild", None))
+        rules = [({**known, "rim": v}, (960, 540, 10)) for v in (200, 140)]
+        with mock.patch.object(m, "teach", return_value=rules) as teach:
+            got = [await f.learn(gid, {"id": first["id"], "at": [0.5, 0.5], "skip": k}) for k in (0, 1, 2)]
+            self.assertEqual(teach.call_args[0][3:], ((960, 540), (0, 0, 9, 9)))
+            self.assertEqual([g["mark"] and g["mark"][:2] for g in got], [[0.5, 0.5], [0.5, 0.5], None])
+            for bad in ("x", [2, 0], [0.5], [None, 0]):
+                self.assertEqual((await f.learn(gid, {"id": first["id"], "at": bad}))["why"], "gone")
+            await f.learn(gid, {"id": first["id"], "at": [0.5, 0.5], "skip": 1})
+        with mock.patch.object(f, "_keep_own", side_effect=OSError(28, "voll")), self.assertLogs("karte", "ERROR"):
+            self.assertEqual((await f.learn(gid, {"id": first["id"], "ok": True}))["why"], "error")
+        self.assertTrue(f.teachable(gid))
+        self.assertEqual((await f.learn(gid, {"id": first["id"], "ok": True}))["why"], "learned")
+        self.assertFalse(f.teachable(gid))
+        again = m.MapFollow(f.bridge, store=f.store)                            # auch nach einem Neustart des Hubs
+        self.assertEqual((again.rule("spiel")["player"], again.rule("anderes")["player"]), (rules[1][0], None))
+        (f.store / m.OWN).write_text('{"spiel": {"rim": "x"}}', encoding="utf-8")
+        with self.assertLogs("karte", "ERROR"):
+            self.assertIsNone(m.MapFollow(f.bridge, store=f.store).rule("spiel")["player"])
 
     async def test_tour_reads_all_maps_and_returns(self):
         f, ws = self.make(("a", "b", "c")), FakeWs()
@@ -737,6 +782,32 @@ class Vision(unittest.TestCase):
                     *({**rule, "dark": v} for v in (0, 1.5, True, "0.2"))):
             with self.assertRaises(ValueError):
                 m.validate_rules({"default": {"key": "M", "player": bad}})
+
+    def test_mark_is_learned_from_one_tap(self):
+        """Ein Tipp daneben reicht, die Regel findet das Zeichen dann auch an anderer Stelle und gedreht."""
+        cv, np = LIBS
+
+        def view(at, turn, tone, rim=False):
+            img = np.full((1080, 1920, 3), (90, 120, 130), np.uint8)
+            cv.circle(img, (300, 300), 12, (200, 80, 40), -1)                     # blaues Symbol
+            cv.putText(img, "Lager", (900, 200), cv.FONT_HERSHEY_SIMPLEX, 1, (250, 250, 250), 2)
+            ahead, side = (np.array(v) for v in ((np.sin(np.radians(turn)), -np.cos(np.radians(turn))), (np.cos(np.radians(turn)), np.sin(np.radians(turn)))))
+            for r, tip, c in ((12, 21, (245, 245, 245)), (8, 13, tone)) if rim else ((11, 21, tone),):       # Tropfen mit Spitze nach turn
+                cv.circle(img, at, r, c, -1)
+                cv.fillPoly(img, [np.array([at + r / 2 * ahead - (r - 1) * side, at + r / 2 * ahead + (r - 1) * side, at + tip * ahead]).round().astype(int)], c)
+            return img
+        for tone, rim in (((40, 40, 220), False), ((15, 15, 15), True)):
+            found = m.teach(cv, np, view((800, 600), 30, tone, rim), (806, 594))
+            rule, (x, y, r) = found[0]
+            self.assertEqual("rim" in rule, rim)
+            self.assertLess(math.dist((x, y), (800, 600)), 9)
+            m.validate_rules({"default": {"key": "M", "player": json.loads(json.dumps(rule))}})
+            (x, y), turn = m.find_mark(cv, np, view((1300, 420), 200, tone, rim), rule)
+            self.assertLess(math.dist((x, y), (1300, 420)), 6)
+            self.assertAlmostEqual(turn, 200, delta=12)
+        img = view((800, 600), 30, (40, 40, 220))
+        for at in ((1500, 900), (0, 0), (1920, 1080)):
+            self.assertEqual(m.teach(cv, np, img, at), [])
 
     def test_mark_pinned_to_the_edge(self):
         """Steht die Figur außerhalb des Ausschnitts, heftet das Spiel ihr Zeichen in einer Plakette an den Rand: Das ist nicht ihre Position."""

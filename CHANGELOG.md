@@ -9,6 +9,8 @@
   zeigen Panel und Karten-Kachel sie gleich. Bisher erst nach einem Neustart des Spiels. Eine Karte, die du inzwischen selbst gewählt hast, bleibt stehen.
 - **Spiele mit „Enhanced“ im Namen** findet die Suche bei Map Genie jetzt auch ohne diesen Zusatz, etwa Conan Exiles Enhanced.
 - **Conan Exiles:** Die Karte zeigt deine Position und Blickrichtung, auch wenn du im Spiel nicht in der Mitte der Karte stehst.
+- **Mein Zeichen zeigen:** Findet der Hub dich auf der Karte im Spiel nicht, steht im Panel unter der Karte ein Knopf. Tipp auf einem Standbild dein Zeichen an,
+  danach kennt der Hub es für dieses Spiel. Sobald deine Position da ist, ist der Knopf weg.
 
 ### Quests
 - **Alle löschen** unter den Quests leert die Liste, wenn du im selben Spiel eine andere Figur spielst.

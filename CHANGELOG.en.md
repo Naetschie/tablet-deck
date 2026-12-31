@@ -11,6 +11,8 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
   panel and the maps tile show it right away. Before, this took a restart of the game. A map you have chosen yourself in the meantime stays.
 - **Games with "Enhanced" in their name** are now also found on Map Genie without that addition, for example Conan Exiles Enhanced.
 - **Conan Exiles:** the map shows your position and the direction you are facing, even if you are not in the middle of the map in the game.
+- **Show my marker:** if the hub cannot find you on the map in the game, there is a button below the map in the panel. Tap your marker on a still picture,
+  and the hub knows it for this game. As soon as your position is there, the button is gone.
 
 ### Quests
 - **Delete all** below the quests empties the list, for when you play a different character in the same game.

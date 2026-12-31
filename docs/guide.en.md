@@ -456,8 +456,13 @@ viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
   running. The tablet also continues by itself once you have not opened the map in the game for a minute.
 - **Map key and your character** are set in `mapfollow.json`: the default is **M**. For games without their own entry, the
   map jumps to the visible section, without a dot.
+- **Show my marker** is below the map in the panel as long as the hub cannot find you on the map in the game (in games whose marker it already knows, only after two
+  attempts). On the still picture, tap roughly on your marker first, then exactly on it in the enlarged view, check that the circle is in the right place, and tap **Yes**.
+  It applies the next time you open the map in the game. If the dot is in the wrong place afterwards: delete `eigene.json` in the `mapfollow` folder on the PC (forgets all
+  markers you have shown) and restart the hub.
 - **A quick look is enough:** right after the key press the PC takes a short series of pictures and still evaluates them
   when the map is already closed again.
 - **What is captured:** only the area of the game window (including overlays on top of it), only after you press the map key and only while the game is in front. The
-  pictures stay in the memory of the PC and are discarded right away. In exclusive full screen they can be black;
+  pictures stay in the memory of the PC and are discarded right away. Only if your position is missing, the last picture stays there for **Show my marker** until the hub
+  finds you or restarts; it is sent to the tablet only when you tap the button. In exclusive full screen they can be black;
   borderless window helps.

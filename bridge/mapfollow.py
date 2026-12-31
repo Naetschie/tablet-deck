@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIB = ROOT / "tools" / "mapfollow"
 RULES = ROOT / "mapfollow.json"
 STORE = ROOT / "mapfollow"
+OWN = "eigene.json"             # darin: vom Nutzer angelernte Zeichen, {Name in der Map-Genie-Adresse: Regel wie "player" in mapfollow.json}
 VERSION = 1                     # Format der Vergleichsdaten; höher = neu einlesen
 MAX_SHOTS = 40, 120              # je Einlesen, grob und genau
 MAX_IMG = 900_000               # Zeichen Base64 je Aufnahme
@@ -380,23 +381,72 @@ def rimmed(cv, np, img, hsv, rule):
     return out
 
 
+def outlines(cv, np, img, hsv, rule):
+    """Umrisse aller Flecken, die zu Farbe bzw. Rand der Regel passen."""
+    if "rim" in rule:
+        return rimmed(cv, np, img, hsv, rule)
+    a, b = rule["hue"]
+    lo, spans = (rule["sat"], rule["val"]), ([(a, b)] if a <= b else [(a, 179), (0, b)])
+    mask = np.zeros(img.shape[:2], np.uint8)
+    for s, e in spans:
+        mask |= cv.inRange(hsv, (s, *lo), (e, 255, 255))
+    k = max(3, round(img.shape[0] / 288)) | 1
+    mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
+    return cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)[0]
+
+
+def teach(cv, np, img, at, area=None):
+    """Regel für find_mark() aus einem Tipp auf das eigene Zeichen: [(Regel, (x, y, Radius))], die beste zuerst, leer = nichts Eindeutiges dort.
+    Geprüft an Aufnahmen aus Gothic, Conan und Enshrouded: aus einem Bild gelernt, in den anderen richtig oder gar nicht gefunden. Falsch wird es nur,
+    wenn ein anderes Symbol auf dem Zeichen liegt, deshalb bestätigt der Nutzer das Ergebnis."""
+    h, (x, y) = img.shape[0], at
+    near, hsv, out = 0.015 * h, cv.cvtColor(img, cv.COLOR_BGR2HSV), []
+    r = round(near)
+    p = hsv[max(0, round(y) - r):round(y) + r, max(0, round(x) - r):round(x) + r].reshape(-1, 3).astype(int)
+    tries = [{"rim": v, "dark": 0.08} for v in (200, 170, 140)]
+    p = p[(p[:, 1] >= 110) & (p[:, 2] >= 70)]
+    count = np.bincount(p[:, 0], minlength=180)
+    count = sum(np.roll(count, k) for k in range(-3, 4))
+    for _ in range(2):                           # die zwei häufigsten kräftigen Farben um den Tipp
+        c = int(count.argmax())
+        if count[c] < 12:
+            break
+        q = p[np.minimum((p[:, 0] - c) % 180, (c - p[:, 0]) % 180) <= 4]
+        sat, val = np.median(q[:, 1]), np.median(q[:, 2])
+        tries += [{"hue": [(c - w) % 180, (c + w) % 180], "sat": int(max(80, sat * f)), "val": int(max(60, val * f))} for w in (8, 5, 3) for f in (0.6, 0.8)]
+        for k in range(-12, 13):
+            count[(c + k) % 180] = 0
+    for t in tries:
+        cs = [(c, a) for c in outlines(cv, np, img, hsv, {**t, "area": [0.05, 4]}) if 0.05 <= (a := cv.contourArea(c) * 1000 / h / h) <= 4]
+        hits = sorted(((max(0.0, -cv.pointPolygonTest(c, (float(x), float(y)), True)), -a, i) for i, (c, a) in enumerate(cs)))
+        if not hits or hits[0][0] > near:
+            continue
+        off, _, i = hits[0]
+        c, a = cs[i]
+        rule = {**t, "area": [round(0.7 * a, 3), round(1.4 * a, 3)]}
+        bx, by, w, hh = cv.boundingRect(c)
+        if "rim" in t:
+            fill = np.zeros((hh, w), np.uint8)
+            cv.drawContours(fill, [c], -1, 255, -1, offset=(-bx, -by))
+            rule["dark"] = round(0.6 * float((hsv[by:by + hh, bx:bx + w, 2][fill > 0] < DARK).mean()), 3)
+        mark = find_mark(cv, np, img, rule, area)
+        if mark and math.dist(mark[0], at) < 2 * near:
+            rivals = sum(0.4 * a <= b <= 2.5 * a for _, b in cs) - 1
+            out.append(((a < 0.15, rivals, off > 0, -a), rule, (bx + w / 2, by + hh / 2, max(w, hh) / 2)))
+    kept = []
+    for _, rule, spot in sorted(out, key=lambda e: e[0]):         # je Fleck nur die beste Regel
+        if all(math.dist(spot[:2], k[1][:2]) > 0.3 * spot[2] or not 0.6 < spot[2] / k[1][2] < 1.6 for k in kept):
+            kept.append((rule, spot))
+    return kept
+
+
 def find_mark(cv, np, img, rule, area=None):
     """Farbiges oder weiß umrandetes (rim) Zeichen der eigenen Figur: ((x, y), Richtung in Grad ab Norden oder None) oder None. Mehrere passende
     Flecken sind nicht eindeutig (z. B. selbst gesetzte Markierungen) - dann lieber keine Position.
     area = Bereich der Karte im Bild: Daneben ist die Spielwelt zu sehen, z. B. rote Büsche."""
     h = img.shape[0]
     hsv = cv.cvtColor(img, cv.COLOR_BGR2HSV)
-    if "rim" in rule:
-        cs = rimmed(cv, np, img, hsv, rule)
-    else:
-        a, b = rule["hue"]
-        lo, spans = (rule["sat"], rule["val"]), ([(a, b)] if a <= b else [(a, 179), (0, b)])
-        mask = np.zeros(img.shape[:2], np.uint8)
-        for s, e in spans:
-            mask |= cv.inRange(hsv, (s, *lo), (e, 255, 255))
-        k = max(3, round(h / 288)) | 1
-        mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
-        cs, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
+    cs = outlines(cv, np, img, hsv, rule)
     if area:                                     # mit etwas Rand: Dort sind kaum Merkmale, die Figur kann da aber stehen
         dx, dy = (area[2] - area[0]) * EDGE, (area[3] - area[1]) * EDGE
         cs = [c for c in cs if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx
@@ -436,7 +486,7 @@ def features(cv, np, img):
 
 
 def position(cv, np, img, refs, player):
-    """Bild gegen alle Karten des Spiels -> {"map", "x", "y", "dir", "n"}; "map" ohne "x" = Karte erkannt, Figur nicht."""
+    """Bild gegen alle Karten des Spiels -> {"map", "x", "y", "dir", "n"}; "map" ohne "x" = Karte erkannt, Figur nicht ("area": Bereich der Karte im Bild)."""
     seen, best = {}, None
 
     def look(ref, h):
@@ -473,14 +523,14 @@ def position(cv, np, img, refs, player):
         x1, y1 = refs[name].world(M @ np.array([w, h, 1.0]))
         lo, hi = refs[name].pts.min(0), refs[name].pts.max(0)
         if x1 - x0 > 0.8 * (hi[0] - lo[0]) and y0 - y1 > 0.8 * (hi[1] - lo[1]):
-            return {"map": name, "n": n}         # die ganze Karte ist zu sehen: kein Ausschnitt, dem man folgen könnte
-        return {"map": name, "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "dir": None, "n": n, "view": True}
+            return {"map": name, "n": n, "area": area}         # die ganze Karte ist zu sehen: kein Ausschnitt, dem man folgen könnte
+        return {"map": name, "x": (x0 + x1) / 2, "y": (y0 + y1) / 2, "dir": None, "n": n, "view": True, "area": area}
     if player == "center":
         at, turn = (img.shape[1] / 2, img.shape[0] / 2), None
     else:
         mark = find_mark(cv, np, img, player, area)
         if not mark:
-            return {"map": name, "n": n}
+            return {"map": name, "n": n, "area": area}
         at, turn = mark
     x, y = refs[name].world(M @ np.array([at[0], at[1], 1.0]))
     return {"map": name, "x": x, "y": y, "dir": turn, "n": n}
@@ -657,6 +707,7 @@ class Look:
         self.frames = []
         self.stop, self.done = threading.Event(), threading.Event()        # Aufnahme beenden / ist beendet
         self.closed = threading.Event()                                    # Karte schon wieder zu
+        self.miss = None                                                   # (Punkte, Bild, Bereich der Karte): Karte erkannt, Figur nicht
         self.stale = threading.Event()                                     # überholt, bevor die Auswertung begann
 
 
@@ -675,12 +726,26 @@ class MapFollow:
         self.later = {}         # ws -> Task: unterbrochenes Einlesen fortsetzen, wenn Ruhe ist
         self.queues = {}        # ws -> (Warteschlange, Task): der Steuerkanal selbst wartet nie auf Bilder
         self.last = None        # (Zeitpunkt, map_pos-Nachricht)
+        self.lost = {}          # Spiel -> {"id", "n", "jpg", "size", "area", "slug", "known"}: zuletzt war die eigene Position nicht zu finden, n-mal nacheinander
+        self.lesson = {}        # Spiel -> dasselbe, während der Nutzer sein Zeichen darauf antippt; "found": was dort gefunden wurde
         self.windows = set()    # Fenster am PC (pcview.py), die gerade eine Karte offen haben
         try:
             self.rules = validate_rules(json.loads(Path(rules).read_text(encoding="utf-8")))
         except (OSError, ValueError) as e:
             log.error("Karte folgt nicht: %s", e)
             self.rules = {}
+        self.own = {}           # slug -> Regel für das eigene Zeichen, vom Nutzer angelernt
+        with contextlib.suppress(FileNotFoundError):
+            try:
+                own = json.loads((self.store / OWN).read_text(encoding="utf-8"))
+                rules = validate_rules({"default": {"key": "M", "player": None}, "games": {s: {"player": p} for s, p in own.items()}})
+                self.own = {s: r["player"] for s, r in rules.items() if s}
+            except (ValueError, AttributeError) as e:
+                log.error("Angelernte Zeichen nicht lesbar: %s", e)
+
+    def rule(self, slug):
+        r = self.rules.get(slug, self.rules[None])
+        return {**r, "player": self.own[slug]} if slug in self.own else r
 
     async def work(self, fn, *args, pool=None):
         return await asyncio.get_running_loop().run_in_executor(pool or self.pool, fn, *args)
@@ -976,7 +1041,7 @@ class MapFollow:
         if not found:
             return None
         slug = next(iter(found))
-        return gid, self.rules.get(slug, self.rules[None]), found[slug]
+        return gid, self.rule(slug), found[slug]
 
     def _is_game(self, gid, exe):
         p = self.bridge.profiles
@@ -1011,12 +1076,89 @@ class MapFollow:
             refs = {} if look.stale.is_set() else {k: r for k in urls if (r := self._ref(k))}
             if not refs:
                 return None
-            return evaluate(look.frames, look.done, look.closed,
-                            lambda img: position(*self.libs, img, refs, rule["player"]))
+
+            def find(img):
+                hit = position(*self.libs, img, refs, rule["player"])
+                if hit and "area" in hit and (not look.miss or hit["n"] >= look.miss[0]):
+                    look.miss = hit["n"], img, hit["area"]
+                return hit
+            return evaluate(look.frames, look.done, look.closed, find)
         finally:
             look.stop.set()
             look.done.wait(2)
             look.frames.clear()
+
+    # -------- Anlernen: Der Nutzer zeigt am Tablet auf einem Standbild sein Zeichen, aber nur, wo es nicht von selbst gefunden wird
+    async def missed(self, gid, rule, look, hit):
+        was = self.teachable(gid)
+        if "area" not in hit:
+            self.lost.pop(gid, None)
+        elif look.miss:
+            _, img, area = look.miss
+            cv = self.libs[0]
+            jpg = await self.work(lambda: cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 95])[1].tobytes(), pool=self.eye)
+            self.lost[gid] = {"id": time.time_ns() // 1_000_000, "n": self.lost.get(gid, {"n": 0})["n"] + 1, "jpg": jpg, "size": [img.shape[1], img.shape[0]],
+                              "area": area, "slug": hit["map"][0], "known": rule["player"] is not None}
+        look.miss = None
+        if was != self.teachable(gid):
+            await self.bridge.keep.moved()
+
+    def teachable(self, gid):
+        """Fehlt die eigene Position, und lässt sich das ändern? Mit bekanntem Zeichen erst beim zweiten Mal: Manchmal liegt nur etwas darüber."""
+        lost = self.lost.get(gid)
+        return bool(lost) and (not lost["known"] or lost["n"] >= 2)
+
+    def still(self, gid, nr):
+        """Standbild zum Anlernen (JPEG) oder None."""
+        x = self.lesson.get(gid)
+        return x["jpg"] if x and x["id"] == nr else None
+
+    async def learn(self, gid, msg):
+        """Nachricht der Seite: {} = anfangen, {"id", "at": [x, y] als Anteile, "skip": so viele schon abgelehnt}, {"id", "ok": True} -> Antwort."""
+        out = {"t": "keep_lesson", "game": gid}
+        if "id" not in msg:
+            if not self.teachable(gid):
+                return {**out, "why": "gone"}
+            self.lesson[gid] = x = dict(self.lost[gid], found=None)
+            return {**out, "id": x["id"], "size": x["size"]}
+        x = self.lesson.get(gid)
+        if not x or x["id"] != msg["id"]:
+            return {**out, "why": "gone"}
+        out["id"] = x["id"]
+        if msg.get("ok") is True and x["found"]:
+            own = {**self.own, x["slug"]: x["found"]}
+            try:
+                await self.work(self._keep_own, own)
+            except OSError as e:
+                log.error("Angelerntes Zeichen nicht gespeichert: %s", e)
+                return {**out, "why": "error"}
+            self.own = own
+            self.lesson.pop(gid)
+            self.lost.pop(gid, None)
+            log.info("Eigenes Zeichen auf %s angelernt: %s", x["slug"], x["found"])
+            await self.bridge.keep.moved()
+            return {**out, "why": "learned"}
+        at, skip = msg.get("at"), msg.get("skip", 0)
+        if not (isinstance(at, list) and len(at) == 2 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in at) and type(skip) is int and skip >= 0):
+            return {**out, "why": "gone"}
+        w, h = x["size"]
+
+        def find():
+            cv, np = self.libs
+            img = cv.imdecode(np.frombuffer(x["jpg"], np.uint8), cv.IMREAD_COLOR)
+            return teach(cv, np, img, (at[0] * w, at[1] * h), x["area"])
+        found = await self.work(find, pool=self.eye)
+        if skip >= len(found):
+            x["found"] = None
+            return {**out, "mark": None}
+        x["found"], (cx, cy, r) = found[skip]
+        return {**out, "mark": [float(cx / w), float(cy / h), float(r / h)]}
+
+    def _keep_own(self, own):
+        self.store.mkdir(parents=True, exist_ok=True)
+        tmp = self.store / (OWN + ".tmp")
+        tmp.write_text(json.dumps(own, indent=1), encoding="utf-8")
+        os.replace(tmp, self.store / OWN)
 
     def here(self, gid):
         """Ist die eigene Position in diesem Spiel frisch genug für „In der Nähe“?"""
@@ -1040,6 +1182,7 @@ class MapFollow:
         hit = await self.work(self.look, rule, urls, look, pool=self.eye)
         if not hit:
             return False
+        await self.missed(gid, rule, look, hit)
         if "x" not in hit:
             log.info("Karte erkannt, eigene Position nicht eindeutig (%d Punkte)", hit["n"])
             return False

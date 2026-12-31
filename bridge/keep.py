@@ -189,6 +189,8 @@ class Keep:
 
     def image(self, path):
         """HTTP-Pfad /gemerkt/<spiel>/<datei> -> Bilddaten oder None."""
+        if m := re.fullmatch(r"/gemerkt/([a-z0-9-]+)/karte-(\d{1,15})\.jpg", path):         # Standbild zum Anlernen, nur im Speicher
+            return self.bridge.mapfollow.still(m.group(1), int(m.group(2)))
         m = re.fullmatch(r"/gemerkt/([a-z0-9-]+)/((?:kiste-)?[0-9-]+\.jpg)", path)
         f = self.store / m.group(1) / m.group(2) if m and (FILE.fullmatch(m.group(2)) or ICON.fullmatch(m.group(2))) else None
         return f.read_bytes() if f and f.is_file() else None
@@ -216,7 +218,7 @@ class Keep:
                 x = dict(x, near=self.bridge.mapfollow.near(x["at"]) if here else None)
             return x
         return {"t": "keep", "game": gid, "name": s["name"], "keys": bool(s["panels"]), "left": left,
-                "map": bool(self.maps(gid)), "here": here, "kind": self.kind(gid, d),
+                "map": bool(self.maps(gid)), "here": here, "kind": self.kind(gid, d), "learn": self.bridge.mapfollow.teachable(gid),
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
                 "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
                 "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
@@ -231,7 +233,7 @@ class Keep:
         die App über die Seite, der Browser kann das nicht; dort öffnet ein Knopf sie in einem eigenen Tab."""
         out = self.layouts.of(gid, dev)
         if dev == pcview.DEV:
-            out.update(pc=True, map=False, maplink=next(iter(self.maps(gid).values()), None), keys=False, macros={"game": [], "all": []})
+            out.update(pc=True, map=False, learn=False, maplink=next(iter(self.maps(gid).values()), None), keys=False, macros={"game": [], "all": []})
         return out
 
     def facts(self, gid):
@@ -461,6 +463,8 @@ class Keep:
                 d["quests"] = []
                 self.save(gid, d)
             await self.store_changed()
+        elif t == "keep_learn":                  # eigenes Zeichen auf der Karte zeigen
+            await ws.send(json.dumps(await self.bridge.mapfollow.learn(gid, {k: v for k, v in msg.items() if k != "t"})))
         elif t == "keep_find":
             await self.find(dev, gid, msg.get("name"))
         elif t == "keep_where":

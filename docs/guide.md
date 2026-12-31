@@ -464,8 +464,13 @@ das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
   Von selbst macht das Tablet weiter, sobald du die Karte im Spiel eine Minute nicht geöffnet hast.
 - **Kartentaste und eigene Figur** stehen in `mapfollow.json`: Standard ist **M**. Bei Spielen ohne eigenen Eintrag springt
   die Karte zum sichtbaren Ausschnitt, ohne Punkt.
+- **Mein Zeichen zeigen** steht im Panel unter der Karte, solange der Hub dich auf der Karte im Spiel nicht findet (bei Spielen, deren Zeichen er schon kennt, erst nach
+  zwei Versuchen). Tipp auf dem Standbild erst ungefähr, dann in der Vergrößerung genau auf dein Zeichen, sieh nach, ob der Kreis richtig sitzt, und tipp auf **Stimmt**.
+  Beim nächsten Öffnen der Karte im Spiel gilt es. Sitzt der Punkt danach falsch: `eigene.json` im Ordner `mapfollow` am PC löschen (vergisst alle gezeigten Zeichen) und
+  den Hub neu starten.
 - **Ein kurzer Blick genügt:** Der PC nimmt sofort nach dem Tastendruck eine kurze Bilderserie auf und wertet sie auch
   dann noch aus, wenn die Karte schon wieder zu ist.
 - **Was aufgenommen wird:** nur der Bereich des Spielfensters (samt Einblendungen darüber), nur nach einem Druck auf die Kartentaste und nur, wenn das Spiel vorn
-  ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Im exklusiven Vollbild kann die Aufnahme
+  ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Nur wenn deine Position fehlt, bleibt dort das letzte Bild
+  für **Mein Zeichen zeigen**, bis der Hub dich findet oder neu startet; ans Tablet geht es erst, wenn du auf den Knopf tippst. Im exklusiven Vollbild kann die Aufnahme
   schwarz sein, dann hilft randloses Fenster.
