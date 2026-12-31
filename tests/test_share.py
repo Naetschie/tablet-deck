@@ -435,6 +435,9 @@ class Sharing(tk.Hub):
         a.chests.open = None
         a.sharer.poke()
         self.assertEqual((await self.quiet(b), a.sharer.info(GAME)["odd"]), ([shared], ["Holz"]))       # halb gesehen: Die Frage bleibt
+        a.chests.drop(GAME, a.chests.view(GAME)["boxes"][0]["id"])                                      # die der Runde, bewusst entfernt
+        await b.until(lambda: not self.sees(b))
+        self.assertEqual(a.sharer.info(GAME)["odd"], [])
 
     async def test_emptied_while_a_place_is_covered(self):
         """Alles herausgenommen, ein leerer Platz liegt unter dem Hinweisfenster: Die Kiste war seither offen, es ist also dieselbe."""
@@ -448,6 +451,15 @@ class Sharing(tk.Hub):
 
     async def test_unreadable_count_comes_from_the_round(self):
         a, b = await self.hub("A"), await self.hub("B")
+        self.read(b, "Erz", 1)
+        await a.until(lambda: self.named(a))
+        a.chests.take(GAME, [{"title": "#Erz", "own": False, "hidden": set(), "cells": {(0, 0): (1, None), (1, 0): (2, 7)}}], None, int(time.time() * 1000))
+        a.chests.open = None
+        a.sharer.poke()
+        await b.until(lambda: self.named(b) == {"Erz": ["Ding 1", "Ding 2"]})
+        self.assertEqual([c[3] for c in b.sharer.active(GAME).boxes[shape("Erz")]["cells"]], [5, 7])
+        b.chests.drop(GAME, b.chests.view(GAME)["boxes"][0]["id"])
+        await a.until(lambda: not self.sees(a))
         self.read(a, "Holz", 1, 2)
         await b.until(lambda: self.sees(b) == {"Holz": ["Ding 1", "Ding 2"]})
         self.read(b, "Holz", 1, 3)

@@ -548,10 +548,10 @@ class Storage:
             if other and p["hidden"]:            # was jetzt darunter liegt, war noch nicht zu sehen: Das Alte bleibt in der eigenen Liste, geteilt wird erst danach
                 box["half"] = sorted(map(list, p["hidden"]))
             for c in cells:                      # Menge nicht lesbar: Die alte gilt, wenn dort noch dasselbe liegt
-                if other and c[3] is None:
-                    c[3] = self.share.count(gid, p["title"], c)
-                elif c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
+                if not other and c[3] is None and (o := old.get((c[0], c[1]))) and o[2] == c[2]:
                     c[3] = o[3]
+                if self.share and mark and c[3] is None:         # auch beim ersten Blick in die Kiste eines Freunds
+                    c[3] = self.share.count(gid, p["title"], c)
             if p["hidden"]:
                 cells += [c for at, c in old.items() if at not in p["cells"] and at in p["hidden"]]
             if cells != box["cells"]:

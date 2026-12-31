@@ -409,6 +409,7 @@ class Round:
             how = "theirs"
         self.drops[key] = self.now()
         self.given.pop(key, None)
+        self.odd.pop(key, None)
         self.save()
         return how
 
