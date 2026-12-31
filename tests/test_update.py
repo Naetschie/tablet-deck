@@ -45,6 +45,26 @@ class UpdateTest(unittest.TestCase):
         return subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false",
                                *args], check=True, capture_output=True, text=True).stdout.strip()
 
+    def test_locked_libraries_become_readable(self):
+        """Mit Adminrechten eingerichtet: Die Rechte aus %TEMP% wandern mit, der Hub darf nicht lesen."""
+        lib = self.tmp / "mit Leerzeichen" / "mapfollow"
+        write(lib, {"cv2/__init__.py": "x", "cv2/tief/a.py": "x", "numpy/__init__.py": "x", "lose.py": "x"})
+        lock = ("icacls (Join-Path $env:LIB 'cv2') /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q | Out-Null; "
+                "\"vorher: $(Test-LibRights $env:LIB)\"; ")
+        ask = "function Start-Process($exe, $Verb, [switch]$Wait, $WindowStyle, $ArgumentList) { \"$Verb $ArgumentList\" | Out-Host; %s }; "
+        for name, script, want, asked in (
+                ("eigene Rechte reichen", ask % "", "True", 0),
+                ("Windows fragt", "function Invoke-Native { }; " + ask % "& cmd /c \"`\"$exe`\" $ArgumentList\" | Out-Null", "True", 1),
+                ("abgelehnt", "function Invoke-Native { }; " + ask % "throw 'nein'", "False", 1)):
+            with self.subTest(name):
+                code, out = self.ps(script + lock + "\"nachher: $(Repair-LibRights $env:LIB)\"", LIB=lib)
+                self.assertEqual(code, 0, out)
+                self.assertIn("vorher: False", out)
+                self.assertIn(f"nachher: {want}", out)
+                self.assertEqual(out.count(f'RunAs "{lib}" /reset'), asked, out)
+        self.ps("icacls $env:LIB /reset /T /C /Q", LIB=lib)
+        self.assertIn("ok True 0", self.ps("function Invoke-Native { throw 'unnötig' }; \"ok $(Repair-LibRights $env:LIB) 0\"", LIB=lib)[1])
+
     def test_files_are_replaced_but_nothing_of_the_user(self):
         new, root, old = self.tmp / "neu", self.tmp / "deck", self.tmp / "vorher"
         write(new, {"install.ps1": "neu", "gleich.txt": "g", "web/dazu.js": "d", "profiles/spiel/beispiel.json": "neu",

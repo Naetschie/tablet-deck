@@ -322,7 +322,8 @@ Einrichtung kommen keine:
    `spielstaende.json` oder ein mitgeliefertes Dashboard geändert, bleibt deine Fassung, und die neue liegt in `tools\update\nicht-uebernommen`.
    Was es in der neuen Version nicht mehr gibt, bleibt liegen.
 2. **PC:** Python-Pakete und was schon eingerichtet ist (Star Citizen, Headtracking, Sensor-Helfer mit UAC-Abfrage, falls er neu ist). Hast du
-   im Git-Klon den Code des Sensor-Helfers geändert, bleibt der alte (dann `install.ps1 -AllowLocalChanges`). Neues richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version.
+   im Git-Klon den Code des Sensor-Helfers geändert, bleibt der alte (dann `install.ps1 -AllowLocalChanges`). Neues richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version;
+   darf der Hub sie nicht lesen, repariert es die Rechte (UAC-Abfrage).
 3. **Hub und Wächter** neu starten. Läuft gerade eine KI-Anfrage, bleibt der alte Hub mit einem Hinweis an.
 4. **Tablets:** die Launcher-App auf allen angesteckten Geräten, die sie schon haben, jedes in seiner Betriebsart. War ein
    Tablet länger aus, holt es zuerst seine Play-Store-Updates nach; die Installation wartet dann ein paar Minuten.
@@ -338,7 +339,7 @@ einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet e
   Während einer KI-Anfrage lehnt der Hub ab, dann nach der Antwort noch einmal aufrufen.
   Nach einem Update von Hand (ohne `update.bat`) auch die geplante Aufgabe „Tablet Deck Bridge“ einmal beenden und starten, damit der Wächter neu lädt.
 - Logs: `bridge.log`, `supervise.log` im Projektordner.
-- Autostart entfernen: `scripts\install-autostart.ps1 -Remove`.
+- Autostart entfernen: `scripts\install-autostart.ps1 -Remove`. Alles entfernen: [Deinstallieren](#deinstallieren).
 - **Automatisch erzeugen:** „Automatisch …“ im Editor baut ein Panel aus einer Vorlage und deiner Belegung.
   Wählbar: Darstellung (Bereiche im Raster wie das Cockpit oder einfache Kacheln) und optional „was schon auf
   Joystick/HOTAS oder Gamepad liegt, weglassen“ (Standard aus).
@@ -456,6 +457,15 @@ oder Inhalt (privater Schlüssel, `sk-ant-…`) ins Paket käme; gemeldet werden
 Empfänger: Zip entpacken, Schnellstart oben. Kopplungsgeheimnis (`secret.key`) und WLAN-Zertifikat entstehen
 neu auf dem PC des Empfängers.
 
+## Deinstallieren
+**`deinstallieren.bat`** doppelklicken, danach den Ordner löschen. Eigene Panels liegen in `profiles\`, bei Bedarf vorher sichern. Das Skript
+- beendet Hub, Wächter, adb und das Fenster am PC und entfernt den Autostart,
+- entfernt den Sensor-Helfer (`C:\Program Files\TabletDeck\sensors` samt Aufgabe) und das Headtracking-Profil,
+- gibt Ordner frei, die nur mit Administratorrechten zu löschen wären. Windows fragt dafür nach Administratorrechten.
+
+Python, spacedesk, PawnIO und opentrack bleiben, am Ende steht der Befehl zum Entfernen. Die App am Tablet entfernst du dort unter Einstellungen, Apps.
+Nur nachsehen, was läuft: `.\scripts\uninstall.ps1 -Check`.
+
 ## Fehlerbehebung
 - **Der Hub startet nicht, in `bridge.log` steht `winerror 10013` oder „Port 8765 ist gesperrt“:** Ein anderes Programm belegt den Port, oder Windows
   hat ihn für Hyper-V, WSL oder Docker reserviert. Mit dem Tablet hat das nichts zu tun. `einrichten.bat` erneut starten: Es sucht einen freien Port und trägt
@@ -467,6 +477,10 @@ neu auf dem PC des Empfängers.
   (`netsh int ipv4 show excludedportrange protocol=tcp`). Dann in einer PowerShell **als Administrator** dauerhaft freihalten, das trennt kurz das Netz von
   WSL, Docker und virtuellen Maschinen: `net stop winnat`, `netsh int ipv4 add excludedportrange protocol=tcp startport=8767 numberofports=1`,
   `net start winnat`.
+- **Karten werden nicht eingelesen („0 von 1 Karten eingelesen“), Kisten bleiben leer, in `bridge.log` steht `Der Hub darf tools\mapfollow nicht lesen`, `Permission denied`
+  oder `module 'cv2' has no attribute 'setNumThreads'`:** Die Einrichtung lief mit Administratorrechten, der Hub ohne darf die Ordner nicht lesen. `update.bat`
+  starten und die Abfrage der Administratorrechte bestätigen. Von Hand in einer PowerShell **als Administrator** im Ordner von Tablet Deck:
+  `icacls tools\mapfollow /reset /T /C /L /Q`, dasselbe für `tools\reader`, danach den Hub neu starten.
 - **`su` wird verweigert** (`install-module.ps1` bricht ab): In der Magisk-App unter „Superuser“ den
   Eintrag „Shell“ erlauben.
 - **Tablet wird nicht erkannt:** `tools\platform-tools\adb.exe devices`. Bei `unauthorized` den Dialog am

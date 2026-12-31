@@ -13,6 +13,33 @@ function Invoke-Native {
     [pscustomobject]@{ Code = $LASTEXITCODE; Out = ($out | Out-String).Trim() }
 }
 
+# Darf der Hub die Bibliotheken in $lib lesen? pip --target verschiebt sie aus einem Ordner unter %TEMP%, den Python nur für
+# Administratoren und den Eigentümer freigibt. Liegt beides auf demselben Laufwerk, wandern diese Rechte mit: Mit Adminrechten
+# eingerichtet, ist der Ordner für den Hub (ohne Adminrechte) gesperrt. Mit Adminrechten verrät das nur die abgeschaltete Vererbung.
+function Test-LibRights($lib) {
+    try {
+        # nicht Get-Acl: Das lädt nicht, wenn PowerShell 7 dieses Fenster gestartet hat
+        foreach ($d in [IO.Directory]::GetDirectories($lib)) {
+            if ((New-Object Security.AccessControl.DirectorySecurity($d, "Access")).AreAccessRulesProtected) { return $false }
+        }
+        foreach ($f in [IO.Directory]::EnumerateFiles($lib, "*.py", "AllDirectories")) { [IO.File]::OpenRead($f).Dispose() }
+        return $true
+    } catch { return $false }
+}
+
+# Geerbte Rechte wiederherstellen, nur in $lib. Reichen die eigenen Rechte nicht, fragt Windows nach Administratorrechten.
+# icacls /C meldet auch bei "Zugriff verweigert" Erfolg, deshalb zählt nur die Prüfung danach. /L: Verknüpfungen nicht folgen.
+function Repair-LibRights($lib) {
+    if (Test-LibRights $lib) { return $true }
+    $icacls = Join-Path ([Environment]::SystemDirectory) "icacls.exe"
+    Invoke-Native $icacls $lib /reset /T /C /L /Q | Out-Null
+    if (Test-LibRights $lib) { return $true }
+    Write-Host (Tr "   Leserechte für $lib reparieren (Administratorrechte) ...")
+    try { Start-Process $icacls -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "`"$lib`" /reset /T /C /L /Q" }
+    catch { }   # abgelehnt: die Prüfung sagt es
+    return (Test-LibRights $lib)
+}
+
 # PATH aus der Registry neu lesen (nach einer Installation im selben Fenster, ohne neues Terminal). Einträge,
 # die nur in diesem Prozess stehen, bleiben hinten erhalten.
 function Update-SessionPath {

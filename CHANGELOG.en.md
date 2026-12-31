@@ -38,6 +38,11 @@ Conan Exiles is now properly supported: map, chests and recipes. Whatever the hu
   still picture, and the hub knows it for this game.
 - A single 4 as an amount is read more reliably.
 
+### Setup
+- **Maps are not read, chests stay empty:** if you had started the setup with administrator rights, the hub was not allowed to read the image recognition and
+  RapidOCR. `update.bat` repairs this, Windows asks for administrator rights once. New installations are no longer affected.
+- **Uninstall:** `deinstallieren.bat` stops everything that is running and removes the autostart and the sensor helper. After that the folder can be deleted.
+
 ## 6.4 – December 30, 2026
 
 The window on the PC now also shows your position on the map, and a port that is in use no longer stops the hub.

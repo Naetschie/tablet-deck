@@ -57,6 +57,14 @@ class Read(unittest.TestCase):
         with mock.patch.object(reader, "installed", lambda: False):
             self.assertEqual(reader.read_text(["x.png"]), ["Windows"])
 
+    def test_locked_folder_is_named(self):
+        with mock.patch("builtins.open", side_effect=PermissionError):
+            self.assertTrue(reader.locked(self.dir / "rapidocr"))
+        self.assertFalse(reader.locked(self.dir / "fehlt"))
+        with mock.patch.object(reader, "locked", lambda p: True), self.assertLogs("merken", "WARNING") as logs:
+            self.assertEqual(reader.read_text([self.picture("ende.png")]), ["Windows"])
+        self.assertIn("update.bat", logs.output[0])
+
     def test_end_of_the_hub_does_not_wait_for_a_picture(self):
         with mock.patch.object(reader, "COMMAND", [sys.executable, "-c", "import time; time.sleep(30)"]):
             got, t = [], threading.Thread(target=lambda: got.append(reader.read_text([self.picture()])))

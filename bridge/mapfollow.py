@@ -35,6 +35,7 @@ from websockets.exceptions import ConnectionClosed
 
 from . import mapgenie, pcview
 from .lessons import Lessons
+from .reader import LOCKED, locked
 
 log = logging.getLogger("karte")
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,10 +88,13 @@ def libs():
     try:
         import cv2
         import numpy
-    except ImportError:
+        cv2.setNumThreads(2)    # neben einem laufenden Spiel nicht alle Kerne belegen
+        return cv2, numpy
+    except (ImportError, PermissionError, AttributeError):
+        for name in ("cv2", "numpy"):           # Ordner gesperrt: Python hält sie für leere Pakete. Nach der Reparatur neu laden
+            if name in sys.modules and getattr(sys.modules[name], "__file__", None) is None:
+                sys.modules.pop(name, None)
         return None
-    cv2.setNumThreads(2)        # neben einem laufenden Spiel nicht alle Kerne belegen
-    return cv2, numpy
 
 
 def validate_rules(data):
@@ -725,6 +729,7 @@ class MapFollow:
         self.pool = ThreadPoolExecutor(1, "karte")       # Einlesen
         self.eye = ThreadPoolExecutor(1, "kartenblick")  # Spielbilder: wartet nicht auf das Einlesen
         self.libs = None        # (cv2, numpy), beim ersten Bedarf geladen
+        self.said = None        # warum das nicht ging, steht einmal im Log
         self.refs = {}          # (slug, karte) -> Reference
         self.shots = {}         # ws -> {"key", "parts"}: laufende Aufnahme
         self.fails = {}         # (slug, karte) -> vergebliche Versuche seit dem Start
@@ -777,7 +782,10 @@ class MapFollow:
         if self.libs is None:
             self.libs = libs()
             if self.libs is None:
-                log.warning("Karte folgt nicht: OpenCV nicht ladbar (install.ps1 -MapFollow)")
+                why = LOCKED % "tools\\mapfollow" if locked(LIB / "cv2") or locked(LIB / "numpy") else "OpenCV nicht ladbar (install.ps1 -MapFollow)"
+                if why != self.said:                     # die Kisten fragen alle zwei Sekunden nach
+                    self.said = why
+                    log.warning("Karte folgt nicht: %s", why)
         return self.libs
 
     def path(self, key):
@@ -904,7 +912,8 @@ class MapFollow:
                 return
             if time.monotonic() - job["at"] < LOAD_S:
                 return self.watch(ws, job)
-            log.warning("Karte %s: Aufnahme abgerissen", "/".join(job["key"]))
+            log.warning("Karte %s: Aufnahme abgerissen, das Tablet meldet sich nicht mehr (%s Durchgang, %d Bilder)", "/".join(job["key"]),
+                        "genauer" if job.get("fine") else "erster", len(job["parts"]))
             del self.shots[ws]
             self.tours.pop(ws, None)
             self.fails[job["key"]] = self.fails.get(job["key"], 0) + 1

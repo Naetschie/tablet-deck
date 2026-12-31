@@ -588,6 +588,11 @@ if ($Reader) {
     }
 }
 
+# ---------------------------------------------------------------- 3b4. Leserechte (auch bei -Update: repariert frühere Einrichtungen)
+foreach ($lib in "mapfollow", "reader" | ForEach-Object { Join-Path $root "tools\$_" } | Where-Object { Test-Path -LiteralPath $_ }) {
+    if (-not (Repair-LibRights $lib)) { Warn "Der Hub darf $lib nicht lesen - siehe docs\install.md, Fehlerbehebung" }
+}
+
 # ---------------------------------------------------------------- 3c. Headtracking (Tablet-Kamera)
 # Eingerichtet = tools\headtrack\version.json. Der Hub liest das laufend; Knopf und Weiterleitung kommen, sobald sich
 # der Launcher neu verbindet (dafür unten der Neustart).
