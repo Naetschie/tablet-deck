@@ -61,10 +61,31 @@ class Merging(Base):
     def test_nonsense_from_the_server_is_dropped(self):
         self.things(1)
         self.r.state(None, None, {"boxes": [None, {}, {"key": "a"}, {"key": "b", "title": 5, "age": 1, "cells": [[0, 0, 1, 1], [0, 0, 99, 1], [-1, 0, 1, 1], [0, 0, 1, "x"], [0, 0, True, 1], [0]]},
-                                            {"key": "c", "title": "C", "age": -1, "cells": []}], "votes": [5, {"thing": 9, "player": 1, "name": "x"}, {"thing": 1, "player": 1, "name": ""}], "things": "x"})
-        self.assertEqual((list(self.r.boxes), self.r.boxes["b"]["cells"], self.r.votes), (["b"], [[0, 0, 1, 1]], {}))
+                                            {"key": "c", "title": "C", "age": -1, "cells": []}], "votes": [5, {"thing": [], "player": 1, "name": "x"}, {"thing": True, "player": 1, "name": "x"}, {"thing": 1, "player": 1, "name": "\ud800"}, {"thing": 1, "player": 1, "name": ""}], "things": "x"})
+        self.assertEqual((list(self.r.boxes), self.r.boxes["b"]["cells"], self.r.votes), (["b"], [[0, 0, 99, 1]], {}))       # 99 kommt vielleicht noch
         self.r.state(None, None, {"boxes": [{"key": f"k{i}", "title": "x", "age": 1, "cells": []} for i in range(500)]})
         self.assertEqual(len(self.r.boxes), R.MAX_BOXES)
+        self.r.state(None, None, {"boxes": [{"key": "k7", "title": "x", "age": 9, "cells": [], "gone": True}, {"key": "neu", "title": "x", "age": 1, "cells": []}],
+                                  "votes": [{"thing": 1, "player": p, "lang": "en", "name": "x"} for p in range(1, 500)]})
+        self.assertEqual((len(self.r.boxes), "k7" in self.r.boxes, "neu" in self.r.boxes, len(self.r.votes[1])), (R.MAX_BOXES, False, True, R.MAX_VOTES))
+
+    def test_two_own_boxes_with_one_name_count_once(self):
+        self.things(1)
+        self.put((shape("Holz"), "Holz", [[0, 0, 1, 5]], 1000, False))
+        for ts, want in ((1, [[0, 0, -1, 5]]), (999_999, [[0, 0, 10, 1]])):
+            d = self.r.merged({"things": [{"id": 10, "name": "x"}], "boxes": [box("Holz", [[0, 0, 10, 1]], ts, 1), box("Holz", [[0, 0, 10, 2]], 0, 2)]}, "en")
+            self.assertEqual([b["cells"] for b in d["boxes"]][0 if ts > 1 else -1], want)
+            self.assertEqual(len(d["boxes"]), 2 if ts > 1 else 1)
+
+    def test_own_reading_coming_back_changes_nothing(self):
+        self.things(1)
+        self.r.map = {10: 1}
+        own = box("Holz", [[0, 0, 10, 5], [1, 0, 11, 2]], 999_000, twice=True)
+        self.put((shape("Holz"), "Holz", [[0, 0, 1, 5]], 900, False))                     # durch den Weg 100 ms jünger
+        self.assertEqual(self.r.merged({"things": [{"id": 10, "name": "x"}, {"id": 11, "name": "y"}], "boxes": [dict(own)]}, "en")["boxes"], [own])
+        own["cells"].pop()
+        self.r.boxes[shape("Holz")]["ts"] += 60_000                                          # ein anderer sah später hinein, gleicher Inhalt
+        self.assertEqual(self.r.merged({"things": [{"id": 10, "name": "x"}, {"id": 11, "name": "y"}], "boxes": [dict(own)]}, "en")["boxes"], [dict(own, ts=1_059_100, by=7)])
 
 
 class Names(Base):
@@ -86,9 +107,18 @@ class Names(Base):
             with self.subTest(votes=votes):
                 self.assertEqual(self.vote(*votes), want)
 
+    def test_one_vote_per_player_after_merging(self):
+        self.vote(("en", "Cloth", False), ("en", "Iron Bar", False))
+        self.things(2)
+        self.r.things[2]["same"] = 1
+        self.r.votes[2] = {1: {"lang": "en", "name": "Cloth", "hand": False}}
+        self.assertEqual(self.r.name(2, "en"), ("Cloth", True, None))
+        self.r.votes[2][2] = {"lang": "en", "name": "Iron Bar", "hand": True}
+        self.assertEqual(self.r.name(1, "en"), ("Iron Bar", False, None))
+
     def test_former_players_do_not_count_and_own_names_stay(self):
         self.vote(("en", "Cloth", False), ("en", "Iron Bar", False), ("en", "Iron Bar", False))
-        self.assertEqual(self.r.name(1, "en", {1})[0], "Cloth")
+        self.assertEqual(self.r.name(1, "en", {1: "en", 2: "de"})[0], "Cloth")
         self.r.map = {10: 1, 11: 1}
         d = self.r.merged({"things": [{"id": 10, "name": "Meins"}, {"id": 11, "name": ""}], "boxes": []}, "en")
         self.assertEqual([t["name"] for t in d["things"]], ["Meins", "Iron Bar"])
@@ -123,17 +153,59 @@ class Pictures(Base):
         self.r.state(self.cv, self.np, {"things": [{"id": i, "icon": x} for i, x in enumerate((big, cut, "?", None, "QUJD", "A" * 30_000), 1)]})
         self.assertEqual((self.r.things, self.dir.exists()), ({}, False))
 
+        good = base64.b64decode(self.jpg(self.pic[0]))
+        fake = b"\xff\xfe\x00\x0d\xff\xc0\x00\x11\x08" + bytes((0, 64, 0, 64, 3, 0))                # vorgetäuschte Maße in einem Kommentar
+        huge = good.replace(bytes((8, 0, 64, 0, 64)), bytes((8, 23, 112, 23, 112)))
+        self.assertEqual([R.is_icon(x) for x in (good, huge, good[:2] + fake + huge[2:], good[:2] + fake + good[2:], good[:200], b"")], [True, False, False, True, False, False])
+
+    def test_like_a_merged_one_is_like_the_whole(self):
+        self.r.state(self.cv, self.np, {"things": [{"id": 1, "icon": self.jpg(self.pic[0])}, {"id": 2, "icon": self.jpg(self.pic[1]), "same": 1}]})
+        self.assertEqual((self.r.match(self.cv, self.np, {10: self.pic[1]}), self.r.map), (([], []), {10: 1}))
+
+    def test_missing_picture_means_start_over(self):
+        def fill():
+            self.r.welcome(True)
+            self.r.state(self.cv, self.np, {"things": [{"id": 1, "icon": self.jpg(self.pic[0])}]})
+            self.assertTrue(self.r.ready(5, "e"))
+        fill()
+        f = self.dir / self.r.things[1]["pic"]
+        for spoil in (lambda: f.write_bytes(b""), f.unlink):
+            spoil()
+            self.r = R.Round(self.dir)
+            with self.assertLogs("koop", "WARNING"):
+                self.assertIsNone(self.r.match(self.cv, self.np, {10: self.pic[0]}))
+            self.assertEqual(self.r.rev, 0)
+            fill()
+            self.assertEqual((f.stat().st_size > 0, self.r.match(self.cv, self.np, {10: self.pic[0]})), (True, ([], [])))
+        self.r.delete()
+        fill()
+        self.assertTrue(f.is_file())
+
+    def test_change_during_the_sync_loses_nothing(self):
+        """Ding 2 wird zusammengelegt, während die Kisten schon unterwegs sind: Der Server schickt es erst danach."""
+        self.r.welcome(True)
+        self.r.state(self.cv, self.np, {"things": [{"id": 1, "icon": self.jpg(self.pic[0])}]})
+        self.r.state(self.cv, self.np, {"boxes": [{"key": "a", "title": "A", "age": 0, "cells": [[0, 0, 1, 1], [1, 0, 2, 4]]}], "votes": [{"thing": 2, "player": 1, "lang": "en", "name": "Wood"}]})
+        self.assertEqual((self.r.boxes, self.r.things), ({}, {}))                                # noch nicht vollständig
+        self.r.state(self.cv, self.np, {"things": [{"id": 2, "icon": self.jpg(self.pic[1]), "same": 1}]})
+        self.r.ready(3, "e")
+        d = self.r.merged({"things": [], "boxes": []}, "en")
+        self.assertEqual((d["boxes"][0]["cells"], d["things"][0]["name"]), ([[0, 0, -1, 1], [1, 0, -1, 4]], "Wood"))
+
     def test_interrupted_new_start_keeps_the_old_state_on_disk(self):
+        self.r.welcome(True)
         self.r.state(self.cv, self.np, {"things": [{"id": 1, "icon": self.jpg(self.pic[0])}], "boxes": [{"key": "a", "title": "A", "age": 5, "cells": [[0, 0, 1, 2]]}],
                                         "votes": [{"thing": 1, "player": 3, "lang": "de", "name": "Holz", "hand": True}]})
-        self.r.match(self.cv, self.np, {10: self.pic[0]})
         self.r.ready(5, "e1")
+        self.r.match(self.cv, self.np, {10: self.pic[0]})
+        self.r.save()
         same = lambda a, b: self.assertEqual(*[[getattr(x, k) for k in ("rev", "epoch", "things", "boxes", "votes", "map")] for x in (a, b)])  # noqa: E731
         same(R.Round(self.dir), self.r)
         old, first = R.Round(self.dir), self.r.things[1]["pic"]
         self.r.welcome(True)
         self.r.state(self.cv, self.np, {"things": [{"id": 1, "icon": self.jpg(self.pic[1])}]})        # Abriss: ready kommt nicht
         same(R.Round(self.dir), old)
+        same(self.r, old)                                     # und angezeigt wird auch noch der alte
         self.assertTrue((self.dir / first).is_file())
         self.r.ready(9, "e2")
         self.assertEqual([f.name for f in self.dir.glob("*.jpg")], [self.r.things[1]["pic"]])
