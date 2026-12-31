@@ -258,6 +258,13 @@ class Koop(Base):
         self.assertEqual((await b.ask("join", invite=self.invite))["t"], "ok")
         self.assertEqual((list(b.players), len(self.server.rooms[self.round])), (["A", "B"], 2))
 
+    async def test_few_accounts_cannot_take_all_places(self):
+        there = [await self.hub("A", enter=False) for _ in range(k.MAX_HERE)]
+        self.store.sign_in(discord("A"), "A", key := secrets.token_urlsafe(24))
+        self.assertEqual(await self.why(await self.hello(key)), "devices")
+        await self.hub("A", key=there[0].key, enter=False)          # dasselbe Gerät noch einmal geht
+        await self.hub("B", enter=False)
+
     async def test_one_connection_per_device(self):
         a = await self.hub("A")
         again = await self.hub("A", key=a.key)
@@ -1006,6 +1013,7 @@ class SignIn(Base):
             there = next(iter(self.server.who))
             real = there.transport
             there.transport = mock.Mock(wraps=real, get_write_buffer_size=lambda: 5000)
+            self.assertTrue(there.behind(there))                    # gleich beim Empfangen, nicht erst alle paar Sekunden
             self.server.look()
             there.transport.abort.assert_called_once()
             there.transport = real

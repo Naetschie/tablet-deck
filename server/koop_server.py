@@ -64,6 +64,7 @@ MAX_ICON = 10 * 1024
 MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16
 MAX_ROUNDS = 3                  # eigene Runden je Person, solange der Betreiber nichts anderes einstellt (Befehl grenze)
 MAX_JOINED, MAX_DEVICES = 50, 10                # je Person
+MAX_HERE = 3                    # Geräte einer Person gleichzeitig verbunden, damit wenige Konten nicht alle Plätze belegen
 MAX_PERSONS, MAX_LIVE = 5000, 200               # Personen insgesamt, verbundene Hubs
 MAX_DB = 2 * 1024 ** 3          # Bytes. Danach gibt es keine neuen Runden, Kisten, Dinge und Personen mehr
 RESERVE = 1.25                  # bis zum so Vielfachen davon bleiben vorhandene Kisten aktuell
@@ -162,7 +163,7 @@ def number(v, low, high, what):
 class Conn(ServerConnection):
     """Zwei Grenzen, die der Bibliothek fehlen: Viele winzige Nachrichten aus einem Paket landen dort alle im Speicher, und Antworten auf Pings
     stauen sich ohne Ende, wenn die Gegenseite nicht liest."""
-    known = False                                # angemeldet
+    behind = None                                # Server.behind, sobald angemeldet
     stuck = None                                 # läuft, solange die Gegenseite nichts abholt
 
     def pause_writing(self):
@@ -176,7 +177,8 @@ class Conn(ServerConnection):
     def data_received(self, data):
         super().data_received(data)
         unread = getattr(self, "recv_messages", None)
-        if unread and len(unread.frames) > (MAX_UNREAD if self.known else MAX_EARLY) or self.transport.get_write_buffer_size() > (MAX_BEHIND if self.known else SMALL):
+        late = self.behind(self) if self.behind else self.transport.get_write_buffer_size() > SMALL
+        if late or unread and len(unread.frames) > (MAX_UNREAD if self.behind else MAX_EARLY):
             while unread and len(unread.frames) > 1:                 # sonst liegt alles da, bis der Handler fertig ist. Auf eine wartet vielleicht gerade jemand
                 unread.frames.queue.pop()
             self.transport.abort()
@@ -613,6 +615,8 @@ class Server:
                 found = await self.login(ws, key) if msg["t"] == "login" else self.store.device(key)
                 if msg["t"] == "login":          # neues Gerät, vielleicht neuer Name: Die anderen Hubs und die Mitspieler erfahren es
                     self.changed(self.store.near(found["id"]))
+                if sum(m["id"] == found["id"] and m["device"] != found["device"] for m in self.who.values()) >= MAX_HERE:
+                    raise Refused("devices")
                 if len(self.live) >= MAX_LIVE and found["device"] not in self.live:
                     raise Refused("full")
             except Refused as e:
@@ -632,7 +636,7 @@ class Server:
             if old := self.live.get(found["device"]):
                 self.close(old, REPLACED, "replaced")
             me = {**found, "room": None}
-            self.live[me["device"]], self.who[ws], ws.known = ws, me, True
+            self.live[me["device"]], self.who[ws], ws.behind = ws, me, self.behind
             await send(ws, self.account(me))
             await self.serve(ws, me)
         except (ConnectionClosed, Gone):

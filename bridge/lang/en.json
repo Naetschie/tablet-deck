@@ -1821,6 +1821,8 @@
   "Bei der Verbindung mit dem Koop-Server ist etwas schiefgegangen. Näheres steht in bridge.log.": "Something went wrong with the connection to the co-op server. See bridge.log for details.",
   "Der Zugang lässt sich nicht speichern (secrets/koop.json).": "Cannot save the access (secrets/koop.json).",
   "Einstellung nicht gespeichert": "Setting not saved",
+  "Der Zugang lässt sich gerade nicht lesen (secrets/koop.json).": "Cannot read the access right now (secrets/koop.json).",
+  "Mit diesem Konto sind schon zu viele PCs gleichzeitig verbunden.": "Too many PCs are connected with this account at the same time.",
   "Unter dieser Adresse antwortet kein richtiger Koop-Server.": "There is no proper co-op server at this address.",
   "Dieser PC ist nicht mehr angemeldet. Melde dich noch einmal an.": "This PC is no longer signed in. Please sign in again.",
   "Dieses Konto ist auf dem Server gesperrt.": "This account is blocked on the server.",

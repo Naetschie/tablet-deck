@@ -114,7 +114,9 @@ class Hub(srv.Base):
         one = next(iter(self.server.logins.open.values()))
         one.done.set_exception(srv.d.Failed("no"))
         await p.until(lambda: p.account)
-        self.assertEqual((p.keys(), p.info()["state"]), (key, "online"))
+        self.assertEqual((p.keys(), p.info()["state"], p.info()["why"]), (key, "online", K.WHY["login_no"]))        # und der Grund bleibt lesbar
+        await p.switch()
+        self.assertEqual(p.info()["why"], "")
 
     async def test_message_on_the_old_connection_does_not_swallow_the_click(self):
         p = await self.person("Mika")
@@ -159,6 +161,14 @@ class Hub(srv.Base):
         await asyncio.sleep(0.05)
         self.assertEqual(p.account["rounds"], [])
 
+    async def test_invite_survives_an_access_that_is_no_longer_valid(self):
+        p = self.start("Lena")
+        p.set_key(self.http, "x" * 40)          # kennt der Server nicht (mehr)
+        await p.do("join", {"invite": f"{self.http}/#{self.invite}"})
+        await p.until(lambda: p.info()["state"] == "stopped")
+        await p.sign_in()
+        await p.until(lambda: p.account and p.account["rounds"])
+
     async def test_disk_errors_are_told_and_lose_nothing(self):
         p = self.start("Mika")
         with mock.patch.object(K.os, "replace", side_effect=PermissionError), self.assertLogs("koop", "ERROR"):
@@ -173,11 +183,12 @@ class Hub(srv.Base):
         self.assertEqual(len(p.keys()), 2)
         with mock.patch.object(p, "save", side_effect=PermissionError), self.assertLogs("koop", "WARNING"):       # config.json gesperrt: Einladung trotzdem da
             self.assertTrue((await p.do("create", {"name": "X", "game": "enshrouded"}))["invite"])
-        with mock.patch.object(Path, "read_text", side_effect=PermissionError), self.assertLogs("koop", "ERROR"):
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError), self.assertLogs("koop", "ERROR") as logs:
             for ws in list(self.server.who):
                 ws.transport.abort()
-            await p.until(lambda: not p.account)
-            await asyncio.sleep(0.05)
+            await p.until(lambda: p.info()["why"] == K.WHY["unreadable"])
+            await asyncio.sleep(0.1)
+        self.assertEqual(len(logs.output), 1)   # nicht bei jedem Versuch
         await p.until(lambda: p.account)        # von selbst wieder da
 
     async def test_rounds(self):

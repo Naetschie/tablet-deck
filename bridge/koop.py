@@ -34,6 +34,8 @@ WHY = {
     "offline": "Der Koop-Server ist nicht erreichbar.",
     "broken": "Bei der Verbindung mit dem Koop-Server ist etwas schiefgegangen. Näheres steht in bridge.log.",
     "unsaved": "Der Zugang lässt sich nicht speichern (secrets/koop.json).",
+    "unreadable": "Der Zugang lässt sich gerade nicht lesen (secrets/koop.json).",
+    "devices": "Mit diesem Konto sind schon zu viele PCs gleichzeitig verbunden.",
     "strange": "Unter dieser Adresse antwortet kein richtiger Koop-Server.",
     "denied": "Dieser PC ist nicht mehr angemeldet. Melde dich noch einmal an.",
     "blocked": "Dieses Konto ist auf dem Server gesperrt.",
@@ -122,6 +124,7 @@ class Koop:
         self.asked, self.n = {}, 0      # Nummer -> Future auf die Antwort
         self.invite, self.note = None, None     # Einladung, die auf die Anmeldung wartet; was dabei schiefging
         self.jobs = set()
+        self.unread = None              # zuletzt gemeldeter Lesefehler
         self.signing = False            # gerade läuft eine Anmeldung
         self.wake = asyncio.Event()     # Einstellung geändert: Verbindung neu aufbauen
 
@@ -143,11 +146,14 @@ class Koop:
     def keys(self, strict=False):
         try:
             d = json.loads(self.path.read_text(encoding="utf-8"))
+            self.unread = None
             return {s: k for s, k in d.items() if isinstance(k, str)} if isinstance(d, dict) else {}
         except FileNotFoundError:
             return {}
         except (OSError, ValueError) as e:
-            log.error("secrets/koop.json nicht lesbar: %s", e.__class__.__name__)
+            if self.unread != e.__class__:              # sonst alle paar Sekunden dieselbe Zeile
+                self.unread = e.__class__
+                log.error("secrets/koop.json nicht lesbar: %s", e.__class__.__name__)
             if strict and isinstance(e, OSError):       # vielleicht nur kurz gesperrt: nichts daraus schließen und nichts überschreiben
                 raise
             return {}
@@ -209,7 +215,9 @@ class Koop:
             raise ValueError("Adresse des Servers fehlt")
         if not s["on"]:
             self.change(on=True)
-        self.why, self.note, self.signing, self.invite = None, None, True, None
+        if self.why not in STOP:        # sonst wartete eine Einladung auf einen Zugang, der nicht mehr gilt: Ihr folgen wir nach dem Anmelden
+            self.invite = None
+        self.why, self.note, self.signing = None, None, True
         self.wake.set()
 
     async def choose(self, game, rnd):
@@ -224,6 +232,7 @@ class Koop:
         """Runde verwalten -> Antwort für den Editor; Einladungen kommen mit der Adresse des Servers davor."""
         if what not in DO:
             raise ValueError("Unbekannter Befehl")
+        self.note = None
         send, server = {k: msg[k] for k in FIELDS if k in msg}, self.setting()["server"]        # gemerkt: Er kann wechseln, während die Antwort unterwegs ist
         if what == "join":
             where, code = split_invite(msg.get("invite"))
@@ -301,6 +310,10 @@ class Koop:
             self.wake.clear()
             s = self.setting()
             key = s["on"] and s["server"] and self.key_for(s["server"])
+            if key == "":
+                self.why, tries = "unreadable", tries + 1
+            elif self.why == "unreadable":
+                self.why = None
             if s["on"] and s["server"] and (self.signing or key and self.why not in STOP):
                 talk, wake = asyncio.ensure_future(self.talk(s["server"], key)), asyncio.ensure_future(self.wake.wait())
                 try:
@@ -390,6 +403,7 @@ class Koop:
             self.why = "offline"
         if signing:                             # gescheitert. Bei einem Abbruch von außen (neu gestartet) kommt es nicht bis hier
             self.signing = False
+            self.note = WHY.get(self.why)       # bleibt bis zum nächsten Klick stehen, auch wenn der alte Zugang gleich wieder verbindet
         return online
 
     async def open_browser(self, server, m):
