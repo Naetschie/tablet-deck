@@ -15,7 +15,8 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 ### Chests
 - **Conan Exiles:** chests and the backpack are read. Put a `#` in the name of a chest and open it: the first time, this is also how the hub finds the
   backpack, which carries the name of your character there.
-- **Clear all** in the **Chests** tab forgets all chests and the backpack, for when you play a different character in the same game. Learned icons and names stay.
+- **Clear all** in the **Chests** tab forgets all chests, the backpack and the stock from the recipes, for when you play a different
+  character in the same game. Learned names and their icons stay.
 - A single 4 as an amount is read more reliably.
 
 ## 6.4 – December 30, 2026

@@ -531,7 +531,7 @@
       var all = el("div", "keep line"), empty = button(T("Alle leeren"), function () {
         twice("chests", empty, function () { Hub.send({ t: "keep_chest_clear" }); });
       }, "quiet");
-      all.appendChild(el("p", "hint", T("Andere Figur? Gelernte Bilder und Namen bleiben.")));
+      all.appendChild(el("p", "hint", T("Andere Figur? Leert Kisten, Rucksack und Bestand, gelernte Namen bleiben.")));
       if (sure === "chests") ask(empty);              // neu gezeichnet, während die Rückfrage offen ist
       all.appendChild(empty);
       list.appendChild(all);

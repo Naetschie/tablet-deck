@@ -126,7 +126,18 @@ def bare(cv, np, gray, grids):
         wide, high = max(c for c, _ in g["cells"]), max(r for _, r in g["cells"])
         g["bare"], g["clear"] = True, float(np.median([rim for rim, inner in s if inner < 1.2]))
         g["filled"] = {(c, r) for c in range(wide + 1) for r in range(high + 1) if stuff(cv, np, gray, g, (c, r))}
-    return any(g["filled"] for g in tops)        # sonst sagt es nichts: zwei leere Fenster
+    # Belegtes ohne Rand muss es geben (sonst sagt es nichts, z. B. zwei leere Fenster), mit Rand höchstens das gewählte und das unter der Maus:
+    # In anderen Spielen hat jeder Platz einen, und fast leere Kisten sähen sonst genauso aus
+    rims = [max(looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], s * g["step"])[0] for s in (0.94, 0.98)) / g["clear"]
+            for g in tops for c, r in g["filled"] if dark(np, gray, g, (c, r))]
+    return any(v < 0.5 for v in rims) and sum(v >= 0.5 for v in rims) <= 2
+
+
+def dark(np, gray, g, q):
+    """Ist es hinter dem Ding so dunkel wie im leeren Feld? Neben dem Fenster und auf Knöpfen nicht."""
+    x, y, k, n = g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], 0.38 * g["side"], max(2, round(0.05 * g["side"]))
+    spots = [gray[max(0, int(y + b * k) - n):int(y + b * k) + n, max(0, int(x + a * k) - n):int(x + a * k) + n] for a in (-1, 1) for b in (-1, 1)]
+    return sum(s.size > 0 and np.median(s) < 16 for s in spots) >= 2
 
 
 def stuff(cv, np, gray, g, q):
@@ -468,16 +479,21 @@ def mine(title, own=""):
 
 def laid(heads, bag, grids, limit, frames):
     """Wie headed(), wenn nur leere Felder einen Rand haben: Jedes Fenster hat seine eigene Höhe, und volle Reihen am Rand sind nicht zu sehen.
-    Wo die erste Reihe und wie breit das Fenster ist, steht in frames ({"own"|"box": {"top", "half", "rows"}}, in Feldern ab der Überschrift)."""
+    Wo die erste Reihe und wie breit das Fenster ist, steht in frames ({"own": {"top", "half", "rows"}, "box": [je Breite eins]}, in Feldern ab der Überschrift)."""
+    boxes = sorted(frames.get("box", []), key=lambda f: f["half"])
     found, step = [], bag["step"]
     for i, z in enumerate(heads):
         left, own = heads[i - 1]["cx"] if i else float("-inf"), z is bag["head"]
         g = max((g for g in grids if g.get("bare") and abs(g["step"] - step) < 0.06 * step and z["cy"] < g["y"] < limit
                  and left < g["x"] - 0.5 * step < z["cx"]), key=lambda g: g["x"], default=None)
-        f = frames.get("own" if own else "box")
+        f = frames.get("own") if own else boxes[-1] if boxes else None
         if g:
             mid, top = (z["cx"] - g["x"]) / step, (g["y"] - z["cy"]) / step
-            half = round(2 * max(max(c for c, _ in g["cells"]) - mid, mid, f["half"] if f else 0)) / 2
+            half = round(2 * max(max(c for c, _ in g["cells"]) - mid, mid)) / 2
+            # Randspalten ohne leeres Feld sind nicht zu sehen: das nächstgrößere bekannte Fenster, dessen Spalten genau hier liegen
+            f = next((f for f in ([frames["own"]] if own and "own" in frames else [] if own else boxes)
+                      if f["half"] >= half - 0.1 and abs(f["half"] - mid - round(f["half"] - mid)) < 0.25), None)
+            half = f["half"] if f else half
             up = round(top - f["top"]) if f and abs(top - f["top"] - round(top - f["top"])) < 0.2 else 0
             fits = abs(half - mid - round(half - mid)) < 0.25
             g["off"], g["cols"] = (round(half - mid) if fits else 0, max(0, up)), round(2 * half) + 1 if fits else 0
@@ -549,12 +565,8 @@ def scattered(cv, np, gray, g, over, limit):
     if not g["cols"]:
         return set()
     if g.get("bare"):
-        def dark(q):                             # hinter den Dingen ist es so dunkel wie im leeren Feld, neben dem Fenster und auf Knöpfen nicht
-            x, y, k, n = g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], 0.38 * g["side"], max(2, round(0.05 * g["side"]))
-            spots = [gray[max(0, int(y + b * k) - n):int(y + b * k) + n, max(0, int(x + a * k) - n):int(x + a * k) + n] for a in (-1, 1) for b in (-1, 1)]
-            return sum(s.size > 0 and np.median(s) < 16 for s in spots) >= 2
         every = {(c - g["off"][0], r - g["off"][1]) for c in range(g["cols"]) for r in range(g["rows"])}
-        return {q for q in every - g["filled"] if g["y"] + q[1] * g["step"] < limit and not covered(g, q, over) and stuff(cv, np, gray, g, q) and dark(q)}
+        return {q for q in every - g["filled"] if g["y"] + q[1] * g["step"] < limit and not covered(g, q, over) and stuff(cv, np, gray, g, q) and dark(np, gray, g, q)}
     if not g["cells"]:                           # Lage nur aus der Überschrift geschätzt: ein paar Punkte daneben suchen
         x, tries = g["x"], []
         for k in (0, 1, -1, 2, -2, 3, -3, 4, -4):
@@ -580,8 +592,8 @@ def pointed(cv, np, gray, over, panels):
         def off(g):                              # wie weit liegt die Ecke neben den Feldern? Breite und Höhe sind manchmal noch nicht ganz bekannt
             c, r = ((over[0][k] - g[a]) / g["step"] for k, a in ((0, "x"), (1, "y")))
             return max(-c, c - max((c for c, _ in g["cells"]), default=0), 0)
-        for i, (_, g, _) in sorted(enumerate(panels), key=lambda p: off(p[1][1]) if p[1][1] and over else 0)[:1]:
-            if g and g.get("bare") and over:
+        for i, g in sorted(((i, g) for i, (_, g, _) in enumerate(panels) if over and g and g.get("bare")), key=lambda p: off(p[1]))[:1]:
+            if over:
                 c, r = ((over[0][k] - g[a]) / g["step"] for k, a in ((0, "x"), (1, "y")))
                 q = round(c), round(r)
                 rim = max(looks(cv, np, gray, g["x"] + q[0] * g["step"], g["y"] + q[1] * g["step"], s * g["step"])[0] for s in (0.94, 0.98, 1.01, 1.03))
@@ -786,4 +798,5 @@ def read(cv, np, img, ocr, folder, own="", frames=None):
         if pic is not None and (len(counts) != 1 or n is None or n == counts[0]):        # die Menge im Fenster muss zum Feld passen
             tip = (*at, name)
     return {"panels": out, "tip": tip, "tipped": pic if tip else None, "slots": slots, "places": places, "over": over,
-            "frames": {"own" if own else "box": g["frame"] for _, g, own in panels if g and "frame" in g}}
+            "frames": {**{"own": g["frame"] for _, g, own in panels if own and g and "frame" in g},
+                       "box": [g["frame"] for _, g, own in panels if not own and g and "frame" in g]}}

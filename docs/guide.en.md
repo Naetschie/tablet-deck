@@ -248,7 +248,7 @@ the hub knows a chest is yours and which one it is. The backpack next to it coun
 - **?** or **+** after an amount means that at least one number could not be read reliably.
 - **Remove** deletes a chest that no longer exists in the game.
 - **Clear all** below **Everything** forgets all chests, the backpack and the stock from the recipes, for example for a different character in the same game. Learned
-  icons and names of things stay.
+  names and their icons stay.
 - **Conan Exiles:** the backpack there carries the name of your character. Open a chest with `#` in its name once, after that the hub knows it. The name label flickers
   in the game, so stay on a thing for about a second.
 

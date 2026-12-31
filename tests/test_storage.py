@@ -602,11 +602,11 @@ class Chests(unittest.TestCase):
         self.assertEqual(len(storage.Storage(self.keep).view("spiel")["boxes"]), 1)
         # Andere Figur: Kisten und Rucksack weg, Dinge und Maße der Fenster bleiben
         d = again.load("spiel")
-        d["frames"], things = {"own": {"top": 2.0, "half": 2.5, "rows": 5}, "box": {"top": "x"}}, json.dumps(d["things"])
+        d["frames"], things = {"own": {"top": 2.0, "half": 2.5, "rows": 5}, "box": [{"top": "x"}]}, json.dumps(d["things"])
         again.frames = [("spiel", 1, None), ("anderes", 1, None)]
         again.clear("spiel")
         new = storage.Storage(self.keep).load("spiel")
-        self.assertEqual((new["boxes"], json.dumps(new["things"]), list(new["frames"]), len(again.frames)), ([], things, ["own"], 1))
+        self.assertEqual((new["boxes"], json.dumps(new["things"]), "frames" in new, len(again.frames)), ([], things, False, 1))
         for bad in ("{", "[]", json.dumps({"things": [], "boxes": [{"id": 1}]})):
             (self.dir / "spiel/kisten.json").write_text(bad, encoding="utf-8")
             with self.assertLogs("kisten", "ERROR"):
@@ -767,7 +767,7 @@ class Picture(unittest.TestCase):
                 return c.read(cv, np, img, self.heads(*heads), Path(tmp), **more)
             got = read(self.bare(two), *titles)
             self.assertEqual([(p["title"], p["own"], set(p["cells"])) for p in got["panels"]], [("Brunhild", True, set(bag)), ("# Lager", False, set(box))])
-            self.assertEqual({k: (round(2 * f["half"]), f["rows"]) for k, f in got["frames"].items()}, {"own": (5, 4), "box": (5, 4)})
+            self.assertEqual([(round(2 * f["half"]), f["rows"]) for f in (got["frames"]["own"], *got["frames"]["box"])], [(5, 4)] * 2)
             got = read(self.bare(two, sign=(1355 + 121 + 70, 336 + 60)), *titles)
             self.assertEqual(got["tip"], (1, (1, 0), "Stone"))
             self.assertEqual(set(got["panels"][0]["cells"]), set(bag))
@@ -784,6 +784,56 @@ class Picture(unittest.TestCase):
             every = {(k, r): 10 + k + 6 * r for k in range(6) for r in range(4)}
             got = read(self.bare([two[0], (1355, 336, every)]), *titles, frames=got["frames"])
             self.assertEqual(set(got["panels"][1]["cells"]), set(every))
+            # Ein Fenster ohne Raster (voll, Maße unbekannt) verhindert den Namen im anderen nicht
+            got = read(self.bare([(340, 300, every), (1355, 336, box)], sign=(1355 + 121 + 70, 336 + 60)), *titles)
+            self.assertTrue(got is None or got["tip"] == (1, (1, 0), "Stone"))
+
+    def test_sizes_of_windows_are_kept_per_width(self):
+        """Maße zählen erst, wenn sie zweimal so gelesen wurden, und eine breite Kiste verdirbt die schmale nicht."""
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp))
+            s, wide, slim = storage.Storage(keep), {"top": 1.7, "half": 2.5, "rows": 4}, {"top": 1.7, "half": 2.0, "rows": 4}
+            for box in (wide, slim, wide, slim, {**slim, "rows": 6}, {**wide, "top": 0.7}):
+                with mock.patch.object(c, "read", lambda *a, box=box: {"frames": {"own": wide, "box": [box]}}):
+                    s.whole(None, None, "spiel", None, None)
+            self.assertEqual(s.load("spiel")["frames"], {"own": wide, "box": [wide, slim]})
+            s.save("spiel")
+            self.assertEqual(storage.Storage(keep).load("spiel")["frames"], {"own": wide, "box": [wide, slim]})
+        def grid():
+            return {"x": 100.0, "y": 300.0, "step": 100.0, "side": 96.0, "clear": 68, "bare": True, "cells": {(0, 0), (4, 1)}, "filled": set()}
+        head = {"t": "# Lager", "cx": 300.0, "cy": 130.0}
+        for boxes, cols in (([wide, slim], 5), ([wide], 5), ([{**wide, "half": 3.0}], 7)):      # 6 Spalten passen hier nicht: Die Mitte läge zwischen zwei Feldern
+            [(_, g, _)] = c.laid([head], {**grid(), "head": None}, [grid()], 1000, {"box": boxes})
+            self.assertEqual(g["cols"], cols, boxes)
+
+    def test_slots_with_a_border_are_not_bare(self):
+        """Anderes Spiel: Jeder Platz hat einen Rand, die Kisten sind fast leer."""
+        cv, np = LIBS
+        img = self.bare([(340, 300, {(0, 0): 1, (1, 0): 2, (2, 0): 3}), (1355, 336, {(0, 0): 5})])
+        for x, y in ((340, 300), (461, 300), (582, 300), (1355, 336)):
+            cv.rectangle(img, (x, y), (x + 117, y + 117), (75, 75, 75), 1)
+        self.assertFalse(any(g.get("bare") for g in c.scan(cv, np, img)[0]))
+
+    def test_clearing_while_reading(self):
+        """Was vor dem Leeren aufgenommen wurde, trägt die vorige Figur nicht wieder ein."""
+        cv, np = LIBS
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp))
+            keep.bridge.mapfollow.libs = LIBS
+            s, ocr = storage.Storage(keep), self.heads(("Brunhild", 340 + 363), ("# Lager", 1355 + 363))
+            img = self.bare([(340, 300, {(0, 0): 1}), (1355, 336, {(0, 0): 5})])
+
+            def late(files):
+                s.clear("spiel")
+                s.read = ocr
+                return ocr(files)
+            s.read = late
+            s.push(("spiel", 0, img))
+            s.digest()
+            self.assertEqual(s.load("spiel")["boxes"], [])
+            s.push(("spiel", 0, img))
+            s.digest()
+            self.assertEqual([b["title"] for b in s.load("spiel")["boxes"]], ["Brunhild", "Lager"])
 
     def test_flickering_sign_is_read(self):
         """Das Schild verschwindet immer wieder kurz: Es wird trotzdem gelesen, aber nicht bei jedem Flackern neu."""

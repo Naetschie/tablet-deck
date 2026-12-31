@@ -62,10 +62,14 @@ def shape(title):
     return key(title).translate(str.maketrans("1l0", "iio"))
 
 
-def measured(kind, f):
-    """Brauchbare Maße eines Fensters, siehe chests.laid()?"""
-    return kind in ("own", "box") and isinstance(f, dict) and all(
-        isinstance(v := f.get(k), (int, float)) and not isinstance(v, bool) and 0 <= v <= 40 for k in ("top", "half", "rows")) and isinstance(f["rows"], int)
+def measured(frames):
+    """Brauchbare Maße der Fenster aus der Datei, siehe chests.laid()."""
+    def good(f):
+        return isinstance(f, dict) and all(isinstance(v := f.get(k), (int, float)) and not isinstance(v, bool) and 0 <= v <= 40
+                                           for k in ("top", "half", "rows")) and isinstance(f["rows"], int)
+    frames = frames if isinstance(frames, dict) else {}
+    box = [f for f in frames["box"] if good(f)] if isinstance(frames.get("box"), list) else []
+    return {**({"own": frames["own"]} if good(frames.get("own")) else {}), **({"box": box} if box else {})}
 
 
 def cut(a, b):
@@ -159,6 +163,8 @@ class Storage:
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
         self.past, self.done, self.still = [], [], 0      # Bilder der letzten Blicke, zuletzt gelesene, seit wann sich nichts mehr bewegt
+        self.sizes = {}                          # (Spiel, Rucksack?, Maße eines Fensters) -> so oft gelesen, siehe whole()
+        self.turn = {}                           # Spiel -> so oft geleert: Was vorher aufgenommen wurde, gehört zur vorigen Figur
         self.held = None                         # wie in frames: sah vor Kurzem schon so aus und wird nur gelesen, wenn es dabei bleibt
         self.read = lambda files: ocr.run(files, [None] * len(files), 30)
 
@@ -191,7 +197,7 @@ class Storage:
         new = 1000 * (time.time() - LOOT_S)
         self.data[gid] = {"things": d.get("things", []), "boxes": [b for b in d.get("boxes", []) if not b.get("loot") or b["ts"] > new],
                           "next": max([d.get("next", 1)] + [i + 1 for i in icons + [t["id"] for t in d.get("things", [])]]),
-                          **({"frames": f} if (f := {k: v for k, v in (d["frames"].items() if isinstance(d.get("frames"), dict) else ()) if measured(k, v)}) else {})}
+                          **({"frames": f} if (f := measured(d.get("frames"))) else {})}
         return self.data[gid]
 
     def save(self, gid):
@@ -264,9 +270,15 @@ class Storage:
             return True
 
     def clear(self, gid):
-        """Andere Figur im selben Spiel: alle Kisten und den Rucksack vergessen. Bilder und Namen der Dinge und die Maße der Fenster bleiben."""
+        """Andere Figur im selben Spiel: alle Kisten und den Rucksack vergessen. Namen der Dinge und ihre Bilder bleiben."""
         with self.lock:
             d = self.calm(gid)
+            if self.data.get(gid) is not d:      # Datei gerade gesperrt
+                return
+            self.turn[gid] = self.turn.get(gid, 0) + 1
+            self.held = None
+            d.pop("frames", None)                # stellt sich von selbst wieder ein, und so ist ein Lesefehler darin wegzubekommen
+            self.sizes = {k: n for k, n in self.sizes.items() if k[0] != gid}
             with self.gate:                      # was noch zu lesen wäre, gehört zur vorigen Figur
                 self.frames = [f for f in self.frames if f[0] != gid]
             self.hints = [h for h in self.hints if h[0] != gid]
@@ -582,7 +594,7 @@ class Storage:
             return                               # blendet noch ein, oder es wird gerade etwas verschoben
         if self.last is None:                    # soll neu gelesen werden
             self.done = []
-        if any(not differs(a) for a in self.done) and not (self.still and now - self.still >= AGAIN_S):
+        if any(not differs(a) for a in self.done) and not (self.still and now - self.still >= AGAIN_S) and now - self.since < RESTLESS_S:
             self.held = gid, self.visit, cv.cvtColor(view, cv.COLOR_BGRA2BGR)
             return
         self.last, self.since, self.done, self.held = seen, 0, [*self.done[-3:], seen], None
@@ -671,10 +683,12 @@ class Storage:
         todo = self.pull()
         if not todo:
             return None
-        self.told = None
+        self.told, turn = None, self.turn.get(todo[0][0], 0)
         try:
-            gid = self.enter(todo)
+            gid = self.enter(todo, turn)
         except Exception:                        # einmal noch versuchen, dann aufgeben und es sagen
+            if self.turn.get(todo[0][0], 0) != turn:
+                raise                            # inzwischen geleert
             if self.told == "all":               # nur das Speichern ging schief, das holt unsaved nach
                 self.failed = False
                 raise
@@ -694,15 +708,25 @@ class Storage:
             d = self.load(gid)
             own, frames = next((b["title"] for b in d["boxes"] if b.get("own")), ""), dict(d.get("frames", {}))
         got = chests.read(cv, np, img, self.read, folder, own, frames)
-        for kind, f in (got or {}).get("frames", {}).items():
-            was = frames.get(kind)               # volle Reihen am Rand sind nicht zu sehen: Es zählt die höchste erste und die längste Seite, die je da war
-            frames[kind] = {"top": min(f["top"], was["top"]), "half": max(f["half"], was["half"]), "rows": max(f["rows"], was["rows"])} if was else f
+        new = (got or {}).get("frames", {})
+        for own_, f in [(True, f) for f in [new.get("own")] if f] + [(False, f) for f in new.get("box", [])]:
+            mark = gid, own_, f["half"], round(f["top"]), f["rows"]
+            self.sizes[mark] = self.sizes.get(mark, 0) + 1
+            if self.sizes[mark] < 2:             # erst, was zweimal so gelesen wurde: Ein Lesefehler bliebe sonst für immer
+                continue
+            # Volle Reihen am Rand sind nicht zu sehen: Es zählt die höchste erste und die längste Seite, die je da war, Kisten je Breite für sich
+            was = frames.get("own") if own_ else next((b for b in frames.get("box", []) if b["half"] == f["half"]), None)
+            best = {"top": min(f["top"], was["top"]), "half": max(f["half"], was["half"]), "rows": max(f["rows"], was["rows"])} if was else f
+            if own_:
+                frames["own"] = best
+            else:
+                frames["box"] = [b for b in frames.get("box", []) if b["half"] != f["half"]] + [best]
         if got and frames != d.get("frames", {}):
             with self.lock:
                 d["frames"], self.unsaved = frames, True
         return got
 
-    def enter(self, todo):
+    def enter(self, todo, turn=0):
         cv, np = self.bridge.mapfollow.libs
         news = [len(f) < 4 for f in todo]        # sonst steht dahinter self.told vom ersten Versuch
         hit, tail = next((f[3] for f in todo if len(f) > 3), (False, []))
@@ -764,8 +788,10 @@ class Storage:
         if not got:
             self.hints += [(gid, *f) for f in found]
             return gid if changed else None
-        self.base = gid, visit, self.see(cv, img), got["over"]
         with self.lock:
+            if self.turn.get(gid, 0) != turn:    # „Alle leeren“, während gelesen wurde
+                return gid if changed else None
+            self.base = gid, visit, self.see(cv, img), got["over"]
             self.number(cv, np, gid, got)
             fresh = self.take(gid, got["panels"], None, int(time.time() * 1000), visit)
             found, self.hints = found + [h[1:] for h in self.hints if h[0] == gid], []

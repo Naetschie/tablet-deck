@@ -250,7 +250,7 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
 - **?** oder **+** hinter einer Menge heißt: Mindestens eine Zahl war nicht sicher lesbar.
 - **Entfernen** löscht eine Kiste, die es im Spiel nicht mehr gibt.
 - **Alle leeren** unter **Alles zusammen** vergisst alle Kisten, den Rucksack und den Bestand aus den Rezepten, etwa für eine andere Figur im selben Spiel. Gelernte
-  Bilder und Namen der Dinge bleiben.
+  Namen und ihre Bilder bleiben.
 - **Conan Exiles:** Der Rucksack heißt dort wie deine Figur. Öffne einmal eine Kiste mit `#` im Namen, danach kennt ihn der Hub. Das Namensschild flackert im Spiel,
   bleib deshalb etwa eine Sekunde auf einem Ding.
 
