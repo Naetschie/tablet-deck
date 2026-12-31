@@ -64,6 +64,7 @@ from .loopwatch import watch_loop
 from .priority import raise_adb, raise_self
 from .supervise import config_port
 from . import mapgenie
+from .koop import Koop
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -207,6 +208,8 @@ class Bridge:
         self.sc.watch = self.head.on_move
         self.voice = Voice(ROOT, cfg, self.dashboards.save_setting, self.say_tablet)   # Ansagen (Vorgabe: aus)
         self.sc.on_state = self.voice.frame
+        self.koop = Koop(ROOT, cfg, self.dashboards.save_setting)       # Mit Freunden teilen (Vorgabe: aus)
+        self.koop.on_change = self.send_koop
         self.sc.map = StarMap(ROOT / "sc_map.json", lambda: cfg.get("sc_map") is True)     # Systemkarte (Vorgabe: aus)
         # Mixer (Apps, Geräte) in einem eigenen Thread mit COM: Abfragen bis ca. 70 ms blockieren sonst den Loop
         self.audio_worker = AudioWorker()
@@ -606,6 +609,8 @@ class Bridge:
                         else:
                             said = await self.voice.say("test") if t == "callouts_test" else None
                             await ws.send(json.dumps(dict(self.voice_msg(), said=said)))
+                    elif t in ("koop", "koop_set", "koop_login", "koop_active", "koop_do"):
+                        await self.koop_edit(ws, t, msg)
                     elif t in ("maps_list", "maps_save", "maps_reset", "maps_lookup", "maps_show"):
                         await ws.send(json.dumps(await self.maps_edit(msg), ensure_ascii=False))
                     elif isinstance(t, str) and t.startswith("dash_"):
@@ -660,6 +665,27 @@ class Bridge:
     def say_targets(self):
         """Nur Launcher, deren Steuerseite Ansagen kennt: eine alte würde sie wortlos verschlucken."""
         return [ws for ws in self.send_targets() if ws in self.ctl_say]
+
+    async def koop_edit(self, ws, t, msg):
+        """Einstellungen, „Mit Freunden teilen“ (bridge/koop.py)."""
+        if t == "koop_set":
+            await self.koop.switch(msg.get("on"), msg.get("server"))
+        elif t == "koop_login":
+            await self.koop.sign_in()
+        elif t == "koop_active":
+            await self.koop.choose(msg.get("game"), msg.get("round"))
+        elif t == "koop_do":
+            await ws.send(json.dumps({"t": "koop_done", "do": msg.get("do"), **await self.koop.do(msg.get("do"), msg)}))
+        await self.send_koop()
+
+    async def send_koop(self):
+        """Nur an Editoren: Einladungen und Anmeldung gehen das Tablet nichts an."""
+        data = json.dumps(i18n.fields(self.koop.info(), "why"))
+        for ws in list(self.editors):
+            try:
+                await ws.send(data)
+            except Exception:  # noqa: BLE001 - Fenster gerade zu
+                pass
 
     def voice_msg(self):
         return self.voice.info(bool(self.say_targets()))
@@ -2422,7 +2448,7 @@ async def main():
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
                      asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
                      asyncio.create_task(watch_loop()), asyncio.create_task(bridge.mapfollow.run()),
-                     asyncio.create_task(bridge.keep.chests.run())]
+                     asyncio.create_task(bridge.keep.chests.run()), asyncio.create_task(bridge.koop.run())]
             bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
                 web_port = int(cfg.get("web_proxy_port", 8766))

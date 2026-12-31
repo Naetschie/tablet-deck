@@ -348,6 +348,35 @@
     <label class="inline"><input type="checkbox" value="combat"> Kampf</label>
   </div>
   <p id="voState" class="hint" role="status"></p>
+  <h3>Mit Freunden teilen</h3>
+  <p class="hint">Runden mit Freunden über einen Koop-Server. Angemeldet wird mit Discord: Der Server speichert deine Discord-Nummer und deinen
+    Anzeigenamen, keine E-Mail. Mitspieler deiner Runden sehen den Namen. Noch im Aufbau: Kisten gleicht Tablet Deck noch nicht ab.</p>
+  <label class="inline"><input type="checkbox" id="koOn"> Eingeschaltet</label>
+  <div id="koBody" hidden>
+    <div class="row"><label>Koop-Server <input id="koServer" spellcheck="false" maxlength="200" placeholder="https://…"></label></div>
+    <p id="koState" class="hint warn" role="status"></p>
+    <div class="row"><button id="koLogin">Mit Discord anmelden</button></div>
+    <div id="koWait" hidden>
+      <p>Im Browser geht eine Seite auf. Dort muss diese Zahl stehen:</p>
+      <output id="koCode">…</output>
+      <div class="row end"><a id="koLink" target="_blank" rel="noreferrer">Seite noch einmal öffnen</a><button id="koCancel" class="ghost">Abbrechen</button></div>
+    </div>
+    <div class="row" id="koJoinRow"><input id="koJoinIn" spellcheck="false" autocomplete="off" maxlength="390" placeholder="Einladung einfügen" aria-label="Einladung">
+      <button id="koJoin">Beitreten</button></div>
+    <div id="koIn" hidden>
+      <div id="koRounds"></div>
+      <div id="koInvite" hidden>
+        <p id="koInviteFor"></p>
+        <div class="row"><input id="koInviteOut" readonly aria-label="Einladung für deine Freunde"><button id="koCopy">Kopieren</button></div>
+      </div>
+      <div class="row"><label>Neue Runde <input id="koName" maxlength="40" placeholder="Name, z. B. Unsere Welt"></label>
+        <label>Spiel <select id="koGame"></select></label><button id="koNew">Anlegen</button></div>
+      <p id="koOwn" class="hint"></p>
+      <p id="koWho" class="hint"></p>
+      <div class="row end"><button id="koOthers" class="ghost">Andere PCs abmelden</button><button id="koLogout" class="ghost">Abmelden</button>
+        <button id="koForget" class="ghost">Konto löschen</button></div>
+    </div>
+  </div>
   <h3>KI für Panel-Erzeugung und Tastensuche</h3>
   <p class="hint">Für „Mit KI erstellen“ und „Mit KI suchen“. Dafür brauchst du einen eigenen API-Schlüssel des Anbieters
     (Anthropic: console.anthropic.com → API Keys; OpenAI: platform.openai.com → API keys); jede Nutzung kostet etwas
@@ -381,6 +410,7 @@
 <script src="macros.js"></script>
 <script src="/lib/fields.js"></script>
 <script src="layouts.js"></script>
+<script src="koop.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

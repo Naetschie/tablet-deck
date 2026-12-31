@@ -40,6 +40,7 @@
       if (MapsEditor.onMessage(m)) return;      // maps_* und deren Fehler: Reiter „Karten“ (maps.js)
       if (LayoutEditor.onMessage(m)) return;    // fields* und deren Fehler: Reiter „Layout“ (layouts.js)
       if (MacrosEditor.onMessage(m)) return;    // macros* und deren Fehler: Reiter „Makros“ (macros.js)
+      if (KoopEditor.onMessage(m)) return;      // koop* und deren Fehler: Einstellungen, „Mit Freunden teilen“ (koop.js)
       if (PanelEditor.onMessage(m)) return;     // actions und dessen Fehler: Palette (panel.js)
       if (m.t === "language") { location.reload(); return; }
       if (m.t === "games") {
@@ -409,7 +410,7 @@
   }
 
   function openSettings(ai) {                                    // ai: gleich zum Schlüssel springen
-    send({ t: "devices" }); send({ t: "callouts" });
+    send({ t: "devices" }); send({ t: "callouts" }); KoopEditor.onOpen();
     $("aiKeyIn").value = ""; aiProvTouched = false; aiKeyMsg(T("Wird geladen …")); send({ t: "ai_key_status" });
     if (!$("setDlg").open) $("setDlg").showModal();
     if (ai) $("aiKeyIn").focus();
@@ -674,6 +675,7 @@
   DashEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
   MapsEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
   MacrosEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
+  KoopEditor.init({ send: send, status: status, games: function () { return games; }, game: function () { return cur.game; } });
   LayoutEditor.init({ send: send, status: status, isOpen: function () { return !!ws && ws.readyState === 1; } });
   PanelEditor.activate();
   connect();

@@ -105,7 +105,7 @@ class Files(unittest.TestCase):
     def test_every_html_text_has_a_translation(self):
         same = {"Touchpad", "Tablet Deck", "Star Citizen", "English", "Deutsch", "Panel", "Panels", "Dashboards", "Esc", "Tab",
                 "16 px", "4 px", "8 px", "+ Panel", "Alt+Tab", "Anthropic (Claude)", "OpenAI", "Mixer", "SC Panel", "sk-ant-…",
-                "Tablet Deck Editor", "Star Citizen · Cockpit Live", "https://… (optional)"}
+                "Tablet Deck Editor", "Star Citizen · Cockpit Live", "https://… (optional)", "https://…"}
         for code in OTHER:
             table = i18n._load(code)["html"]
             missing = set()
