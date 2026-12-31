@@ -65,6 +65,7 @@ from .priority import raise_adb, raise_self
 from .supervise import config_port
 from . import mapgenie
 from .koop import Koop
+from .share import Share
 from .report import Reports
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -211,6 +212,7 @@ class Bridge:
         self.sc.on_state = self.voice.frame
         self.koop = Koop(ROOT, cfg, self.dashboards.save_setting)       # Mit Freunden teilen (Vorgabe: aus)
         self.koop.on_change = self.send_koop
+        self.share = Share(self.koop, self.keep)                        # Kisten einer Runde abgleichen
         self.keep.steam.on_change = self.kind_changed
         self.report = Reports(ROOT, cfg, self.dashboards.save_setting, self.koop, self.keep.store)      # Problem melden (Vorgabe: aus)
         self.sc.map = StarMap(ROOT / "sc_map.json", lambda: cfg.get("sc_map") is True)     # Systemkarte (Vorgabe: aus)
@@ -2514,7 +2516,7 @@ async def main():
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
                      asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
                      asyncio.create_task(watch_loop()), asyncio.create_task(bridge.mapfollow.run()),
-                     asyncio.create_task(bridge.keep.chests.run()), asyncio.create_task(bridge.keep.steam.run()), asyncio.create_task(bridge.koop.run())]
+                     asyncio.create_task(bridge.keep.chests.run()), asyncio.create_task(bridge.keep.steam.run()), asyncio.create_task(bridge.koop.run()), asyncio.create_task(bridge.share.run())]
             bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
                 web_port = int(cfg.get("web_proxy_port", 8766))

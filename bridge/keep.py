@@ -197,6 +197,8 @@ class Keep:
         """HTTP-Pfad /gemerkt/<spiel>/<datei> -> Bilddaten oder None."""
         if m := re.fullmatch(r"/gemerkt/([a-z0-9-]+)/(map|bag)-(\d{1,15})\.jpg", path):     # Standbild zum Anlernen, nur im Speicher
             return (self.bridge.mapfollow if m.group(2) == "map" else self.chests).lessons.still(m.group(1), int(m.group(3)))
+        if self.chests.share and (m := re.fullmatch(r"/gemerkt/([a-z0-9-]+)/(runde-[0-9a-f]{16}\.jpg)", path)):
+            return self.chests.share.image(m.group(1), m.group(2))
         m = re.fullmatch(r"/gemerkt/([a-z0-9-]+)/((?:kiste-)?[0-9-]+\.jpg)", path)
         f = self.store / m.group(1) / m.group(2) if m and (FILE.fullmatch(m.group(2)) or ICON.fullmatch(m.group(2))) else None
         return f.read_bytes() if f and f.is_file() else None
@@ -256,7 +258,7 @@ class Keep:
         boxes = view["boxes"] if view else []
         return {"kind": kind, "map": bool(self.maps(gid)), "chests": view is not None and (kind == "survival" or bool(boxes)),
                 "crafts": kind == "survival" or any(not r.get("done") for r in d["recipes"]),
-                "boxes": [{"id": b["id"], "title": b["title"]} for b in boxes if not b["own"]]}
+                "boxes": [{"id": b["id"], "title": b["title"]} for b in boxes if not b["own"] and b["id"] > 0]}        # nur in der Runde: nicht fürs Layout
 
     def sized(self, dev, size):
         """Die Seite meldet ihre Fläche: Danach richten sich Vorschau und erlaubte Größen im Editor."""

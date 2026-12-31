@@ -153,6 +153,7 @@ class Storage:
     def __init__(self, keep):
         self.keep, self.bridge = keep, keep.bridge
         self.eye, self.pool = ThreadPoolExecutor(1, "kistenblick"), ThreadPoolExecutor(1, "kisten")      # zuschauen, lesen
+        self.share = None                        # Runde mit Freunden (share.py): Ihre Kisten kommen nur in der Anzeige dazu
         self.lock = threading.RLock()            # gelesen wird in einem eigenen Thread
         self.data, self.pics = {}, {}            # Spiel -> Liste; Spiel -> {Ding: Symbol}
         self.visit = 0                           # zählt, wie oft etwas offen war
@@ -232,17 +233,22 @@ class Storage:
             log.warning("Kisten von %s gerade nicht lesbar: %s", gid, e.__class__.__name__)
             return {"things": [], "boxes": [], "next": 1}
 
+    def together(self, gid):
+        """Kopie der Liste, zusammen mit der eingeschalteten Runde."""
+        d = json.loads(json.dumps(self.calm(gid)))
+        return self.share.merge(gid, d) if self.share else d
+
     def view(self, gid):
         """Fürs Tablet: {"all": alles zusammengezählt, "boxes": je Kiste, "loot": nur geöffnete, neueste zuerst}. Gleiche Namen zählen zusammen, Unbenanntes steht hinten."""
         with self.lock:
-            d = json.loads(json.dumps(self.calm(gid)))
-        names = {t["id"]: t["name"] for t in d["things"]}
+            d = self.together(gid)
+        names, pics = ({t["id"]: t.get(k) for t in d["things"]} for k in ("name", "pic"))
 
         def items(cells):
             out = {}
             for _, _, t, n in cells:
                 name = names.get(t, "")
-                i = out.setdefault(key(name) or t, {"key": key(name) or str(t), "name": name, "img": f"kiste-{t}.jpg", "n": 0, "more": False})
+                i = out.setdefault(key(name) or t, {"key": key(name) or str(t), "name": name, "img": pics.get(t) or f"kiste-{t}.jpg", "n": 0, "more": False})
                 i["n"] += n or 0
                 i["more"] = i["more"] or n is None       # eine Menge war nicht zu lesen
             return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
@@ -250,7 +256,7 @@ class Storage:
 
         def shown(b):
             return {"id": b["id"], "title": b["title"], "own": bool(b.get("own")), "ts": b["ts"], "items": items(b["cells"]), **({"twice": True} if b["id"] in twice else {}),
-                    **({"taught": True} if b.get("own") and chests.similar(b["title"], d.get("taught", [])) else {})}
+                    **({"by": b["who"], "shared": True} if "who" in b else {}), **({"taught": True} if b.get("own") and chests.similar(b["title"], d.get("taught", [])) else {})}
         marked = [b for b in d["boxes"] if b.get("mark") and not b.get("loot")]
         twice = {b["id"] for b in marked if b.get("twice") or any(o is not b and shape(o["title"]) == shape(b["title"]) for o in marked)}
         loot = sorted((b for b in d["boxes"] if b.get("loot")), key=lambda b: (-b["ts"], -b["id"]))
@@ -263,7 +269,7 @@ class Storage:
         """{key(Name): (Menge im Rucksack und in allen Kisten, [Überschriften der Kisten], eine Menge war nicht zu lesen)} für Rezepte, in denen das Spiel nicht sagt, was da ist."""
         out = {}
         with self.lock:
-            d = self.calm(gid)
+            d = self.together(gid)
             names = {t["id"]: bare(t["name"]) for t in d["things"] if t["name"]}
             for b in d["boxes"]:
                 for _, _, t, n in b["cells"] if not b.get("loot") else ():
@@ -277,7 +283,7 @@ class Storage:
         Rezepte im Spiel selbst mit."""
         out = {}
         with self.lock:
-            d = self.calm(gid)
+            d = self.together(gid)
             names = {t["id"]: bare(t["name"]) for t in d["things"] if t["name"]}
             for b in d["boxes"]:
                 for _, _, t, n in b["cells"] if not b.get("own") and not b.get("loot") else ():
@@ -293,7 +299,9 @@ class Storage:
             d = self.calm(gid)
             left = [b for b in d["boxes"] if b["id"] != box]
             if len(left) == len(d["boxes"]):
-                return False
+                return bool(self.share and self.share.dropped(gid, box=box))         # vielleicht gibt es sie nur in der Runde
+            if self.share and (title := next((b["title"] for b in d["boxes"] if b["id"] == box and b.get("mark") and not b.get("own")), None)):
+                self.share.dropped(gid, title)
             if own := next((b["title"] for b in d["boxes"] if b["id"] == box and b.get("own")), None):
                 d["taught"] = [t for t in d.get("taught", []) if not chests.similar(own, [t])]
                 d["frames"] = {k: f for k, f in d.get("frames", {}).items() if k != "own"}       # und seine Maße
@@ -511,6 +519,8 @@ class Storage:
                 box.pop("loot", None)
             if box.get("loot") and self.open["ids"].get(n) != box["id"]:
                 box["ts"] = now                  # „zuletzt geöffnet“, auch wenn sich nichts geändert hat
+            if self.share and mark and not p["hidden"] and self.open["ids"].get(n) != box["id"] and self.share.active(gid):
+                box["seen"] = now                # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
             if half := box.pop("half", None):
                 if half := [q for q in half if tuple(q) in p["hidden"]]:
                     box["half"] = half
@@ -899,6 +909,8 @@ class Storage:
             await self.tell()
 
     async def tell(self):
+        if self.share:
+            self.share.poke()
         await self.keep.refresh()
 
     async def run(self):

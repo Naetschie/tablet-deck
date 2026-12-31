@@ -1,0 +1,264 @@
+"""Kisten einer Runde abgleichen: verbindet die Liste der Kisten (storage.py) mit dem Koop-Server (koop.py), der Stand liegt in rounds.py.
+
+Gesendet wird nur, was gelesen wurde, während die Runde für das Spiel eingeschaltet war, und was der Spieler ausdrücklich dazugibt (give). Eine Solo-Welt bleibt so
+draußen. Hat jemand den Schalter vergessen, passen Kisten gleichen Namens nicht zum Stand der Runde: Ab der zweiten hält der Hub an und fragt (hold).
+Fällt das Netz weg, geht alles wie ohne Runde weiter, Gelesenes wird nachgereicht."""
+import asyncio
+import base64
+import logging
+import re
+import shutil
+import time
+import zlib
+
+from . import i18n
+from .koop import Refused
+from .rounds import PIC, ROUND, Round, number, text
+from .storage import shape
+
+log = logging.getLogger("koop")
+ENTER_S = 180                   # so lange darf der erste Abgleich dauern
+TICK_S = 5
+AGAIN_S = 30                    # nach einem Fehler
+TRIES = 5                       # so oft kommt uns ein anderer Hub mit einem neuen Ding zuvor
+
+
+class Share:
+    def __init__(self, koop, keep, clock=time.time):
+        self.koop, self.keep, self.chests, self.clock = koop, keep, keep.chests, clock
+        self.rounds, self.players = {}, {}      # (Spiel, Runde) -> Round; Runde -> {Person: {"name", "lang", "on"}}
+        self.goal = self.at = None              # (Spiel, Runde), die gerade betreten wird; und die, in der wir sind
+        self.wake, self.fresh = asyncio.Event(), False
+        self.told = {}                          # (Runde, Ding) -> zuletzt genannter Name
+        self.said = None                        # zuletzt geloggter Fehler
+        koop.share = self.chests.share = self
+
+    # -------- für storage.py, auch aus anderen Threads
+    def round(self, gid, rid):
+        if (gid, rid) not in self.rounds:
+            self.rounds[gid, rid] = Round(self.chests.folder(gid) / "runde" / rid, self.clock)
+        return self.rounds[gid, rid]
+
+    def active(self, gid):
+        """Eingeschaltete Runde dieses Spiels -> Round oder None"""
+        s = self.koop.setting()
+        rid = s["active"].get(gid) if s["on"] else None
+        return self.round(gid, rid) if rid and ROUND.fullmatch(rid) else None
+
+    def merge(self, gid, d):
+        """Liste fürs Anzeigen und Rechnen: die eigene (d, eine Kopie) mit der Runde."""
+        r = self.active(gid)
+        if not r:
+            return d
+        people = self.players.get(r.dir.name)
+        d = r.merged(d, self.lang(), {p: v["lang"] for p, v in people.items()} if people else None)
+        for b in d["boxes"]:
+            if b.get("by"):
+                b["who"] = (people or {}).get(b["by"], {}).get("name", "") if b["by"] != r.me else ""
+        return d
+
+    def dropped(self, gid, title=None, box=None):
+        """Aus der Liste genommen, das gilt für alle in der Runde. box: negative Nummer einer Kiste, die es nur dort gibt -> War das eine?"""
+        r = self.active(gid)
+        key = shape(title) if title else next((k for k in r.boxes if -1 - zlib.crc32(k.encode()) == box), None) if r else None
+        if not r or key not in r.boxes and key not in r.sent:
+            return False
+        r.drop(key)
+        self.poke()
+        return True
+
+    def image(self, gid, name):
+        r = self.active(gid)
+        f = r.dir / name if r and PIC.fullmatch(name) else None
+        return f.read_bytes() if f and f.is_file() else None
+
+    def poke(self):
+        """Es gibt etwas zu tun. Auch aus einem anderen Thread."""
+        try:
+            asyncio.get_running_loop()
+            self.wake.set()
+        except RuntimeError:
+            if self.chests.loop:
+                self.chests.loop.call_soon_threadsafe(self.wake.set)
+
+    def lang(self):
+        return self.koop.setting().get("lang") or i18n.lang()
+
+    # -------- vom Server, der Reihe nach
+    async def on(self, m):
+        t, rid = m.get("t"), m.get("round")
+        if not self.goal or rid != self.goal[1]:
+            return
+        r = self.round(*self.goal)
+        if t == "welcome":
+            r.welcome(m.get("full") is True)
+        elif t == "state":
+            if isinstance(m.get("players"), list):
+                self.players[rid] = {p["id"]: {"name": text(p.get("name"), 80), "lang": text(p.get("lang"), 2), "on": p.get("on") is True}
+                                     for p in m["players"][:50] if isinstance(p, dict) and number(p.get("id"), 1, 2 ** 53)}
+            await asyncio.to_thread(r.state, *self.keep.bridge.mapfollow.libs, m)
+            self.fresh = not r.new
+        elif t == "ready":
+            await asyncio.to_thread(r.ready, m.get("rev"), m.get("epoch"))
+            self.fresh = True
+        elif t == "closed":
+            self.goal = self.at = None
+        self.wake.set()
+
+    def gone(self):
+        """Verbindung weg."""
+        self.goal = self.at = None
+        for p in (p for there in self.players.values() for p in there.values()):
+            p["on"] = False
+        self.fresh = True
+        self.wake.set()
+
+    # -------- Arbeit
+    async def run(self):
+        while True:
+            try:
+                await asyncio.wait_for(self.wake.wait(), TICK_S)
+            except TimeoutError:
+                pass
+            self.wake.clear()
+            wait = 0
+            try:
+                await self.step()
+                self.said = None
+            except Exception as e:              # noqa: BLE001 - der Abgleich darf den Hub nie stören
+                why = getattr(e, "why", None) or str(e) or e.__class__.__name__
+                if why != self.said and self.koop.account:
+                    self.said = why
+                    log.warning("Koop: Kisten gerade nicht abgeglichen (%s)", why, exc_info=not isinstance(e, (ValueError, OSError)))
+                wait = AGAIN_S if self.koop.account else 0
+            if self.fresh:
+                self.fresh = False
+                await self.keep.refresh()
+            if wait:
+                await asyncio.sleep(wait)
+                self.wake.set()
+
+    async def step(self):
+        active = {(g, r) for g, r in self.koop.setting()["active"].items() if ROUND.fullmatch(r)} if self.koop.setting()["on"] else set()
+        for at in active:
+            self.round(*at).switch(True)
+        for at, r in self.rounds.items():
+            if at not in active:
+                r.switch(False)
+        if not self.koop.account:
+            return
+        await self.tidy()
+        if not active and not self.at:
+            return
+        follow = self.keep.bridge.mapfollow
+        if not follow.libs and not await follow.work(follow._libs):
+            return
+        want = next((at for at in active if at[0] == self.keep.bridge.game), self.at if self.at in active else next(iter(sorted(active)), None))
+        if want != self.at:
+            self.at, self.goal = None, want
+            if not want:
+                await self.koop.ask("away")
+                return
+            r = self.round(*want)
+            r.me = self.koop.account["person"]
+            await self.koop.ask("enter", ENTER_S, round=want[1], lang=self.lang(), since=r.rev, epoch=r.epoch)
+            self.at = want
+        if self.at:
+            await self.push(self.at[0], self.round(*self.at))
+
+    async def tidy(self):
+        """Runden, in denen wir nicht mehr sind: weg damit."""
+        mine = {r["id"] for r in self.koop.account["rounds"]}
+
+        def work():
+            for f in self.chests.folder("x").parent.glob("*/runde/*"):
+                if f.name not in mine:
+                    shutil.rmtree(f, ignore_errors=True)
+        if getattr(self, "tidied", None) != mine:
+            self.tidied = mine
+            for at in [at for at in self.rounds if at[1] not in mine]:
+                del self.rounds[at]
+            await asyncio.to_thread(work)
+
+    def gather(self, gid, r):
+        """Was ist zu senden? (blockierend) -> None: erst neu abgleichen, sonst (Kisten, Dinge ohne Entsprechung, Paare zum Nachfragen, Namen)"""
+        cv, np = self.keep.bridge.mapfollow.libs
+        with self.chests.lock, r.lock:              # beide bis zum Schluss: Ein Ding, das nach dem Vergleich dazukommt, gälte sonst als verglichen
+            d = self.chests.load(gid)
+            got = r.match(cv, np, dict(self.chests.known(cv, np, gid)))
+            if got is None:
+                return None
+            boxes = [{**b, "cells": list(b["cells"])} for b in r.unsent(d["boxes"])]
+            names = {t["id"]: t["name"] for t in d["things"] if t["name"]}
+            return boxes, set(got[0]), got[1], names, set(r.things)
+
+    async def push(self, gid, r):
+        stale = 0
+        while True:
+            got = await asyncio.to_thread(self.gather, gid, r)
+            if got is None:
+                self.at = None
+                self.wake.set()
+                return
+            boxes, new, ask, names, known = got
+            missing = [t for t in dict.fromkeys(c[2] for b in boxes for c in b["cells"]) if t in new]
+            if not missing:
+                break
+            for t in missing:
+                top = r.unchanged(known)
+                if top is None:                     # inzwischen kam ein fremdes Ding dazu, vielleicht dasselbe: erst vergleichen
+                    break
+                icon = await asyncio.to_thread((self.chests.folder(gid) / f"kiste-{t}.jpg").read_bytes)
+                m = await self.koop.ask("thing", icon=base64.b64encode(icon).decode(), seen=top)
+                if m.get("t") == "stale":           # jemand war schneller, vielleicht mit demselben Ding: erst vergleichen
+                    stale += 1
+                    if stale > TRIES:
+                        raise ValueError("Dinge ändern sich gerade zu schnell")
+                    await asyncio.to_thread(r.state, *self.keep.bridge.mapfollow.libs, m)
+                    break
+                if not number(m.get("id"), 1, 2 ** 53):
+                    raise ValueError("Der Koop-Server antwortet nicht")
+                known.add(m["id"])
+                r.learn(t, m["id"], next((b for a, b in ask if a == t), None))
+        for b in boxes:
+            key = shape(b["title"])
+            try:
+                await self.koop.ask("box", key=key, title=b["title"], cells=[[c, w, r.map[t], n] for c, w, t, n in b["cells"] if t in r.map], age=max(0, r.now() - b["at"]))
+            except Refused as e:
+                if e.why == "bad_thing":            # unsere Nummern stimmen nicht mehr
+                    r.rev, self.at = 0, None
+                raise
+            r.sent[key] = b["at"]
+        for key, at in list(r.drops.items()):
+            try:
+                await self.koop.ask("drop", key=key, age=max(0, r.now() - at))
+            except Refused as e:
+                if e.why != "bad_key":
+                    raise
+            r.drops.pop(key, None)
+        for own, name in names.items():
+            thing = r.map.get(own)
+            if thing and self.told.get((r.dir.name, thing)) != name and r.votes.get(thing, {}).get(r.me, {}).get("name") != name:
+                await self.koop.ask("vote", thing=thing, name=text(name, 80), hand=False)
+                self.told[r.dir.name, thing] = name
+        await asyncio.to_thread(r.save)
+
+    # -------- vom Nutzer
+    def offer(self, gid):
+        """Kisten mit #, die es vor der Runde schon gab und dort fehlen -> [Überschrift]"""
+        r = self.active(gid)
+        if not r:
+            return []
+        with self.chests.lock:
+            return sorted({b["title"] for b in self.chests.calm(gid)["boxes"] if r.mine(b) and shape(b["title"]) not in r.boxes and r.seen(b) < r.start and shape(b["title"]) not in r.given})
+
+    def give(self, gid, titles):
+        if r := self.active(gid):
+            r.give([shape(t) for t in titles if isinstance(t, str)])
+            self.poke()
+
+    def confirm(self, gid):
+        """„Ja, das ist unsere gemeinsame Welt“"""
+        if r := self.active(gid):
+            r.trust()
+            self.poke()

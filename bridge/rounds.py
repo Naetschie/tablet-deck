@@ -5,7 +5,8 @@ kann die eigene Liste nicht beschädigen, und Runde verlassen heißt nur, den Or
 
 Dem Server traut der Hub nicht: Felder und Längen werden geprüft, Symbole neu gespeichert, Dateinamen vergibt der Hub selbst.
 stand.json: {"rev", "epoch", "things": {Nummer: {"pic", "same"}}, "boxes": {Schlüssel: {"title", "cells", "ts", "by", "gone"}}, "votes": {Nummer: {Person: {"lang", "name", "hand"}}},
- "map": {eigenes Ding: Ding der Runde}}. "same" zeigt immer auf eine kleinere Nummer. Zeiten in ms nach der Uhr dieses PCs; der Server schickt nur, wie alt etwas ist.
+ "map": {eigenes Ding: Ding der Runde}, "top": höchste rev eines Dings, "start": seit wann eingeschaltet, "sent": {Schlüssel: Zeit der gesendeten Lesung},
+ "drops": {Schlüssel: wann aus der Liste genommen}, "given": [ausdrücklich dazugegebene Schlüssel], "asks": [[Ding, vielleicht dasselbe]], "me": eigene Person}. "same" zeigt immer auf eine kleinere Nummer. Zeiten in ms nach der Uhr dieses PCs; der Server schickt nur, wie alt etwas ist.
 
 Ein Abgleich (welcome bis ready) wird daneben gesammelt und gilt erst, wenn er vollständig ist: Reißt er ab, bleibt der alte Stand. Netz und Kisten laufen in
 verschiedenen Threads, darum hält jede Methode die Sperre der Runde. Wer auch storage.lock braucht, nimmt die zuerst."""
@@ -82,9 +83,13 @@ def locked(f):
     return run
 
 
+KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me"
+
+
 class Round:
     def __init__(self, folder, clock=time.time):
         self.dir, self.clock, self.lock = folder, clock, threading.RLock()
+        self.saved = None                       # was in stand.json steht
         self.pics = {}                          # Name der Datei -> Symbol, nur zum Vergleichen
         self.clear()
         try:
@@ -95,6 +100,10 @@ class Round:
                           for k, b in d["boxes"].items()}
             self.votes = {int(i): {int(p): {"lang": v["lang"] + "", "name": v["name"] + "", "hand": v["hand"] is True} for p, v in vs.items()} for i, vs in d["votes"].items()}
             self.map = {int(a): int(b) for a, b in d["map"].items()}
+            self.me = d.get("me", 0) + 0
+            self.top, self.start = d.get("top", 0) + 0, d.get("start") and d["start"] + 0
+            self.sent, self.drops = ({k: v + 0 for k, v in d.get(n, {}).items()} for n in ("sent", "drops"))
+            self.given, self.asks = [k + "" for k in d.get("given", [])], [[a + 0, b + 0] for a, b in d.get("asks", [])]
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:       # kein Verlust: Der Server hat alles
@@ -103,18 +112,24 @@ class Round:
 
     def clear(self):
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
-        self.new = None                         # laufender Abgleich: things, boxes, votes, full
+        self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, [], []
+        self.me, self.odd, self.hold, self.sure = 0, set(), False, False       # eigene Person; Kisten, die nicht zur Runde passen; angehalten; vom Nutzer bestätigt
+        self.new = None                         # laufender Abgleich: things, boxes, votes, top, full
         self.pics.clear()
 
     @locked
     def save(self):
+        data = json.dumps({k: getattr(self, k) for k in KEPT}, ensure_ascii=False)
+        if data == self.saved and (self.dir / "stand.json").is_file():
+            return
         self.dir.mkdir(parents=True, exist_ok=True)
         tmp = self.dir / "stand.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            f.write(json.dumps({k: getattr(self, k) for k in ("rev", "epoch", "things", "boxes", "votes", "map")}, ensure_ascii=False))
+            f.write(data)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, self.dir / "stand.json")
+        self.saved = data
 
     @locked
     def delete(self):
@@ -125,8 +140,8 @@ class Round:
     @locked
     def welcome(self, full):
         """Beginnt der Abgleich von vorn, können die Nummern der Dinge andere sein."""
-        self.new = SimpleNamespace(full=full, things={}, boxes={}, votes={}) if full else SimpleNamespace(
-            full=full, things=dict(self.things), boxes=dict(self.boxes), votes={i: dict(v) for i, v in self.votes.items()})
+        self.new = SimpleNamespace(full=full, things={}, boxes={}, votes={}, top=0) if full else SimpleNamespace(
+            full=full, things=dict(self.things), boxes=dict(self.boxes), votes={i: dict(v) for i, v in self.votes.items()}, top=self.top)
 
     @locked
     def ready(self, rev, epoch):
@@ -134,9 +149,11 @@ class Round:
         if not self.new or not number(rev, 0, 2 ** 53) or not isinstance(epoch, (str, int)):
             return False
         new, self.new = self.new, None
-        self.rev, self.epoch, self.things, self.boxes, self.votes = rev, epoch, new.things, new.boxes, new.votes
+        if epoch != self.epoch:                 # der Server fing neu an oder bekam eine Sicherung zurück: Ihm fehlt vielleicht, was er schon hatte
+            self.sent = {}
+        self.rev, self.epoch, self.things, self.boxes, self.votes, self.top = rev, epoch, new.things, new.boxes, new.votes, new.top
         if new.full:
-            self.map = {}
+            self.map, self.asks = {}, []
         self.save()
         used = {t["pic"] for t in self.things.values()}
         for f in self.dir.glob("runde-*.jpg"):
@@ -153,6 +170,7 @@ class Round:
         for t in m["things"] if isinstance(m.get("things"), list) else []:
             if isinstance(t, dict) and number(t.get("id"), 1, 2 ** 53) and (t["id"] in to.things or len(to.things) < MAX_THINGS) and (pic := self.icon(cv, np, t.get("icon"))):
                 same = t.get("same")
+                to.top = max(to.top, t["rev"] if number(t.get("rev"), 0, 2 ** 53) else 0)
                 to.things[t["id"]] = {"pic": pic, "same": same if number(same, 1, t["id"] - 1) else None}      # nur auf Kleinere: kein Kreis
         for b in m["boxes"] if isinstance(m.get("boxes"), list) else []:
             k = text(b.get("key"), 80) if isinstance(b, dict) else ""
@@ -246,9 +264,70 @@ class Round:
         return [i for i in left if i not in self.map], [(ids[a], heads[b]) for a, b in ask if ids[a] not in self.map]
 
     @locked
-    def learn(self, own, thing):
-        """Hochgeladen oder am Tablet bestätigt: Dieses eigene Ding ist jenes der Runde."""
+    def unchanged(self, known):
+        """Höchste rev der Dinge, solange es nur die in known gibt, sonst None"""
+        return self.top if known.issuperset(self.things) else None
+
+    @locked
+    def learn(self, own, thing, like=None):
+        """Hochgeladen: Dieses eigene Ding ist jenes der Runde. like: eines, das fast so aussieht, das fragt der Hub noch."""
         self.map[own] = thing
+        if like and [thing, like] not in self.asks:
+            self.asks = [*self.asks, [thing, like]][-50:]
+
+    # -------- Senden
+    @locked
+    def switch(self, on):
+        """Eingeschaltet oder aus. Nur was dazwischen gelesen wird, geht hinaus."""
+        if on != bool(self.start):
+            self.start, self.odd, self.hold, self.sure = self.now() if on else None, set(), False, False
+            if self.dir.is_dir() or on:
+                self.save()
+
+    @staticmethod
+    def mine(b):
+        return b.get("mark") and not b.get("loot") and not b.get("own") and not b.get("half")
+
+    @staticmethod
+    def seen(b):
+        """Wann zuletzt hineingesehen: ts ändert sich nur mit dem Inhalt."""
+        return max(b["ts"], b.get("seen", 0))
+
+    @locked
+    def unsent(self, boxes):
+        """Eigene Kisten, von denen die Runde diese Lesung noch nicht hat, je Name die neueste, mit "at" = wann gelesen."""
+        out = {}
+        for b in sorted(filter(self.mine, boxes), key=self.seen):
+            out[shape(b["title"])] = {**b, "at": self.seen(b)}
+        out = {k: b for k, b in out.items() if self.start and b["at"] > self.sent.get(k, 0) and (b["at"] >= self.start or k in self.given) and b["at"] > self.drops.get(k, 0)}
+        for k, b in sorted(out.items(), key=lambda e: e[1]["at"]):
+            theirs = {self.root(c[2]) for c in self.boxes[k]["cells"]} if k in self.boxes and not self.boxes[k]["gone"] else set()
+            ours = {self.root(self.map[c[2]]) if c[2] in self.map else -c[2] for c in b["cells"]}
+            if self.sure or len(theirs) < 3 or len(ours) < 3:
+                continue                        # sagt nichts darüber, ob es dieselbe Welt ist
+            if theirs & ours:
+                self.odd = set()
+            else:
+                self.odd.add(k)
+        if len(self.odd) >= 2 and not self.hold:
+            self.hold = True
+            log.info("Koop: Zwei Kisten passen nicht zur Runde, es wird nichts gesendet, bis der Nutzer die Welt bestätigt")
+        return [] if self.hold else [b for k, b in out.items() if k not in self.odd]
+
+    @locked
+    def drop(self, key):
+        self.drops[key] = self.now()
+        self.given = [k for k in self.given if k != key]
+        self.save()
+
+    @locked
+    def give(self, keys):
+        self.given = list(dict.fromkeys(self.given + keys))[-MAX_BOXES:]
+        self.save()
+
+    @locked
+    def trust(self):
+        self.odd, self.hold, self.sure = set(), False, True
 
     @locked
     def name(self, thing, lang, players=None):
@@ -298,8 +377,9 @@ class Round:
             if b.get("mark") and not b.get("loot") and not b.get("own"):
                 mine.setdefault(shape(b["title"]), []).append(b)
         for k, b in self.boxes.items():
-            own = max(mine.get(k, []), key=lambda x: x["ts"], default=None)
-            if own and own["ts"] >= b["ts"] - SLACK_MS:
+            own = max(mine.get(k, []), key=self.seen, default=None)
+            late = b["ts"] - (SLACK_MS if b["by"] == self.me else 0)
+            if own and self.seen(own) >= late or not own and self.drops.get(k, 0) >= late:
                 continue
             if b["gone"]:
                 d["boxes"] = [x for x in d["boxes"] if x not in mine.get(k, [])]

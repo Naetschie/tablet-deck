@@ -79,7 +79,7 @@ class Merging(Base):
 
     def test_own_reading_coming_back_changes_nothing(self):
         self.things(1)
-        self.r.map = {10: 1}
+        self.r.map, self.r.me = {10: 1}, 7
         own = box("Holz", [[0, 0, 10, 5], [1, 0, 11, 2]], 999_000, twice=True)
         self.put((shape("Holz"), "Holz", [[0, 0, 1, 5]], 900, False))                     # durch den Weg 100 ms jünger
         self.assertEqual(self.r.merged({"things": [{"id": 10, "name": "x"}, {"id": 11, "name": "y"}], "boxes": [dict(own)]}, "en")["boxes"], [own])

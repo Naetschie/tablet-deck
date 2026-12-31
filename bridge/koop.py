@@ -126,6 +126,7 @@ class Koop:
         self.asked, self.n = {}, 0      # Nummer -> Future auf die Antwort
         self.invite, self.note = None, None     # Einladung, die auf die Anmeldung wartet; was dabei schiefging
         self.jobs = set()
+        self.share = None               # Abgleich der Kisten (share.py)
         self.unread = None              # zuletzt gemeldeter Lesefehler
         self.signing = False            # gerade läuft eine Anmeldung
         self.wake = asyncio.Event()     # Einstellung geändert: Verbindung neu aufbauen
@@ -139,7 +140,8 @@ class Koop:
         except ValueError:
             server = None
         active = c.get("active") if isinstance(c.get("active"), dict) else {}
-        return {"on": c.get("on") is True, "server": server, "active": {g: r for g, r in active.items() if isinstance(r, str)}}
+        return {"on": c.get("on") is True, "server": server, "active": {g: r for g, r in active.items() if isinstance(r, str)},
+                "lang": c["lang"] if isinstance(c.get("lang"), str) and re.fullmatch(r"[a-z]{2}", c["lang"]) else None}
 
     def change(self, **new):
         c = {**self.setting(), **new}
@@ -229,6 +231,8 @@ class Koop:
             raise ValueError(WHY["no_round"])
         s["active"].pop(game, None)
         self.change(active={**s["active"], **({game: rnd} if rnd else {})})
+        if self.share:
+            self.share.wake.set()
 
     async def do(self, what, msg):
         """Runde verwalten -> Antwort für den Editor; Einladungen kommen mit der Adresse des Servers davor."""
@@ -285,7 +289,7 @@ class Koop:
                 return
             await asyncio.sleep(0.1)
 
-    async def ask(self, t, **msg):
+    async def ask(self, t, seconds=ANSWER_S, **msg):
         """Eine Anfrage an den Server -> Antwort. Refused, wenn er ablehnt."""
         ws = self.ws
         if not ws or not self.account:
@@ -295,11 +299,13 @@ class Koop:
         self.asked[n] = answer
         try:
             await ws.send(json.dumps({"t": t, "ref": n, **msg}))
-            m = await asyncio.wait_for(answer, ANSWER_S)
+            m = await asyncio.wait_for(answer, seconds)
         except (ConnectionClosed, asyncio.TimeoutError):
             raise ValueError("Der Koop-Server antwortet nicht") from None
         finally:
             self.asked.pop(n, None)
+            if answer.done() and not answer.cancelled():
+                answer.exception()              # beim Senden abgerissen: Das holt sonst niemand ab, und Python meldet es
         if m.get("t") == "error":
             raise Refused(m.get("why") if isinstance(m.get("why"), str) else "")
         return m
@@ -376,6 +382,10 @@ class Koop:
                             job = asyncio.create_task(self.accept())
                             self.jobs.add(job)
                             job.add_done_callback(self.jobs.discard)
+                        if self.share:
+                            self.share.wake.set()
+                    elif online and self.share and m.get("t") in ("welcome", "state", "ready", "closed"):
+                        await self.share.on(m)
                     elif m.get("t") == "login" and signing and not asked:       # je Anmeldung nur ein Browserfenster
                         asked = True
                         if not await self.open_browser(server, m):
@@ -401,6 +411,8 @@ class Koop:
             for f in self.asked.values():
                 if not f.done():
                     f.set_exception(asyncio.TimeoutError())
+            if self.share:
+                self.share.gone()
         if not online and not self.why:
             self.why = "offline"
         if signing:                             # gescheitert. Bei einem Abbruch von außen (neu gestartet) kommt es nicht bis hier

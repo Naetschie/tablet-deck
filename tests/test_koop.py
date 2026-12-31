@@ -76,6 +76,8 @@ class Hub(srv.Base):
         await p.until(lambda: p.account)
         return p
 
+
+class Online(Hub):
     async def test_refused_pc_leaves_no_device_behind(self):
         """Vierter PC: Seine Anmeldung darf keine echten Geräte verdrängen."""
         await self.person("Mika")
@@ -351,7 +353,7 @@ class Parts(unittest.TestCase):
     def test_broken_files_are_harmless(self):
         with tempfile.TemporaryDirectory() as d:
             for cfg in ({}, {"koop": 5}, {"koop": {"on": 1, "server": 7, "active": [1]}}, {"koop": {"active": {"x": 5}}}):
-                self.assertEqual(K.Koop(d, cfg, None).setting(), {"on": False, "server": None, "active": {}})
+                self.assertEqual(K.Koop(d, cfg, None).setting(), {"on": False, "server": None, "active": {}, "lang": None})
             p = K.Koop(d, {}, None)
             p.set_key("https://a", "geheim")
             p.set_key("https://b", "geheim2")

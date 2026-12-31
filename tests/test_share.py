@@ -1,0 +1,222 @@
+"""Kisten einer Runde (bridge/share.py): zwei Hubs mit echter Kistenliste gegen den echten Koop-Server."""
+import asyncio
+import json
+import time
+import unittest
+from unittest import mock
+
+from bridge import share as S
+from bridge import storage
+from bridge.storage import shape
+from tests import test_koop as tk
+
+try:
+    import cv2
+    import numpy
+except ImportError:
+    cv2 = numpy = None
+
+GAME = "enshrouded"
+
+
+@unittest.skipUnless(cv2, "OpenCV fehlt")
+class Sharing(tk.Hub):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        p = mock.patch.multiple(S, TICK_S=0.05, AGAIN_S=0.05)
+        p.start()
+        self.addCleanup(p.stop)
+        self.now = int(time.time() * 1000) - 600_000
+
+    async def asyncTearDown(self):
+        await super().asyncTearDown()
+        await asyncio.get_running_loop().shutdown_default_executor()        # schreibt vielleicht noch
+
+    def pic(self, n):
+        return cv2.resize(numpy.random.default_rng(n).integers(0, 255, (8, 8, 3), numpy.uint8), (64, 64), interpolation=cv2.INTER_CUBIC)
+
+    async def hub(self, name, on=True, order=(1, 2, 3, 4, 5, 6, 7, 8)):
+        """Person mit Kistenliste. order: Welches Bild ihr Ding 1, 2, … hat, die Nummern sind auf jedem PC andere."""
+        p = await self.person(name)
+        keep = mock.Mock(store=p.root / "gemerkt", refresh=mock.AsyncMock())
+        keep.bridge.mapfollow.libs, keep.bridge.game = (cv2, numpy), GAME
+        p.keep, p.chests, p.order = keep, storage.Storage(keep), order
+        keep.chests = p.chests
+        p.chests.loop = asyncio.get_running_loop()
+        folder = p.chests.folder(GAME)
+        folder.mkdir(parents=True)
+        for i, n in enumerate(order, 1):
+            cv2.imwrite(str(folder / f"kiste-{i}.jpg"), self.pic(n), [cv2.IMWRITE_JPEG_QUALITY, 92])
+        p.chests.load(GAME)["things"] = [{"id": i, "name": f"Ding {n}"} for i, n in enumerate(order, 1)]
+        p.sharer = S.Share(p, keep)
+        self.tasks.append(asyncio.create_task(p.sharer.run()))
+        if self.round not in [r["id"] for r in p.account["rounds"]]:
+            await p.ask("join", invite=self.invite)
+            await p.until(lambda: any(r["id"] == self.round for r in p.account["rounds"]))
+        if on:
+            await self.switch(p)
+        return p
+
+    async def switch(self, p, on=True):
+        await p.choose(GAME, self.round if on else None)
+        if on:
+            await p.until(lambda: p.sharer.at)
+
+    def read(self, p, title, *things, at=None):
+        """Kiste im Spiel geöffnet: things = Bilder darin, je 5 Stück."""
+        cells = {(n, 0): (p.order.index(t) + 1, 5) for n, t in enumerate(things)}
+        p.chests.take(GAME, [{"title": f"#{title}", "own": False, "hidden": set(), "cells": cells}], None, at or int(time.time() * 1000))
+        p.chests.open = None
+        p.chests.save(GAME)
+        p.sharer.poke()
+
+    @staticmethod
+    def sees(p):
+        return {b["title"]: sorted(i["name"] for i in b["items"]) for b in p.chests.view(GAME)["boxes"]}
+
+    async def quiet(self, *hubs):
+        await asyncio.sleep(0.4)
+        return [self.sees(p) for p in hubs]
+
+    async def test_both_see_what_one_read(self):
+        a, b = await self.hub("A"), await self.hub("B", order=(8, 7, 6, 5, 4, 3, 2, 1))
+        self.read(a, "Holz", 1, 2)
+        await b.until(lambda: "Holz" in self.sees(b))
+        await b.until(lambda: self.sees(b)["Holz"] == ["Ding 1", "Ding 2"])
+        box = b.chests.view(GAME)["boxes"][0]
+        self.assertEqual((box["by"], box["shared"], box["id"] < 0), ("A", True, True))
+        self.read(b, "Holz", 1, 2, 3)
+        await a.until(lambda: self.sees(a)["Holz"] == ["Ding 1", "Ding 2", "Ding 3"])
+        self.assertEqual(len(a.chests.load(GAME)["boxes"][0]["cells"]), 2)                       # die eigene Liste bleibt
+        await self.switch(a, False)
+        self.assertEqual(self.sees(a), {"Holz": ["Ding 1", "Ding 2"]})
+
+    async def test_unknown_thing_brings_name_and_picture(self):
+        a, b = await self.hub("A"), await self.hub("B", order=(1, 2, 3))
+        self.read(a, "Erz", 7)
+        await b.until(lambda: self.sees(b).get("Erz") == ["Ding 7"])
+        img = b.chests.view(GAME)["boxes"][0]["items"][0]["img"]
+        self.assertRegex(img, r"^runde-[0-9a-f]{16}\.jpg$")
+        self.assertTrue(b.sharer.image(GAME, img).startswith(b"\xff\xd8"))
+        for bad in ("runde-0000000000000000.jpg", "../stand.json", "stand.json"):
+            self.assertIsNone(b.sharer.image(GAME, bad))
+
+    async def test_at_the_same_time_no_thing_twice(self):
+        a, b = await self.hub("A"), await self.hub("B", order=(8, 7, 6, 5, 4, 3, 2, 1))
+        self.read(a, "Links", 1, 2, 3, 4, 5)
+        self.read(b, "Rechts", 5, 4, 3, 2, 1)
+        await a.until(lambda: len(self.sees(a)) == 2 and all(len(x) == 5 for x in self.sees(a).values()))
+        await b.until(lambda: self.sees(b) == self.sees(a))
+        self.assertEqual(self.store.one("SELECT COUNT(*) n FROM things")["n"], 5)
+
+    async def test_older_boxes_stay_home_until_given(self):
+        a, b = await self.hub("A", on=False), await self.hub("B")
+        self.read(a, "Solo", 1, at=self.now)
+        self.read(a, "Alt", 2, at=self.now + 1)
+        await self.switch(a)
+        self.assertEqual(await self.quiet(b), [{}])
+        self.assertEqual(a.sharer.offer(GAME), ["Alt", "Solo"])
+        a.sharer.give(GAME, ["Alt", None])
+        await b.until(lambda: self.sees(b) == {"Alt": ["Ding 2"]})
+        self.assertEqual(a.sharer.offer(GAME), ["Solo"])
+        self.read(a, "Solo", 1)                                 # wieder geöffnet, gleicher Inhalt: gehört also zu dieser Welt
+        await b.until(lambda: "Solo" in self.sees(b))
+
+    async def test_switched_off_nothing_leaves(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        await self.switch(a, False)
+        self.read(a, "Solo", 1)
+        self.assertEqual(await self.quiet(b), [{}])
+        await self.switch(a)
+        self.assertEqual(await self.quiet(b), [{}])
+
+    async def test_wrong_world_stops_and_asks(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        for title, things in (("Holz", (1, 2, 3)), ("Erz", (2, 3, 4))):
+            self.read(a, title, *things)
+        await b.until(lambda: len(self.sees(b)) == 2)
+        was = self.sees(a)
+        self.read(b, "Holz", 6, 7, 8)
+        self.assertEqual(await self.quiet(a), [was])
+        with self.assertLogs("koop", "INFO"):
+            self.read(b, "Erz", 5, 6, 7)
+            self.read(b, "Neu", 5)
+            await b.until(lambda: b.sharer.active(GAME).hold)
+        self.assertEqual(await self.quiet(a), [was])
+        b.sharer.confirm(GAME)
+        await a.until(lambda: self.sees(a) == {"Holz": ["Ding 6", "Ding 7", "Ding 8"], "Erz": ["Ding 5", "Ding 6", "Ding 7"], "Neu": ["Ding 5"]})
+
+    async def test_dropped_for_all(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1)
+        self.read(a, "Erz", 2)
+        await b.until(lambda: len(self.sees(b)) == 2)
+        ids = {x["title"]: x["id"] for x in b.chests.view(GAME)["boxes"]}
+        self.assertTrue(b.chests.drop(GAME, ids["Holz"]))        # gibt es bei B nur aus der Runde
+        self.assertEqual(list(self.sees(b)), ["Erz"])
+        await a.until(lambda: list(self.sees(a)) == ["Erz"])
+        a.chests.drop(GAME, next(x["id"] for x in a.chests.view(GAME)["boxes"]))
+        await b.until(lambda: not self.sees(b))
+        self.assertFalse(b.chests.drop(GAME, -5))
+        self.read(b, "Holz", 1)                                   # doch wieder da
+        await a.until(lambda: list(self.sees(a)) == ["Holz"])
+
+    async def test_offline_keeps_all_and_catches_up(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1)
+        await b.until(lambda: self.sees(b))
+        connect = mock.patch.object(tk.K, "connect", side_effect=OSError)
+        connect.start()
+        await a.ws.close()
+        await a.until(lambda: not a.account)
+        self.read(a, "Erz", 2)
+        self.read(b, "Holz", 1, 3)
+        self.assertEqual((await self.quiet(a, b)), [{"Holz": ["Ding 1"], "Erz": ["Ding 2"]}, {"Holz": ["Ding 1", "Ding 3"]}])
+        connect.stop()
+        await b.until(lambda: "Erz" in self.sees(b))
+        await a.until(lambda: self.sees(a) == self.sees(b))
+
+    async def test_after_a_restart_only_news_is_fetched(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1)
+        await b.until(lambda: self.sees(b))
+        await self.quiet()
+        stand = json.loads((b.sharer.active(GAME).dir / "stand.json").read_text(encoding="utf-8"))
+        again = S.Share(b, b.keep)
+        self.assertEqual(self.sees(b), {"Holz": ["Ding 1"]})
+        self.assertEqual((again.active(GAME).rev, again.active(GAME).start), (stand["rev"], stand["start"]))
+        self.assertGreater(stand["rev"], 0)
+
+    async def test_idle_writes_nothing(self):
+        a = await self.hub("A")
+        self.read(a, "Holz", 1)
+        await self.quiet()
+        with mock.patch.object(S.Round.save.__globals__["os"], "replace", side_effect=AssertionError):
+            await self.quiet()
+        self.assertIsNone(a.sharer.said)
+
+    async def test_left_round_is_forgotten(self):
+        await self.hub("A")
+        b = await self.hub("B")
+        folder = b.sharer.active(GAME).dir
+        self.assertTrue(folder.is_dir())
+        await b.ask("leave", round=self.round)
+        await b.until(lambda: not folder.exists())
+        self.assertEqual(self.sees(b), {})
+
+    async def test_server_from_a_backup_gets_everything_again(self):
+        a = await self.hub("A")
+        self.read(a, "Holz", 1)
+        await a.until(lambda: self.store.one("SELECT COUNT(*) n FROM boxes")["n"])
+        await self.quiet()
+        with self.store:
+            for t in ("boxes", "votes", "things"):
+                self.store.db.execute(f"DELETE FROM {t}")
+        self.server.epoch = "neu"
+        await a.ws.close()
+        await a.until(lambda: self.store.one("SELECT COUNT(*) n FROM boxes WHERE key = ?", shape("Holz"))["n"])
+        self.assertEqual(self.sees(a), {"Holz": ["Ding 1"]})
+
+
+if __name__ == "__main__":
+    unittest.main()
