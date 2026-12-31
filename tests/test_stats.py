@@ -103,6 +103,12 @@ class ConvertTest(unittest.TestCase):
         self.assertIsNone(pick_exe(["C:\\Spiele\\a.exe", "x/y.exe", "a.exe;calc", "a.bat", 5], None))
         self.assertEqual(pick_exe(["C:\\Spiele\\a.exe", "Star Citizen.exe"], None), "Star Citizen.exe")
 
+    def test_unreal_starter_is_not_the_game(self):
+        self.assertEqual(pick_exe(["Foo.exe"], {"foo.exe", "foo-win64-shipping.exe", "bar-win64-shipping.exe"}), "foo-win64-shipping.exe")
+        self.assertEqual(pick_exe(["Foo.exe"], {"foo.exe", "foobar-win64-shipping.exe"}), "Foo.exe")
+        paths = ["D:\\Spiele\\Foo\\Start.exe", "D:\\Spiele\\Foo\\Binaries\\Win64\\Foo-Win64-Shipping.exe"]
+        self.assertEqual(exe_from_paths(paths, "D:\\Spiele\\Foo"), "Foo-Win64-Shipping.exe")
+
     def test_exe_from_paths(self):
         paths = ["C:\\Windows\\explorer.exe", "D:\\Spiele\\Foo\\Binaries\\crashreporter.exe",
                  "D:\\Spiele\\Foo\\Binaries\\Foo-Win64-Shipping.exe", "D:\\Spiele\\Foobar\\Bar.exe"]

@@ -144,13 +144,18 @@ def psutil_fallback():
     return read
 
 
+def shipping(name, exe):
+    """Ist name das eigentliche Spiel zu exe? Unreal startet es über ein kleines Programm ohne Fenster: X.exe -> X-Win64-Shipping.exe"""
+    return re.fullmatch(re.escape(os.path.splitext(exe)[0]) + r"-(?:Win64|WinGDK)-Shipping\.exe", name, re.I) is not None
+
+
 def pick_exe(names, procs):
     """Programmname fürs Ziel: bevorzugt ein gerade laufender (procs: kleingeschriebene Namen), sonst der erste
     brauchbare. Nur reine Dateinamen (der Name landet auf einer Befehlszeile des Helfers)."""
     ok = [n for n in names if isinstance(n, str) and "\\" not in n and "/" not in n and EXE_NAME.fullmatch(n)]
     for n in ok:
         if procs and n.lower() in procs:
-            return n
+            return next((p for p in sorted(procs) if shipping(p, n)), n)
     return ok[0] if ok else None
 
 
@@ -160,7 +165,7 @@ def exe_from_paths(paths, folder):
     if not folder:
         return None
     base = os.path.normcase(os.path.normpath(folder)).rstrip("\\/") + os.sep
-    for p in paths or []:
+    for p in sorted(paths or [], key=lambda p: not p.lower().endswith("-shipping.exe")):      # nicht das kleine Startprogramm von Unreal
         if os.path.normcase(os.path.normpath(p)).startswith(base) and not library.is_helper(p):
             return pick_exe([os.path.basename(p)], None)
     return None

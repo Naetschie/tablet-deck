@@ -20,9 +20,11 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageGrab, ImageTk
 from . import i18n, themes
 from .keep import MAX_TEXT, save_draft
 from .mapfollow import Grabber, foreground
+from .stats import shipping
 
 MIN_PX = 24                     # kleinere Rahmen sind ein versehentlicher Klick
 POLL_MS = 15
+REST_MS = 240                   # steht die Maus so lange still, ruht sie auf etwas
 LOOK_MS = 60                    # Mitlesen beim Scrollen: Pause zwischen zwei Blicken,
 LOOK_IDLE, LOOK_MAX = 20, 180   # nach so vielen Sekunden ohne Änderung bzw. insgesamt aufhören,
 LOOK_PICS = 160                 # höchstens so viele Bilder,
@@ -112,7 +114,6 @@ def user32():
     u.GetAncestor.argtypes = [w.HWND, w.UINT]
     u.SetForegroundWindow.argtypes = u.IsWindow.argtypes = [w.HWND]
     u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.c_void_p]
-    u.AttachThreadInput.argtypes = [w.DWORD, w.DWORD, w.BOOL]
     u.ClipCursor.argtypes = [ctypes.c_void_p]
     u.IsWindowVisible.argtypes = u.IsIconic.argtypes = [w.HWND]
     u.ShowWindow.argtypes = [w.HWND, ctypes.c_int]
@@ -139,19 +140,22 @@ def game_window(u, exe):
     """Größtes sichtbares Fenster dieses Programms -> (Fenster, (links, oben, rechts, unten)) oder None. Minimiert: vorher öffnen."""
     hits, small = [], []
 
+    def its(name):                                       # der Hub kennt manchmal nur das Startprogramm, etwa kurz nach dem Start
+        return name.lower() == exe.lower() or shipping(name, exe)
+
     @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     def each(hwnd, _):
         if u.IsWindowVisible(hwnd) and u.IsIconic(hwnd):
             small.append(hwnd)
         elif u.IsWindowVisible(hwnd):
             win = foreground(hwnd)
-            if win and Path(win[0]).name.lower() == exe.lower():
+            if win and its(Path(win[0]).name):
                 x, y, r, b = win[1]
                 hits.append(((r - x) * (b - y), hwnd, win[1]))
         return True
     u.EnumWindows(each, 0)
     if not hits:
-        for hwnd in [h for h in small if program(h).lower() == exe.lower()][:1]:
+        for hwnd in [h for h in small if its(program(h))][:1]:
             u.ShowWindow(hwnd, 9)                        # SW_RESTORE
             time.sleep(0.8)
             each(hwnd, 0)
@@ -182,6 +186,8 @@ class Snip:
         self.toasts, self.field, self.store = [], None, None
         self.looking = None                              # laufendes Mitlesen: {"ref", "dir", "parts", "still", "rest", "since", "until", "n"}
         self.grabs = {}                                  # dafür: Ausschnitt -> Grabber
+        self.mouse = (0, None, None)                     # letzter Blick: (Zeit, Fenster vorn, Stelle)
+        self.rest = None                                 # (Fenster, Stelle), wo die Maus zuletzt ruhte: Wer am PC auf „Rezept prüfen“ klickt, ist mit ihr schon draußen
         self.ref = None                                  # Kennung des Auftrags, geht mit jeder Meldung zurück
 
     def tell(self, ev, **more):
@@ -192,26 +198,47 @@ class Snip:
         self.tell("error", why=f"{kind.__name__}: {e}")
 
     # -------- Fenster nach vorn und zurück
+    # Windows erlaubt das nur dem Programm, das vorn ist oder die letzte Eingabe gemacht hat. Der Hub hängt sich dafür nie an den Thread eines
+    # fremden Fensters (AttachThreadInput): Es kann ein Spiel sein, und in dessen Ablauf soll er nicht eingreifen.
     def front(self, win):
-        """Eigenes Fenster bekommt die Tastatur. Windows erlaubt das nur dem Vordergrund-Thread: kurz anhängen."""
+        """Eigenes Fenster bekommt die Tastatur."""
         win.update_idletasks()
         if self.place:
             return True
         hwnd = self.u.GetAncestor(win.winfo_id(), 2)
-        self.raise_(hwnd)
+        for wait in (0.05, 0.1, 0.2):
+            self.u.keybd_event(0xFF, 0, 0, 0)            # Taste, die es nicht gibt: Damit kam die letzte Eingabe von hier
+            self.u.keybd_event(0xFF, 0, 2, 0)
+            self.u.SetForegroundWindow(hwnd)
+            if self.at_front(hwnd, wait):
+                break
         self.u.ClipCursor(None)                          # das Spiel hält die Maus sonst fest
         win.focus_force()
         win.update()
         return self.u.GetForegroundWindow() == hwnd
 
+    def at_front(self, hwnd, secs):
+        """Kommt dieses Fenster in der Zeit nach vorn?"""
+        end = time.monotonic() + secs
+        while (ok := self.u.GetForegroundWindow() == hwnd) is False and time.monotonic() < end:
+            time.sleep(0.01)
+        return ok
+
     def raise_(self, hwnd):
-        me = ctypes.windll.kernel32.GetCurrentThreadId()
-        fg = self.u.GetWindowThreadProcessId(self.u.GetForegroundWindow(), None)
-        self.u.AttachThreadInput(me, fg, True)
+        """Fremdes Fenster nach vorn, wie Alt+Tab: erst ein eigenes, unsichtbares, dann darf der Hub weitergeben."""
+        self.u.SetForegroundWindow(hwnd)
+        if self.at_front(hwnd, 0.05):
+            return
+        win = tk.Toplevel(self.root)
         try:
+            win.overrideredirect(True)
+            win.attributes("-alpha", 0.01)
+            win.geometry("2x2+0+0")
+            self.front(win)
             self.u.SetForegroundWindow(hwnd)
+            self.at_front(hwnd, 0.5)
         finally:
-            self.u.AttachThreadInput(me, fg, False)
+            win.destroy()
 
     def aim(self, exe, only=False):
         """Ziel ist das Fenster des Spiels, auch wenn gerade ein anderes vorn ist (dann nach vorn holen), sonst das vordere.
@@ -261,6 +288,28 @@ class Snip:
             time.sleep(0.05)
         self.img = ImageGrab.grab(self.box, all_screens=True)
         return True
+
+    def watch_mouse(self):
+        """Nur die letzte Stelle, nur im Arbeitsspeicher."""
+        now = time.monotonic()
+        if not self.u or now - self.mouse[0] < REST_MS / 1000:
+            return
+        p = w.POINT()
+        if not self.u.GetCursorPos(ctypes.byref(p)):     # z. B. Bildschirm gesperrt
+            return
+        seen = self.u.GetForegroundWindow(), (p.x, p.y)
+        if seen == self.mouse[1:]:
+            self.rest = seen
+        self.mouse = now, *seen
+
+    def pointer(self):
+        """Stelle der Maus im Bild des Spiels als Anteil: jetzt, sonst wo sie dort zuletzt ruhte -> [x, y] oder None"""
+        x, y, r, b = self.box
+        p = w.POINT()
+        spots = [(p.x, p.y)] if self.u and self.u.GetCursorPos(ctypes.byref(p)) else []
+        if self.rest and self.rest[0] == self.game:
+            spots.append(self.rest[1])
+        return next(([round((i - x) / (r - x), 5), round((j - y) / (b - y), 5)] for i, j in spots if x <= i < r and y <= j < b), None)
 
     def frame(self):
         t0, (x, y, r, b) = time.monotonic(), self.box
@@ -321,8 +370,10 @@ class Snip:
         opened = self.img.crop(page) if page else None
         cut.save(path, quality=92, subsampling=0)
         self.img = None                                  # das ganze Bild nicht länger behalten
-        self.tell("shot", file=path.name, size=cut.size, share=self.share)
-        self.toast(self.done, 600 if self.watch else 1200)       # so lange sieht das Mitlesen nichts
+        whole = (self.ref or {}).get("read") == "recipe" and cut.size == size
+        self.tell("shot", file=path.name, size=cut.size, share=self.share, **({"mouse": self.pointer()} if whole else {}))
+        if self.done:                                    # ein Fenster über dem Spiel, manches Vollbild flackert dabei
+            self.toast(self.done, 600 if self.watch else 1200)       # so lange sieht das Mitlesen nichts
         if self.watch and not self.place:
             now = time.monotonic()
             self.looking = {"ref": self.ref, "dir": path.parent, "parts": {"list": [box, small(cut)], "page": [page, small(opened) if page else None]}, "still": {}, "rest": {}, "since": now, "until": now + LOOK_MAX, "n": 0}
@@ -556,6 +607,7 @@ class Snip:
             except Exception as e:  # noqa: BLE001 - z. B. Bildschirm gesperrt: melden, weiterlaufen
                 self.close()
                 self.tell("error", why=f"{e.__class__.__name__}: {e}")
+        self.watch_mouse()
         self.root.after(POLL_MS, self.poll)
 
 

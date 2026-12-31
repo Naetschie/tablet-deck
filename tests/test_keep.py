@@ -614,6 +614,30 @@ class Frame(unittest.TestCase):
             grab.assert_not_called()
             self.assertEqual(s.say.call_args[0][0]["ev"], "error")
 
+    def test_raise_never_attaches_to_the_game(self):
+        for stubborn in (False, True):
+            s, at, win = snip.Snip.__new__(snip.Snip), [5], mock.Mock()
+            s.u, s.place, s.root = mock.Mock(), None, None
+            s.u.GetForegroundWindow = lambda at=at: at[0]
+            s.u.GetAncestor = lambda *_: 9
+
+            def to_front(h, at=at, stubborn=stubborn):   # Windows: aus dem Hintergrund nur das eigene, von dort aus jedes
+                if h == 9 or not stubborn or at[0] == 9:
+                    at[0] = h
+            s.u.SetForegroundWindow = to_front
+            with mock.patch.object(snip.tk, "Toplevel", return_value=win) as made:
+                s.raise_(7)
+            self.assertEqual((at[0], made.called, win.destroy.called), (7, stubborn, stubborn))
+            s.u.AttachThreadInput.assert_not_called()
+
+    def test_window_of_an_unreal_game(self):
+        names = {1: "Foo-Win64-Shipping.exe", 2: "Foobar.exe"}
+        u = mock.Mock(**{"IsIconic.return_value": 0})
+        u.EnumWindows = lambda each, _: [each(h, 0) for h in names]
+        with mock.patch.object(snip, "foreground", lambda hwnd: ("C:/x/" + names[hwnd], (0, 0, 100 * hwnd, 100))):
+            self.assertEqual(snip.game_window(u, "Foo.exe"), (1, (0, 0, 100, 100)))
+            self.assertIsNone(snip.game_window(u, "Foob.exe"))
+
     def test_game_window_wins_over_the_front_one(self):
         s = snip.Snip.__new__(snip.Snip)
         s.u = mock.Mock(**{"GetForegroundWindow.return_value": 5})
