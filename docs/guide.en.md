@@ -521,8 +521,8 @@ This is off by default.
 - **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
 - **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you for now and the
-  tablet asks whether you are in the same world. From two such chests on, the hub sends nothing at all until you answer. If it reads a chest that fits the round before that, it assumes
-  the same world and sends the other one too. **It does not notice everything:** chests with new names or with
+  tablet asks whether you are in the same world. If the hub then reads a chest that fits the round, it assumes the same world and sends the other
+  one too. But once there are two that do not fit, it sends nothing at all until you answer. **It does not notice everything:** chests with new names or with
   fewer than three different things are sent without asking.
 - **Without a network** you see the last state of the round. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
