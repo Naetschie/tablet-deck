@@ -27,6 +27,7 @@ While a game is running, the panel shows the map and what you kept for it: place
 a timer, macros and recipes, for survival games also the contents of your chests. Map, quests, recipes and chests
 are only ever read from the screen. In supported games the map jumps to your position. Details in the [guide](docs/guide.en.md#pictures-notes-and-timer).
 Overview, PC stats and sound are also available as a [window on the PC](docs/guide.en.md#window-on-the-pc), for example on a second screen.
+If something does not work, [report a problem](docs/guide.en.md#10-reporting-a-problem) (off by default, you see what will be sent first).
 
 ![Game view: the map with your own position on the left, marks and quests on the right (made-up game)](docs/bilder/en/spiel-uebersicht.png)
 

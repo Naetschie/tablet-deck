@@ -16,6 +16,7 @@ sound and mixer, PC stats, maps and web pages. This guide covers everyday use; s
 7. [AI (optional)](#7-ai-optional)
 8. [Sharing your own panels](#8-sharing-your-own-panels)
 9. [Maps](#9-maps)
+10. [Reporting a problem](#10-reporting-a-problem)
 
 ---
 
@@ -480,3 +481,18 @@ viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
   pictures stay in the memory of the PC and are discarded right away. Only the last pictures of each game that showed the map (three at most) stay there for **Show my marker** until the hub
   restarts; one of them is sent to the tablet only when you tap the button. In exclusive full screen they can be black;
   borderless window helps.
+
+## 10. Reporting a problem
+If something does not work, the hub puts together a report that helps to find the cause. To turn it on: in the editor under **⚙ Settings** → **Report a problem**.
+After that, it is in the game view under the **three dots** → **Something not working?**, on the tablet and in the window on the PC. The Star Citizen cockpit does not have it.
+
+1. Tap **Report a problem** and briefly describe what you did and what went wrong.
+2. Below it is everything that will be sent, a tap shows the text. **Tablet Deck never sends anything on its own.**
+3. **Send**.
+
+- **It contains** the end of `bridge.log` and `supervise.log`, details about the version, Windows, screen and game, and the list of your chests in this game.
+- **Replaced are** your name, the names of your devices, mail and network addresses, serial numbers and keys. **Names from the game stay**, such as those of your character
+  or your chests: without them the cause often cannot be found. Look through the preview before you send it.
+- **Picture of the game:** only if you add it, and only while the game is in front. In the window on the PC it is therefore usually missing.
+- **Where it goes:** to the operator of the co-op server you are signed in to, where it is deleted after 30 days. If you are not signed in, or the server does not accept it, it is
+  saved as a ZIP in the `meldungen` folder, and you can pass it on yourself.

@@ -34,7 +34,8 @@ Images taken for reading are discarded afterwards. What stays in the `gemerkt` f
 yourself and the icons of the things. Everything reaches the tablet over USB or Wi-Fi, over Wi-Fi encrypted and only on paired tablets. You can turn that off at the PC; then only the position goes over Wi-Fi. Something only goes to the
 internet when you ask the AI (hints, places): then the name of the game, the text of the quest or
 the materials of the recipe and the categories of the map, never an image. Separately, the hub asks Steam once per game for its tags
-(`bridge/steamkind.py`, can be turned off): with the AppID, or with the name of the game if there is none.
+(`bridge/steamkind.py`, can be turned off): with the AppID, or with the name of the game if there is none. **Report a problem** (`bridge/report.py`, off by default)
+sends logs and, if you want, a picture to the co-op server, but only after a preview and a tap on **Send**.
 
 ## Ports
 

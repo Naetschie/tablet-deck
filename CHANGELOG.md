@@ -8,6 +8,9 @@
 - **Survival-Spiele erkennt der Hub jetzt an den Tags bei Steam**, nicht mehr nur an einer kurzen Namensliste. No Man's Sky und Satisfactory zum Beispiel
   haben damit von Anfang an Rezepte und Kisten. Dafür schickt der Hub einmal je Spiel dessen Steam-Nummer oder Namen an Steam. Abschalten: Editor →
   Einstellungen → **Art des Spiels**. Deine eigene Wahl unter **Art des Spiels** geht weiter vor.
+- **Problem melden:** Geht etwas nicht, stellt der Hub unter **drei Punkte** eine Meldung mit den Logs zusammen. Du siehst vorher, was darin steht, und kannst etwas
+  dazuschreiben. Sie geht an den Betreiber deines Koop-Servers, ohne Anmeldung dort liegt sie als ZIP im Ordner `meldungen`. Ab Werk aus,
+  einschalten: Editor → Einstellungen → **Problem melden**. Von selbst schickt Tablet Deck nichts.
 
 ## 6.5 – 31.12.2026
 

@@ -16,6 +16,7 @@ Alltag; Einrichtung und Fehlersuche stehen in [install.md](install.md).
 7. [KI (optional)](#7-ki-optional)
 8. [Eigene Panels teilen](#8-eigene-panels-teilen)
 9. [Karten](#9-karten)
+10. [Problem melden](#10-problem-melden)
 
 ---
 
@@ -488,3 +489,18 @@ das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
   ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Nur die letzten Bilder jedes Spiels, auf denen die
   Karte zu sehen war (höchstens drei), bleiben dort für **Mein Zeichen zeigen**, bis der Hub neu startet; ans Tablet geht eins davon erst, wenn du auf den Knopf tippst. Im exklusiven Vollbild kann die Aufnahme
   schwarz sein, dann hilft randloses Fenster.
+
+## 10. Problem melden
+Geht etwas nicht, stellt der Hub eine Meldung zusammen, mit der sich der Fehler suchen lässt. Einschalten: im Editor unter **⚙ Einstellungen** → **Problem melden**.
+Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas geht nicht?**, am Tablet und im Fenster am PC. Im Cockpit von Star Citizen gibt es ihn nicht.
+
+1. **Problem melden** antippen und kurz dazuschreiben, was du gemacht hast und was schiefging.
+2. Darunter steht alles, was gesendet wird, ein Tipp zeigt den Text. **Von selbst schickt Tablet Deck nichts.**
+3. **Senden**.
+
+- **Drin sind** das Ende von `bridge.log` und `supervise.log`, Angaben zu Version, Windows, Bildschirm und Spiel, dazu die Liste deiner Kisten in diesem Spiel.
+- **Ersetzt werden** dein Name, die Namen deiner Geräte, Mail- und Netzwerkadressen, Seriennummern und Schlüssel. **Namen aus dem Spiel bleiben**, etwa der deiner Figur
+  oder deiner Kisten: Ohne sie ist der Fehler oft nicht zu finden. Schau die Vorschau durch, bevor du sendest.
+- **Bild vom Spiel:** nur, wenn du es dazugibst, und nur, wenn das Spiel gerade vorn ist. Im Fenster am PC fehlt es deshalb meist.
+- **Wohin:** an den Betreiber des Koop-Servers, bei dem du angemeldet bist. Dort wird sie nach 30 Tagen gelöscht. Ohne Anmeldung, oder wenn der Server sie nicht annimmt, liegt
+  sie als ZIP im Ordner `meldungen`, und du kannst sie selbst weitergeben.

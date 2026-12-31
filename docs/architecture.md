@@ -35,7 +35,8 @@ Bilder fürs Lesen werden danach verworfen. Auf Dauer bleiben im Ordner `gemerkt
 merkst, und die Symbole der Dinge. Alles kommt per USB oder WLAN ans Tablet, im WLAN verschlüsselt und nur auf gekoppelte Tablets. Ausschalten kannst du es dort am PC, dann geht nur noch die Position ins WLAN. Ins Internet geht davon nur etwas, wenn
 du die KI fragst (Hinweise, Fundorte): dann der Name des Spiels, der Text der Quest
 oder die Materialien des Rezepts und die Kategorien der Karte, nie ein Bild. Davon getrennt fragt der Hub einmal je Spiel bei Steam nach dessen Tags
-(`bridge/steamkind.py`, abschaltbar): mit der AppID, ohne sie mit dem Namen des Spiels.
+(`bridge/steamkind.py`, abschaltbar): mit der AppID, ohne sie mit dem Namen des Spiels. **Problem melden** (`bridge/report.py`, ab Werk aus) schickt Logs und auf
+Wunsch ein Bild an den Koop-Server, aber nur nach Vorschau und Tipp auf **Senden**.
 
 ## Ports
 

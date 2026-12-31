@@ -22,6 +22,7 @@ Läuft ein Spiel, zeigt das Panel die Karte und was du dir dazu gemerkt hast: Or
 Timer, Makros und Rezepte, bei Survival-Spielen auch den Inhalt deiner Kisten. Karte, Quests, Rezepte und Kisten liest der Hub nur
 vom Bildschirm ab. In unterstützten Spielen springt die Karte an deine Position. Einzelheiten im [Guide](docs/guide.md#bilder-notizen-und-timer).
 Übersicht, PC-Werte und Ton gibt es auch als [Fenster am PC](docs/guide.md#fenster-am-pc), etwa für den zweiten Bildschirm.
+Geht etwas nicht, hilft [Problem melden](docs/guide.md#10-problem-melden) (ab Werk aus, du siehst vorher, was gesendet wird).
 
 ![Spiel-Ansicht: links die Karte mit eigener Position, rechts Markierungen und Quests (erfundenes Spiel)](docs/bilder/spiel-uebersicht.png)
 
