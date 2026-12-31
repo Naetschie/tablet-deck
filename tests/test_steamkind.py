@@ -1,5 +1,6 @@
 """Spielart über Steam (bridge/steamkind.py): Regel, Namensvergleich, Ablage, Rangfolge in Keep.kind(), Schalter. Ohne Netz."""
 import asyncio
+import io
 import json
 import tempfile
 import unittest
@@ -152,6 +153,12 @@ class Kinds(unittest.IsolatedAsyncioTestCase):
         self.steam.fail = None
         self.kinds.retry()                                  # am Schalter: sofort wieder
         self.assertEqual(await self.ask("craft"), "survival")
+
+    async def test_web_page_instead_of_an_answer_rests_like_no_network(self):
+        self.kinds.get = lambda url, params=None: s.fetch(url, params, lambda *a, **k: io.BytesIO(b"<html>Anmelden</html>"))
+        self.kinds.of("craft")
+        await self.ask("frost")
+        self.assertEqual((self.kinds.queue, self.kinds.quiet, self.kinds.bad), ([], s.RETRY_S, {}))
 
     async def test_strange_answer_only_rests_this_game(self):
         good = self.steam

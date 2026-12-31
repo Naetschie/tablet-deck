@@ -151,7 +151,7 @@ class SteamKinds:
                 self.data[gid] = e
                 self.save()
                 log.info("Spielart %s: %s", gid, e["kind"] or "bei Steam nicht gefunden")
-        except (OSError, http.client.HTTPException) as e:      # kein Netz, Steam gestört
+        except (OSError, http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError) as e:      # kein Netz, Anmeldeseite im WLAN, Wartung
             log.info("Steam (%s): %s, nächster Versuch in %d min", gid, e.__class__.__name__, RETRY_S // 60)
             self.quiet = self.clock() + RETRY_S
             self.queue.clear()
