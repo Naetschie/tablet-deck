@@ -476,6 +476,6 @@ das Spiel es hergibt mit Blickrichtung. Einrichten: `.\install.ps1 -MapFollow`.
 - **Ein kurzer Blick genügt:** Der PC nimmt sofort nach dem Tastendruck eine kurze Bilderserie auf und wertet sie auch
   dann noch aus, wenn die Karte schon wieder zu ist.
 - **Was aufgenommen wird:** nur der Bereich des Spielfensters (samt Einblendungen darüber), nur nach einem Druck auf die Kartentaste und nur, wenn das Spiel vorn
-  ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Nur das letzte Bild jedes Spiels, auf dem die Karte
-  zu sehen war, bleibt dort für **Mein Zeichen zeigen**, bis der Hub neu startet; ans Tablet geht es erst, wenn du auf den Knopf tippst. Im exklusiven Vollbild kann die Aufnahme
+  ist. Die Bilder bleiben im Arbeitsspeicher des PCs und werden sofort verworfen. Nur die letzten Bilder jedes Spiels, auf denen die
+  Karte zu sehen war (höchstens drei), bleiben dort für **Mein Zeichen zeigen**, bis der Hub neu startet; ans Tablet geht eins davon erst, wenn du auf den Knopf tippst. Im exklusiven Vollbild kann die Aufnahme
   schwarz sein, dann hilft randloses Fenster.

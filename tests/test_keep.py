@@ -326,6 +326,9 @@ class Map(Base):
         self.assertEqual(self.ctl, [("tab", {"t": "panel_map", "game": "spiel", "box": [0, 0.1, 0.7, 0.8], "pop": None, "set": True, "mark": False})])
         await self.send("keep_map_box", box=[0, 0, 1, 1], pop=[0.1, 0.5, 0.4, 0.4])
         self.assertEqual(self.ctl[-1][1]["pop"], [0.1, 0.5, 0.4, 0.4])
+        for mark, want in ((True, True), (False, False), ("x", False), (1, False)):         # Fadenkreuz auf der Karte
+            await self.send("keep_map_box", box=[0, 0, 1, 1], mark=mark)
+            self.assertIs(self.ctl[-1][1]["mark"], want)
         await self.send("keep_map_box", box=[0, 0, 1, 1], pop=[0.1, 0.5, 4, 0.4])
         self.assertIsNone(self.ctl[-1][1]["pop"])
         await self.keep.on_message(other, {"t": "keep_map_box", "box": [0, 0, 1, 1]})

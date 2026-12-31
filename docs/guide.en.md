@@ -468,6 +468,6 @@ viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
 - **A quick look is enough:** right after the key press the PC takes a short series of pictures and still evaluates them
   when the map is already closed again.
 - **What is captured:** only the area of the game window (including overlays on top of it), only after you press the map key and only while the game is in front. The
-  pictures stay in the memory of the PC and are discarded right away. Only the last picture of each game that showed the map stays there for **Show my marker** until the hub
-  restarts; it is sent to the tablet only when you tap the button. In exclusive full screen they can be black;
+  pictures stay in the memory of the PC and are discarded right away. Only the last pictures of each game that showed the map (three at most) stay there for **Show my marker** until the hub
+  restarts; one of them is sent to the tablet only when you tap the button. In exclusive full screen they can be black;
   borderless window helps.

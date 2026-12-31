@@ -128,11 +128,13 @@ def empty(cv, np, gray, g, q):
 
 def bare(cv, np, gray, grids):
     """Haben hier nur die leeren Felder einen Rand? Dann gilt in diesen Rastern als belegt, was ohne Rand dazwischen liegt -> ja/nein. Andere
-    Fenster daneben (Herstellen, Ausrüstung) dürfen anders aussehen, sie bekommen kein "bare"."""
-    tops = []
+    Fenster daneben (Herstellen, Ausrüstung) dürfen anders aussehen, sie bekommen kein "bare".
+    "free": so viele Felder des Rasters sind leer. Nur bei ja ändert sich grids, sonst rechneten andere Spiele mit den zusammengelegten Rastern weiter."""
+    given, grids, tops = grids, [dict(g) for g in grids], []
     for g in [g for g in grids if g["y"] < 0.7 * gray.shape[0]]:
-        free = [q for q in g["cells"] if empty(cv, np, gray, g, q)] if len(g["cells"]) >= 4 else []
-        if len(free) >= max(1, 0.5 * len(g["cells"])):           # vor hellem Hintergrund hat auch manches belegte einen Umriss
+        free = [q for q in g["cells"] if empty(cv, np, gray, g, q)]
+        g["free"] = len(free)
+        if len(g["cells"]) >= 4 and len(free) >= 0.5 * len(g["cells"]):           # vor hellem Hintergrund hat auch manches belegte einen Umriss
             rims = [max(looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], s)[0] for s in (g["side"], 0.94 * g["step"])) for c, r in free]
             g["bare"], g["clear"] = True, float(np.median(rims))
             tops.append(g)
@@ -145,7 +147,7 @@ def bare(cv, np, gray, grids):
                 up = min(b for _, b in cells)
                 o["cells"], o["y"] = {(a, b - up) for a, b in cells}, o["y"] + up * o["step"]
                 tops = [e for e in tops if e is not g]
-                grids[:] = [e for e in grids if e is not g]
+                grids = [e for e in grids if e is not g]
                 break
     for g in tops:
         wide, high = max(c for c, _ in g["cells"]), max(r for _, r in g["cells"])
@@ -154,7 +156,10 @@ def bare(cv, np, gray, grids):
     # In anderen Spielen hat jeder Platz einen, und fast leere Kisten sähen sonst genauso aus
     rims = [max(looks(cv, np, gray, g["x"] + c * g["step"], g["y"] + r * g["step"], s * g["step"])[0] for s in (0.94, 0.98)) / g["clear"]
             for g in tops for c, r in g["filled"] if dark(np, gray, g, (c, r))]
-    return any(v < 0.5 for v in rims) and sum(v >= 0.5 for v in rims) <= max(2, len(rims) / 3)
+    ok = any(v < 0.5 for v in rims) and sum(v >= 0.5 for v in rims) <= max(2, len(rims) / 3)
+    if ok:
+        given[:] = grids
+    return ok
 
 
 def dark(np, gray, g, q):
@@ -532,8 +537,8 @@ def laid(heads, bag, grids, limit, frames):
                 g["frame"] = {"top": top - g["off"][1], "half": half, "rows": g["rows"]}
             if own and f:                        # es ist immer dasselbe Fenster, eine Kiste kann kleiner sein
                 g["rows"] = max(g["rows"], f["rows"])
-        elif f and not any(not o.get("bare") and len(o["cells"]) > 2 and left < o["x"] - 0.5 * step < z["cx"] and z["cy"] < o["y"] < limit for o in grids):
-            # kein leeres Feld: ganz voll. Mit anderen Feldern darin ist es keine Kiste
+        elif f and (MARK.search(z["t"]) or not any(not o.get("bare") and not o.get("free") and len(o["cells"]) > 2 and left < o["x"] - 0.5 * step < z["cx"] and z["cy"] < o["y"] < limit for o in grids)):
+            # (fast) kein leeres Feld: voll. Stehen darin andere Felder, ist es keine Kiste, außer sie heißt so
             g = {"x": z["cx"] - f["half"] * step, "y": z["cy"] + f["top"] * step, "step": step, "side": bag["side"], "clear": bag["clear"], "bare": True,
                  "cells": set(), "filled": set(), "off": (0, 0), "cols": round(2 * f["half"]) + 1, "rows": f["rows"]}
         found.append((z["t"], g, own))
@@ -704,8 +709,9 @@ def named(plain, clear):
 def signed(plain, clear):
     """Name von einem kleinen Schild: Dort steht nichts anderes, manchmal in zwei Zeilen. Beide Fassungen müssen sich einig sein."""
     a, b = (" ".join(" ".join(z["t"] for z in sorted(lines or [], key=lambda z: z["y"])).split()) for lines in (plain, clear))
-    if letters(b) >= 2 and a.startswith(b + " ") and a[len(b) + 1:].isdigit():       # nur in einer Fassung steht noch die Nummer (Admins sehen sie)
-        return a
+    for long, short in ((a, b), (b, a)):         # nur in einer Fassung steht noch die Nummer (Admins sehen sie)
+        if letters(short) >= 2 and long.startswith(short + " ") and long[len(short) + 1:].isdigit():
+            return long
     if letters(b) < 2 or letters(a) and SequenceMatcher(None, a.casefold(), b.casefold(), autojunk=False).ratio() < 0.8:
         return ""
     return b
@@ -829,7 +835,7 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
         if not g:
             continue
         extra = scattered(cv, np, gray, g, over, 0.7 * high)
-        if g.get("bare") and not own and not g["cells"] and sum((c, 0) in extra or covered(g, (c, 0), over) for c in range(g["cols"])) < 0.7 * g["cols"]:
+        if g.get("bare") and not own and not g["cells"] and not MARK.search(text) and sum((c, 0) in extra or covered(g, (c, 0), over) for c in range(g["cols"])) < 0.7 * g["cols"]:
             panels = [e for e in panels if e[1] is not g]        # sollte ganz voll sein, ist es aber nicht: eine andere Schrift, z. B. „FPS 60“ am Bildrand
             continue
         g["filled"] = g["filled"] | extra

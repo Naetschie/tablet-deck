@@ -895,7 +895,7 @@
       : [r.left / w, r.top / h, r.width / w, r.height / h].map(function (v) { return Math.min(1, Math.max(0, +v.toFixed(5))); });
   }
   function box() {
-    var m = { t: "keep_map_box", box: area("mapbox"), pop: area("view"), set: !!placing, mark: !!state.relearn && !state.learn }, key = JSON.stringify([m, state.game]);
+    var m = { t: "keep_map_box", box: area("mapbox"), pop: area("view"), set: !!placing, mark: !!state.relearn && !state.learn && !placing }, key = JSON.stringify([m, state.game]);
     if (!Hub.connected || key === boxSent) return;
     boxSent = key;
     Hub.send(m);
@@ -1305,7 +1305,7 @@
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
-    if (lesson && !(lesson.again || (lesson.what === "bag" ? m.learnbag : m.learn))) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
+    if (lesson && !(lesson.again ? m.relearn : lesson.what === "bag" ? m.learnbag : m.learn)) lesson = null;                      // inzwischen von selbst gefunden, oder am anderen Tablet gezeigt
     if (was && !was.off && entry(tab) && entry(tab).off) show(first());                       // gerade am PC ausgeblendet
     if (ran && made() && !shows("macros")) Hub.send({ t: "keep_macro_stop" });      // Baustein ersetzt
     ends = m.left == null ? null : Date.now() + m.left * 1000;

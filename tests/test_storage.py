@@ -821,11 +821,68 @@ class Picture(unittest.TestCase):
             self.assertFalse(any(p["cells"] for p in got["panels"] if not p["own"]))
             self.assertIsNone(c.read(cv, np, img, self.heads(("Brunhild", 703), ("Herstellen", 2300)), Path(tmp)))
 
+    def test_nearly_full_chest(self):
+        """Drei leere Felder sind zu wenig für ein Raster, und vor hellem Hintergrund hat auch manches belegte Feld einen Umriss."""
+        cv, np = LIBS
+        bag, every = {(0, 0): 1, (3, 0): 3}, {(k, r): 10 + k + 6 * r for k in range(6) for r in range(4)}
+        frames = {"own": {"top": 1.9, "half": 2.5, "rows": 4}, "box": [{"top": 2.2, "half": 2.5, "rows": 4}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, gone, rims in (("# Lager", {(1, 3), (2, 3), (3, 3)}, ()), ("Lager", {(1, 3), (2, 3), (3, 3)}, ()),
+                                     ("# Lager", {(1, 0), (2, 0), (3, 0)}, ()), ("# Lager", set(), (1, 2, 3))):
+                box = {q: v for q, v in every.items() if q not in gone}
+                img = self.bare([(340, 300, bag), (1355, 336, box)])
+                for k in rims:
+                    cv.rectangle(img, (1355 + k * 121, 336), (1355 + k * 121 + 117, 336 + 117), (75, 75, 75), 1)
+                got = c.read(cv, np, img, self.heads(("Brunhild", 703), (name, 1718)), Path(tmp), own="Brunhild", frames=frames)
+                self.assertEqual([set(p["cells"]) for p in got["panels"]], [set(bag), set(box)], (name, gone, rims))
+
+    def test_grids_of_one_window_are_joined(self):
+        cv, np = LIBS
+        def grids(img, x0):
+            """Raster im Bild, das des Fensters bei x0 in der Mitte geteilt."""
+            gray = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+            out = c.lattices(np, c.squares(cv, np, gray))
+            g = min(out, key=lambda g: abs(g["x"] - x0))
+            low = {(q, r) for q, r in g["cells"] if r > 1}
+            out.append({**g, "y": g["y"] + 2 * g["step"], "cells": {(q, r - 2) for q, r in low}})
+            g["cells"] = g["cells"] - low
+            return gray, out
+        bag = {(0, 0): 1, (3, 0): 3, (1, 3): 4}
+        gray, two = grids(self.bare([(340, 300, bag)]), 399)
+        self.assertEqual((len(two), c.bare(cv, np, gray, two), len(two), two[0]["filled"]), (2, True, 1, set(bag)))
+        gray, two = grids(self.bare([(340, 300, {})]), 399)          # alles leer: sagt nichts, und die Raster bleiben, wie sie waren
+        was = [(g["x"], g["y"], set(g["cells"])) for g in two]
+        self.assertFalse(c.bare(cv, np, gray, two))
+        self.assertEqual([(g["x"], g["y"], set(g["cells"])) for g in two], was)
+
+    def test_filled_slots_with_an_outline(self):
+        """Vor hellem Hintergrund: 9 leere Felder und 5 von 15 belegten haben einen Rand."""
+        cv, np = LIBS
+        bag = {(k, r): 26 + k + 6 * r for k in range(6) for r in range(4) if (k, r) not in {(k, r) for k in (3, 4, 5) for r in (1, 2, 3)}}
+        img = self.bare([(340, 300, bag)])
+        for k in range(5):
+            cv.rectangle(img, (340 + k * 121, 300), (340 + k * 121 + 117, 417), (75, 75, 75), 1)
+        grids = c.scan(cv, np, img)[0]
+        self.assertEqual([g["filled"] for g in grids if g.get("bare")], [set(bag)])
+
+    def test_menu_bar_and_glowing_slot(self):
+        """Inventar allein: Darüber steht die Reiterleiste mit „Inventory“, und das gewählte Feld leuchtet bis in die Ecken."""
+        g = {"x": 1365.0, "y": 384.0, "step": 112.0, "side": 105.0, "clear": 68, "bare": True, "free": 20, "cells": {(k, r) for k in range(6) for r in range(5)}, "filled": {(1, 1)}}
+        bar = [{"t": t, "x": x, "y": 30.0, "w": 150.0, "h": 25.0} for t, x in (("INVENTORY", 1620), ("KNOWLEDGE", 1911), ("ATTRIBUTES", 2224), ("STATS", 2479), ("MAP", 3237))]
+        name = [{"t": "BRUNHILD", "x": x, "y": 147.0, "w": 80.0, "h": 22.0} for x in (1605.0, 2515.0)]
+        self.assertEqual([(t, own) for t, _, own in c.headed([g], bar + name)][:1], [("BRUNHILD", True)])
+        cv, np = LIBS
+        gray = np.full((300, 300), 6, np.uint8)
+        cv.rectangle(gray, (100, 100), (200, 200), 200, 12)
+        for side in (105, 118):
+            self.assertTrue(c.dark(np, gray, {"x": 150, "y": 150, "step": 121, "side": side}, (0, 0)), side)
+
     def test_number_behind_the_name(self):
         """Admins sehen in Conan eine Nummer unter dem Namen. Fehlt sie in einer Fassung, zählt der Name trotzdem."""
         def lines(*texts):
             return [{"t": t, "x": 0.1, "y": 0.3 * k, "w": 0.5, "h": 0.2} for k, t in enumerate(texts)]
         self.assertEqual(c.signed(lines("Twine", "14174"), lines("Twine")), "Twine 14174")
+        self.assertEqual(c.signed(lines("Twine"), lines("Twine", "14174")), "Twine 14174")
         self.assertEqual(c.signed(lines("Twine", "14174"), lines("Twine", "14174")), "Twine 14174")
         self.assertEqual(c.signed(lines("Twine", "Rope"), lines("Twine")), "")
 
