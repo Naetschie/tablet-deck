@@ -144,6 +144,10 @@ class Sharing(tk.Hub):
             await b.until(lambda: b.sharer.active(GAME).hold)
         self.assertEqual(await self.quiet(a), [was])
         await b.sharer.command(GAME, "keep_round_world", {"round": self.round})
+        self.assertEqual((await self.quiet(a), b.sharer.info(GAME)["hold"], b.sharer.info(GAME)["offer"]), ([was], False, ["Neu"]))
+        self.read(b, "Holz", 6, 7, 8)                             # erst, was er danach noch einmal öffnet
+        self.read(b, "Erz", 5, 6, 7)
+        self.read(b, "Neu", 5)
         await a.until(lambda: self.sees(a) == {"Holz": ["Ding 6", "Ding 7", "Ding 8"], "Erz": ["Ding 5", "Ding 6", "Ding 7"], "Neu": ["Ding 5"]})
 
     async def test_dropped_for_all(self):
@@ -418,6 +422,35 @@ class Sharing(tk.Hub):
         a.sharer.poke()
         self.assertEqual(await self.quiet(a, b), [shared] * 2)
 
+    async def test_own_solo_chest_proves_nothing(self):
+        """Runde vergessen: Eine neue Kiste aus der Solo-Welt geht hinaus. Noch einmal geöffnet passt sie zu sich selbst, das gibt „Aa“ nicht frei."""
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(b, "Aa", 1, 2, 3)
+        await a.until(lambda: self.sees(a))
+        self.read(a, "Neu", 5, 6, 7)
+        await b.until(lambda: len(self.sees(b)) == 2)
+        self.read(a, "Aa", 6, 7, 8)
+        await a.until(lambda: a.sharer.info(GAME)["odd"])
+        self.read(a, "Neu", 5, 6, 7)
+        self.assertEqual((await self.quiet(b))[0]["Aa"], ["Ding 1", "Ding 2", "Ding 3"])
+        self.assertEqual(a.sharer.info(GAME)["odd"], ["Aa"])
+
+    async def test_back_from_the_solo_world_without_switching(self):
+        """Runde vergessen, solo „Aa“ geöffnet, dann zurück: Weder eine passende Kiste noch „Ja“ schickt den Inhalt aus der Solo-Welt."""
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(b, "Aa", 1, 2, 3)
+        self.read(b, "Bb", 1, 2, 4)
+        await a.until(lambda: len(self.sees(a)) == 2)
+        shared = self.sees(b)
+        self.read(a, "Aa", 6, 7, 8)
+        await a.until(lambda: a.sharer.info(GAME)["odd"])
+        self.read(a, "Bb", 1, 2, 4)
+        self.assertEqual((await self.quiet(b), a.sharer.info(GAME)["odd"]), ([shared], ["Aa"]))
+        await a.sharer.command(GAME, "keep_round_world", {"round": self.round})
+        self.assertEqual((await self.quiet(a, b), a.sharer.info(GAME)["odd"]), ([shared] * 2, []))
+        self.read(a, "Aa", 5, 6, 7)                               # dort wirklich umgeräumt
+        await b.until(lambda: self.sees(b)["Aa"] == ["Ding 5", "Ding 6", "Ding 7"])
+
     async def test_switched_off_before_the_hub_could_ask(self):
         a, b = await self.hub("A"), await self.hub("B")
         for t, *things in (("Aa", 1, 2, 3), ("Bb", 1, 2, 4), ("Weg", 3, 4, 5)):
@@ -513,7 +546,7 @@ class Sharing(tk.Hub):
         for t, msg in (("keep_round_give", {"titles": ["Solo"]}), ("keep_round_world", {}), ("keep_round_rest", {}), ("keep_round_same", {"a": 2, "b": 1})):
             for rnd in ({}, {"round": "andere"}):
                 self.assertFalse(await a.sharer.command(GAME, t, {**msg, **rnd}))
-        self.assertEqual((r.given, r.sure, r.still, r.asks), ({}, False, False, [[2, 1]]))
+        self.assertEqual((r.given, r.sure, r.still, r.asks), ({}, set(), False, [[2, 1]]))
 
     async def test_new_round_shows_up_and_switching_works_offline(self):
         a = await self.hub("A")

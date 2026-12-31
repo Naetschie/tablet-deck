@@ -528,12 +528,11 @@ Ab Werk ist das aus.
 - **Entfernen** nimmt eine geteilte Kiste für alle aus der Liste, wenn das Tablet vorher **Für alle löschen?** fragt. Bei **Wirklich löschen?** geht es nur um deine eigene Liste. **Alle leeren** leert nur deine eigene Liste, die Kisten der Runde bleiben.
 - **Volle Runde:** Mehr als 200 Kisten passen nicht hinein. Das Tablet sagt es dir, dann entfernt welche, die es nicht mehr gibt.
 - **Ist das dasselbe?** fragt der Hub, wenn sich zwei Symbole fast gleichen. Die Antwort **Ja** gilt für alle in der Runde.
-- **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Heißt eine Kiste wie eine in der Runde, enthält aber etwas ganz anderes, bleibt sie erst einmal bei dir und das Tablet fragt,
-  ob ihr in derselben Welt seid. Liest der Hub danach eine Kiste, die mindestens zur Hälfte zu ihrem Gegenstück in der Runde passt, geht er von derselben Welt aus und schickt auch die andere.
-  Sind es aber schon zwei unpassende, schickt er gar nichts mehr, bis du antwortest. Nach „Nein, ich spiele allein“ bleibt alles bei dir, was du seit der letzten passenden Kiste
-  geöffnet oder entfernt hast. War darunter ohne Netz noch etwas aus der gemeinsamen Welt, öffne oder entferne es dort noch einmal. Dasselbe gilt für eine unpassende Kiste, wenn du ausschaltest,
-  ohne zu antworten.
-  **Er merkt nicht alles:** Kisten mit neuen Namen oder mit weniger als drei verschiedenen Dingen gehen ohne Frage hinaus.
+- **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Heißt eine Kiste wie eine in der Runde, enthält aber etwas ganz anderes, bleibt sie bei dir, und das Tablet fragt,
+  ob du gerade in der gemeinsamen Welt bist. Ab zwei solchen Kisten schickt der Hub gar nichts mehr, bis du antwortest.
+  - **Ja, dieselbe Welt:** Öffne die Kiste noch einmal, dann geht sie hinaus. Was vorher nicht gesendet war, bleibt bei dir: Der Hub weiß nicht, aus welcher Welt es stammt.
+  - **Nein, ich spiele allein**, oder du schaltest ohne Antwort aus: Alles Ungesendete bleibt bei dir. War ohne Netz etwas aus der gemeinsamen Welt dabei, öffne oder entferne es dort noch einmal.
+  - **Er merkt nicht alles:** Kisten mit neuen Namen oder mit weniger als drei verschiedenen Dingen gehen ohne Frage hinaus.
 - **Ohne Netz** siehst du den letzten Stand der Runde. Neues reicht der Hub nach.
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 

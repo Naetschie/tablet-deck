@@ -555,8 +555,8 @@
     if (!now) return;
     if (k.full) part(T("Kein Platz mehr: Nicht alles von dir kommt in der Runde an. Entfernt Kisten, die es nicht mehr gibt, oder legt eine neue Runde an."));
     if (k.hold || k.odd.length) {
-      part(k.hold ? T("In mehreren Kisten liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin schickt der Hub nichts.") :
-        T("In „{0}“ liegt etwas ganz anderes als in der Runde. Seid ihr wirklich in derselben Welt? Bis dahin bleibt diese Kiste bei dir.", k.odd.map(calm).join(", ")));
+      part(k.hold ? T("In mehreren Kisten liegt etwas ganz anderes als in der Runde, der Hub schickt gerade nichts. Bist du in der gemeinsamen Welt? Dann tipp auf Ja und öffne deine letzten Kisten noch einmal.") :
+        T("In „{0}“ liegt etwas ganz anderes als in der Runde, sie bleibt erst einmal bei dir. Bist du gerade in der gemeinsamen Welt? Dann tipp auf Ja und öffne sie noch einmal.", k.odd.map(calm).join(", ")));
       acts.appendChild(button(T("Ja, dieselbe Welt"), say("keep_round_world"), "act"));
       acts.appendChild(button(T("Nein, ich spiele allein"), say("keep_round", { round: null }), "act"));
     } else if (k.asks.length) {

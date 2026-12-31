@@ -119,10 +119,10 @@ class Round:
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, {}, []
         self.still, self.looked, self.lang = False, {}, None
-        self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu ihrer passt
+        self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu der eines anderen passt
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
         self.edits, self.last = 0, None         # zählt Änderungen an Dingen und map; letzter Vergleich
-        self.me, self.odd, self.hold, self.sure = 0, set(), False, False       # eigene Person; Kisten, die nicht zur Runde passen; angehalten; vom Nutzer bestätigt
+        self.me, self.odd, self.hold, self.sure = 0, {}, False, set()       # eigene Person; passen nicht zur Runde: Schlüssel -> Zeit der Lesung; angehalten; vom Nutzer bestätigt
         self.new = None                         # laufender Abgleich: things, boxes, votes, top, full
         self.pics.clear()
 
@@ -299,16 +299,19 @@ class Round:
     def switch(self, on):
         """Eingeschaltet oder aus. Nur was dazwischen gelesen wird, geht hinaus."""
         if on != bool(self.start):
-            if not on:                              # was nicht passte und nicht bestätigt wurde, gehört nicht dazu, auch nicht beim nächsten Einschalten
-                self.given = {k: at for k, at in self.given.items() if k not in self.odd}
-            if self.hold and not on:                # „Nein, ich spiele allein“: Was er seither las oder löschte, war nicht für die Runde
-                self.drops, self.given = ({k: at for k, at in d.items() if at <= self.home} for d in (self.drops, self.given))
-            # Liegt von vorher noch etwas, das der Server nicht hat, ist offen, aus welcher Welt es stammt: Erst die Antwort oder eine passende Kiste klärt das
+            if not on and (self.odd or self.hold):  # „Nein, ich spiele allein“, oder er antwortete gar nicht
+                self.forget()
+            # Liegt von vorher noch etwas, das der Server nicht hat, ist offen, aus welcher Welt es stammt
             if on and not any(at > self.home and self.sent.get(k) != at for k, at in self.given.items()) and not any(at > self.home for at in self.drops.values()):
                 self.home = self.now()
-            self.start, self.odd, self.hold, self.sure = self.now() if on else None, set(), False, False
+            self.start, self.odd, self.hold, self.sure = self.now() if on else None, {}, False, set()
             if self.dir.is_dir() or on:
                 self.save()
+
+    def forget(self):
+        """Passte etwas nicht, ist von allem Ungesendeten seit home offen, aus welcher Welt es stammt: Es bleibt hier. Was die Antwort klärt, ist nur, wo er jetzt ist."""
+        self.drops = {k: at for k, at in self.drops.items() if at <= self.home}
+        self.given = {k: at for k, at in self.given.items() if at <= self.home or self.sent.get(k) == at}
 
     @staticmethod
     def mine(b):
@@ -359,15 +362,19 @@ class Round:
         self.refused = {k: v for k, v in self.refused.items() if k in out and self.now() - v[2] < RETRY_MS}
         self.nothing = {t: v for t, v in self.nothing.items() if self.now() - v[1] < RETRY_MS}
         out = {k: b for k, b in out.items() if self.start and self.refused.get(k, (0,))[0] != b["at"] and b["at"] != self.sent.get(k) and self.belongs(b) and b["at"] > self.drops.get(k, 0)}
+        # Eine unpassende bleibt zurück, bis er sie noch einmal öffnet: Was er später liest, sagt nur, wo er dann ist
+        self.odd = {k: at for k, at in self.odd.items() if k in out and out[k]["at"] == at and (k not in self.boxes or self.newer(out[k], k))}
         for k, b in sorted(out.items(), key=lambda e: e[1]["at"]):
             theirs = {self.root(c[2]) for c in self.boxes[k]["cells"]} if k in self.boxes and not self.boxes[k]["gone"] else set()
             ours = {self.root(self.map[c[2]]) if c[2] in self.map else -c[2] for c in b["cells"]}
-            if self.sure or len(theirs) < 3 or len(ours) < 3:
+            if k in self.odd or k in self.sure or len(theirs) < 3 or len(ours) < 3 or not self.newer(b, k):
                 continue                        # sagt nichts darüber, ob es dieselbe Welt ist
-            if 2 * len(theirs & ours) >= min(len(theirs), len(ours)):      # Holz allein liegt in jeder Welt
-                self.odd, self.home = set(), max(self.home, b["at"])
+            # Holz allein liegt in jeder Welt. Und nur, was ein anderer las, beweist etwas: Eine eigene Kiste aus der Solo-Welt passt immer zu sich selbst
+            if self.boxes[k]["by"] != self.me and 2 * len(theirs & ours) >= min(len(theirs), len(ours)):
+                if not self.odd:
+                    self.home = max(self.home, b["at"])
             elif not theirs & ours:
-                self.odd.add(k)
+                self.odd[k] = b["at"]
         if len(self.odd) >= 2 and not self.hold:
             self.hold = True
             log.info("Koop: Zwei Kisten passen nicht zur Runde, es wird nichts gesendet, bis der Nutzer die Welt bestätigt")
@@ -437,7 +444,11 @@ class Round:
 
     @locked
     def trust(self):
-        self.odd, self.hold, self.sure = set(), False, True
+        """„Ja, dieselbe Welt“: Was er ab jetzt öffnet, zählt, auch die unpassenden. Von vorhin bleibt es offen, vielleicht kam er eben erst zurück."""
+        self.forget()
+        self.sure |= set(self.odd)
+        self.odd, self.hold, self.start, self.home = {}, False, self.now(), self.now()
+        self.save()
 
     @locked
     def name(self, thing, lang, players=None):

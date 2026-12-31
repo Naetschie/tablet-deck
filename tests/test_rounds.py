@@ -99,8 +99,14 @@ class Merging(Base):
         holz = box("Holz", [[n, 0, i, 1] for n, i in enumerate((6, 7, 8))], 995_000)
         self.assertEqual(sent(holz), ([], ["Holz"]))
         self.assertEqual(sent(holz, box("Erz", [[n, 0, i, 1] for n, i in enumerate((1, 6, 7))], 996_000, 2)), (["Erz"], ["Holz"]))
-        self.assertEqual(sent(holz, box("Erz", [[n, 0, i, 1] for n, i in enumerate((1, 4, 7))], 997_000, 2)), (["Holz", "Erz"], []))
-        self.assertEqual(self.r.home, 997_000)
+        # Auch eine, die passt, gibt „Holz“ nicht frei: Vielleicht kam er eben erst aus der anderen Welt zurück
+        erz = box("Erz", [[n, 0, i, 1] for n, i in enumerate((1, 4, 7))], 997_000, 2)
+        self.assertEqual((sent(holz, erz), self.r.home), ((["Erz"], ["Holz"]), 0))
+        self.r.trust()
+        self.assertEqual(sent(holz, erz), ([], []))
+        holz["ts"] = erz["ts"] = self.r.now() + 1
+        self.assertEqual(sent(holz, erz), (["Holz", "Erz"], []))
+        self.assertEqual(self.r.home, erz["ts"])
 
     def test_own_reading_coming_back_changes_nothing(self):
         self.things(1)

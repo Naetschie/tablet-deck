@@ -300,6 +300,7 @@ class Share:
                 continue
             r.sent[key] = r.given[key] = b["at"]
             r.refused.pop(key, None)
+            r.sure.discard(key)
         for key, at in list(r.drops.items()) if not r.hold else ():
             try:
                 await self.koop.ask("drop", key=key, age=self.age(r, at))

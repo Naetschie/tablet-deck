@@ -520,12 +520,12 @@ This is off by default.
 - **Remove** takes a shared chest off the list for everyone if the tablet asks **Delete for everyone?** first. With **Really delete?** it is only about your own list. **Clear all** only clears your own list, the chests of the round stay.
 - **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
-- **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you for now and the
-  tablet asks whether you are in the same world. If the hub then reads a chest that shares at least half its things with its counterpart in the round, it assumes the same world and sends the other
-  one too. But once there are two that do not fit, it sends nothing at all until you answer. After “No, I am playing alone”, everything you opened or removed since
-  the last chest that fit stays with you. If some of it was from the shared world while you had no network, open or remove it there again.
-  The same goes for a chest that does not fit if you turn the round off without answering.
-  **It does not notice everything:** chests with new names or with fewer than three different things are sent without asking.
+- **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you, and the
+  tablet asks whether you are in the shared world right now. From two such chests on, the hub sends nothing at all until you answer.
+  - **Yes, the same world:** open the chest again, then it is sent. Whatever had not been sent before stays with you: the hub cannot know which world it came from.
+  - **No, I am playing alone**, or you turn the round off without answering: everything unsent stays with you. If some of it was from the shared world while you had no network, open or remove it
+    there again.
+  - **It does not notice everything:** chests with new names or with fewer than three different things are sent without asking.
 - **Without a network** you see the last state of the round. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
 
