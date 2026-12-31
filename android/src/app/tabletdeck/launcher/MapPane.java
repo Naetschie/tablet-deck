@@ -231,9 +231,16 @@ public class MapPane extends FrameLayout {
             current = cur;
             // Spiel gestartet: dessen Karte zeigen (zuletzt genutzter Anbieter); sonst die bisherige behalten
             // Bekommt das laufende Spiel erst jetzt Karten (Editor, Suche des Hubs), gilt dasselbe - außer der Nutzer hat inzwischen
-            // selbst eine gewählt oder das Panel zeigt gerade ein anderes Spiel (backToCurrent holt sie dann nach)
-            if (cur != null && hasMaps(cur) && (changed || !had && !chosen && lent == null)) select(cur, null);
-            else if (gameId == null) restore();
+            // selbst eine gewählt. Steht gerade die Karte eines anderen Spiels im Panel oder wird eine eingelesen, holt backToCurrent sie nach
+            boolean late = !changed && !had && !chosen;
+            boolean busy = gameId != null && !gameId.equals(cur) && (box != null && getVisibility() == VISIBLE || follow.scanning);
+            if (cur != null && hasMaps(cur) && (changed || late && !busy)) {
+                lent = null;
+                select(cur, null);
+            } else {
+                if (cur != null && hasMaps(cur) && late) lent = gameId;
+                if (gameId == null) restore();
+            }
             render();
         } catch (Exception e) {
             android.util.Log.w(HomeActivity.TAG, "Karten-Daten ungültig: " + e);

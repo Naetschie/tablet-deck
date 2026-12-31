@@ -105,8 +105,9 @@ def validate_rules(data):
         if p is not None and p != "center":
             nums = lambda v, n, top: (isinstance(v, list) and len(v) == n and all(  # noqa: E731
                 isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= top for x in v))
-            if not (isinstance(p, dict) and nums(p.get("hue"), 2, 179) and nums([p.get("sat"), p.get("val")], 2, 255)
-                    and nums(p.get("area"), 2, 1000) and p["area"][0] < p["area"][1]
+            colour = isinstance(p, dict) and (nums([p["rim"]], 1, 255) and nums([p.get("dark")], 1, 1) and "part" not in p if "rim" in p
+                                              else nums(p.get("hue"), 2, 179) and nums([p.get("sat"), p.get("val")], 2, 255))
+            if not (colour and nums(p.get("area"), 2, 1000) and p["area"][0] < p["area"][1]
                     and ("part" not in p or nums([p["part"]], 1, p["area"][0]))):
                 raise ValueError(f"mapfollow.json: player bei {slug} ungültig")
         out[slug] = {"key": r["key"], "player": p}
@@ -362,20 +363,38 @@ def covered(cv, np, hsv, c):
     return np.count_nonzero(other & wide) > 0.12 * np.count_nonzero(hull)
 
 
+def rimmed(cv, np, img, hsv, rule):
+    """Umrisse mit weißem Rand und dunklem Kern, z. B. der schwarze Tropfen in Conan. Weiße Schrift und helle Flecken der Karte haben keinen
+    dunklen Kern oder sind zerklüftet."""
+    h, out = img.shape[0], []
+    for c in cv.findContours(cv.inRange(hsv, (0, 0, rule["rim"]), (179, 60, 255)), cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)[0]:
+        if not rule["area"][0] <= cv.contourArea(c) * 1000 / h / h <= rule["area"][1] or cv.contourArea(c) < 0.85 * cv.contourArea(cv.convexHull(c)):
+            continue
+        x, y, w, hh = cv.boundingRect(c)
+        fill = np.zeros((hh, w), np.uint8)
+        cv.drawContours(fill, [c], -1, 255, -1, offset=(-x, -y))
+        if (hsv[y:y + hh, x:x + w, 2][fill > 0] < 60).mean() >= rule["dark"]:
+            out.append(c)
+    return out
+
+
 def find_mark(cv, np, img, rule, area=None):
-    """Farbiges Zeichen der eigenen Figur: ((x, y), Richtung in Grad ab Norden oder None) oder None. Mehrere passende
+    """Farbiges oder weiß umrandetes (rim) Zeichen der eigenen Figur: ((x, y), Richtung in Grad ab Norden oder None) oder None. Mehrere passende
     Flecken sind nicht eindeutig (z. B. selbst gesetzte Markierungen) - dann lieber keine Position.
     area = Bereich der Karte im Bild: Daneben ist die Spielwelt zu sehen, z. B. rote Büsche."""
     h = img.shape[0]
     hsv = cv.cvtColor(img, cv.COLOR_BGR2HSV)
-    a, b = rule["hue"]
-    lo, spans = (rule["sat"], rule["val"]), ([(a, b)] if a <= b else [(a, 179), (0, b)])
-    mask = np.zeros(img.shape[:2], np.uint8)
-    for s, e in spans:
-        mask |= cv.inRange(hsv, (s, *lo), (e, 255, 255))
-    k = max(3, round(h / 288)) | 1
-    mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
-    cs, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
+    if "rim" in rule:
+        cs = rimmed(cv, np, img, hsv, rule)
+    else:
+        a, b = rule["hue"]
+        lo, spans = (rule["sat"], rule["val"]), ([(a, b)] if a <= b else [(a, 179), (0, b)])
+        mask = np.zeros(img.shape[:2], np.uint8)
+        for s, e in spans:
+            mask |= cv.inRange(hsv, (s, *lo), (e, 255, 255))
+        k = max(3, round(h / 288)) | 1
+        mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, np.ones((k, k), np.uint8))
+        cs, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
     if area:                                     # mit etwas Rand: Dort sind kaum Merkmale, die Figur kann da aber stehen
         dx, dy = (area[2] - area[0]) * EDGE, (area[3] - area[1]) * EDGE
         cs = [c for c in cs if (r := cv.boundingRect(c)) and area[0] - dx <= r[0] + r[2] / 2 <= area[2] + dx

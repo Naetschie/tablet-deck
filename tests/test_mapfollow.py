@@ -707,6 +707,30 @@ class Vision(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.validate_rules({"default": {"key": "M", "player": {**rule, "part": 0.9}}})
 
+    def test_mark_with_white_rim(self):
+        """Conan: schwarzer Tropfen mit weißem Rand. Weiße Schrift, ein heller Fleck und ein dunkler ohne Rand sind es nicht."""
+        cv, np = LIBS
+        rule = m.validate_rules(json.loads(m.RULES.read_text(encoding="utf-8")))["conan-exiles"]["player"]
+        img = np.full((1080, 3840, 3), (40, 110, 140), np.uint8)
+        cv.circle(img, (400, 300), 13, (240, 240, 240), -1)
+        cv.circle(img, (700, 300), 13, (20, 20, 20), -1)
+        cv.putText(img, "Player", (1000, 300), cv.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255), 2)
+        self.assertIsNone(m.find_mark(cv, np, img, rule))
+
+        def drop(x, y):                          # Spitze nach rechts
+            for r, tip, tone in ((12, 19, 245), (8, 12, 15)):
+                cv.circle(img, (x, y), r, (tone,) * 3, -1)
+                cv.fillPoly(img, [np.array([(x + r // 2, y - r + 1), (x + r // 2, y + r - 1), (x + tip, y)])], (tone,) * 3)
+        drop(1900, 540)
+        (x, y), turn = m.find_mark(cv, np, img, rule)
+        self.assertLess(max(abs(x - 1900), abs(y - 540)), 4)
+        self.assertAlmostEqual(turn, 90, delta=8)
+        drop(2500, 540)                          # zwei: nicht eindeutig
+        self.assertIsNone(m.find_mark(cv, np, img, rule))
+        for bad in ({"rim": 170, "area": [0.3, 0.5]}, {"rim": 300, "dark": 0.2, "area": [0.3, 0.5]}, {**rule, "part": 0.1}):
+            with self.assertRaises(ValueError):
+                m.validate_rules({"default": {"key": "M", "player": bad}})
+
     def test_mark_pinned_to_the_edge(self):
         """Steht die Figur außerhalb des Ausschnitts, heftet das Spiel ihr Zeichen in einer Plakette an den Rand: Das ist nicht ihre Position."""
         cv, np = LIBS

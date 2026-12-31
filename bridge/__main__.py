@@ -1119,7 +1119,10 @@ class Bridge:
         """Kartenliste eines Spiels hat sich geändert (Editor, maps.json, Map Genie): Karten-Kachel und Spiel-Ansicht. Die Liste geht zuerst
         hinaus, denn die Spiel-Ansicht verlangt danach sofort die Karte."""
         await self.send_maps()
-        await self.keep.refresh()
+        try:
+            await self.keep.refresh()
+        except OSError as e:                     # Liste gerade gesperrt: Der Aufrufer hat noch anderes zu melden
+            log.warning("Spiel-Ansicht nicht aktualisiert: %s", e.__class__.__name__)
 
     def maps_list(self):
         """Editor, Reiter „Karten“: alle Spiele mit aktueller und Standard-Kartenliste."""

@@ -443,7 +443,7 @@ When you open the map in the game, the maps tile jumps to the same place on Map 
 viewing direction where the game provides it. Setup: `.\install.ps1 -MapFollow`.
 
 - **Which games:** all with a flat map that is drawn the same way on Map Genie. Tested with Tainted Grail: The Fall of
-  Avalon (recognition), Gothic 1 Remake (in the game) and Enshrouded (on pictures from the game). Rotating and tilted 3D maps (Skyrim) and maps drawn differently are not recognized.
+  Avalon (recognition), Gothic 1 Remake (in the game), Enshrouded and Conan Exiles (on pictures from the game). Rotating and tilted 3D maps (Skyrim) and maps drawn differently are not recognized.
 - **The first time**, the tablet reads the maps of the running game once (about 10 to 40 seconds per map; with more than
   eight maps only the ones you open; faintly drawn maps like the one of Enshrouded are then read once more in finer detail, which takes a few minutes). Keep the map open while it does; in the panel it fills the whole view for that time. To read a map again, for example after a
   major map update: delete the file of the game in the `mapfollow` folder on the PC and restart the hub.

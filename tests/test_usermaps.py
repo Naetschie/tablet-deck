@@ -159,6 +159,9 @@ class MapsEditTest(unittest.TestCase):
         self.assertTrue(next(g for g in r["games"] if g["id"] == "sc")["custom"])
         self.assertEqual([m["t"] for m in b.sent], ["maps", "keep"])     # auch die Spiel-Ansicht, und zwar nach der Liste
         self.assertEqual(next(g for g in b.sent[0]["games"] if g["id"] == "sc")["maps"], own)
+        b.keep.refresh.side_effect = PermissionError                      # Liste gerade gesperrt: gespeichert ist trotzdem
+        self.assertEqual(run({"t": "maps_save", "game": "sc", "maps": own})["saved"], "sc")
+        b.keep.refresh.side_effect = None
         run({"t": "maps_show", "game": "sc", "url": own[0]["url"]})
         self.assertEqual(b.tab.sent[-1], {"t": "map_show", "game": "sc", "url": own[0]["url"]})
         with self.assertRaises(ValueError):                  # maps fehlt: nicht wie Zurücksetzen behandeln

@@ -5,9 +5,10 @@
 ## Nächste Version
 
 ### Karten
-- **Neue Karten erscheinen sofort:** Trägst du für das laufende Spiel im Editor Karten ein oder findet der Hub sie erst nach dem Spielstart, zeigen Panel und
-  Karten-Kachel sie gleich. Bisher erst nach einem Neustart des Spiels. Eine Karte, die du inzwischen selbst gewählt hast, bleibt stehen.
+- **Neue Karten erscheinen sofort:** Hat das laufende Spiel noch keine Karte und du trägst im Editor eine ein oder der Hub findet sie erst nach dem Spielstart,
+  zeigen Panel und Karten-Kachel sie gleich. Bisher erst nach einem Neustart des Spiels. Eine Karte, die du inzwischen selbst gewählt hast, bleibt stehen.
 - **Spiele mit „Enhanced“ im Namen** findet die Suche bei Map Genie jetzt auch ohne diesen Zusatz, etwa Conan Exiles Enhanced.
+- **Conan Exiles:** Die Karte zeigt deine Position und Blickrichtung, auch wenn du im Spiel nicht in der Mitte der Karte stehst.
 
 ## 6.4 – 30.12.2026
 
