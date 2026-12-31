@@ -1152,7 +1152,7 @@
       opts.push(el("h3", "", T("Kopiert deine gespeicherten Spielstände am PC")), b);
     }
     opts.push(el("h3", "", T("Neuer Rahmen")));
-    if (state.framed) opts.push(button(T("Quests"), function () { show(made() ? tab : "main"); draw(); readQuests(true); }, "act wide"));
+    opts.push(button(T("Quests"), function () { show(made() ? tab : "main"); draw(); readQuests(true); }, "act wide"));
     opts.push(button(T("Merken"), function () { closeSheet(); Hub.send({ t: "keep_frame" }); }, "act wide"));
     var kinds = el("div", "grid wide");
     opts.push(el("h3", "", T("Art des Spiels")), kinds);
