@@ -135,6 +135,15 @@ class Hub(Base):
         await self.send("keep_chest_own", id=3, same=1)
         self.assertEqual([(b["id"], b["cells"]) for b in d["boxes"]], [(1, [[0, 0, 3, 5]]), (2, [[0, 0, 2, 5]])])
 
+    async def test_other_character(self):
+        d = self.keep.chests.load("spiel")
+        d["boxes"] += [{"id": 1, "title": "Dinge", "own": True, "ts": 1, "cells": []}, {"id": 2, "title": "Lager", "own": False, "ts": 1, "cells": []}]
+        k = self.keep.load("spiel")
+        k["stock"] = [{"name": "Holz", "n": 3, "ts": 1}]
+        self.keep.save("spiel", k)
+        await self.send("keep_chest_clear")
+        self.assertEqual((self.keep.chests.load("spiel")["boxes"], self.keep.load("spiel")["stock"]), ([], []))
+
     async def test_read_find_and_ask(self):
         self.assertEqual(await self.read([]), "recipe_none")
         self.assertEqual(await self.read(SCREEN), "recipe")

@@ -263,6 +263,18 @@ class Storage:
             self.save(gid)
             return True
 
+    def clear(self, gid):
+        """Andere Figur im selben Spiel: alle Kisten und den Rucksack vergessen. Bilder und Namen der Dinge und die Maße der Fenster bleiben."""
+        with self.lock:
+            d = self.calm(gid)
+            with self.gate:                      # was noch zu lesen wäre, gehört zur vorigen Figur
+                self.frames = [f for f in self.frames if f[0] != gid]
+            self.hints = [h for h in self.hints if h[0] != gid]
+            if self.spare and self.spare[0] == gid:
+                self.spare = None
+            d["boxes"], self.open, self.last, self.base = [], None, None, None      # steht gerade eine offen, wird sie neu gelesen
+            self.save(gid)
+
     def adopt(self, gid, box, same=None):
         """Eine nur geöffnete Kiste behalten. same: Sie ist diese eigene, nur mit neuem Inhalt."""
         with self.lock:

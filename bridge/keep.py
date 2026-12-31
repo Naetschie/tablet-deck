@@ -444,6 +444,13 @@ class Keep:
         elif t == "keep_chest" and isinstance(nid, int):       # Kiste gibt es im Spiel nicht mehr
             if self.chests.drop(gid, nid):
                 await self.store_changed()
+        elif t == "keep_chest_clear":            # andere Figur im selben Spiel
+            self.chests.clear(gid)
+            d = self.load(gid)
+            if d["stock"]:                       # der Bestand aus den Rezepten war ihrer
+                d["stock"] = []
+                self.save(gid, d)
+            await self.store_changed()
         elif t == "keep_chest_own" and isinstance(nid, int):   # nur geöffnete Kiste behalten, eigener Typ: Ein älterer Hub würde sie sonst löschen
             self.chests.adopt(gid, nid, msg.get("same"))
             await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet

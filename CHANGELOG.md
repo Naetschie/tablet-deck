@@ -13,6 +13,7 @@
 ### Kisten
 - **Conan Exiles:** Kisten und Rucksack werden gelesen. Gib einer Kiste ein `#` in den Namen und öffne sie: Daran erkennt der Hub beim ersten Mal auch den
   Rucksack, der dort wie deine Figur heißt.
+- **Alle leeren** im Reiter **Kisten** vergisst alle Kisten und den Rucksack, wenn du im selben Spiel eine andere Figur spielst. Gelernte Bilder und Namen bleiben.
 - Eine einzelne 4 als Menge wird zuverlässiger gelesen.
 
 ## 6.4 – 30.12.2026

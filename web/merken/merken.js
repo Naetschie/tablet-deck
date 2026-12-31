@@ -20,7 +20,7 @@
   var shutSecs = {};                          // zugeklappte Bereiche der Übersicht, je Spiel am Tablet gemerkt: {"spiel/quests": 1}
   try { shutSecs = JSON.parse(localStorage.getItem("shut")) || {}; } catch (e) {}
   var peek = false;                           // „Zum Ort“: Karte zeigen, obwohl im großen Feld etwas anderes steht
-  var ends = null, saved = null, sure = null, infoTimer = 0;
+  var ends = null, saved = null, sure = null, sureAt = 0, infoTimer = 0;
   var INFO = {
     shot: T("Nimmt auf …"), kept: T("Gemerkt"),
     frame: T("Zieh am PC einen Rahmen um das, was du merken willst"), note: T("Schreib am PC, Enter speichert"),
@@ -527,6 +527,15 @@
     if (chest && !boxed()) chest = 0;
     pickBox(0, T("Alles zusammen"), "");
     var b = boxed(), loot = looted();
+    if (!b) {
+      var all = el("div", "keep line"), empty = button(T("Alle leeren"), function () {
+        twice("chests", empty, function () { Hub.send({ t: "keep_chest_clear" }); });
+      }, "quiet");
+      all.appendChild(el("p", "hint", T("Andere Figur? Gelernte Bilder und Namen bleiben.")));
+      if (sure === "chests") ask(empty);              // neu gezeichnet, während die Rückfrage offen ist
+      all.appendChild(empty);
+      list.appendChild(all);
+    }
     state.chests.boxes.forEach(function (x) {
       pickBox(x.id, boxName(x), x.twice ? T("Name doppelt vergeben") : "", x.items);
       if (x !== b) return;
@@ -536,6 +545,7 @@
         var del = button(T("Entfernen"), function () {
           twice("k" + x.id, del, function () { Hub.send({ t: "keep_chest", id: x.id }); chest = 0; });
         }, "quiet");
+        if (sure === "k" + x.id) ask(del);
         more.appendChild(del);
       }
       list.appendChild(more);
@@ -576,9 +586,14 @@
   }
   function ask(b) { b.textContent = T("Wirklich löschen?"); b.classList.add("bad"); }
   function twice(id, b, fn) {
-    if (sure === id) { sure = null; return fn(); }
+    if (sure === id) {
+      if (Date.now() - sureAt < 500) return;          // Doppeltipp: Die Rückfrage hat noch niemand gelesen
+      sure = null;
+      return fn();
+    }
     var text = b.textContent;
     sure = id;
+    sureAt = Date.now();
     ask(b);
     setTimeout(function () {
       if (sure !== id) return;

@@ -600,6 +600,13 @@ class Chests(unittest.TestCase):
         self.assertTrue(again.drop("spiel", 2))
         self.assertFalse(again.drop("spiel", 2))
         self.assertEqual(len(storage.Storage(self.keep).view("spiel")["boxes"]), 1)
+        # Andere Figur: Kisten und Rucksack weg, Dinge und Maße der Fenster bleiben
+        d = again.load("spiel")
+        d["frames"], things = {"own": {"top": 2.0, "half": 2.5, "rows": 5}, "box": {"top": "x"}}, json.dumps(d["things"])
+        again.frames = [("spiel", 1, None), ("anderes", 1, None)]
+        again.clear("spiel")
+        new = storage.Storage(self.keep).load("spiel")
+        self.assertEqual((new["boxes"], json.dumps(new["things"]), list(new["frames"]), len(again.frames)), ([], things, ["own"], 1))
         for bad in ("{", "[]", json.dumps({"things": [], "boxes": [{"id": 1}]})):
             (self.dir / "spiel/kisten.json").write_text(bad, encoding="utf-8")
             with self.assertLogs("kisten", "ERROR"):
