@@ -850,7 +850,9 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
         if g.get("bare") and not own and g["cols"]:              # was weder Ding noch Rand hat, war nicht zu lesen: nicht als leer eintragen
             places = {(c - g["off"][0], r - g["off"][1]) for c in range(g["cols"]) for r in range(low)}
             seen = {q for q in places if q in extra or q in g["filled"] or empty(cv, np, gray, g, q)}
-            g["unseen"] = places - seen | {(c - g["off"][0], r) for _, r in below for c in range(g["cols"])}
+            under = {(c - g["off"][0], r - g["off"][1]) for c in range(g["cols"]) for r in range(low, g.get("deep", 0))}
+            lost = {r for _, r in below}         # eine kleinere Kiste ist darunter dunkel und leer, sonst scheint dort die Welt durch oder etwas liegt davor
+            g["unseen"] = places - seen | {q for q in under if q[1] in lost or not dark(np, gray, g, q)}
         if g.get("bare") and not own and not g["cells"]:         # sollte (fast) voll sein, zu sehen war kein Raster
             if sum((c, 0) in extra or covered(g, (c, 0), over) or (c, 0) in seen and bool(MARK.search(text)) for c in range(g["cols"])) < 0.7 * g["cols"]:
                 panels = [e for e in panels if e[1] is not g]    # eine andere Schrift, z. B. „FPS 60“ am Bildrand, oder die Kiste ist nicht zu lesen
