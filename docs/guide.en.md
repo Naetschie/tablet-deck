@@ -115,7 +115,7 @@ The tools are below the list:
 | Clock | Start a **timer**, the time left is shown next to it |
 | **Keep** | Keep a book or puzzle from the screen |
 | Pencil | Write a **note** on the PC |
-| Three dots | **Choose game**, **New frame** for **Keep** and [saved game backup](#saved-game-backup) |
+| Three dots | **Choose game**, **New frame** for quests and **Keep**, [saved game backup](#saved-game-backup) |
 
 #### Layout
 You choose which tabs there are and what they show for each game in the editor on the PC, tab **Layout** (on the tablet: three dots →
@@ -159,7 +159,7 @@ You choose which tabs there are and what they show for each game in the editor o
 
 #### Keeping and notes
 - **Keep:** open a book, puzzle or map in the game and tap **Keep** on the tablet. The first time you draw a frame on the
-  PC with the mouse; after that every tap captures the same area right away. **New frame** behind the three dots changes it, Esc cancels. The
+  PC with the mouse; after that every tap captures the same area right away. **New frame** → **Keep** behind the three dots changes it, Esc cancels. The
   frame is stored per game. The first line of the picture becomes the title: the text recognition of Windows reads it on
   the PC, without internet. It does not always read ornate fonts correctly.
 - **+ Page** adds the next page of a book to the entry shown; the list shows the number of pages. Swipe or use the arrows
@@ -180,7 +180,8 @@ You choose which tabs there are and what they show for each game in the editor o
 The **Quests** area gets your tasks from the journal of the game. It works in every game, because the hub only reads the screen.
 
 1. Open the journal in the game and tap **Read** on the tablet. The first time you draw a frame around the journal on the PC, after that
-   the tap is enough. **New frame** (three dots) changes it.
+   the tap is enough. The frame should hold the quest list and the quest text, not the whole screen. If quests are missing or something wrong is in the list,
+   draw it again with **New frame** below the list.
 2. The overview in the game fills the list. If it is longer than the screen, tap once and then scroll in the game with short pauses: the hub reads
    along until you tap **Done** on the tablet, change nothing for 20 seconds, close the journal or switch windows, 3 minutes at most. Headings such as “Main” and “Side”
    structure the list on the tablet too. Known quests are completed, not doubled.
