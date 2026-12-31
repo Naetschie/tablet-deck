@@ -322,7 +322,8 @@ Einrichtung kommen keine:
    `spielstaende.json` oder ein mitgeliefertes Dashboard geändert, bleibt deine Fassung, und die neue liegt in `tools\update\nicht-uebernommen`.
    Was es in der neuen Version nicht mehr gibt, bleibt liegen.
 2. **PC:** Python-Pakete und was schon eingerichtet ist (Star Citizen, Headtracking, Sensor-Helfer mit UAC-Abfrage, falls er neu ist). Hast du
-   im Git-Klon den Code des Sensor-Helfers geändert, bleibt der alte (dann `install.ps1 -AllowLocalChanges`). Neues richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version.
+   im Git-Klon den Code des Sensor-Helfers geändert, bleibt der alte (dann `install.ps1 -AllowLocalChanges`). Neues richtet es nicht ein. OpenCV und RapidOCR bleiben in der installierten Version;
+   darf der Hub sie nicht lesen, repariert es die Rechte (UAC-Abfrage).
 3. **Hub und Wächter** neu starten. Läuft gerade eine KI-Anfrage, bleibt der alte Hub mit einem Hinweis an.
 4. **Tablets:** die Launcher-App auf allen angesteckten Geräten, die sie schon haben, jedes in seiner Betriebsart. War ein
    Tablet länger aus, holt es zuerst seine Play-Store-Updates nach; die Installation wartet dann ein paar Minuten.
@@ -467,6 +468,10 @@ neu auf dem PC des Empfängers.
   (`netsh int ipv4 show excludedportrange protocol=tcp`). Dann in einer PowerShell **als Administrator** dauerhaft freihalten, das trennt kurz das Netz von
   WSL, Docker und virtuellen Maschinen: `net stop winnat`, `netsh int ipv4 add excludedportrange protocol=tcp startport=8767 numberofports=1`,
   `net start winnat`.
+- **Karten werden nicht eingelesen („0 von 1 Karten eingelesen“), Kisten bleiben leer, in `bridge.log` steht `Der Hub darf tools\mapfollow nicht lesen`, `Permission denied`
+  oder `module 'cv2' has no attribute 'setNumThreads'`:** Die Einrichtung lief mit Administratorrechten, der Hub ohne darf die Ordner nicht lesen. `update.bat`
+  starten und die Abfrage der Administratorrechte bestätigen. Von Hand in einer PowerShell **als Administrator** im Ordner von Tablet Deck:
+  `icacls tools\mapfollow /reset /T /C /L /Q`, dasselbe für `tools\reader`, danach den Hub neu starten.
 - **`su` wird verweigert** (`install-module.ps1` bricht ab): In der Magisk-App unter „Superuser“ den
   Eintrag „Shell“ erlauben.
 - **Tablet wird nicht erkannt:** `tools\platform-tools\adb.exe devices`. Bei `unauthorized` den Dialog am

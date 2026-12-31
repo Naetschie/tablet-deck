@@ -317,7 +317,8 @@ questions:
    `spielstaende.json` or a bundled dashboard, your version stays and the new one is in `tools\update\nicht-uebernommen`. Files the new version no
    longer has are left in place.
 2. **PC:** Python packages and whatever is already set up (Star Citizen, head tracking, sensor helper with a UAC prompt if it is new). If you have
-   changed the sensor helper's code in a Git clone, the old one stays (then `install.ps1 -AllowLocalChanges`). It sets up nothing new. OpenCV and RapidOCR stay at the installed version.
+   changed the sensor helper's code in a Git clone, the old one stays (then `install.ps1 -AllowLocalChanges`). It sets up nothing new. OpenCV and RapidOCR stay at the installed version;
+   if the hub is not allowed to read them, it repairs the permissions (UAC prompt).
 3. **Hub and supervisor** are restarted. If an AI request is running, the old hub stays on and you get a note.
 4. **Tablets:** the launcher app on all connected devices that already have it, each in its operating mode. If a tablet has been off
    for a while, it first catches up on its Play Store updates; the installation then waits a few minutes.
@@ -459,6 +460,10 @@ the recipient's PC.
   reserved it (`netsh int ipv4 show excludedportrange protocol=tcp`). Then keep it free permanently in a PowerShell **as administrator**, which briefly cuts the
   network of WSL, Docker and virtual machines: `net stop winnat`, `netsh int ipv4 add excludedportrange protocol=tcp startport=8767 numberofports=1`,
   `net start winnat`.
+- **Maps are not read ("0 of 1 maps read"), chests stay empty, `bridge.log` says `Der Hub darf tools\mapfollow nicht lesen` (hub may not read the folder), `Permission denied`
+  or `module 'cv2' has no attribute 'setNumThreads'`:** the setup ran with administrator rights, and the hub, which runs without them, may not read the folders. Start
+  `update.bat` and confirm the prompt for administrator rights. By hand in a PowerShell **as administrator** in the Tablet Deck folder:
+  `icacls tools\mapfollow /reset /T /C /L /Q`, the same for `tools\reader`, then restart the hub.
 - **`su` is denied** (`install-module.ps1` aborts): in the Magisk app under "Superuser" allow the entry "Shell".
 - **Tablet is not detected:** `tools\platform-tools\adb.exe devices`. If it says `unauthorized`, confirm the dialog on
   the tablet.

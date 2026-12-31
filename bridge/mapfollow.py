@@ -35,6 +35,7 @@ from websockets.exceptions import ConnectionClosed
 
 from . import mapgenie, pcview
 from .lessons import Lessons
+from .reader import LOCKED, locked
 
 log = logging.getLogger("karte")
 ROOT = Path(__file__).resolve().parent.parent
@@ -87,7 +88,10 @@ def libs():
     try:
         import cv2
         import numpy
-    except ImportError:
+    except (ImportError, PermissionError):
+        return None
+    if not hasattr(cv2, "setNumThreads"):       # Ordner gesperrt: Python hält ihn für ein leeres Paket. Nach der Reparatur neu laden
+        del sys.modules["cv2"]
         return None
     cv2.setNumThreads(2)        # neben einem laufenden Spiel nicht alle Kerne belegen
     return cv2, numpy
@@ -725,6 +729,7 @@ class MapFollow:
         self.pool = ThreadPoolExecutor(1, "karte")       # Einlesen
         self.eye = ThreadPoolExecutor(1, "kartenblick")  # Spielbilder: wartet nicht auf das Einlesen
         self.libs = None        # (cv2, numpy), beim ersten Bedarf geladen
+        self.said = None        # warum das nicht ging, steht einmal im Log
         self.refs = {}          # (slug, karte) -> Reference
         self.shots = {}         # ws -> {"key", "parts"}: laufende Aufnahme
         self.fails = {}         # (slug, karte) -> vergebliche Versuche seit dem Start
@@ -777,7 +782,10 @@ class MapFollow:
         if self.libs is None:
             self.libs = libs()
             if self.libs is None:
-                log.warning("Karte folgt nicht: OpenCV nicht ladbar (install.ps1 -MapFollow)")
+                why = LOCKED % "tools\\mapfollow" if locked(LIB / "cv2") else "OpenCV nicht ladbar (install.ps1 -MapFollow)"
+                if why != self.said:                     # die Kisten fragen alle zwei Sekunden nach
+                    self.said = why
+                    log.warning("Karte folgt nicht: %s", why)
         return self.libs
 
     def path(self, key):

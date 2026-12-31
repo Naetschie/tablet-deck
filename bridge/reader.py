@@ -20,9 +20,21 @@ SURE, CLEAR = 0.6, 0.975        # darunter ist es meist ein Symbol, bei einer la
 IDLE = 60                       # so viele Sekunden wartet der Prozess auf das nächste Bild, er belegt rund 400 MB
 START, EACH = 60, 20            # höchstens so viele Sekunden für den Start und je Bild
 FOREIGN = re.compile(r"[\u2e80-\u9fff\uac00-\ud7ff\uff00-\uffef]+")       # als solche Zeichen liest das Modell Symbole
+LOCKED = "Der Hub darf %s nicht lesen, update.bat repariert das"
 lock, worker, busy = threading.Lock(), None, None     # busy: liest gerade
 over = False                    # Hub endet: nichts mehr lesen
 weak = 0                        # so viele Bilder musste Windows lesen, obwohl RapidOCR eingerichtet ist
+
+
+def locked(package):
+    """Bibliothek da, aber für den Hub gesperrt: mit Adminrechten eingerichtet (scripts/install-helpers.ps1, Test-LibRights)."""
+    try:
+        with open(package / "__init__.py", "rb"):
+            return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
 
 
 def installed():
@@ -39,6 +51,8 @@ def read_text(paths):
     except (ocr.Failed, ocr.Unavailable) as e:
         if over:
             return [None] * len(paths)
+        if locked(LIB / "rapidocr"):
+            e = LOCKED % "tools\\reader"
         log.warning("Gründliches Lesen ging nicht (%s), Windows liest", e)
         weak += len(paths)
         return ocr.read_text(paths)

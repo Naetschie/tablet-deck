@@ -1,9 +1,11 @@
 """Tablet springt mit (bridge/mapfollow.py): Regeln, Adressen, Abläufe mit dem Tablet; Bildteil nur mit OpenCV."""
 import asyncio
 import base64
+import importlib
 import json
 import math
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -420,6 +422,32 @@ class Flow(unittest.IsolatedAsyncioTestCase):
         f._libs = load
         await f.on_message(ws, {"t": "map_ready", "url": U + "a"})
         self.assertEqual((ws.sent[0]["t"], len(calls)), ("map_scan", 1))
+
+    async def test_locked_library_is_reported_once_and_loads_after_the_repair(self):
+        lib, path, real = Path(tempfile.mkdtemp()), list(sys.path), {k: v for k, v in sys.modules.items() if k.split(".")[0] in ("cv2", "numpy")}
+        self.addCleanup(shutil.rmtree, lib, True)
+
+        def restore():
+            sys.path[:] = path
+            for k in [k for k in sys.modules if k.split(".")[0] in ("cv2", "numpy")]:
+                del sys.modules[k]
+            sys.modules.update(real)
+        self.addCleanup(restore)
+        for k in real:
+            del sys.modules[k]
+        (lib / "cv2").mkdir()                            # gesperrter Ordner: Python sieht ihn, aber keine Datei darin
+        (lib / "numpy.py").write_text("")
+        sys.path[:] = [str(lib)]
+        f = self.make()
+        f.libs = None
+        with mock.patch.object(m, "LIB", lib), mock.patch.object(m, "locked", lambda p: True), self.assertLogs("karte", "WARNING") as logs:
+            self.assertIsNone(f._libs())
+            self.assertIsNone(f._libs())
+            self.assertEqual(len(logs.output), 1)
+            self.assertIn("update.bat", logs.output[0])
+            (lib / "cv2" / "__init__.py").write_text("def setNumThreads(n): pass")
+            importlib.invalidate_caches()
+            self.assertIsNotNone(f._libs())
 
     async def test_faint_map_is_read_again_closer(self):
         f, ws = self.make(), FakeWs()
