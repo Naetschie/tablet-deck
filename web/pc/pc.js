@@ -60,10 +60,12 @@
     if (m && m.t === "map_ready") cross();                 // neue Kartenseite: Das Fadenkreuz fehlt dort noch
     if (m && window.deckMap) window.deckMap(JSON.stringify(m));
   });
-  // Fadenkreuz im Kartenfenster. own: Karte des Spiels, dessen Zeichen man zeigen kann, meldet web/merken/ aus seinem Rahmen
-  var own = null;
+  // Fadenkreuz im Kartenfenster. own: Karte des Spiels, dessen Zeichen man zeigen kann, meldet web/merken/ aus seinem Rahmen.
+  // Vorher sagt dieses Fenster nichts, vielleicht hat ein zweites schon etwas gemeldet
+  var own;
   window.deckMark = function (url) { if (url !== own) { own = url; cross(); } };
   function cross() {
+    if (own === undefined) return;
     var css = getComputedStyle(document.documentElement);
     toMap({ t: "mark", on: !!own, url: own || "https://mapgenie.io/", label: T("Mein Zeichen zeigen"), back: css.getPropertyValue("--s1"), ink: css.getPropertyValue("--tx") });
   }
@@ -145,6 +147,11 @@
       draw();
       var start = [mode, stored("pc:mode")].concat(tiles.filter(function (t) { return t.start; }).concat(tiles).map(function (t) { return t.id; }));
       show(start.filter(function (id) { return page(tile(id)); })[0]);
+      var panel = tiles.filter(function (t) { return t.path === "/"; })[0];
+      if (panel && !frames[panel.id]) {                      // läuft immer mit, auch wenn eine andere Seite beginnt: Es meldet das Fadenkreuz für die Karte
+        $("stage").appendChild(frames[panel.id] = frame(panel.path, panel.title || panel.id));
+        frames[panel.id].classList.add("away");
+      }
     },
     setMode: show,
     home: function () { show((tiles.filter(function (t) { return page(t) && t.start; })[0] || tiles.filter(page)[0] || {}).id); },

@@ -1003,10 +1003,7 @@
   $("learn").firstChild.textContent = T("Deine Position fehlt hier.");
   $("teachgo").textContent = T("Mein Zeichen zeigen");
   function teach(what, again) { if (Hub.connected) { shut(); Hub.send({ t: "keep_learn", what: what, again: !!again }); } else info("error"); }
-  window.deckTeach = function () {                    // Fadenkreuz auf der Karte (Launcher, am PC im Kartenfenster): Vielleicht ist das Gefundene falsch
-    if (state.pc && !reader()) Fields.shown(Fields.view(state.view), facts()).some(function (t) { show(t.id); return reader(); });       // Reiter mit Platz für das Standbild
-    teach("map", !state.learn);
-  };
+  window.deckTeach = function () { teach("map", !state.learn); };         // Fadenkreuz auf der Karte (Launcher, am PC im Kartenfenster): Vielleicht ist das Gefundene falsch
   function tellPc(url) { if (window.parent !== window && window.parent.deckMark) window.parent.deckMark(url); }
   window.addEventListener("pagehide", function () { tellPc(null); });
   $("teachgo").addEventListener("click", function () { teach("map"); });
@@ -1179,7 +1176,7 @@
     if (found && !state.recipes.some(function (r) { return r.parts.some(function (p) { return p.name === found.name; }); })) seek(null);
     var e = current(), l = plan();
     document.body.style.setProperty("--side", Fields.side(window.innerWidth, l.width) + "px");
-    if (lesson && (lesson.tab !== tab || lesson.what === "map" && !mapped() && !reader())) lesson = null;            // anderer Reiter
+    if (lesson && (lesson.tab !== tab || lesson.what === "map" && !mapped() && !state.pc)) lesson = null;            // anderer Reiter
     $("mapbox").hidden = !mapped() || !!lesson;
     $("learn").hidden = !mapped() || !!lesson || !state.learn || !!placing;
     document.querySelector("main").className = lesson ? "teach" : $("learn").hidden ? "" : "short";

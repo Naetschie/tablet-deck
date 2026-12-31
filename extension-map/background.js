@@ -40,12 +40,13 @@ async function position(m) {
   else send(tab, m);
 }
 // Fadenkreuz auf der Karte: Das Standbild erscheint in der Übersicht, sie kommt dafür nach vorn. Ist sie zu, verschwindet das Fadenkreuz
+const NO_MARK = { t: "mark", on: false };
 async function teach(m, map) {
   const [t] = await chrome.tabs.query({ url: HERE });
-  if (!t) return send(map, { t: "mark", on: false });
+  if (!t) return send(map, NO_MARK);
   send(t, m);
-  const w = await chrome.windows.get(t.windowId);
-  await chrome.windows.update(w.id, w.state === "minimized" ? { state: "normal", focused: true } : { focused: true });
+  await chrome.windows.update(t.windowId, { focused: true });
+  if ((await chrome.windows.get(t.windowId)).state === "minimized") await chrome.windows.update(t.windowId, { state: "normal", focused: true });
 }
 
 chrome.runtime.onMessage.addListener(async (m, sender) => {
@@ -66,6 +67,7 @@ chrome.runtime.onMessage.addListener(async (m, sender) => {
 async function closed() {
   const tab = await mapTab();
   if (!tab || !isMap(tab.url)) toWindow({ t: "map_closed" });
+  else if (!(await chrome.tabs.query({ url: HERE })).length) send(tab, NO_MARK);       // Übersicht zu: Das Fadenkreuz hätte keine Wirkung mehr
 }
 chrome.tabs.onRemoved.addListener(closed);
 chrome.tabs.onUpdated.addListener((id, change) => { if (change.status === "complete") { attach(); closed(); } });
