@@ -4,7 +4,9 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Next version
+## 6.5 – December 31, 2026
+
+Conan Exiles is now properly supported: map, chests and recipes. Whatever the hub does not find by itself in a game, you show it once.
 
 ### Maps
 - **New maps show up at once:** if the running game has no map yet and you add one in the editor, or the hub only finds it after the game has started, the

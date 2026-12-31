@@ -2,7 +2,9 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Nächste Version
+## 6.5 – 31.12.2026
+
+Conan Exiles wird jetzt richtig unterstützt: Karte, Kisten und Rezepte. Was der Hub in einem Spiel nicht von selbst findet, zeigst du ihm einmal.
 
 ### Karten
 - **Neue Karten erscheinen sofort:** Hat das laufende Spiel noch keine Karte und du trägst im Editor eine ein oder der Hub findet sie erst nach dem Spielstart,
