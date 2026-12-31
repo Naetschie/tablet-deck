@@ -1,0 +1,24 @@
+# Einstellungen in .env daneben: KOOP_BIND (Adresse, auf der der Reverse Proxy den Server erreicht), KOOP_URL (wss://..., steht in den Einladungen)
+name: koop
+services:
+  koop:
+    build: .
+    image: tablet-deck-koop:local
+    pull_policy: build
+    container_name: koop
+    restart: unless-stopped
+    ports: ["${KOOP_BIND:-127.0.0.1}:8770:8770"]
+    environment:
+      KOOP_URL: ${KOOP_URL:-ws://localhost:8770}
+    volumes: [data:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 50
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "3"}
+volumes:
+  data:
