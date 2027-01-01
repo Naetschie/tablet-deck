@@ -35,8 +35,11 @@ yourself and the icons of the things. Everything reaches the tablet over USB or 
 internet when you ask the AI (hints, places): then the name of the game, the text of the quest or
 the materials of the recipe and the categories of the map, never an image. Separately, the hub asks Steam once per game for its tags
 (`bridge/steamkind.py`, can be turned off): with the AppID, or with the name of the game if there is none. **Report a problem** (`bridge/report.py`, off by default)
-sends logs, details about the PC, the list of chests, your own text and, if you want, a picture to the co-op server, but only after a preview and a tap on **Send**. **Share with friends** (`bridge/koop.py`, `bridge/share.py`,
-off by default) sends the heading and contents of the shared chests and the icons and names of the things in them there. The hub keeps the state of a round separately in `gemerkt/<game>/runde/`, your own list stays as it is.
+sends logs, details about the PC, the list of chests, your own text and, if you want, a picture to the co-op server, but only after a preview and a tap on **Send**.
+The exception is **Send crashes automatically** (a switch of its own, off by default): after a crash, the cleaned logs and the details about the PC go there without asking, without a picture or the
+list of chests, at most once a day. **Share with friends** (`bridge/koop.py`, `bridge/share.py`,
+off by default) sends the heading and contents of the shared chests and the icons and names of the things in them there, also places on the map with their note if you share them, and your backpack
+as long as you show it (off by default). The hub keeps the state of a round separately in `gemerkt/<game>/runde/`, your own list stays as it is.
 
 ## Ports
 
