@@ -11,6 +11,7 @@
   sieben Tage lang unter **Für alle entfernt** und lässt sich ebenfalls zurückholen.
 - **Stellen auf der Karte:** Eine Markierung oder eine Notiz mit Ort teilst du über **Mit der Runde teilen**. Die anderen sehen sie auf ihrer Karte und im Reiter **Gemerkt** unter **Von Mitspielern**.
 - **Rucksäcke:** Im Reiter **Kisten** kannst du den anderen deinen Rucksack zeigen und ihre ansehen. Ab Werk sieht deinen niemand, und fremde zählen bei dir nicht mit.
+- **Gleichmäßig verteilen:** Zeigen andere ihren Rucksack, rechnet der Hub aus, wer wem was gibt, damit am Ende alle gleich viel haben, mit möglichst wenigen Übergaben.
 - Für Stellen und Rucksäcke muss der Betreiber den Koop-Server aktualisieren. Alles andere läuft auch mit dem bisherigen.
 - Ist der Koop-Server nicht erreichbar, steht dabei, von wann der letzte Stand ist.
 

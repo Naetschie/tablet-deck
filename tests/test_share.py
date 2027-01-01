@@ -781,6 +781,26 @@ class Sharing(tk.Hub):
         await a.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": False})
         await b.until(lambda: bags(b) == {})
 
+    async def test_trade_plan(self):
+        a, b = await self.hub("A"), await self.hub("B", order=(3, 2, 1))
+        ask = {"round": self.round}
+        await b.sharer.command(GAME, "keep_round_bag", {**ask, "on": True})
+        self.bag(b, 1)
+        await a.until(lambda: [i["name"] for x in a.sharer.info(GAME)["bags"] for i in x["items"]] == ["Ding 1"])
+        m = await a.sharer.command(GAME, "keep_round_trade", ask)
+        self.assertEqual([(p["name"], p["ts"] is None) for p in m["people"]], [("", True), ("B", False)])             # der eigene fehlt noch
+        self.assertEqual((len(m["who"]), m["things"], m["steps"]), (1, [], []))
+        self.bag(a, 1, 1, 1, 2)
+        m = await a.sharer.command(GAME, "keep_round_trade", ask)
+        self.assertEqual([(t["name"], t["n"]) for t in m["things"]], [("Ding 1", 20), ("Ding 2", 5)])
+        m = await a.sharer.command(GAME, "keep_round_trade", {**ask, "who": m["who"], "things": [m["things"][0]["key"], "gibt es nicht", 5]})
+        s, me = m["steps"][0], a.sharer.active(GAME).me
+        out = s["give"] if s["a"] == me else s["take"]
+        self.assertEqual((len(m["steps"]), {s["a"], s["b"]} == set(m["who"]), [(i["name"], i["n"]) for i in out]), (1, True, [("Ding 1", 5)]))
+        self.assertEqual((await a.sharer.command(GAME, "keep_round_trade", {**ask, "who": [me], "things": [m["picked"][0]]}))["steps"], [])
+        a.sharer.active(GAME).hold = True                                                         # vielleicht eine andere Welt
+        self.assertIsNone((await a.sharer.command(GAME, "keep_round_trade", ask))["people"][0]["ts"])
+
     async def test_state_from_before_places_is_fetched_again(self):
         """Ein Hub, der Stellen und Rucksäcke noch nicht kannte, hat sie übergangen: Nach dem Update fehlen sie sonst für immer."""
         a = await self.hub("A")

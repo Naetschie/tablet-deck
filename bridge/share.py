@@ -13,7 +13,7 @@ import threading
 import time
 import zlib
 
-from . import i18n
+from . import i18n, trade
 from .koop import Refused
 from .rounds import FULL, PIC, ROUND, Round, number, sound, text
 from .storage import shape
@@ -27,6 +27,10 @@ PART = {"bad_age", "bad_key", "bad_title", "bad_cells", "bad_icon", "bad_name", 
 GONE_MS = 7 * 24 * 3600 * 1000  # so lange lässt sich eine entfernte Kiste zurückholen
 MAX_GONE = 5
 TRIES = 5                       # so oft kommt uns ein anderer Hub mit einem neuen Ding zuvor
+
+
+OLD_MS = 600_000                # Rucksack so lange nicht geöffnet: Im Tauschplan steht „länger her“
+MAX_TRADE = 24                  # so viele Sorten verteilt ein Plan
 
 
 def state_of(cells):
@@ -251,10 +255,11 @@ class Share:
                 self.wake.set()
                 return
             self.at = want
-        if self.at:
+        if at := self.at:
             if "pins" in self.can:
-                await self.push_pins(self.round(*self.at))
-            await self.push(self.at[0], self.round(*self.at))
+                await self.push_pins(self.round(*at))
+            if self.at == at:                   # unterwegs kann die Verbindung weg sein
+                await self.push(at[0], self.round(*at))
 
     async def push_pins(self, r):
         for key, at in list(r.todo.items()):
@@ -461,6 +466,32 @@ class Share:
         return [{"id": f"bag:{p}", "title": there[p]["name"], "ts": b["ts"], "items": r.items(b["cells"], self.lang(), self.speak(r.dir.name))}
                 for p, b in sorted(r.bags.items()) if p in there and p != r.me]
 
+    def trade(self, gid, r, who, things):
+        """Tauschplan: wer dabei sein kann, was sich verteilen lässt und, wenn beides gewählt ist, die Übergaben. Alles nur zum Ansehen."""
+        there, now = self.players.get(r.dir.name, {}), r.now()
+        with self.chests.lock:
+            own = next((b for b in self.chests.load(gid)["boxes"] if b.get("own") and not b.get("loot")), None)
+            at = max(own["ts"], r.bag_seen) if own and not own.get("half") else 0
+            own = next((b["items"] for b in self.chests.view(gid)["boxes"] if b["own"]), [])
+        seen = at >= r.start and not r.hold and not r.odd       # sonst ist es vielleicht der aus einer anderen Welt
+        people = [{"id": r.me, "name": "", "ts": at if seen else None, "items": own if seen else [], "on": True}]
+        people += [{"id": p, "name": b["title"], "ts": b["ts"], "items": b["items"], "on": there[p]["on"]} for b in self.bags(r) for p in [int(b["id"][4:])]]
+        for p in people:
+            p["old"] = p["ts"] is not None and now - p["ts"] > OLD_MS
+        on = [p for p in people if p["ts"] is not None and (p["on"] if who is None else p["id"] in who)][:trade.MAX_PEOPLE]
+        ware = {}
+        for p in on:
+            for i in p["items"] if len(on) > 1 else ():
+                if i["name"]:                   # ohne Namen wüsste keiner, was gemeint ist
+                    w = ware.setdefault(i["key"], {**{k: i[k] for k in ("key", "name", "img")}, "n": 0, "more": False, "stack": False})
+                    w["n"], w["more"], w["stack"] = w["n"] + i["n"], w["more"] or i["more"], w["stack"] or i["stack"]
+        ware = {k: w for k, w in sorted(ware.items(), key=lambda e: e[1]["name"].casefold()) if w.pop("stack")}      # Ausrüstung bleibt außen vor
+        picked = [k for k in ware if k in things and not ware[k]["more"]][:MAX_TRADE]
+        goods = lambda f, sign: [{**{k: ware[t][k] for k in ("name", "img")}, "n": abs(n)} for t, n in f.items() if n * sign > 0]
+        steps = trade.plan([{i["key"]: i["n"] for i in p["items"]} for p in on], picked) if picked else []
+        return {"t": "keep_trade", "round": r.dir.name, "people": [{k: p[k] for k in ("id", "name", "ts", "old")} for p in people], "who": [p["id"] for p in on],
+                "things": list(ware.values()), "picked": picked, "steps": [{"a": on[a]["id"], "b": on[b]["id"], "give": goods(f, 1), "take": goods(f, -1)} for a, b, f in steps]}
+
     def who(self, r, person):
         return self.players.get(r.dir.name, {}).get(person, {}).get("name", "") if person != r.me else ""
 
@@ -508,6 +539,9 @@ class Share:
             elif t == "keep_round_unpin":               # eine fremde: Der Server prüft, ob er die Runde leitet
                 if isinstance(msg.get("id"), str) and msg["id"] in r.places():
                     r.pin(msg["id"], None)
+            elif t == "keep_round_trade":
+                who, things = (msg.get(k) if isinstance(msg.get(k), list) else None for k in ("who", "things"))
+                return await asyncio.to_thread(self.trade, gid, r, who, things or [])
             elif t == "keep_round_past":
                 key, rows = await self.past(gid, r, msg)
                 return bool(key) and {"t": "keep_past", "id": msg.get("id"), "round": r.dir.name, "title": r.boxes[key]["title"],

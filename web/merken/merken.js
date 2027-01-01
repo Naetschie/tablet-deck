@@ -698,6 +698,53 @@
     line.appendChild(el("p", "hint", k.bag ? T("Deinen sehen die anderen, sobald du dein Inventar öffnest.") : T("Deinen sehen die anderen nicht.")));
     line.appendChild(button(k.bag ? T("Nicht mehr zeigen") : T("Zeigen"), function () { Hub.send({ t: "keep_round_bag", round: k.active, on: !k.bag }); }, "quiet"));
     list.appendChild(line);
+    if (bags().length) list.appendChild(button(T("Gleichmäßig verteilen"), function () { trade = { who: null, things: [] }; askTrade(); }, "act solo"));
+  }
+  var trade = null;                                   // Tauschplan offen: {who: Nummern, null = alle, die da sind, things: gewählte Dinge}
+  function askTrade() {
+    if (!Hub.connected) return info("error");
+    Hub.send({ t: "keep_round_trade", round: state.koop.active, who: trade.who, things: trade.things });
+  }
+  function showTrade(m) {
+    if (!trade || !state.koop || state.koop.active !== m.round) return;
+    var ask = trade, opts = [], names = {}, grid = $("sheet").querySelector(".opts"), at = grid && !$("sheet").hidden ? grid.scrollTop : 0;
+    function flip(all, x) { return all.indexOf(x) >= 0 ? all.filter(function (y) { return y !== x; }) : all.concat([x]); }
+    function pick(text, note, on, fn, off) {
+      var b = button(text, fn);
+      if (note) b.appendChild(el("small", "", note));
+      b.setAttribute("aria-pressed", on);
+      b.disabled = !!off;
+      opts.push(b);
+    }
+    function gives(who, all) {
+      var what = all.map(function (i) { return i.n + " " + i.name; }).join(", ");
+      return who === m.people[0].id ? T("Du gibst: {0}", what) : T("{0} gibt: {1}", names[who], what);
+    }
+    opts.push(el("h3", "", T("Wer ist dabei?")));
+    m.people.forEach(function (p) {
+      names[p.id] = p.name || T("Du");
+      pick(names[p.id], p.ts == null ? T("Erst Inventar öffnen") : p.old ? T("{0}, länger her", when(p.ts)) : when(p.ts), m.who.indexOf(p.id) >= 0,
+        function () { ask.who = flip(m.who, p.id); askTrade(); }, p.ts == null);
+    });
+    opts.push(el("h3", "", T("Was wird verteilt?")));
+    m.things.forEach(function (x) {
+      pick(x.name, x.more ? T("Menge nicht lesbar") : T("zusammen {0}", x.n), m.picked.indexOf(x.key) >= 0, function () { ask.things = flip(m.picked, x.key); askTrade(); }, x.more);
+    });
+    if (m.who.length < 2) opts.push(el("p", "wide", T("Dafür braucht es mindestens zwei.")));
+    else if (!m.things.length) opts.push(el("p", "wide", T("Keiner hat etwas Stapelbares dabei.")));
+    if (m.picked.length) {
+      opts.push(el("h3", "", m.steps.length === 1 ? T("Eine Übergabe") : m.steps.length ? T("{0} Übergaben, der Reihe nach", m.steps.length) : T("Alle haben schon gleich viel.")));
+      m.steps.forEach(function (s, n) {
+        var p = el("p", "wide step");
+        p.appendChild(el("b", "", (n + 1) + ". " + T("{0} und {1}", names[s.a], names[s.b])));
+        if (s.give.length) p.appendChild(el("span", "", gives(s.a, s.give)));
+        if (s.take.length) p.appendChild(el("span", "", gives(s.b, s.take)));
+        opts.push(p);
+      });
+    }
+    openSheet(T("Gleichmäßig verteilen"), T("Öffnet vorher alle einmal euer Inventar, dann stimmen die Mengen."), opts, T("Schließen"), " long");
+    trade = ask;
+    $("sheet").querySelector(".opts").scrollTop = at;
   }
   function shares() { var k = state.koop; return k && k.active && (k.can.indexOf("pins") >= 0 || k.state !== "on"); }
   function shareButton(kind, x, cls) {                // Marke oder Notiz mit Ort: für die Runde sichtbar machen
@@ -1225,6 +1272,7 @@
   // ---------------- Auswahl an Stelle der Liste
   function openSheet(title, text, opts, close, cols) {
     var s = $("sheet"), grid = el("div", "opts" + (cols || ""));
+    trade = null;
     s.textContent = "";
     s.appendChild(el("h2", "", title));
     if (text) s.appendChild(el("p", "", text));
@@ -1237,6 +1285,7 @@
   }
   function closeSheet() {
     if (sure != null) { sure = null; drawBig(); }
+    trade = null;
     $("sheet").hidden = true;
     $("list").hidden = false;
     bar();
@@ -1599,6 +1648,7 @@
     else if (m.t === "report_done") { reported(m); Hub.send({ t: "report_seen", id: m.id }); }
     else if (m.t === "keep_lesson") onLesson(m);
     else if (m.t === "keep_past") showPast(m);
+    else if (m.t === "keep_trade") showTrade(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && !placing) {      // auf der Karte angetippt
       if (m.key[0] === "m") showMark(m.key);

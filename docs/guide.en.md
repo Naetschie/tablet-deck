@@ -526,6 +526,8 @@ This is off by default.
   **From other players**. If you change the note, it changes there, too. **Done**, deleting or **Stop sharing** removes it. Apart from you, only whoever leads the round can remove it.
 - **Show your backpack:** by default nobody sees yours. Turn it on in the **Chests** tab under **Backpacks of the round** with **Show**. The others see it as soon as you open your inventory after that, and they can
   only look inside: it does not count in their chests and recipes.
+- **Share evenly:** below the backpacks, as soon as another player shows theirs. Choose who takes part and what you want to split: the list says in order who gives how much to whom, in as few handovers
+  as possible. All of you open your inventory once before. It only covers things with a name that stack, for up to eight people. The hub does not know whether the other one has room.
 - **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
 - **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you, and the

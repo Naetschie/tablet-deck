@@ -566,13 +566,14 @@ class Round:
     # -------- Anzeige
     @locked
     def items(self, cells, lang, players=None):
-        """Inhalt eines Stands, der nicht in der Liste steht -> [{"name", "img", "n", "more"}]"""
+        """Inhalt eines Stands, der nicht in der Liste steht -> [{"key", "name", "img", "n", "more", "stack": Stapelware}]"""
         out, votes = {}, self.ballots(players)
         for _, _, t, n in cells:
             if (t := self.root(t)) in self.things:
                 name = self.name(t, lang, players, votes)[0]
-                i = out.setdefault(t, {"key": name or str(-t), "name": name, "img": self.things[t]["pic"], "n": 0, "more": False})
+                i = out.setdefault(plain(name) or t, {"key": plain(name) or str(-t), "name": name, "img": self.things[t]["pic"], "n": 0, "more": False, "stack": False})
                 i["n"] += n or 0
+                i["stack"] = i["stack"] or (n or 0) > 1
                 i["more"] = i["more"] or n is None
         return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
 

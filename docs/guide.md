@@ -534,6 +534,8 @@ Ab Werk ist das aus.
   unter **Von Mitspielern**. Änderst du die Notiz, ändert sie sich auch dort. Mit **Erledigt**, Löschen oder **Nicht mehr teilen** verschwindet sie. Entfernen kann sie außer dir nur, wer die Runde leitet.
 - **Rucksack zeigen:** Ab Werk sieht deinen niemand. Im Reiter **Kisten** unter **Rucksäcke der Runde** schaltest du es mit **Zeigen** ein. Die anderen sehen ihn, sobald du danach dein Inventar öffnest, und können
   nur hineinsehen: In ihren Kisten und Rezepten zählt er nicht mit.
+- **Gleichmäßig verteilen:** Unter den Rucksäcken, sobald ein Mitspieler seinen zeigt. Wähl, wer dabei ist und was ihr aufteilen wollt: Die Liste sagt der Reihe nach, wer wem wie viel gibt, mit möglichst
+  wenigen Übergaben. Öffnet vorher alle einmal euer Inventar. Es geht nur um Dinge mit Namen, die sich stapeln, mit höchstens acht Leuten. Ob beim anderen Platz ist, weiß der Hub nicht.
 - **Volle Runde:** Mehr als 200 Kisten passen nicht hinein. Das Tablet sagt es dir, dann entfernt welche, die es nicht mehr gibt.
 - **Ist das dasselbe?** fragt der Hub, wenn sich zwei Symbole fast gleichen. Die Antwort **Ja** gilt für alle in der Runde.
 - **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Heißt eine Kiste wie eine in der Runde, enthält aber etwas ganz anderes, bleibt sie bei dir, und das Tablet fragt,

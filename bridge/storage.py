@@ -251,10 +251,11 @@ class Storage:
             out = {}
             for _, _, t, n in cells:
                 name = names.get(t, "")
-                i = out.setdefault(key(name) or t, {"key": key(name) or str(t), "name": name, "img": pics.get(t) or f"kiste-{t}.jpg", "n": 0, "more": False, "things": {}})
+                i = out.setdefault(key(name) or t, {"key": key(name) or str(t), "name": name, "img": pics.get(t) or f"kiste-{t}.jpg", "n": 0, "more": False, "stack": False, "things": {}})
                 i["things"][t] = pics.get(t) or f"kiste-{t}.jpg"                   # derselbe Name an zwei Symbolen: vielleicht ist einer falsch
                 i |= {**({"unsure": True} if unsure.get(t) else {}), **({"lang": lang[t]} if lang.get(t) else {})}
                 i["n"] += n or 0
+                i["stack"] = i["stack"] or (n or 0) > 1
                 i["more"] = i["more"] or n is None       # eine Menge war nicht zu lesen
             return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
 
