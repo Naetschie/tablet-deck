@@ -2,13 +2,15 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Nächste Version
+## 6.7 – 01.01.2027
+
+Mit Freunden teilen kann jetzt mehr: Stellen auf der Karte, Rucksäcke, gleichmäßig verteilen und frühere Stände zurückholen. Auch das ist mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.
 
 ### Mit Freunden teilen
 - **Name berichtigen:** Tipp im Reiter **Kisten** ein Ding an, wenn es falsch heißt oder keinen Namen hat. Dein Name gilt vor dem gelesenen, auch bei den anderen in der Runde.
   Steht **unsicher** darunter, habt ihr Verschiedenes gelesen, oder zwei Symbole heißen gleich.
 - **Frühere Stände:** An einer gemeinsamen Kiste zeigt **Früher**, was vorher darin lag, und holt es zurück. Hat jemand eine Kiste für alle entfernt, steht sie
-  sieben Tage lang unter **Für alle entfernt** und lässt sich ebenfalls zurückholen.
+  sieben Tage lang unter **Für alle entfernt** (höchstens fünf) und lässt sich ebenfalls zurückholen.
 - **Stellen auf der Karte:** Eine Markierung oder eine Notiz mit Ort teilst du über **Mit der Runde teilen**. Die anderen sehen sie auf ihrer Karte und im Reiter **Gemerkt** unter **Von Mitspielern**.
 - **Rucksäcke:** Im Reiter **Kisten** kannst du den anderen deinen Rucksack zeigen und ihre ansehen. Ab Werk sieht deinen niemand, und fremde zählen bei dir nicht mit.
 - **Gleichmäßig verteilen:** Zeigen andere ihren Rucksack, rechnet der Hub aus, wer wem was gibt, damit am Ende alle gleich viel haben, mit möglichst wenigen Übergaben.
