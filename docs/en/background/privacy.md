@@ -44,15 +44,15 @@ The co-op server belongs to one of you ([instructions](../coop/server.md)). Tabl
 | What | How long |
 |---|---|
 | Discord number, display name, last visit | until you delete your account |
-| your language and the names of things that you read or corrected | until you leave the round |
+| your language and the names of things that you read or corrected | until you leave the round; if you lead it, until it is deleted |
 | rounds with their players, invitations only as a checksum | until the round is deleted |
 | shared chests with their last ten states, icons of the things | until the round is deleted |
-| shared places on the map with their note | name and note until you stop sharing the place. Its position on the map and your number on the server stay until the round is deleted at the latest, the others no longer see it |
+| shared places on the map with their note | title and note until you stop sharing the place. Its position on the map and your number on the server stay until the round is deleted at the latest, the others no longer see it |
 | your backpack | while you show it |
 | [reports](../use/report-problem.md): logs, details about the PC, the list of your chests, your text and, if you want, a picture of the game | 30 days |
 
 - **Not included:** no e-mail and no Discord token. The server knows the key of your PC only as a checksum.
 - **Players in your rounds see** your display name, whether you are online and when you were last there.
-- **The operator can read everything** listed here, including the chests of every round and the reports. The log contains numbers of rounds and people, no names, addresses or keys. The server remembers IP addresses only while signing in, for ten
+- **The operator can read everything** listed here, including the chests of every round and the reports. Backups and reports they downloaded may exist for longer. The log contains numbers of rounds and people, no names, addresses or keys. The server remembers IP addresses only while signing in, for ten
   minutes and only in memory.
 - **Delete account** in the settings removes you there together with your reports and the rounds you created. Chests you shared in rounds of others stay there without your name.

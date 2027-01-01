@@ -44,15 +44,15 @@ Der Koop-Server gehört einem von euch ([Anleitung](../coop/server.md)). Tablet 
 | Was | Wie lange |
 |---|---|
 | Discord-Nummer, Anzeigename, letzter Besuch | bis du dein Konto löschst |
-| deine Sprache und die Namen der Dinge, die du gelesen oder berichtigt hast | bis du die Runde verlässt |
+| deine Sprache und die Namen der Dinge, die du gelesen oder berichtigt hast | bis du die Runde verlässt; leitest du sie, bis sie gelöscht wird |
 | Runden mit ihren Mitspielern, Einladungen nur als Prüfsumme | bis die Runde gelöscht wird |
 | geteilte Kisten mit den letzten zehn Ständen, Symbole der Dinge | bis die Runde gelöscht wird |
-| geteilte Stellen auf der Karte mit Notiz | Name und Notiz, bis du die Stelle nicht mehr teilst. Der Ort auf der Karte und deine Nummer auf dem Server bleiben höchstens, bis die Runde gelöscht wird, die anderen sehen ihn nicht mehr |
+| geteilte Stellen auf der Karte mit Notiz | Bezeichnung und Notiz, bis du die Stelle nicht mehr teilst. Der Ort auf der Karte und deine Nummer auf dem Server bleiben höchstens, bis die Runde gelöscht wird, die anderen sehen ihn nicht mehr |
 | dein Rucksack | solange du ihn zeigst |
 | [Meldungen](../use/report-problem.md): Logs, Angaben zum PC, Liste deiner Kisten, dein Text und auf Wunsch ein Bild vom Spiel | 30 Tage |
 
 - **Nicht dabei:** keine E-Mail und kein Discord-Token. Den Schlüssel deines PCs kennt der Server nur als Prüfsumme.
 - **Mitspieler deiner Runden sehen** deinen Anzeigenamen, ob du online bist und wann du zuletzt da warst.
-- **Der Betreiber kann alles lesen,** was hier steht, auch die Kisten jeder Runde und die Meldungen. Im Log stehen Nummern von Runden und Personen, keine Namen, Adressen oder Schlüssel. IP-Adressen merkt sich der Server nur beim Anmelden, zehn
+- **Der Betreiber kann alles lesen,** was hier steht, auch die Kisten jeder Runde und die Meldungen. Was er gesichert oder heruntergeladen hat, kann länger bestehen. Im Log stehen Nummern von Runden und Personen, keine Namen, Adressen oder Schlüssel. IP-Adressen merkt sich der Server nur beim Anmelden, zehn
   Minuten lang und nur im Arbeitsspeicher.
 - **Konto löschen** in den Einstellungen entfernt dich dort samt deinen Meldungen und den Runden, die du angelegt hast. Kisten, die du in Runden anderer geteilt hast, bleiben dort ohne deinen Namen.
