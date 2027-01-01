@@ -53,25 +53,26 @@ missing on the tablet.
 ## Back up the data
 
 Everything is in the database `koop.db` in the volume `koop_data`. Do not simply copy this file: the latest changes are stored next to it and would be missing. This works while the server is
-running, the first line has to print `ok`:
+running, the output has to be `ok`:
 
 ```
-docker exec koop python -c "import sqlite3; a=sqlite3.connect('/data/koop.db'); b=sqlite3.connect('/data/sicherung.db'); a.backup(b); print(b.execute('pragma integrity_check').fetchone()[0]); b.close()"
-docker cp koop:/data/sicherung.db .
+docker exec koop python -c "import sqlite3, sys; a=sqlite3.connect('/data/koop.db'); b=sqlite3.connect('/data/sicherung.db'); a.backup(b); r=b.execute('pragma integrity_check').fetchone()[0]; b.close(); print(r); sys.exit(r != 'ok')" &&
+docker cp koop:/data/sicherung.db . &&
+chmod 600 sicherung.db &&
 docker exec koop rm /data/sicherung.db
 ```
 
 ## Restore a backup
 
-In the folder with `compose.yml` and `sicherung.db`. This replaces everything that was added since:
+In the folder with `compose.yml` and `sicherung.db`. This replaces everything that was added since. On a new machine, [install](#install) first, then restore:
 
 ```
-docker compose stop
-docker run --rm --user root --entrypoint sh -v koop_data:/data -v "$PWD":/neu tablet-deck-koop:local -c "rm -f /data/koop.db-wal /data/koop.db-shm && cp /neu/sicherung.db /data/koop.db && chown koop /data/koop.db"
+docker compose stop &&
+docker run --rm --user root --entrypoint sh -v koop_data:/data -v "$PWD":/neu tablet-deck-koop:local -c "test -s /neu/sicherung.db && rm -f /data/koop.db-wal /data/koop.db-shm && cp /neu/sicherung.db /data/koop.db && chown koop /data/koop.db"
 docker compose start
 ```
 
-The second line deletes the remains of the old database and gives the new one to the user that the server runs as.
+The second command checks that the backup is there, deletes the remains of the old database and gives the new one to the user that the server runs as.
 
 ## Manage
 

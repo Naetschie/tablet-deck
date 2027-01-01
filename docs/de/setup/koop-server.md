@@ -53,25 +53,26 @@ Rucksäcke fehlen dann am Tablet.
 ## Daten sichern
 
 Alles liegt in der Datenbank `koop.db` im Volume `koop_data`. Kopiere nicht einfach diese Datei: Die neuesten Änderungen stehen daneben und würden fehlen. So geht es im laufenden Betrieb, die
-erste Zeile muss `ok` ausgeben:
+Ausgabe muss `ok` sein:
 
 ```
-docker exec koop python -c "import sqlite3; a=sqlite3.connect('/data/koop.db'); b=sqlite3.connect('/data/sicherung.db'); a.backup(b); print(b.execute('pragma integrity_check').fetchone()[0]); b.close()"
-docker cp koop:/data/sicherung.db .
+docker exec koop python -c "import sqlite3, sys; a=sqlite3.connect('/data/koop.db'); b=sqlite3.connect('/data/sicherung.db'); a.backup(b); r=b.execute('pragma integrity_check').fetchone()[0]; b.close(); print(r); sys.exit(r != 'ok')" &&
+docker cp koop:/data/sicherung.db . &&
+chmod 600 sicherung.db &&
 docker exec koop rm /data/sicherung.db
 ```
 
 ## Sicherung zurückspielen
 
-In dem Ordner mit `compose.yml` und `sicherung.db`. Das ersetzt alles, was seitdem dazukam:
+In dem Ordner mit `compose.yml` und `sicherung.db`. Das ersetzt alles, was seitdem dazukam. Auf einem neuen Rechner erst [installieren](#installieren), dann zurückspielen:
 
 ```
-docker compose stop
-docker run --rm --user root --entrypoint sh -v koop_data:/data -v "$PWD":/neu tablet-deck-koop:local -c "rm -f /data/koop.db-wal /data/koop.db-shm && cp /neu/sicherung.db /data/koop.db && chown koop /data/koop.db"
+docker compose stop &&
+docker run --rm --user root --entrypoint sh -v koop_data:/data -v "$PWD":/neu tablet-deck-koop:local -c "test -s /neu/sicherung.db && rm -f /data/koop.db-wal /data/koop.db-shm && cp /neu/sicherung.db /data/koop.db && chown koop /data/koop.db"
 docker compose start
 ```
 
-Die zweite Zeile löscht die Reste der alten Datenbank und gibt die neue dem Benutzer, unter dem der Server läuft.
+Der zweite Befehl prüft, ob die Sicherung da ist, löscht die Reste der alten Datenbank und gibt die neue dem Benutzer, unter dem der Server läuft.
 
 ## Verwalten
 
