@@ -54,20 +54,34 @@ html { scrollbar-color: var(--vp-c-divider) transparent; }
 .zoom img { max-width: 100%; max-height: calc(100vh - 48px); border-radius: 10px; }
 
 /* Startseite */
-.start .VPDoc .container, .start .VPDoc .content, .start .VPDoc .content-container { max-width: 1080px !important; }
-.start .vp-doc h1 { font-size: clamp(38px, 6vw, 60px); letter-spacing: -.03em; line-height: 1.05; }
-.start .vp-doc h1 + p { max-width: 46ch; margin: 18px 0 24px; font-size: 20px; line-height: 1.5; color: var(--vp-c-text-2); text-wrap: pretty; }
-.start .go p { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 40px; }
+.start .VPDoc .container, .start .VPDoc .content, .start .VPDoc .content-container { max-width: 1160px !important; }
+.start .vp-doc h1 { font-size: clamp(40px, 5vw, 60px); letter-spacing: -.03em; line-height: 1.05; }
+.start .vp-doc h2 { margin: 88px 0 32px; font-size: 30px; }
+.start .vp-doc h3 { margin: 0 0 12px; font-size: 22px; line-height: 1.25; }
+.start .hero, .start .what { display: grid; align-items: center; gap: 32px 56px; }
+.start .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); padding-top: 24px; }
+.start .what { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+.start .what + .what { margin-top: 64px; }
+.start :is(.hero, .what) > p { margin: 0; }
+.start .hero img { border: 12px solid #23282E; border-radius: 22px; }
+.start .hero h1 + p { margin: 18px 0 28px; font-size: 20px; line-height: 1.5; color: var(--vp-c-text-2); text-wrap: pretty; }
+.start .hero .go + p { margin: 20px 0 0; font-size: 15px; line-height: 1.5; color: var(--vp-c-text-2); }
+.start .what div p { max-width: 46ch; text-wrap: pretty; }
+.start .what div p:last-child { font-weight: 600; }
+.start .go p { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .start .go a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border: 1px solid var(--vp-c-divider); border-radius: 12px;
   color: var(--vp-c-text-1); font-weight: 600; text-decoration: none; transition: border-color .12s, background .12s; }
 .start .go a:hover { border-color: var(--vp-c-brand-2); }
 .start .go a:first-child { background: var(--go); border-color: var(--go); color: var(--goTx); }
 .start .go a:first-child:hover { background: color-mix(in srgb, var(--go) 88%, var(--vp-c-text-1)); }
-.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px 28px; margin: 24px 0 8px; }
-.ways h3 { margin: 0 0 10px; }
-.ways ul { margin: 0; padding: 0; list-style: none; }
-.ways li + li { margin-top: 0; }
-.ways li a { display: block; padding: 7px 0; font-weight: 450; text-decoration: none; }
-.ways li a:hover { text-decoration: underline; }
-@media (max-width: 640px) { .start .vp-doc table, .start .vp-doc :is(tbody, tr, td) { display: block; width: 100%; } .start .vp-doc td { padding-right: 0; } }
+.start .more ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px 56px; margin: 0; padding: 0; list-style: none; }
+.start .more li { margin: 0; color: var(--vp-c-text-2); }
+.start .more strong { display: block; font-size: 17px; }
+.start .vp-doc > div > :is(ol, p) { max-width: 72ch; }
+.start .small { margin-top: 72px; font-size: 14px; color: var(--vp-c-text-2); }
+@media (max-width: 860px) {
+  .start .hero, .start .what { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .start .vp-doc h2 { margin: 64px 0 24px; font-size: 26px; }
+  .start .hero img { border-width: 7px; border-radius: 14px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
