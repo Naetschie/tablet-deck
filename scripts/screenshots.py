@@ -433,6 +433,15 @@ def tablets(lang, out_dir, parts):
         print(lang, f"tablet-{name}")
 
 
+def start(out_dir):
+    """Großes Bild der Startseite: das Tablet ohne die Nummern aus tablet-gesamt.png. Nur aus fertigen Bildern."""
+    im = Image.open(out_dir / "tablet-karten.png").convert("RGB")
+    im.paste(Image.open(out_dir / "tablet-gesamt.png").convert("RGB").crop((130, 90, 248, 620)), (10, 10))    # Leiste mit gewählter Kachel Panel
+    im.paste(Image.open(out_dir / "panel-kampf.png").convert("RGB"), (128, 0))
+    im.quantize(256, dither=Image.Dither.NONE).save(out_dir / "tablet-start.png", optimize=True)
+    print("tablet-start")
+
+
 def gifs(out_dir):
     """Aus den fertigen Bildern: Rundgang durch Cockpit Live und alle Herstellerfarben."""
     for name, shots, seconds in (
@@ -455,6 +464,8 @@ async def run(names, langs):
                 if lang != i18n.SOURCE and (not names or "tablet" in names):
                     await shoot(PARTS, lang, Path(tmp) / "parts", bridge)
                     tablets(lang, out, Path(tmp) / "parts")
+        if not names or {"tablet", "panel-kampf"} & set(names):
+            start(out)
         if not names or any(n.startswith(("panel-", "hersteller/")) for n in names) and (out / "hersteller" / "xnaa.png").is_file():
             gifs(out)
 

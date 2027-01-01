@@ -34,7 +34,7 @@ zuerst ein Python unter `%ProgramFiles%`, dann das im PATH, zuletzt eines im Ben
 
 Von Hand (PowerShell als Administrator):
 ```
-.\scripts\install-sensors.ps1 -Python C:\Python313\python.exe -Repo C:\TabletDeck
+.\scripts\install-sensors.ps1 -Python C:\Python313\python.exe -Repo "C:\Users\<Name>\TabletDeck"
 .\scripts\install-sensors.ps1 -Remove        # Aufgabe und Programmordner entfernen
 ```
 PawnIO wieder entfernen: `winget uninstall namazso.PawnIO`. Zuordnung der Sensoren für andere Mainboards:

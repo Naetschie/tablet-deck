@@ -2,11 +2,15 @@
 sidebar: false
 aside: false
 editLink: false
+next: false
 pageClass: start
 ---
+<div class="hero">
+<div>
+
 # Tablet Deck
 
-An Android tablet next to your keyboard, as a control panel for your Windows PC: game panels, maps, touchpad, sound and PC stats, over USB or Wi-Fi.
+Your Android tablet becomes a control panel for your Windows PC: map, quests, buttons and live data sit next to the game instead of on top of it.
 
 <div class="go">
 
@@ -14,61 +18,80 @@ An Android tablet next to your keyboard, as a control panel for your Windows PC:
 
 </div>
 
-![Tablet Deck: the bar on the left, the Star Citizen panel on the right (montage with sample data)](../bilder/en/tablet-gesamt.png)
+Free and open source. Android 8 or later, no root, over USB or Wi-Fi.
 
-## Find your way
+</div>
 
-<div class="ways">
+![Tablet Deck on the tablet: the bar with its tiles on the left, Cockpit Live for Star Citizen on the right (sample data)](../bilder/en/tablet-start.png)
+
+</div>
+
+## What you can do with it
+
+<div class="what">
 <div>
 
-### Set up
+### Map and lists next to the game
 
-- [Any Android tablet, without root](setup/companion.md)
-- [Wi-Fi instead of cable](setup/wifi.md)
-- [Several tablets and phones](setup/more-devices.md)
-- [Update](setup/update.md)
-- [Something does not work](setup/troubleshooting.md)
+The map and your quests sit side by side, and in supported games the map jumps to your position. In survival games, recipes and the contents of your chests are one tap away. The PC reads this from the screen, nothing in the game is changed.
+
+[See the game view](games/game-view.md)
 
 </div>
+
+![Game view: map with your own position, backpack and quests (made-up game)](../bilder/en/spiel-uebersicht.png)
+
+</div>
+<div class="what">
 <div>
 
-### While playing
+### Share with friends
 
-- [Map, notes and timer next to the game](games/game-view.md)
-- [Read quests from the journal](games/quests.md)
-- [See what is in which chest](games/chests.md)
-- [Share chests with friends](games/share-chests.md)
-- [The map jumps to your position](use/maps.md#the-map-follows-the-game)
+Share chests and places on the map, and show your backpack if you like. The tablet then tells you who gives what to whom so that everyone ends up with the same amount. One of you runs the server for it.
+
+[Create a round](games/share-chests.md)
 
 </div>
+
+![Shared chests: the round and who is there at the top, the chests below (made-up game)](../bilder/en/teilen-kisten.png)
+
+</div>
+<div class="what">
 <div>
 
-### Star Citizen
+### Cockpit for Star Citizen
 
-- [Set up](star-citizen/setup.md)
-- [Cockpit Live with data from the game](star-citizen/cockpit-live.md)
-- [Key bindings](star-citizen/key-bindings.md)
-- [Look around with the tablet camera](star-citizen/head-tracking.md)
+Shields, speed, fuel and contract come live from the game. The page changes with what you are doing. Keys are only pressed when you tap.
 
-</div>
-<div>
-
-### Make it your own
-
-- [Build your own panels](panels/editor.md)
-- [Generate a panel from your key bindings](panels/generate.md)
-- [Set up tabs and fields](games/layout.md)
-- [All settings](reference/config.md)
+[Set up Star Citizen](star-citizen/setup.md)
 
 </div>
+
+![Cockpit Live, flight page: speed, altitude, heading, power and fuel (sample data)](../bilder/en/panel-flug.png)
+
 </div>
 
-## In pictures
+## Also included
 
-| | |
-|---|---|
-| ![Game view: map with your own position, marks and quests (made-up game)](../bilder/en/spiel-uebersicht.png) **[Game view](games/game-view.md)** | ![Maps tile with a map from Map Genie](../bilder/en/tablet-karten.png) **[Maps](use/maps.md)** |
-| ![PC stats: CPU, GPU, memory, mainboard](../bilder/en/tablet-pc-werte.png) **[PC stats](use/pc-stats.md)** | ![Panel for DayZ](../bilder/en/panel-dayz.png) **[Button panels](panels/button-panels.md)** |
+<div class="more">
 
-Tablet Deck is free and open source (GPL 3.0). What it reads and sends is listed under [What Tablet Deck reads and sends](background/privacy.md).
-It is an independent project, not supported by Cloud Imperium Games or RSI.
+- **[Button panels](panels/button-panels.md)** Your own buttons for any game, built by hand or generated from your key bindings
+- **[PC stats](use/pc-stats.md)** Load, temperatures, fans and FPS
+- **[Touchpad and sound](use/touchpad-sound.md)** Mouse, media keys and volume per program
+- **[Window on the PC](use/pc-window.md)** Game view, PC stats and sound without any tablet
+
+</div>
+
+## How to set it up
+
+1. Turn on USB debugging on the tablet and plug it into the PC.
+2. [Download](https://github.com/Naetschie/tablet-deck/releases/latest) Tablet Deck (**Source code (zip)**), unpack it and put the folder in your user folder, for example `C:\Users\<name>\TabletDeck`.
+3. Double-click `einrichten.bat`. The setup explains every step and checks the connection.
+
+Everything else is under [Install](start/install.md). Already running? Then this helps: [Troubleshooting](setup/troubleshooting.md), [Update](setup/update.md), [Wi-Fi instead of cable](setup/wifi.md), [Several devices](setup/more-devices.md).
+
+<div class="small">
+
+[What Tablet Deck reads and sends](background/privacy.md). Independent project under GPL 3.0, not supported by Cloud Imperium Games or RSI.
+
+</div>
