@@ -613,7 +613,8 @@
     [["boxes", T("Kisten")], ["bags", T("Rucksäcke")], ["trade", T("Tauschen")]].forEach(function (d) {
       var b = button(d[1], function () {
         if (desk === d[0] && !who && desk !== "trade") return;
-        desk = d[0]; who = dealt = "";                 // „Tauschen“ fragt bei jedem Antippen neu asked = sure = null;
+        desk = d[0]; who = ""; asked = sure = null;
+        dealt = "";                                   // „Tauschen“ fragt bei jedem Antippen neu
         $("list").scrollTop = $("chest").scrollTop = chestAt = 0;
         draw();
       }, "");

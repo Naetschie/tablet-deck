@@ -649,7 +649,8 @@ class Round:
 
     def bag_known(self):
         """War der Rucksack seit dem Einschalten einmal ganz zu sehen? Sonst liegt darin vielleicht noch etwas aus einer anderen Welt."""
-        return bool(self.start and self.bag_full >= self.start)
+        start = self.start                           # der Lese-Thread fragt auch, während die Runde vielleicht gerade ausgeht
+        return bool(start and self.bag_full >= start)
 
     @locked
     def own_bag(self, boxes):
