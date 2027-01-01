@@ -510,6 +510,8 @@ class Share:
         key = f"{r.tag}-{kind}{nid}"
         was = r.pinned(key)
         if at or was:
+            if at:
+                self.later.pop((r.dir.name, key), None)     # nimmt er sie danach wieder zurück, gilt das sofort
             r.pin(key, at)
             self.poke()
         return was
@@ -536,7 +538,7 @@ class Share:
         """Geteilte Stellen auf der Karte, neueste zuerst. "own": von diesem PC, Art und Nummer"""
         r = self.active(gid)
         out = [{"id": k, "own": k[len(r.tag) + 1:] if k.startswith(r.tag + "-") else "", "who": self.who(r, p["by"]), "mine": p["by"] == r.me, **p} for k, p in r.places().items()] if r else []
-        return sorted(out, key=lambda p: -p["ts"])
+        return sorted(out, key=lambda p: (-p["ts"], p["id"]))           # bei allen dieselbe Reihenfolge
 
     def bags(self, r):
         """Rucksäcke, die Mitspieler zeigen"""
@@ -617,6 +619,7 @@ class Share:
             elif t == "keep_round_world":
                 r.trust()
             elif t == "keep_round_bag":
+                self.later.pop((r.dir.name, None), None)
                 r.show_bag(msg.get("on") is True)
             elif t == "keep_round_unpin":               # eine fremde: Der Server prüft, ob er die Runde leitet
                 if isinstance(msg.get("id"), str) and msg["id"] in r.places():

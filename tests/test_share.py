@@ -839,9 +839,13 @@ class Sharing(tk.Hub):
             self.assertEqual(ask.await_count, 4)                                                    # was neu dazukommt, wartet nicht mit
             r.pin("x-m4", {"map": "https://mapgenie.io/x/maps/y", "lng": float("nan"), "lat": 1, "label": "L", "text": ""})
         self.assertEqual(set(r.todo), {"x-m1", "x-m2", "x-m3"})
-        b.sharer.later.clear()
-        b.sharer.poke()
+        b.sharer.turn()                                                                             # an den Runden geändert: gleich noch einmal
         await b.until(lambda: not r.todo and not r.bag_out)
+        await self.switch(b, True)
+        r, key = b.sharer.active(GAME), f"{b.sharer.active(GAME).tag}-m1"
+        b.sharer.later = {(r.dir.name, key): 9e9, (r.dir.name, "x"): 9e9}
+        b.sharer.pin(GAME, "m", 1, {"map": "https://mapgenie.io/x/maps/y", "lng": 1, "lat": 1, "label": "L", "text": ""})
+        self.assertEqual(list(b.sharer.later), [(r.dir.name, "x")])                                 # wieder geteilt: Zurücknehmen gilt sofort
 
     async def test_who_leaves_takes_it_along(self):
         a, b = await self.hub("A"), await self.hub("B")
