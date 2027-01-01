@@ -4,6 +4,15 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Next version
+
+### Share with friends
+- **Correct the name:** tap an item in the **Chests** tab if its name is wrong or missing. Your name takes precedence over the one that was read, also for the others in the round.
+  **Not sure** below it means you read different names, or two icons have the same one.
+- **Earlier states:** on a shared chest, **Earlier** shows what used to be in it and brings it back. If someone removed a chest for everyone, it stays under
+  **Removed for everyone** for seven days and can be brought back as well.
+- If the co-op server cannot be reached, the tablet says how old the last state is.
+
 ## 6.6 – January 1, 2027
 
 Share with friends: if you play together in one world, everyone sees the chests of the others. This is new and has hardly been tried with real players yet, feedback is welcome.

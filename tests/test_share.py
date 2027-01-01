@@ -684,6 +684,52 @@ class Sharing(tk.Hub):
         for bad in ({"a": "x"}, {"a": 1, "b": True}, {}):
             await b.sharer.command(GAME, "keep_round_same", {**bad, "round": self.round})
 
+    async def test_corrected_name_wins_everywhere(self):
+        """Am Tablet berichtigt schlägt gelesen, bei beiden, und der Hub liest es nicht wieder um."""
+        a, b = await self.hub("A"), await self.hub("B", order=(8, 7, 6, 5, 4, 3, 2))
+        self.read(a, "Holz", 1, 2)
+        await b.until(lambda: self.named(b) == {"Holz": ["Ding 1", "Ding 2"]})
+        self.assertTrue(a.chests.rename(GAME, 1, "Eiche"))
+        await b.until(lambda: self.sees(b) == {"Holz": ["Ding 2", "Eiche"]})                     # B kennt Ding 1 nicht selbst
+        for _ in range(3):
+            a.chests.name(GAME, 1, "Ding 1")
+        self.assertEqual(self.sees(a), {"Holz": ["Ding 2", "Eiche"]})
+        thing = next(int(t) for i in b.chests.view(GAME)["all"] if i["name"] == "Eiche" for t in i["things"])
+        self.assertLess(thing, 0)
+        self.assertTrue(await b.sharer.rename(GAME, -thing, "Buche"))                            # nur aus der Runde bekannt: die eigene Stimme
+        await b.until(lambda: any(i.get("unsure") for i in b.chests.view(GAME)["all"]))          # zwei von Hand, verschieden
+        self.assertEqual(self.sees(a)["Holz"], ["Ding 2", "Eiche"])
+        await self.switch(b, False)
+        self.assertFalse(await b.sharer.rename(GAME, -thing, "Esche"))
+
+    async def test_earlier_states_come_back(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.read(a, "Holz", 1, 2)
+        await b.until(lambda: self.named(b) == {"Holz": ["Ding 1", "Ding 2"]})
+        self.read(b, "Holz", 3)
+        await a.until(lambda: self.named(a) == {"Holz": ["Ding 3"]})
+        box, ask = a.chests.view(GAME)["boxes"][0]["id"], {"round": self.round}
+        past = await a.sharer.command(GAME, "keep_round_past", {**ask, "id": box})
+        self.assertEqual([([i["name"] for i in p["items"]], p["by"]) for p in past["past"]], [(["Ding 1", "Ding 2"], "")])
+        self.assertTrue(await a.sharer.command(GAME, "keep_round_back", {**ask, "id": box, "ts": past["past"][0]["ts"]}))
+        await b.until(lambda: self.named(b) == {"Holz": ["Ding 1", "Ding 2"]})
+        self.assertEqual(self.sees(a), self.sees(b))
+        b.chests.drop(GAME, b.chests.view(GAME)["boxes"][0]["id"])                               # aus Versehen, für alle
+        await a.until(lambda: not self.sees(a) and a.sharer.info(GAME)["gone"])
+        gone = a.sharer.info(GAME)["gone"]
+        self.assertEqual([(g["title"], g["by"]) for g in gone], [("Holz", "B")])
+        self.assertTrue(await a.sharer.command(GAME, "keep_round_back", {**ask, "id": gone[0]["id"]}))
+        await b.until(lambda: self.named(b) == {"Holz": ["Ding 1", "Ding 2"]})
+        await a.until(lambda: self.sees(a) == self.sees(b) and not a.sharer.info(GAME)["gone"])
+        self.assertFalse(await a.sharer.command(GAME, "keep_round_back", {**ask, "id": 999}))
+
+    async def test_offline_says_how_old_the_state_is(self):
+        a = await self.hub("A")
+        before = a.sharer.info(GAME)["heard"]
+        await asyncio.sleep(0.01)
+        a.sharer.gone()
+        self.assertGreater(a.sharer.active(GAME).heard, before)
+
     async def test_left_round_is_forgotten(self):
         await self.hub("A")
         b = await self.hub("B")

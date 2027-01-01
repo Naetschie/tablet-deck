@@ -2,6 +2,15 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Mit Freunden teilen
+- **Name berichtigen:** Tipp im Reiter **Kisten** ein Ding an, wenn es falsch heißt oder keinen Namen hat. Dein Name gilt vor dem gelesenen, auch bei den anderen in der Runde.
+  Steht **unsicher** darunter, habt ihr Verschiedenes gelesen, oder zwei Symbole heißen gleich.
+- **Frühere Stände:** An einer gemeinsamen Kiste zeigt **Früher**, was vorher darin lag, und holt es zurück. Hat jemand eine Kiste für alle entfernt, steht sie
+  sieben Tage lang unter **Für alle entfernt** und lässt sich ebenfalls zurückholen.
+- Ist der Koop-Server nicht erreichbar, steht dabei, von wann der letzte Stand ist.
+
 ## 6.6 – 01.01.2027
 
 Mit Freunden teilen: Spielt ihr zusammen in einer Welt, sieht jeder die Kisten der anderen. Das ist neu und mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.

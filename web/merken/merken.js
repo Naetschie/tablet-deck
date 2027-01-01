@@ -465,8 +465,49 @@
         rows.appendChild(r);
       });
     card.appendChild(rows);
+    if (all.unsure) card.appendChild(el("p", "", T("Ob das wirklich so heißt, ist nicht sicher: Ihr habt Verschiedenes gelesen, oder ein anderes Ding heißt genauso.")));
+    else if (all.lang) card.appendChild(el("p", "", T("In deiner Sprache hat das noch niemand gelesen. Zeig im Spiel kurz mit der Maus darauf.")));
+    card.appendChild(button(all.name ? T("Name berichtigen") : T("Name eintragen"), function () { asked = null; drawAsked(); rename(all); }, "act"));
     pop.appendChild(card);
     rows.scrollTop = at;
+  }
+  function rename(i) {                                // gilt vor dem, was der Hub liest. Derselbe Name an mehreren Symbolen: erst wählen, welches falsch ist
+    var ids = Object.keys(i.things), id = ids.length > 1 ? null : ids[0], word = el("input", "wide"), opts = [], go;
+    word.type = "text"; word.maxLength = 80; word.value = i.name; word.autocomplete = "off";
+    word.setAttribute("aria-label", T("Name"));
+    function ready() { go.disabled = id === null || !word.value.trim() || word.value.trim() === i.name; }
+    if (ids.length > 1) ids.forEach(function (n, k) {
+      var b = button("", function () {
+        id = n;
+        opts.forEach(function (o) { if (o.dataset.thing) o.setAttribute("aria-pressed", String(o === b)); });
+        ready();
+      }, "act pic"), im = el("img");
+      im.src = src(i.things[n]);
+      im.alt = T("Symbol {0}", k + 1);
+      b.dataset.thing = n;
+      b.setAttribute("aria-pressed", "false");
+      b.appendChild(im);
+      opts.push(b);
+    });
+    word.oninput = ready;
+    go = button(T("Speichern"), function () {
+      if (!Hub.connected) return info("error");
+      Hub.send({ t: "keep_thing", id: Number(id), name: word.value.trim() });
+      closeSheet();
+    }, "act go wide");
+    ready();
+    openSheet(i.name ? T("Name berichtigen") : T("Name eintragen"), (ids.length > 1 ? T("So heißen {0} verschiedene Symbole. Tipp das an, bei dem der Name falsch ist.", ids.length) + " " : "") +
+      T("Schreib ihn genau wie im Spiel, sonst finden ihn die Rezepte nicht."), opts.concat(word, go), T("Abbrechen"));
+  }
+  function showPast(m) {                              // frühere Stände einer gemeinsamen Kiste
+    if (!state.koop || state.koop.active !== m.round) return;
+    var opts = [];
+    m.past.forEach(function (p) {
+      opts.push(el("h3", "", p.by ? T("{0}, von {1}", when(p.ts), p.by) : when(p.ts)));
+      opts.push(el("p", "wide", p.items.map(function (i) { return amount(i) + " " + (i.name || T("Ohne Namen")); }).join(", ") || T("Leer.")));
+      opts.push(button(T("Diesen Stand zurückholen"), function () { closeSheet(); Hub.send({ t: "keep_round_back", round: m.round, id: m.id, ts: p.ts }); }, "act wide"));
+    });
+    openSheet(calm(m.title), m.past.length ? T("Was hier früher lag. Zurückholen gilt für alle in der Runde, im Spiel ändert sich nichts.") : T("Von dieser Kiste gibt es noch keinen früheren Stand."), opts, T("Schließen"));
   }
   function looted() { return state.chests && state.chests.loot || []; }       // unterwegs geöffnet, gehört niemandem
   function boxed() { return state.chests && state.chests.boxes.concat(looted()).filter(function (b) { return b.id === chest; })[0]; }
@@ -517,6 +558,7 @@
       pic.appendChild(el("b", "", amount(i)));
       cell.appendChild(pic);
       cell.appendChild(el("span", i.name ? "" : "none", i.name || T("Ohne Namen")));
+      if (i.unsure || i.lang) cell.appendChild(el("small", "", i.unsure ? T("unsicher") : i.lang.toUpperCase()));
       cell.addEventListener("click", function () { asked = i; drawAsked(); });
       grid.appendChild(cell);
     });
@@ -544,7 +586,7 @@
     }; };
     if (!k) return;
     function part(text) { acts = el("div", "keep"); acts.appendChild(el("p", "hint", text)); list.appendChild(acts); }
-    part(!now ? T("Nur deine eigenen Kisten") : k.state === "off" ? T("Runde gerade nicht erreichbar. Neues wird nachgereicht.") :
+    part(!now ? T("Nur deine eigenen Kisten") : k.state === "off" ? (k.heard ? T("Runde gerade nicht erreichbar, letzter Stand: {0}. Neues wird nachgereicht.", when(k.heard)) : T("Runde gerade nicht erreichbar. Neues wird nachgereicht.")) :
       k.state === "wait" ? T("Verbindet mit der Runde …") : k.state === "rest" ? T("Gerade läuft ein anderes Spiel. Danach geht es hier weiter.") :
       k.with.length ? T("Gemeinsame Kisten, gerade dabei: {0}", k.with.join(", ")) : T("Gemeinsame Kisten, sonst ist gerade niemand da"));
     [{ id: null, name: T("Allein") }].concat(k.rounds).forEach(function (r) {
@@ -619,6 +661,7 @@
           twice("k" + x.id, del, function () { Hub.send({ t: "keep_chest", id: x.id }); chest = 0; }, x.all);
         }, "quiet");
         if (sure === "k" + x.id) ask(del, x.all);
+        if (x.all && state.koop && state.koop.state === "on") more.appendChild(button(T("Früher"), function () { Hub.send({ t: "keep_round_past", round: state.koop.active, id: x.id }); }, "quiet"));
         more.appendChild(del);
       }
       list.appendChild(more);
@@ -629,6 +672,14 @@
         list.appendChild(mine);
       }
       if (x.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", calm(x.title))));
+    });
+    var gone = state.koop && state.koop.state === "on" && state.koop.gone || [];
+    if (gone.length) list.appendChild(el("h2", "", T("Für alle entfernt")));
+    gone.forEach(function (x) {
+      var line = el("div", "keep line");
+      line.appendChild(el("p", "hint", calm(x.title) + " · " + (x.by ? T("{0}, von {1}", when(x.ts), x.by) : when(x.ts))));
+      line.appendChild(button(T("Zurückholen"), function () { Hub.send({ t: "keep_round_back", round: state.koop.active, id: x.id }); }, "quiet"));
+      list.appendChild(line);
     });
     if (loot.length) list.appendChild(el("h2", "", T("Zuletzt geöffnet")));
     loot.forEach(function (x) {
@@ -1492,6 +1543,7 @@
     else if (m.t === "report") askReport(m);
     else if (m.t === "report_done") { reported(m); Hub.send({ t: "report_seen", id: m.id }); }
     else if (m.t === "keep_lesson") onLesson(m);
+    else if (m.t === "keep_past") showPast(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && !placing) {      // auf der Karte angetippt
       if (m.key[0] === "m") showMark(m.key);

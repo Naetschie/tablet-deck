@@ -14,7 +14,7 @@ import time
 
 from . import i18n
 from .koop import Refused
-from .rounds import FULL, PIC, ROUND, Round, number, text
+from .rounds import FULL, PIC, ROUND, Round, number, sound, text
 from .storage import shape
 
 log = logging.getLogger("koop")
@@ -23,6 +23,8 @@ TICK_S = 5
 AGAIN_S = 30                    # nach einem Fehler
 MAX_AGE = 29 * 24 * 3600 * 1000 # ältere Lesungen nimmt der Server nicht an (30 Tage), sie gelten als so alt
 PART = {"bad_age", "bad_key", "bad_title", "bad_cells", "bad_icon", "bad_name", "too_many", "full"}      # liegt an dieser einen Kiste, nicht an der Verbindung
+GONE_MS = 7 * 24 * 3600 * 1000  # so lange lässt sich eine entfernte Kiste zurückholen
+MAX_GONE = 5
 TRIES = 5                       # so oft kommt uns ein anderer Hub mit einem neuen Ding zuvor
 
 
@@ -158,6 +160,11 @@ class Share:
 
     def gone(self):
         """Verbindung weg."""
+        if self.at:
+            try:
+                self.round(*self.at).lost()
+            except OSError as e:
+                log.warning("Koop: Stand der Runde nicht gespeichert (%s)", e.__class__.__name__)
         self.goal = self.at = self.broken = None
         self.pause = 0
         for p in (p for there in self.players.values() for p in there.values()):
@@ -248,7 +255,7 @@ class Share:
             got = r.match(cv, np, own)
             if got is None:
                 return None
-            return r.unsent(d["boxes"]), set(got[0]) - set(r.nothing), got[1], {t["id"]: t["name"] for t in d["things"] if t["name"]}, set(r.things)
+            return r.unsent(d["boxes"]), set(got[0]) - set(r.nothing), got[1], {t["id"]: (t["name"], t.get("hand") is True) for t in d["things"] if t["name"]}, set(r.things)
 
     async def push(self, gid, r):
         """Was der Server an einer Kiste oder einem Ding nicht annimmt, hält die übrigen nicht auf (PART). Alles andere betrifft jede Anfrage: später noch einmal."""
@@ -314,17 +321,17 @@ class Share:
             if r.drops.get(key) == at:
                 del r.drops[key]
         lang = r.lang
-        for own, name in names.items() if not r.hold else ():
+        for own, (name, hand) in names.items() if not r.hold else ():
             thing, name = r.map.get(own), text(name, 80).strip()
             was = r.votes.get(thing, {}).get(r.me, {})
-            if not r.start or not thing or not name or self.told.get((r.dir.name, thing)) == name or (was.get("name"), was.get("lang")) == (name, lang):
+            if not r.start or not thing or not name or self.told.get((r.dir.name, thing)) == (name, hand) or (was.get("name"), was.get("lang")) == (name, lang) and was["hand"] >= hand:
                 continue
             try:
-                await self.koop.ask("vote", thing=thing, name=name, hand=False)
+                await self.koop.ask("vote", thing=thing, name=name, hand=hand)
             except Refused as e:
                 if e.why not in PART:
                     raise
-            self.told[r.dir.name, thing] = name
+            self.told[r.dir.name, thing] = name, hand
         await asyncio.to_thread(r.save)
 
     @staticmethod
@@ -361,8 +368,36 @@ class Share:
             how = "on" if self.at == at else "off" if not self.koop.account or self.said else "rest" if self.at else "wait"      # rest: gerade läuft ein anderes Spiel
             out |= {"state": how, "hold": r.hold, "odd": r.strange(), "full": r.full(), "offer": sorted(self.offer(gid, r)),
                     "still": r.still, "asks": r.doubts(self.lang(), self.speak(r.dir.name))[:1],
+                    "heard": r.heard, "gone": [{**b, "by": self.who(r, b["by"])} for b in r.removed(r.now() - GONE_MS)[:MAX_GONE]] if r.start else [],
                     "with": sorted(p["name"] for i, p in self.players.get(r.dir.name, {}).items() if p["on"] and i != r.me)}
         return out
+
+    def who(self, r, person):
+        return self.players.get(r.dir.name, {}).get(person, {}).get("name", "") if person != r.me else ""
+
+    async def rename(self, gid, thing, name):
+        """Name für ein Ding, das es nur in der Runde gibt -> hat es geklappt?"""
+        r = self.active(gid)
+        if not r or thing not in r.things or self.at != (gid, r.dir.name):
+            return False
+        try:
+            await self.koop.ask("vote", thing=thing, name=name, hand=True)
+        except (ValueError, OSError) as e:
+            log.warning("Koop: Name ging gerade nicht (%s)", e)
+            return False
+        return True
+
+    async def past(self, gid, r, msg):
+        """Frühere Stände einer Kiste -> [(Inhalt, von wem, wann)], neueste zuerst, ohne die leeren nach dem Entfernen"""
+        box = msg.get("id")
+        with self.chests.lock:
+            own = next((b["title"] for b in self.chests.calm(gid)["boxes"] if b["id"] == box), None)
+        key = r.key(box, own) if self.at == (gid, r.dir.name) else None
+        if not key:
+            return None, []
+        m = await self.koop.ask("history", key=key)
+        rows = [b for b in m.get("boxes") or [] if isinstance(b, dict) and b.get("gone") is not True and isinstance(b.get("cells"), list) and number(b.get("age"), 0, 2 ** 53)]
+        return key, [(sound(b["cells"]), b.get("by"), r.now() - b["age"]) for b in rows]
 
     async def command(self, gid, t, msg):
         """Tipp auf der Seite -> hat es geklappt? Sie nennt die Runde, die sie zeigt: Ist inzwischen eine andere eingeschaltet, gilt der Tipp nicht ihr."""
@@ -379,6 +414,17 @@ class Share:
                 r.rest()
             elif t == "keep_round_world":
                 r.trust()
+            elif t == "keep_round_past":
+                key, rows = await self.past(gid, r, msg)
+                return bool(key) and {"t": "keep_past", "id": msg.get("id"), "round": r.dir.name, "title": r.boxes[key]["title"],
+                                      "past": [{"ts": at, "by": self.who(r, by), "items": r.items(cells, self.lang(), self.speak(r.dir.name))} for cells, by, at in rows]}
+            elif t == "keep_round_back":                # zurückholen: ein früherer Stand ist wieder der neueste, für alle
+                key, rows = await self.past(gid, r, msg)
+                cells = next((c for c, _, at in rows if msg.get("ts") is None or abs(at - msg["ts"]) < 5000), None)
+                if cells is None:
+                    return False
+                await self.koop.ask("box", key=key, title=r.boxes[key]["title"], cells=cells, age=0)
+                r.drops.pop(key, None)
             elif t == "keep_round_same" and r.asked(a := msg.get("a"), b := msg.get("b")):
                 if msg.get("yes") is True:
                     if self.at != (gid, r.dir.name):

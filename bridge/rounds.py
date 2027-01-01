@@ -87,7 +87,18 @@ def locked(f):
     return run
 
 
-KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang", "home"
+KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang", "home", "heard"
+
+
+def number_of(key):
+    """Nummer einer Kiste, die es nur in der Runde gibt: negativ, die eigenen zählen ab 1"""
+    return -1 - zlib.crc32(key.encode())
+
+
+def sound(cells):
+    """Inhalt vom Server, nur was stimmt"""
+    return list({(c[0], c[1]): c for c in cells[:MAX_CELLS] if isinstance(c, list) and len(c) == 4 and number(c[0], 0, 99) and number(c[1], 0, 99) and number(c[2], 1, 2 ** 53)
+                 and (c[3] is None or number(c[3], 0, 10 ** 9))}.values())
 
 
 class Round:
@@ -108,7 +119,7 @@ class Round:
             self.top, self.start = d.get("top", 0) + 0, d.get("start") and d["start"] + 0
             self.home = (d.get("home") or self.start or 0) + 0
             self.sent, self.drops, self.looked, self.given = ({k: v + 0 for k, v in d.get(n, {}).items()} for n in ("sent", "drops", "looked", "given"))
-            self.lang = d.get("lang")
+            self.lang, self.heard = d.get("lang"), d.get("heard", 0) + 0
             self.asks = [[a + 0, b + 0] for a, b in d.get("asks", [])]
         except FileNotFoundError:
             pass
@@ -120,6 +131,7 @@ class Round:
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, {}, []
         self.still, self.looked, self.lang = False, {}, None
+        self.heard = 0                          # bis wann der Stand sicher der des Servers war
         self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu der eines anderen passt
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
         self.edits, self.last = 0, None         # zählt Änderungen an Dingen und map; letzter Vergleich
@@ -165,6 +177,7 @@ class Round:
         if new.full:
             self.map, self.asks = {}, []
         self.edits += 1
+        self.heard = self.now()
         self.save()
         used = {t["pic"] for t in self.things.values()}
         for f in self.dir.glob("runde-*.jpg"):
@@ -197,9 +210,7 @@ class Round:
                 del to.boxes[old]
             if b.get("gone") is True:               # Platz für eine, die vorhin nicht mehr hineinpasste
                 self.refused = {q: v for q, v in self.refused.items() if v[1] != "too_many"}
-            good = {(c[0], c[1]): c for c in cells[:MAX_CELLS] if isinstance(c, list) and len(c) == 4 and number(c[0], 0, 99) and number(c[1], 0, 99) and number(c[2], 1, 2 ** 53)
-                    and (c[3] is None or number(c[3], 0, 10 ** 9))}
-            to.boxes[k] = {"title": text(b.get("title"), 80), "cells": list(good.values()), "ts": self.now() - b["age"], "by": b.get("by") if number(b.get("by"), 1, 2 ** 53) else 0,
+            to.boxes[k] = {"title": text(b.get("title"), 80), "cells": sound(cells), "ts": self.now() - b["age"], "by": b.get("by") if number(b.get("by"), 1, 2 ** 53) else 0,
                            "gone": b.get("gone") is True}
         for v in m["votes"] if isinstance(m.get("votes"), list) else []:
             if not isinstance(v, dict) or not number(i := v.get("thing"), 1, 2 ** 53) or not number(who := v.get("player"), 1, 2 ** 53) or not (name := text(v.get("name"), 80)):
@@ -210,6 +221,12 @@ class Round:
                     there[who] = {"lang": text(v.get("lang"), 2), "name": name, "hand": v.get("hand") is True}
         if not self.new and number(m.get("rev"), self.rev, 2 ** 53):
             self.rev = m["rev"]
+
+    @locked
+    def lost(self):
+        """Verbindung weg: Bis eben stimmte der Stand."""
+        self.heard = self.now()
+        self.save()
 
     def icon(self, cv, np, data):
         """Neu gespeichert statt übernommen: Was sonst noch in der Datei stünde, kommt nicht auf die Platte -> Dateiname oder None"""
@@ -403,7 +420,7 @@ class Round:
             if not how:
                 return None
         else:
-            key = next((k for k in self.boxes if -1 - zlib.crc32(k.encode()) == box), None)
+            key = next((k for k in self.boxes if number_of(k) == box), None)
             if not key:
                 return None
             how = "theirs"
@@ -466,17 +483,25 @@ class Round:
         self.odd, self.hold, self.start, self.home = {}, False, self.now(), self.now()
         self.save()
 
-    @locked
-    def name(self, thing, lang, players=None):
-        """Name nach Stimmen -> (Name, unsicher?, Sprache, falls es ihn nur in einer anderen gibt). players: {Person: Sprache}; wer nicht mehr mitspielt oder
-        inzwischen in einer anderen Sprache spielt, zählt nicht."""
-        thing, by = self.root(thing), {}
+    def ballots(self, players=None):
+        """({Ding: {Person: Stimme}}, {(Sprache, Name): {Dinge, die so heißen}}). players: {Person: Sprache}; wer nicht mehr mitspielt oder inzwischen in einer anderen Sprache spielt, zählt nicht."""
+        out = {}
         for t in sorted(self.votes):                    # nach dem Zusammenlegen hat jemand vielleicht zwei Stimmen: von Hand vor gelesen, dann die ältere Nummer
-            if t in self.things and self.root(t) == thing:
-                for p, v in self.votes[t].items():
-                    if (players is None or players.get(p) == v["lang"]) and (p not in by or v["hand"] and not by[p]["hand"]):
-                        by[p] = v
-        votes = list(by.values())
+            by = out.setdefault(self.root(t), {}) if t in self.things else {}
+            for p, v in self.votes[t].items():
+                if (players is None or players.get(p) == v["lang"]) and (p not in by or v["hand"] and not by[p]["hand"]):
+                    by[p] = v
+        at = {}
+        for t, by in out.items():
+            for v in by.values():
+                at.setdefault((v["lang"], plain(v["name"])), set()).add(t)
+        return out, at
+
+    @locked
+    def name(self, thing, lang, players=None, ballots=None):
+        """Name nach Stimmen -> (Name, unsicher?, Sprache, falls es ihn nur in einer anderen gibt). ballots: schon gezählt, für viele Dinge nacheinander."""
+        ballots, at = ballots or self.ballots(players)
+        votes = list(ballots.get(self.root(thing), {}).values())
         here = [v for v in votes if v["lang"] == lang]
         if not (use := here or votes):
             return "", False, None
@@ -489,11 +514,35 @@ class Round:
             bare = plain(LEVEL.sub("", n))
             g = next((g for g in groups if similar(g[0], bare) >= 0.85), None)
             g[1].append(n) if g else groups.append((bare, [n]))
-        groups.sort(key=lambda g: -len(g[1]))
-        names = groups[0][1]
-        return max(sorted(set(names)), key=names.count), len(groups) > 1 and len(groups[1][1]) == len(names), None if here else use[0]["lang"]
+        # Derselbe Name an zwei Symbolen: An einem ist er vermutlich falsch, gelesen zählt er nur halb
+        weight = {id(g): sum(1 if hand or len(at[use[0]["lang"], plain(n)]) < 2 else .5 for n in g[1]) for g in groups}
+        groups.sort(key=lambda g: -weight[id(g)])
+        names, top = groups[0][1], weight[id(groups[0])]
+        return max(sorted(set(names)), key=names.count), top < 1 or len(groups) > 1 and weight[id(groups[1])] == top, None if here else use[0]["lang"]
 
     # -------- Anzeige
+    @locked
+    def items(self, cells, lang, players=None):
+        """Inhalt eines Stands, der nicht in der Liste steht -> [{"name", "img", "n", "more"}]"""
+        out, votes = {}, self.ballots(players)
+        for _, _, t, n in cells:
+            if (t := self.root(t)) in self.things:
+                i = out.setdefault(t, {"name": self.name(t, lang, players, votes)[0], "img": self.things[t]["pic"], "n": 0, "more": False})
+                i["n"] += n or 0
+                i["more"] = i["more"] or n is None
+        return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
+
+    @locked
+    def key(self, box, own):
+        """Schlüssel der Kiste mit dieser Nummer am Tablet. own: Überschrift, wenn es eine eigene ist"""
+        return next((k for k in self.boxes if (k == shape(own) if own else number_of(k) == box)), None)
+
+    @locked
+    def removed(self, since):
+        """Zuletzt für alle entfernte Kisten, neueste zuerst -> [{"id", "title", "by", "ts"}]"""
+        out = [{"id": number_of(k), "title": b["title"], "by": b["by"], "ts": b["ts"]} for k, b in self.boxes.items() if b["gone"] and b["ts"] > since]
+        return sorted(out, key=lambda b: -b["ts"])
+
     @locked
     def merged(self, d, lang, players=None):
         """Eigene Liste d (Kopie) und Runde zusammen, im selben Format. Je Name gilt die neueste Lesung, die eigene also sofort. Kisten ohne #, unterwegs geöffnete
@@ -502,6 +551,7 @@ class Round:
         for a, b in self.map.items():
             if a in names:
                 back.setdefault(self.root(b), a)
+        votes = self.ballots(players)
         extra, mine, all_ = {}, {}, set()             # all_: verschwinden beim Entfernen für alle
 
         def here(thing):
@@ -531,17 +581,23 @@ class Round:
                 own.update(ts=b["ts"], by=b["by"])
                 continue
             d["boxes"] = [x for x in d["boxes"] if x not in mine.get(k, [])]
-            d["boxes"].append({"id": own["id"] if own and not half else -1 - zlib.crc32(k.encode()), "title": own["title"] if own else b["title"], "ts": b["ts"], "mark": True, "by": b["by"],
+            d["boxes"].append({"id": own["id"] if own and not half else number_of(k), "title": own["title"] if own else b["title"], "ts": b["ts"], "mark": True, "by": b["by"],
                                "cells": [[c, r, here(t), n] for c, r, t, n in b["cells"] if t in self.things], "round": k})
         for b in d["boxes"]:
             if b["id"] in all_ or b["id"] < 0:
                 b["all"] = True
         for new, thing in extra.items():
-            name, unsure, other = self.name(thing, lang, players)
+            name, unsure, other = self.name(thing, lang, players, votes)
             d["things"].append({"id": new, "name": name, "pic": self.things[thing]["pic"], **({"unsure": True} if unsure else {}), **({"lang": other} if other else {})})
         for t in d["things"]:                           # eigenes Ding ohne Namen: den der Runde, aber nie einen anderen darüber
             if not t["name"] and t["id"] in self.map:
-                t["name"], _, other = self.name(self.map[t["id"]], lang, players)
-                if other:
-                    t["lang"] = other
+                t["name"], unsure, other = self.name(self.map[t["id"]], lang, players, votes)
+                t |= {**({"unsure": True} if unsure else {}), **({"lang": other} if other else {})}
+            elif t["name"] and not t.get("hand") and t["id"] in self.map:
+                thing = self.map[t["id"]]
+                name, unsure, _ = self.name(thing, lang, players, votes)
+                if unsure:
+                    t["unsure"] = True                  # Gleichstand: Jeder behält seinen eigenen
+                elif any(v["hand"] and v["lang"] == lang for v in votes[0].get(self.root(thing), {}).values()) and plain(LEVEL.sub("", name)) != plain(LEVEL.sub("", t["name"])):
+                    t["name"] = name                    # ein Mitspieler hat ihn berichtigt, hier ist er nur gelesen. Die Stufe bleibt die eigene
         return d

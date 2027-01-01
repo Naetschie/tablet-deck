@@ -526,6 +526,10 @@ Ab Werk ist das aus.
   Das gilt nur für den Inhalt, den der Hub zuletzt gesehen hat. Was du danach ohne Runde öffnest, bleibt bei dir, auch wenn die Kiste gleich heißt.
 - **Von wem:** An einer Kiste, die ein Mitspieler zuletzt gelesen hat, steht sein Name. Heißt eine Kiste bei euch gleich, gilt der neueste Stand.
 - **Entfernen** nimmt eine geteilte Kiste für alle aus der Liste, wenn das Tablet vorher **Für alle löschen?** fragt. Bei **Wirklich löschen?** geht es nur um deine eigene Liste. **Alle leeren** leert nur deine eigene Liste, die Kisten der Runde bleiben.
+- **Zurückholen:** **Früher** an einer geteilten Kiste zeigt bis zu zehn ältere Stände. Für alle entfernte Kisten stehen sieben Tage lang unter **Für alle entfernt**, höchstens fünf. Zurückholen gilt
+  für alle und ändert nur die Liste, nicht das Spiel. Beides braucht eine Verbindung zum Koop-Server.
+- **Name berichtigen:** Tipp ein Ding an. Dein Name gilt vor dem gelesenen, auch bei den anderen mit derselben Spielsprache. Was sie selbst berichtigt haben, behalten sie. **Unsicher** heißt: Ihr habt Verschiedenes gelesen, oder zwei
+  Symbole heißen gleich. Ein Kürzel wie **EN** heißt: In deiner Sprache hat es noch niemand gelesen.
 - **Volle Runde:** Mehr als 200 Kisten passen nicht hinein. Das Tablet sagt es dir, dann entfernt welche, die es nicht mehr gibt.
 - **Ist das dasselbe?** fragt der Hub, wenn sich zwei Symbole fast gleichen. Die Antwort **Ja** gilt für alle in der Runde.
 - **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Heißt eine Kiste wie eine in der Runde, enthält aber etwas ganz anderes, bleibt sie bei dir, und das Tablet fragt,
@@ -535,7 +539,7 @@ Ab Werk ist das aus.
     Kisten, die du ohne Netz entfernt hast, entfernst du ebenfalls noch einmal.
   - **Nein, ich spiele allein**, oder du schaltest ohne Antwort aus: Alles Ungesendete bleibt bei dir. War ohne Netz etwas aus der gemeinsamen Welt dabei, öffne oder entferne es dort noch einmal.
 - **Verdeckte Plätze:** Liegt ein Hinweisfenster über einem Platz, geht die Kiste manchmal erst hinaus, wenn er einmal zu sehen war.
-- **Ohne Netz** siehst du den letzten Stand der Runde. Neues reicht der Hub nach.
+- **Ohne Netz** siehst du den letzten Stand der Runde und von wann er ist. Neues reicht der Hub nach.
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 
 **Was der Koop-Server speichert:** deine Discord-Nummer, deinen Anzeigenamen und deine Sprache, wann du zuletzt da warst, die Runden, die geteilten Kisten mit ihren letzten Ständen und

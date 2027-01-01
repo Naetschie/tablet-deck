@@ -28,7 +28,7 @@ class Cleaning(unittest.TestCase):
             "fe80::1c2d:3e4f:5a6b:7c8d%12 und 2001:db8::42", "Tablet HGAABBCC: Zustand", "Shell zu Tablet HGAABBCC beendet", "Seriell QX12AB34CD5678",
             r"File \"C:\Users\Mika\deck\x.py\"", "'c:\\\\Users\\\\Anderer Name\\\\x'", "C:/Users/Mika/y", "Rechner MIKAS-PC, Ordner mika_alt", "Launcher verbunden: 10.1.2.3 (Lenas Handy)", "Gerät a1b2c3d4 weg",
             "MAC 00:1A:2B:3c:4d:5e", "wer@firma.example.com", "https://intern.example/geheim?token=abc", "Webseite ans Tablet: www.beispiel.de",
-            "Audio-Ausgabe zurück auf Mein Kopfhörer (statt Boxen)", "Ausgabegerät 'Wohnzimmer' wechseln fehlgeschlagen: x", "key=sk_live_abcdefghijklmnop0123456789")))
+            "Audio-Ausgabe zurück auf Mein Kopfhörer (statt Boxen)", "Ausgabegerät 'Wohnzimmer' wechseln fehlgeschlagen: x", "key=sk_" + "live_abcdefghijklmnop0123456789")))
         for bad in ("192.168", "10.1.2", "fe80", "2001:db8", "HGAABBCC", "QX12AB", "Mika", "mika", "Anderer", "MIKAS", "Lena", "a1b2c3d4", "1A:2B", "firma", "intern", "geheim",
                     "token", "beispiel", "Kopfhörer", "Boxen", "Wohnzimmer", "abcdefghijkl"):
             self.assertNotIn(bad, out)

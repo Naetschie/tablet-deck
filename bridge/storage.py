@@ -245,13 +245,15 @@ class Storage:
         """Fürs Tablet: {"all": alles zusammengezählt, "boxes": je Kiste, "loot": nur geöffnete, neueste zuerst}. Gleiche Namen zählen zusammen, Unbenanntes steht hinten."""
         with self.lock:
             d = self.together(gid)
-        names, pics = ({t["id"]: t.get(k) for t in d["things"]} for k in ("name", "pic"))
+        names, pics, unsure, lang = ({t["id"]: t.get(k) for t in d["things"]} for k in ("name", "pic", "unsure", "lang"))
 
         def items(cells):
             out = {}
             for _, _, t, n in cells:
                 name = names.get(t, "")
-                i = out.setdefault(key(name) or t, {"key": key(name) or str(t), "name": name, "img": pics.get(t) or f"kiste-{t}.jpg", "n": 0, "more": False})
+                i = out.setdefault(key(name) or t, {"key": key(name) or str(t), "name": name, "img": pics.get(t) or f"kiste-{t}.jpg", "n": 0, "more": False, "things": {}})
+                i["things"][t] = pics.get(t) or f"kiste-{t}.jpg"                   # derselbe Name an zwei Symbolen: vielleicht ist einer falsch
+                i |= {**({"unsure": True} if unsure.get(t) else {}), **({"lang": lang[t]} if lang.get(t) else {})}
                 i["n"] += n or 0
                 i["more"] = i["more"] or n is None       # eine Menge war nicht zu lesen
             return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
@@ -418,7 +420,7 @@ class Storage:
     def name(self, gid, thing, name):
         """Name aus dem Hinweisfenster. Ein anderer als der bekannte gilt erst, wenn er zweimal nacheinander kam."""
         t = next((t for t in self.load(gid)["things"] if t["id"] == thing), None)
-        if not t or t["name"] == name:
+        if not t or t["name"] == name or t.get("hand"):          # hand: am Tablet berichtigt
             return bool(t and t.pop("alt", None))
         if t["name"] and t.get("alt") != name:
             t["alt"] = name
@@ -426,6 +428,18 @@ class Storage:
             t["name"] = name
             t.pop("alt", None)
         return True
+
+    def rename(self, gid, thing, name):
+        """Am Tablet berichtigt: Gilt, auch wenn das Spiel danach etwas anderes zu lesen gibt."""
+        with self.lock:
+            t = next((t for t in self.load(gid)["things"] if t["id"] == thing), None)
+            if t:
+                t |= {"name": name, "hand": True}
+                t.pop("alt", None)
+                self.save(gid)
+        if t and self.share:
+            self.share.poke()
+        return bool(t)
 
     def prune(self, gid):
         """Dinge ohne Namen, die nirgends liegen, vergessen: Oft war es nur ein Bild mitten im Verschieben."""

@@ -480,8 +480,15 @@ class Keep:
         elif t == "keep_chest_own" and isinstance(nid, int):   # nur geöffnete Kiste behalten, eigener Typ: Ein älterer Hub würde sie sonst löschen
             self.chests.adopt(gid, nid, msg.get("same"))
             await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet
+        elif t == "keep_thing" and isinstance(nid, int) and isinstance(msg.get("name"), str) and (name := " ".join(msg["name"].split())[:80]):      # Name berichtigt
+            if not (self.chests.rename(gid, nid, name) if nid > 0 else self.chests.share and await self.chests.share.rename(gid, -nid, name)):
+                await ws.send(json.dumps({"t": "keep_info", "why": "round" if nid < 0 else "gone"}))
+            await self.store_changed()
         elif t.startswith("keep_round") and self.chests.share:   # gemeinsame Kisten (share.py)
-            if not await self.chests.share.command(gid, t, msg):
+            out = await self.chests.share.command(gid, t, msg)
+            if isinstance(out, dict):
+                return await ws.send(json.dumps(out))
+            if not out:
                 await ws.send(json.dumps({"t": "keep_info", "why": "round"}))
             await self.store_changed()
         elif t == "keep_quests_clear":           # andere Figur im selben Spiel

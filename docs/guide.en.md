@@ -518,6 +518,10 @@ This is off by default.
   This only covers the contents the hub saw last. What you open without the round after that stays with you, even if the chest has the same name.
 - **From whom:** a chest that another player read last shows their name. If a chest has the same name for several of you, the newest contents count.
 - **Remove** takes a shared chest off the list for everyone if the tablet asks **Delete for everyone?** first. With **Really delete?** it is only about your own list. **Clear all** only clears your own list, the chests of the round stay.
+- **Bring back:** **Earlier** on a shared chest shows up to ten older states. Chests removed for everyone stay under **Removed for everyone** for seven days, five at most. Bringing back applies to
+  everyone and only changes the list, not the game. Both need a connection to the co-op server.
+- **Correct the name:** tap an item. Your name takes precedence over the one that was read, also for the others with the same game language. What they corrected themselves, they keep. **Not sure** means you read different names, or two
+  icons have the same one. A tag such as **DE** means nobody has read it in your language yet.
 - **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
 - **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you, and the
@@ -528,7 +532,7 @@ This is off by default.
   - **No, I am playing alone**, or you turn the round off without answering: everything unsent stays with you. If some of it was from the shared world while you had no network, open or remove it
     there again.
 - **Covered places:** if a tooltip covers a place, the chest is sometimes sent only once that place has been visible.
-- **Without a network** you see the last state of the round. The hub sends new contents later.
+- **Without a network** you see the last state of the round and how old it is. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
 
 **What the co-op server stores:** your Discord number, display name and language, when you were last there, the rounds, the shared chests with their latest states and the icons and

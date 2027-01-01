@@ -165,6 +165,23 @@ class Names(Base):
         self.r.votes[2][2] = {"lang": "en", "name": "Iron Bar", "hand": True}
         self.assertEqual(self.r.name(1, "en"), ("Iron Bar", False, None))
 
+    def test_same_name_at_two_icons_counts_less(self):
+        """Ein einzelner Spieler las „Cloth“ an zwei Symbolen: An einem ist es falsch. Der Name eines anderen gewinnt, von Hand gilt es überall."""
+        self.things(1, 2)
+        v = lambda name, hand=False: {"lang": "en", "name": name, "hand": hand}
+        self.r.votes = {1: {1: v("Cloth")}, 2: {1: v("Cloth")}}
+        self.assertEqual([self.r.name(t, "en") for t in (1, 2)], [("Cloth", True, None)] * 2)
+        self.r.votes[2][2] = v("Iron Bar")
+        self.assertEqual(self.r.name(2, "en"), ("Iron Bar", False, None))
+        self.r.votes[1][1] = v("Cloth", True)
+        self.assertEqual(self.r.name(1, "en"), ("Cloth", False, None))
+
+    def test_corrected_by_another_replaces_only_what_was_read(self):
+        self.vote(("en", "Iron Bar", True), ("en", "Cloth", False))
+        self.r.map = {10: 1, 11: 1, 12: 1}
+        d = self.r.merged({"things": [{"id": 10, "name": "Cloth"}, {"id": 11, "name": "Meins", "hand": True}, {"id": 12, "name": "Iron Bar II"}], "boxes": []}, "en")
+        self.assertEqual([t["name"] for t in d["things"]], ["Iron Bar", "Meins", "Iron Bar II"])
+
     def test_former_players_do_not_count_and_own_names_stay(self):
         self.vote(("en", "Cloth", False), ("en", "Iron Bar", False), ("en", "Iron Bar", False))
         self.assertEqual(self.r.name(1, "en", {1: "en", 2: "de"})[0], "Cloth")
