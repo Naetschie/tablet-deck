@@ -18,11 +18,13 @@ Für **Stellen auf der Karte** und **Rucksäcke** muss der Koop-Server mindesten
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 - **Volle Runde:** Mehr als 200 Kisten passen nicht hinein. Das Tablet sagt es dir, dann entfernt welche, die es nicht mehr gibt.
 
+Ist eine Runde eingeschaltet, hat der Reiter **Kisten** oben drei Ansichten: **Kisten**, **Rucksäcke** und **Tauschen**. Mit einem Koop-Server vor Version 6.7 gibt es nur die Kisten.
+
 ## Kisten
 
 ![Gemeinsame Kisten im Reiter Kisten: oben die Runde und wer dabei ist, darunter die Kisten mit Namen dessen, der sie zuletzt gelesen hat](../../bilder/teilen-kisten.png)
 
-- **Geteilt werden** nur Kisten mit `#` im Namen, die der Hub ganz gesehen hat, während die Runde eingeschaltet war. **Zuletzt geöffnet** bleibt bei dir, der [Rucksack](#rucksäcke-und-verteilen) auch, solange du ihn nicht zeigst.
+- **Geteilt werden** nur Kisten mit `#` im Namen, die der Hub ganz gesehen hat, während die Runde eingeschaltet war. **Zuletzt geöffnet** bleibt bei dir, der [Rucksack](#rucksäcke) auch, solange du ihn nicht zeigst.
 - **Kisten von früher** bietet der Reiter **Kisten** an: **Alle teilen** oder **Nicht mehr fragen**. Einzeln geht es später über **Teilen** bei der Kiste.
   Das gilt nur für den Inhalt, den der Hub zuletzt gesehen hat. Was du danach ohne Runde öffnest, bleibt bei dir, auch wenn die Kiste gleich heißt.
 - **Von wem:** An einer Kiste, die ein Mitspieler zuletzt gelesen hat, steht sein Name. Heißt eine Kiste bei euch gleich, gilt der neueste Stand.
@@ -46,14 +48,24 @@ Für **Stellen auf der Karte** und **Rucksäcke** muss der Koop-Server mindesten
   unter **Von Mitspielern**. Änderst du die Notiz, ändert sie sich auch dort. Mit **Erledigt**, Löschen oder **Nicht mehr teilen** verschwindet sie, auch wenn die Runde gerade
   ausgeschaltet ist. Verlässt du die Runde, gehen deine Stellen und dein Rucksack mit. Entfernen kann sie außer dir nur, wer die Runde leitet.
 
-## Rucksäcke und Verteilen
+## Rucksäcke
 
-![Gleichmäßig verteilen: was verteilt wird und darunter die Übergaben der Reihe nach](../../bilder/teilen-verteilen.png)
+![Alle Rucksäcke der Runde nebeneinander, deiner zuerst, daneben die Liste zum Auswählen](../../bilder/teilen-rucksaecke.png)
 
-- **Rucksack zeigen:** Ab Werk sieht deinen niemand. Im Reiter **Kisten** unter **Rucksäcke der Runde** schaltest du es mit **Zeigen** ein. Die anderen sehen ihn, sobald du danach dein Inventar öffnest und kein Platz verdeckt ist, und können
-  nur hineinsehen: In ihren Kisten und Rezepten zählt er nicht mit.
-- **Gleichmäßig verteilen:** Unter den Rucksäcken, sobald ein Mitspieler seinen zeigt. Wähl, wer dabei ist und was ihr aufteilen wollt: Die Liste sagt der Reihe nach, wer wem wie viel gibt, mit möglichst
-  wenigen Übergaben. Öffnet vorher alle einmal euer Inventar. Es geht nur um Dinge mit Namen, die sich stapeln, mit höchstens acht Leuten. Ob beim anderen Platz ist, weiß der Hub nicht.
+- **Ansehen:** **Kisten** → **Rucksäcke** zeigt alle nebeneinander, deinen zuerst, mit der Uhrzeit der letzten Lesung. Ein Tipp auf einen Namen zeigt nur diesen, die Suche geht über alle.
+  Ein Tipp auf ein Ding sagt, wer davon wie viel hat.
+- **Deinen zeigen:** Ab Werk sieht deinen niemand. Unter deinem Namen schaltest du es mit **Den anderen zeigen** ein. Die anderen sehen ihn, sobald du danach dein Inventar öffnest und kein Platz verdeckt ist.
+- **Zählen nicht mit:** In deinen Kisten und Rezepten zählt nur dein eigener Rucksack.
+- **Neben der Karte:** In der [Übersicht und in eigenen Reitern](layout.md) gibt es dafür den Inhalt **Alle Rucksäcke**.
+
+## Tauschen
+
+![Gleichmäßig verteilen: links die Übergaben der Reihe nach, daneben wer dabei ist und was verteilt wird](../../bilder/teilen-verteilen.png)
+
+- **Gleichmäßig verteilen:** Wähl unter **Kisten** → **Tauschen**, wer dabei ist und was ihr aufteilen wollt. Links steht der Reihe nach, wer wem wie viel gibt, mit möglichst wenigen Übergaben.
+  Mitmachen kann, wer seinen Rucksack zeigt und einmal sein Inventar geöffnet hat.
+- **Öffnet vorher alle einmal euer Inventar.** Ändert sich danach ein Rucksack, rechnet die Ansicht von selbst neu.
+- **Grenzen:** Es geht nur um Dinge mit Namen, die sich stapeln, mit höchstens acht Leuten. Ob beim anderen Platz ist, weiß der Hub nicht.
 
 ## Wenn du in einer anderen Welt spielst
 

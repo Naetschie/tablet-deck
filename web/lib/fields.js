@@ -1,7 +1,7 @@
 "use strict";
 // Reiter und Felder der Spiel-Ansicht: Bausteine, Vorlagen und was auf welches Tablet passt. Ohne DOM, gemeinsam genutzt von der
 // Seite /merken/ und dem Editor-Reiter „Layout“. Aufbau von Ansicht und Layout, Prüfen und Speichern: bridge/fields.py.
-// f (Fakten zum Spiel): {kind: rpg | survival, map: Karte vorhanden, chests: Kisten, crafts: Rezepte, boxes: [{id, title}],
+// f (Fakten zum Spiel): {kind: rpg | survival, map: Karte vorhanden, chests: Kisten, bags: Rucksäcke einer Runde, crafts: Rezepte, boxes: [{id, title}],
 // pc: Fenster am PC, dort gibt es keine Makros}
 // Browser: window.Fields, Node: module.exports (Tests: tests/js/fields.test.js)
 (function (root, factory) {
@@ -11,7 +11,7 @@
   var COUNT = { A: 3, B: 2, C: 1 }, WIDTHS = ["s", "m", "l"], HEIGHTS = ["auto", "1", "2", "3"], ZOOMS = [60, 75, 100, 125];
   var PART = { "1": 1 / 3, "2": 1 / 2, "3": 2 / 3 };                 // Anteil des oberen Feldes
   // Kleinste brauchbare Höhe eines Feldes in der Spalte: Kopf (56) und eine Zeile Inhalt
-  var MIN = { bag: 146, all: 146, box: 146, stock: 116, craft: 220, quests: 116, marks: 104, kept: 116, macros: 136 };
+  var MIN = { bag: 146, bags: 146, all: 146, box: 146, stock: 116, craft: 220, quests: 116, marks: 104, kept: 116, macros: 136 };
   var LEFT = 380;                                                     // so breit bleibt das große Feld mindestens
 
   // Reiter: Übersicht und eigene (u1 …) bestehen aus Feldern, die anderen vier sind fest gebaut und haben nur eine Größe
@@ -50,18 +50,19 @@
       var b = (f.boxes || []).filter(function (x) { return "box:" + x.id === id; })[0];
       return b ? b.title : T("Kiste");
     }
-    return { map: f.map ? T("Karte") : T("Gewählter Eintrag"), bag: T("Rucksack"), all: T("Alle Kisten"), stock: T("Bestand"), craft: T("Rezepte"),
+    return { map: f.map ? T("Karte") : T("Gewählter Eintrag"), bag: T("Rucksack"), bags: T("Alle Rucksäcke"), all: T("Alle Kisten"), stock: T("Bestand"), craft: T("Rezepte"),
       quests: T("Quests"), marks: T("Markierungen"), kept: T("Gemerkt"), macros: T("Makros") }[id];
   }
-  // Bausteine, die es bei diesem Spiel gibt
+  // Bausteine, die es bei diesem Spiel gibt. Einzelne Kisten stehen nicht mehr zur Wahl (bei zehn Kisten zehn Knöpfe), eingestellte bleiben
   function options(f) {
     var out = ["map", "quests"];
     if (f.map) out.push("marks");
-    if (f.chests) out.push("bag", "all");
+    if (f.chests) out.push("bag");
+    if (f.chests && f.bags) out.push("bags");
+    if (f.chests) out.push("all");
     if (f.crafts) out.push("craft", "stock");
     out.push("kept");
     if (!f.pc) out.push("macros");
-    if (f.chests) (f.boxes || []).forEach(function (b) { out.push("box:" + b.id); });
     return out;
   }
   function template(f) {

@@ -2,6 +2,17 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Mit Freunden teilen
+- **Kisten, Rucksäcke, Tauschen:** In einer Runde hat der Reiter **Kisten** oben drei Ansichten. Bisher standen die Rucksäcke und **Gleichmäßig verteilen** ganz unten unter allen Kisten.
+- **Rucksäcke** zeigt alle nebeneinander, deinen zuerst. Ein Tipp auf ein Ding sagt, wer davon wie viel hat, auch wenn du selbst keins hast.
+- **Tauschen** zeigt groß und mit Bildern, wer wem was gibt, und rechnet neu, sobald sich ein Rucksack ändert.
+- **Alle Rucksäcke** gibt es auch als Inhalt für die Übersicht und eigene Reiter.
+
+### Spiel-Ansicht
+- **Layout:** Einzelne Kisten stehen nicht mehr zur Wahl, die Auswahl war mit vielen Kisten unübersichtlich. Wo du schon eine eingestellt hast, bleibt sie.
+
 ## 6.7 – 01.01.2027
 
 Mit Freunden teilen kann jetzt mehr: Stellen auf der Karte, Rucksäcke, gleichmäßig verteilen und frühere Stände zurückholen. Auch das ist mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.

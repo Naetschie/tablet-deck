@@ -4,6 +4,17 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Next version
+
+### Share with friends
+- **Chests, Backpacks, Swap:** in a round, the **Chests** tab has three views at the top. Until now the backpacks and **Share evenly** were at the very bottom, below all chests.
+- **Backpacks** shows all of them side by side, yours first. A tap on an item tells you who has how many of it, even if you have none yourself.
+- **Swap** shows large and with pictures who gives what to whom, and works it out again as soon as a backpack changes.
+- **All backpacks** is also available as content for the overview and your own tabs.
+
+### Game view
+- **Layout:** single chests can no longer be chosen, with many chests the selection was confusing. Where you have already set one, it stays.
+
 ## 6.7 – January 1, 2027
 
 Share with friends can do more now: places on the map, backpacks, sharing evenly and bringing back earlier states. This, too, has hardly been tried with real players yet, feedback is welcome.

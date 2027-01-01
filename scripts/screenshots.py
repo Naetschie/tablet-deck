@@ -66,7 +66,8 @@ PRESS = "[...document.querySelectorAll('button')].find(x => /^(%s)$/.test(x.text
 COOP_VIEWS = {
     "teilen-kisten": "document.querySelector('[data-tab=chest]').click(); document.querySelectorAll('#list .box')[2].click()",
     "teilen-frueher": "document.querySelector('[data-tab=chest]').click(); document.querySelectorAll('#list .box')[2].click(); " + PRESS % "Früher|Earlier",
-    "teilen-verteilen": "document.querySelector('[data-tab=chest]').click(); " + PRESS % "Gleichmäßig verteilen|Share evenly" + "; setTimeout(() => { document.querySelector('#sheet .opts').scrollTop = 1e4; }, 500)",
+    "teilen-rucksaecke": "document.querySelector('[data-tab=chest]').click(); " + PRESS % "Rucksäcke|Backpacks",
+    "teilen-verteilen": "document.querySelector('[data-tab=chest]').click(); " + PRESS % "Tauschen|Swap" + "; for (const i of %s) document.querySelector(`.choice img[src$='/kiste-${i}.jpg']`).parentNode.click()" % demo_game.PICKED,
     "teilen-stellen": "document.querySelector('[data-tab=kept]').click()",
 }
 GAME_VIEWS.update(COOP_VIEWS)
