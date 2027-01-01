@@ -703,6 +703,7 @@
   }
   var trade = null;                                   // Tauschplan offen: {who: Nummern, null = alle, die da sind, things: gewählte Dinge}
   function askTrade() {
+    if (!state.koop || !state.koop.active) return closeSheet();       // inzwischen ausgeschaltet
     if (!Hub.connected) return info("error");
     Hub.send({ t: "keep_round_trade", round: state.koop.active, who: trade.who, things: trade.things });
   }
@@ -724,12 +725,14 @@
     opts.push(el("h3", "", T("Wer ist dabei?")));
     m.people.forEach(function (p) {
       names[p.id] = p.name || T("Du");
-      pick(names[p.id], p.ts == null ? T("Erst Inventar öffnen") : p.old ? T("{0}, länger her", when(p.ts)) : when(p.ts), m.who.indexOf(p.id) >= 0,
-        function () { ask.who = flip(m.who, p.id); askTrade(); }, p.ts == null);
+      var on = m.who.indexOf(p.id) >= 0;
+      pick(names[p.id], p.ts == null ? T("Erst Inventar öffnen") : p.old ? T("{0}, länger her", when(p.ts)) : when(p.ts), on,
+        function () { ask.who = flip(m.who, p.id); askTrade(); }, p.ts == null || !on && m.who.length >= m.most[0]);
     });
     opts.push(el("h3", "", T("Was wird verteilt?")));
     m.things.forEach(function (x) {
-      pick(x.name, x.more ? T("Menge nicht lesbar") : T("zusammen {0}", x.n), m.picked.indexOf(x.key) >= 0, function () { ask.things = flip(m.picked, x.key); askTrade(); }, x.more);
+      var on = m.picked.indexOf(x.key) >= 0;
+      pick(x.name, x.more ? T("Menge nicht lesbar") : T("zusammen {0}", x.n), on, function () { ask.things = flip(m.picked, x.key); askTrade(); }, x.more || !on && m.picked.length >= m.most[1]);
     });
     if (m.who.length < 2) opts.push(el("p", "wide", T("Dafür braucht es mindestens zwei.")));
     else if (!m.things.length) opts.push(el("p", "wide", T("Keiner hat etwas Stapelbares dabei.")));

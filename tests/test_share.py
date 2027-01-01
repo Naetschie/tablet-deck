@@ -787,6 +787,24 @@ class Sharing(tk.Hub):
         await b.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": False})
         await a.until(lambda: not a.sharer.info(GAME)["bags"])
 
+    async def test_bag_of_the_old_figure_is_not_sent_late(self):
+        """„Alle leeren“, während die Kisten davor noch gesendet werden"""
+        a, b = await self.hub("A"), await self.hub("B")
+        await b.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": True})
+        b.sharer.active(GAME).bag_out = False                                    # noch hat keiner einen von ihm
+        ask = b.ask
+
+        async def slow(t, *args, **kw):
+            if t == "box":
+                b.chests.clear(GAME)
+            return await ask(t, *args, **kw)
+        with mock.patch.object(b, "ask", slow):
+            self.read(b, "Holz", 2)
+            self.bag(b, 1)
+            await a.until(lambda: self.named(a))
+            await asyncio.sleep(0.3)
+        self.assertEqual(a.sharer.active(GAME).bags, {})
+
     async def test_who_leaves_takes_it_along(self):
         a, b = await self.hub("A"), await self.hub("B")
         b.keep.store_changed = a.keep.store_changed = mock.AsyncMock()
@@ -847,6 +865,10 @@ class Sharing(tk.Hub):
         out = s["give"] if s["a"] == me else s["take"]
         self.assertEqual((len(m["steps"]), {s["a"], s["b"]} == set(m["who"]), [(i["name"], i["n"]) for i in out]), (1, True, [("Ding 1", 5)]))
         self.assertEqual((await a.sharer.command(GAME, "keep_round_trade", {**ask, "who": [me], "things": [m["picked"][0]]}))["steps"], [])
+        with a.chests.lock:
+            a.chests.load(GAME)["things"][0]["name"] = "Dimg 1"                                   # selbst verlesen: dasselbe Ding bleibt eine Sorte
+        m = await a.sharer.command(GAME, "keep_round_trade", ask)
+        self.assertEqual([t["n"] for t in m["things"]], [20, 5])
         a.sharer.active(GAME).hold = True                                                         # vielleicht eine andere Welt
         self.assertIsNone((await a.sharer.command(GAME, "keep_round_trade", ask))["people"][0]["ts"])
 

@@ -15,6 +15,7 @@ import zlib
 
 from . import i18n, trade
 from .koop import Refused
+from .quests import key as plain
 from .rounds import FULL, PIC, ROUND, Round, number, sound, text
 from .storage import shape
 
@@ -284,13 +285,16 @@ class Share:
             try:
                 await self.koop.ask("unpin", key=key, round=r.dir.name)
             except Refused as e:
-                if e.why not in PART:
-                    raise
+                if e.why not in PART:           # bleibt vorgemerkt und hält die übrigen Runden nicht auf
+                    return log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
             with r.lock:
                 if r.todo.get(key, False) is None:
                     del r.todo[key]
         if bag:
-            await self.unbag(r)
+            try:
+                await self.unbag(r)
+            except Refused as e:
+                return log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
         if keys or bag:
             await asyncio.to_thread(r.save)
 
@@ -298,9 +302,30 @@ class Share:
         await self.koop.ask("bag", cells=None, round=r.dir.name)
         r.bag_sent, r.bag_out, r.bag_void = 0, False, False
 
+    async def show(self, r, bag):
+        """Rucksack an die Runde. Abgebrochen wird, wenn er inzwischen zu vergessen ist: andere Figur, oder es war das falsche Fenster."""
+        def off():
+            return not r.bag or r.bag_void or bag["voids"] != r.voids
+        if off():
+            return
+        r.bag_out = True                        # schon vorher gemerkt: Geht die Antwort verloren, haben ihn die anderen trotzdem
+        await asyncio.to_thread(r.save)
+        if off():
+            return
+        try:
+            await self.koop.ask("bag", cells=[[c, w, r.map[t], n] for c, w, t, n in bag["cells"] if t in r.map], age=self.age(r, bag["at"]))
+        except Refused as e:
+            if e.why not in PART:
+                raise
+            log.warning("Koop: Der Rucksack passt nicht in die Runde (%s)", e.why)
+        r.bag_sent = bag["at"]
+
     async def push_pins(self, gid, rid):
         r = self.round(gid, rid)
-        for key, at in list(r.todo.items()):
+        for key in list(r.todo):
+            if key not in r.todo:
+                continue
+            at = r.todo[key]                    # jetzt erst: Inzwischen ist sie vielleicht zurückgenommen
             try:
                 await (self.koop.ask("pin", key=key, **{k: at[k] for k in ("label", "text", "map", "lng", "lat", "new")}) if at else self.koop.ask("unpin", key=key))
             except Refused as e:
@@ -400,16 +425,8 @@ class Share:
             r.sure.pop(key, None)
         if "bags" in r.can and r.bag_off():
             await self.unbag(r)
-        elif bag and r.bag and not r.bag_void:
-            r.bag_out = True                    # schon vorher gemerkt: Geht die Antwort verloren, haben ihn die anderen trotzdem
-            await asyncio.to_thread(r.save)
-            try:
-                await self.koop.ask("bag", cells=[[c, w, r.map[t], n] for c, w, t, n in bag["cells"] if t in r.map], age=self.age(r, bag["at"]))
-            except Refused as e:
-                if e.why not in PART:
-                    raise
-                log.warning("Koop: Der Rucksack passt nicht in die Runde (%s)", e.why)
-            r.bag_sent = bag["at"]
+        elif bag:
+            await self.show(r, bag)
         for key, at in list(r.drops.items()) if not r.hold else ():
             try:
                 await self.koop.ask("drop", key=key, age=self.age(r, at))
@@ -524,24 +541,28 @@ class Share:
         with self.chests.lock:
             own = next((b for b in self.chests.load(gid)["boxes"] if b.get("own") and not b.get("loot")), None)
             at = max(own["ts"], r.bag_seen) if own and not own.get("half") else 0
-            own = next((b["items"] for b in self.chests.view(gid)["boxes"] if b["own"]), [])
+            mine = {t["id"]: (t["name"], f"kiste-{t['id']}.jpg") for t in self.chests.load(gid)["things"]}
         seen = r.bag_full >= r.start and at and not r.hold and not r.odd       # sonst ist es vielleicht der aus einer anderen Welt
-        people = [{"id": r.me, "name": "", "ts": at if seen else None, "items": own if seen else [], "on": True}]
-        people += [{"id": p, "name": b["title"], "ts": b["ts"], "items": b["items"], "on": there[p]["on"]} for b in self.bags(r) for p in [int(b["id"][4:])]]
+        people = [{"id": r.me, "name": "", "ts": at if seen else None, "items": r.goods(own["cells"], self.lang(), self.speak(r.dir.name), mine) if seen else {}, "on": True}]
+        people += [{"id": p, "name": there[p]["name"], "ts": b["ts"], "items": r.goods(b["cells"], self.lang(), self.speak(r.dir.name)), "on": there[p]["on"]}
+                   for p, b in sorted(r.bags.items()) if p in there and p != r.me]
         for p in people:
             p["old"] = p["ts"] is not None and now - p["ts"] > OLD_MS
         on = [p for p in people if p["ts"] is not None and (p["on"] if who is None else p["id"] in who)][:trade.MAX_PEOPLE]
+        for k in [k for k in people[0]["items"] if k[0] == "="]:          # noch nicht in der Runde: über den Namen, wenn er eindeutig ist
+            same = {o for p in on for o, i in p["items"].items() if o[0] != "=" and "=" + plain(i["name"]) == k}
+            if len(same) == 1 and not same & set(people[0]["items"]):
+                people[0]["items"][same.pop()] = people[0]["items"].pop(k)
         ware = {}
-        for p in on:
-            for i in p["items"] if len(on) > 1 else ():
-                if i["name"]:                   # ohne Namen wüsste keiner, was gemeint ist
-                    w = ware.setdefault(i["key"], {**{k: i[k] for k in ("key", "name", "img")}, "n": 0, "more": False, "stack": False})
-                    w["n"], w["more"], w["stack"] = w["n"] + i["n"], w["more"] or i["more"], w["stack"] or i["stack"]
+        for p in on if len(on) > 1 else ():
+            for k, i in p["items"].items():
+                w = ware.setdefault(k, {"key": k, "name": i["name"], "img": i["img"], "n": 0, "more": False, "stack": False})
+                w["n"], w["more"], w["stack"] = w["n"] + i["n"], w["more"] or i["more"], w["stack"] or i["stack"]
         ware = {k: w for k, w in sorted(ware.items(), key=lambda e: e[1]["name"].casefold()) if w.pop("stack")}      # Ausrüstung bleibt außen vor
         picked = [k for k in ware if k in things and not ware[k]["more"]][:MAX_TRADE]
         goods = lambda f, sign: [{**{k: ware[t][k] for k in ("name", "img")}, "n": abs(n)} for t, n in f.items() if n * sign > 0]
-        steps = trade.plan([{i["key"]: i["n"] for i in p["items"]} for p in on], picked) if picked else []
-        return {"t": "keep_trade", "round": r.dir.name, "people": [{k: p[k] for k in ("id", "name", "ts", "old")} for p in people], "who": [p["id"] for p in on],
+        steps = trade.plan([{k: i["n"] for k, i in p["items"].items()} for p in on], picked) if picked else []
+        return {"t": "keep_trade", "round": r.dir.name, "most": [trade.MAX_PEOPLE, MAX_TRADE], "people": [{k: p[k] for k in ("id", "name", "ts", "old")} for p in people], "who": [p["id"] for p in on],
                 "things": list(ware.values()), "picked": picked, "steps": [{"a": on[a]["id"], "b": on[b]["id"], "give": goods(f, 1), "take": goods(f, -1)} for a, b, f in steps]}
 
     def who(self, r, person):

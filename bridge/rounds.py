@@ -155,6 +155,7 @@ class Round:
         self.tag, self.todo = secrets.token_hex(4), {}      # Anfang der eigenen Schlüssel auf diesem PC; noch zu melden: Schlüssel -> Stelle, None = weg
         self.bag, self.bag_sent, self.bag_seen = False, 0, 0        # zeigt er den anderen seinen Rucksack? Welche Lesung haben sie? Wann war er zuletzt offen?
         self.bag_full, self.bag_out, self.bag_void = 0, False, False      # Wann war er zuletzt ganz zu sehen? Haben die anderen vielleicht einen? Soll der weg, obwohl er ihn zeigt?
+        self.voids = 0                          # so oft war er zu vergessen: Was davor eingesammelt wurde, geht nicht mehr hinaus
         self.can = []                           # was der Server über Kisten hinaus kann, soweit bekannt
         self.heard = 0                          # bis wann der Stand sicher der des Servers war
         self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu der eines anderen passt
@@ -571,16 +572,33 @@ class Round:
     # -------- Anzeige
     @locked
     def items(self, cells, lang, players=None):
-        """Inhalt eines Stands, der nicht in der Liste steht -> [{"key", "name", "img", "n", "more", "stack": Stapelware}]"""
+        """Inhalt eines Stands, der nicht in der Liste steht -> [{"key", "name", "img", "n", "more"}]"""
         out, votes = {}, self.ballots(players)
         for _, _, t, n in cells:
             if (t := self.root(t)) in self.things:
                 name = self.name(t, lang, players, votes)[0]
-                i = out.setdefault(plain(name) or t, {"key": plain(name) or str(-t), "name": name, "img": self.things[t]["pic"], "n": 0, "more": False, "stack": False})
+                i = out.setdefault(plain(name) or t, {"key": plain(name) or str(-t), "name": name, "img": self.things[t]["pic"], "n": 0, "more": False})
                 i["n"] += n or 0
-                i["stack"] = i["stack"] or (n or 0) > 1
                 i["more"] = i["more"] or n is None
         return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
+
+    @locked
+    def goods(self, cells, lang, players=None, own=None):
+        """Inhalt je Ding der Runde, damit ein Lesefehler im Namen nicht zwei Sorten daraus macht -> {Kennung: {"name", "img", "n", "more", "stack"}}.
+        own: eigene Liste {Ding: (Name, Bild)}, wenn die Nummern von dort sind. Was die Runde davon nicht kennt, hat "=" und den Namen als Kennung."""
+        out, votes = {}, self.ballots(players)
+        for _, _, t, n in cells:
+            mine, t = own and own.get(t, ("", "")), t if own is None else self.map.get(t)
+            t = self.root(t) if t else None
+            if t in self.things:
+                key, name, img = str(t), self.name(t, lang, players, votes)[0] or (mine[0] if mine else ""), self.things[t]["pic"]
+            elif mine and plain(mine[0]):
+                key, name, img = "=" + plain(mine[0]), *mine
+            else:
+                continue
+            i = out.setdefault(key, {"name": name, "img": img, "n": 0, "more": False, "stack": False})
+            i["n"], i["more"], i["stack"] = i["n"] + (n or 0), i["more"] or n is None, i["stack"] or (n or 0) > 1
+        return {k: i for k, i in out.items() if i["name"]}      # ohne Namen wüsste keiner, was gemeint ist
 
     # -------- Stellen auf der Karte und Rucksäcke
     @locked
@@ -614,6 +632,7 @@ class Round:
     @locked
     def void(self):
         """Falsches Fenster oder eine andere Figur: Auch bei den anderen soll er weg."""
+        self.voids, self.bag_full = self.voids + 1, 0
         if self.bag_out:
             self.bag_void = True
             self.save()
@@ -636,7 +655,7 @@ class Round:
         at = max(b["ts"], self.bag_seen) if b else 0
         if not b or not self.bag or not self.start or self.hold or self.odd or self.bag_void or self.bag_full < self.start or at <= self.bag_sent:
             return None
-        return {**b, "at": at} if b["ts"] > self.bag_sent or at - self.bag_sent > BAG_MS else None
+        return {**b, "at": at, "voids": self.voids} if b["ts"] > self.bag_sent or at - self.bag_sent > BAG_MS else None
 
     @locked
     def key(self, box, own):
