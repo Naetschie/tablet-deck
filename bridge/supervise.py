@@ -153,7 +153,7 @@ def main():
             log.error("Bridge nicht startbar: %s", e)
             rc = -1
         if rc == 75 and not bridge_answers():
-            log.warning("Port belegt, aber dort antwortet keine Bridge - fremdes Programm? einrichten.bat erneut starten, "
+            log.warning("Port belegt, aber dort antwortet keine Bridge - fremdes Programm? install.bat erneut starten, "
                         "es nimmt dann einen freien Port. Neustart mit Pause")
             rc = -75
         if rc in NO_RESTART:

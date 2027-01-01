@@ -104,7 +104,7 @@ def reason(port, movable=True):
     else:
         who = owner(port)
         why = f"{who} belegt ihn" if who else "vermutlich belegt ihn ein anderes Programm"
-    cure = "einrichten.bat erneut starten, es nimmt dann einen freien Port" if movable else "docs/install.md, Fehlerbehebung"
+    cure = "install.bat erneut starten, es nimmt dann einen freien Port" if movable else "docs/install.md, Fehlerbehebung"
     return f"Port {port} ist gesperrt: {why}. Abhilfe: {cure}"
 
 

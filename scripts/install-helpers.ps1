@@ -42,15 +42,24 @@ function Repair-LibRights($lib) {
 
 # PATH aus der Registry neu lesen (nach einer Installation im selben Fenster, ohne neues Terminal). Einträge,
 # die nur in diesem Prozess stehen, bleiben hinten erhalten.
+# „Als Administrator ausführen“? Ist die Benutzerkontensteuerung aus oder es das eingebaute Administratorkonto, hat jedes
+# Programm diese Rechte, auch der Hub: Dann stört es nicht und ließe sich nicht vermeiden.
+function Test-AdminStart {
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $uac = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -ErrorAction SilentlyContinue).EnableLUA
+    return $uac -ne 0 -and $me.User.Value -notlike "*-500" -and
+        (New-Object Security.Principal.WindowsPrincipal $me).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
 # Lässt sich in $dir speichern? Datei und Ordner anlegen und löschen: Direkt unter C:\ geht ohne Adminrechte nur der Ordner.
-# Liefert den Grund, $null heißt ja. Mit Adminrechten gestartet sagt das nichts über den Hub, der ohne läuft.
+# Liefert den Grund, $null heißt ja. Mit Adminrechten sagt das nichts über den Hub, der ohne läuft: vorher Test-AdminStart.
 function Get-WriteProblem($dir) {
-    $test = Join-Path $dir "schreibtest-$([guid]::NewGuid().ToString('N'))"
+    $test = Join-Path $dir ".schreibtest"      # kurz wegen der Pfadgrenze, fest, damit sich nie etwas ansammelt
     try {
         [IO.File]::WriteAllText($test, "x")
         [IO.File]::Delete($test)
-        [IO.Directory]::CreateDirectory($test) | Out-Null
-        [IO.Directory]::Delete($test)
+        [IO.Directory]::CreateDirectory("$test.d") | Out-Null
+        [IO.Directory]::Delete("$test.d")
     } catch { return $_.Exception.GetBaseException().Message }
 }
 

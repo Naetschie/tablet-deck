@@ -1,4 +1,4 @@
-"""Deinstallieren (deinstallieren.bat, scripts/uninstall.ps1). Läuft in einem nachgebauten Ordner mit Attrappen: beendet und entfernt hier nichts.
+"""Deinstallieren (uninstall.bat, scripts/uninstall.ps1). Läuft in einem nachgebauten Ordner mit Attrappen: beendet und entfernt hier nichts.
 
 Aufruf: python -m unittest tests.test_uninstall
 """

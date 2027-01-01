@@ -85,8 +85,8 @@ Schilde, Tempo, Treibstoff und Auftrag kommen live aus dem Spiel. Die Seite wech
 ## So richtest du es ein
 
 1. Am Tablet USB-Debugging einschalten und es an den PC anstecken.
-2. Tablet Deck [herunterladen](https://github.com/Naetschie/tablet-deck/releases/latest) (**Source code (zip)**), entpacken und den Ordner in deinen Benutzerordner legen, zum Beispiel `C:\Users\<Name>\TabletDeck`.
-3. `einrichten.bat` doppelklicken. Die Einrichtung erklärt jeden Schritt und prüft die Verbindung.
+2. Tablet Deck [herunterladen](https://github.com/Naetschie/tablet-deck/releases/latest) (**Source code (zip)**), entpacken und den Ordner, in dem `install.bat` liegt, in deinen Benutzerordner legen, zum Beispiel `C:\Users\<Name>\TabletDeck`.
+3. `install.bat` doppelklicken, nicht als Administrator starten. Die Einrichtung erklärt jeden Schritt und prüft die Verbindung.
 
 Alles Weitere steht unter [Installieren](start/install.md). Läuft es schon? Dann hilft das hier: [Fehler beheben](setup/troubleshooting.md), [Aktualisieren](setup/update.md), [WLAN statt Kabel](setup/wifi.md), [Mehrere Geräte](setup/more-devices.md).
 

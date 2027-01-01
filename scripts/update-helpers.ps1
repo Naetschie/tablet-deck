@@ -152,7 +152,7 @@ function Wait-UpdateTablet($serial) {
             Warn "Das Tablet ist angesteckt, antwortet aber nicht (offline)."
             Note "Kabel abziehen und wieder anstecken; hilft das nicht: am Tablet USB-Debugging aus- und wieder einschalten."
         } elseif ($all) {
-            Warn "Auf dem angesteckten Gerät ist Tablet Deck noch nicht eingerichtet - dafür einrichten.bat starten"
+            Warn "Auf dem angesteckten Gerät ist Tablet Deck noch nicht eingerichtet - dafür install.bat starten"
             Note "Fährt es gerade hoch? Dann kurz warten und Enter drücken."
         } else {
             Warn "Kein Tablet per USB gefunden."

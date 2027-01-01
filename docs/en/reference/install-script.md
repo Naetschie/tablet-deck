@@ -12,7 +12,7 @@
 | `-AllowLocalChanges` | set up the sensor helper even with uncommitted changes to its files |
 | `-Check` | change nothing, only check and list what is missing (exit code 1 if something is open) |
 | `-Companion` | companion mode without root: no home screen. Applies to the device being set up (`tablet_modes`); for the very first device also as the default for all (`tablet_mode`), with `-SkipTablet` only as the default |
-| `-Interactive` | guided setup with explanations and connection test (like `einrichten.bat`); switches you pass (`-Companion`, `-Light`, `-Spacedesk`, `-RemoveSpacedesk`, `-SkipSpacedesk`, `-RemoveHeadTracking`, `-SkipSensors`) count as already answered |
+| `-Interactive` | guided setup with explanations and connection test (like `install.bat`); switches you pass (`-Companion`, `-Light`, `-Spacedesk`, `-RemoveSpacedesk`, `-SkipSpacedesk`, `-RemoveHeadTracking`, `-SkipSensors`) count as already answered |
 | `-Update` | [update](../setup/update.md) without questions (like `update.bat`); `-SkipDownload` does not get a new version |
 | `-Light` | [light mode](../setup/light-mode.md) for the connected device (slow tablets); restarts the bridge |
 | `-StarCitizen` | set up Star Citizen: download StarBreaker, read key bindings from the game, packages for the holograms; later runs keep it up to date without the switch ([details](../star-citizen/key-bindings.md)) |

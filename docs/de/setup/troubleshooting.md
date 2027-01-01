@@ -3,7 +3,7 @@
 ## Der Hub startet nicht, Port 8765 gesperrt
 
 In `bridge.log` steht `winerror 10013` oder „Port 8765 ist gesperrt“: Ein anderes Programm belegt den Port, oder Windows
-hat ihn für Hyper-V, WSL oder Docker reserviert. Mit dem Tablet hat das nichts zu tun. `einrichten.bat` erneut starten: Es sucht einen freien Port und trägt
+hat ihn für Hyper-V, WSL oder Docker reserviert. Mit dem Tablet hat das nichts zu tun. `install.bat` erneut starten: Es sucht einen freien Port und trägt
 ihn als `port` in `config.json` ein, beim Web-Proxy als `web_proxy_port`. Am Tablet ändert sich nichts, der Hub leitet per USB um. Nur in den
 Optionen der Browser-Erweiterung zum Senden musst du den neuen Port selbst eintragen. Von Hand: einen Port ab 8770 nehmen (8765 bis 8769 nutzt Tablet Deck
 selbst), danach `python -m bridge.restart`, oder `Start-ScheduledTask -TaskName "Tablet Deck Bridge"`, wenn der Hub nicht läuft.

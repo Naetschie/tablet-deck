@@ -85,8 +85,8 @@ Shields, speed, fuel and contract come live from the game. The page changes with
 ## How to set it up
 
 1. Turn on USB debugging on the tablet and plug it into the PC.
-2. [Download](https://github.com/Naetschie/tablet-deck/releases/latest) Tablet Deck (**Source code (zip)**), unpack it and put the folder in your user folder, for example `C:\Users\<name>\TabletDeck`.
-3. Double-click `einrichten.bat`. The setup explains every step and checks the connection.
+2. [Download](https://github.com/Naetschie/tablet-deck/releases/latest) Tablet Deck (**Source code (zip)**), unpack it and put the folder that contains `install.bat` in your user folder, for example `C:\Users\<name>\TabletDeck`.
+3. Double-click `install.bat`, do not run it as administrator. The setup explains every step and checks the connection.
 
 Everything else is under [Install](start/install.md). Already running? Then this helps: [Troubleshooting](setup/troubleshooting.md), [Update](setup/update.md), [Wi-Fi instead of cable](setup/wifi.md), [Several devices](setup/more-devices.md).
 

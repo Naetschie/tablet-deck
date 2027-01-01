@@ -8,7 +8,7 @@ Cockpit Live zeigt den echten Zustand deines Schiffs und drückt deine eigenen T
 .\install.ps1 -StarCitizen
 ```
 
-Oder beantworte in `einrichten.bat` die Fragen zu Star Citizen mit Ja. Das Skript liest deine [Tastenbelegung](key-bindings.md) aus dem Spiel und richtet die [Hologramme](extras.md#hologramm) ein. Mit dem Schalter `-BindKeys` dazu belegt der Hub auch [fehlende Tasten im Spiel](key-bindings.md#fehlende-tasten).
+Oder beantworte in `install.bat` die Fragen zu Star Citizen mit Ja. Das Skript liest deine [Tastenbelegung](key-bindings.md) aus dem Spiel und richtet die [Hologramme](extras.md#hologramm) ein. Mit dem Schalter `-BindKeys` dazu belegt der Hub auch [fehlende Tasten im Spiel](key-bindings.md#fehlende-tasten).
 
 ## Im Spiel
 
@@ -27,7 +27,7 @@ Steht am Tablet oben „1 Taste fehlt“, hilft [Tastenbelegung](key-bindings.md
 
 ## Auf einem anderen PC wiederholen
 
-`einrichten.bat`, bei „Star Citizen einrichten?“, „Fehlende Tasten automatisch
+`install.bat`, bei „Star Citizen einrichten?“, „Fehlende Tasten automatisch
 belegen?“ und „HUD-Look verwenden?“ jeweils Ja (oder `install.ps1 -StarCitizen -BindKeys -Hud`), dann im Spiel die zwei
 Telemetrie-Schalter ([oben](#im-spiel)). Von Hand bleibt nur: VoIP im Spiel auf eine
 einzelne Taste mit „Halten“ legen und beim Handy das [Start-Panel](phone.md). Hologramme erzeugt der Hub je Schiff beim

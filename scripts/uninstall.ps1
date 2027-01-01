@@ -1,4 +1,4 @@
-﻿# Tablet Deck von diesem PC entfernen (deinstallieren.bat): beendet alles, was läuft, und entfernt, was außerhalb dieses Ordners
+﻿# Tablet Deck von diesem PC entfernen (uninstall.bat): beendet alles, was läuft, und entfernt, was außerhalb dieses Ordners
 # liegt (Autostart, Sensor-Helfer unter %ProgramFiles%, Profil in opentrack). Den Ordner selbst löscht danach der Nutzer: Darin
 # liegen eigene Panels, Kisten und Notizen. Programme wie Python oder spacedesk bleiben, am Ende steht, wie sie weggehen.
 #   -Check   nur zeigen, was läuft und eingerichtet ist, nichts ändern
@@ -72,7 +72,7 @@ if (-not $python) { Warn "Nicht zu erkennen, ob hier noch ein Hub läuft (Python
 elseif (-not $running -and -not $sensorsMine -and -not ($hubMine -and $hubTask)) { Ok "nichts mehr" }
 if ($Check) { exit 0 }
 if ($own -and -not ($own | Where-Object CommandLine -match $watch)) {   # hart beendet könnte eine Taste hängen bleiben
-    Warn "Der Hub wurde von Hand gestartet (start.bat): bitte über das Taskleisten-Symbol beenden, dann deinstallieren.bat erneut starten"
+    Warn "Der Hub wurde von Hand gestartet (start.bat): bitte über das Taskleisten-Symbol beenden, dann uninstall.bat erneut starten"
     exit 1
 }
 
@@ -91,7 +91,7 @@ if ($own -or ($hubMine -and $hubTask)) {
         Push-Location -LiteralPath $root
         $r = Invoke-Native $python -c "import sys; from bridge import restart as r; sys.exit(4 if r.ask() and r.swapped() and r._open(r._k32(), r.NAME) else 0)"
         Pop-Location
-        if ($r.Code -eq 4) { Warn "Der Hub ist gerade beschäftigt (läuft eine KI-Anfrage?). Danach deinstallieren.bat erneut starten"; exit 1 }
+        if ($r.Code -eq 4) { Warn "Der Hub ist gerade beschäftigt (läuft eine KI-Anfrage?). Danach uninstall.bat erneut starten"; exit 1 }
     }
     if ($hubMine -and $hubTask) {
         Stop-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
@@ -122,7 +122,7 @@ if ($sensorsMine) {
             "-File", "`"$(Join-Path $PSScriptRoot 'install-sensors.ps1')`"", "-Remove"
     } catch { }   # abgelehnt: die Prüfung sagt es
     if ((Test-Path -LiteralPath $sensorsDest) -or (Get-ScheduledTask -TaskName "Tablet Deck Sensors" -ErrorAction SilentlyContinue)) {
-        Warn "Sensor-Helfer nicht entfernt - deinstallieren.bat erneut starten und die Administratorrechte bestätigen"; $left++
+        Warn "Sensor-Helfer nicht entfernt - uninstall.bat erneut starten und die Administratorrechte bestätigen"; $left++
     } else { Ok "entfernt" }
 }
 

@@ -9,7 +9,7 @@ Neu in 5.6 und noch wenig erprobt; Rückmeldungen gern als [GitHub-Issue](https:
 ```powershell
 .\install.ps1 -HeadTracking
 ```
-Oder in `einrichten.bat` die Frage „Headtracking einrichten?“ mit Ja beantworten. Das installiert
+Oder in `install.bat` die Frage „Headtracking einrichten?“ mit Ja beantworten. Das installiert
 
 - opentrack per winget (Windows fragt nach Administratorrechten),
 - eine eigene Python-Umgebung mit MediaPipe und das Gesichtsmodell in `tools\headtrack` (400 MB),

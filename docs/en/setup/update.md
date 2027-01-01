@@ -16,4 +16,4 @@ questions:
    for a while, it first catches up on its Play Store updates; the installation then waits a few minutes.
 
 Also possible: `-SkipDownload` (only roll out what is in the folder), `-SkipTablet`, `-SkipSensors`, `-Serial <no>`, `-Apk <path>`. If the script
-reports a different key (self-built app against release), remove the app on the tablet first, then set it up again with `einrichten.bat`.
+reports a different key (self-built app against release), remove the app on the tablet first, then set it up again with `install.bat`.

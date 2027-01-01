@@ -12,7 +12,7 @@
 | `-AllowLocalChanges` | Sensor-Helfer auch mit nicht eingecheckten Änderungen an seinen Dateien einrichten |
 | `-Check` | nichts ändern, nur prüfen und auflisten, was fehlt (Exit-Code 1, wenn etwas offen ist) |
 | `-Companion` | Begleit-Modus ohne Root: kein Startbildschirm. Gilt für das eingerichtete Gerät (`tablet_modes`); beim allerersten Gerät zusätzlich als Standard für alle (`tablet_mode`), mit `-SkipTablet` nur als Standard  |
-| `-Interactive` | geführte Einrichtung mit Erklärungen und Verbindungstest (wie `einrichten.bat`); vorgegebene Schalter (`-Companion`, `-Light`, `-Spacedesk`, `-RemoveSpacedesk`, `-SkipSpacedesk`, `-RemoveHeadTracking`, `-SkipSensors`) gelten als schon beantwortet |
+| `-Interactive` | geführte Einrichtung mit Erklärungen und Verbindungstest (wie `install.bat`); vorgegebene Schalter (`-Companion`, `-Light`, `-Spacedesk`, `-RemoveSpacedesk`, `-SkipSpacedesk`, `-RemoveHeadTracking`, `-SkipSensors`) gelten als schon beantwortet |
 | `-Update` | [Update](../setup/update.md) ohne Fragen (wie `update.bat`); `-SkipDownload` holt dabei keinen neuen Stand |
 | `-Light` | [Light-Modus](../setup/light-mode.md) für das angesteckte Gerät (schwache Tablets); startet die Bridge neu |
 | `-StarCitizen` | Star Citizen einrichten: StarBreaker laden, Tastenbelegung aus dem Spiel lesen, Pakete für die Hologramme; spätere Läufe halten es ohne Schalter aktuell ([Details](../star-citizen/key-bindings.md)) |

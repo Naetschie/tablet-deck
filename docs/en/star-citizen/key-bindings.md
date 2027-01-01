@@ -1,6 +1,6 @@
 # Key bindings
 
-Run `install.ps1 -StarCitizen` once (or answer the question in `einrichten.bat`), after that the hub keeps everything
+Run `install.ps1 -StarCitizen` once (or answer the question in `install.bat`), after that the hub keeps everything
 up to date by itself:
 
 | When | What |

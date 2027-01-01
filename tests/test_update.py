@@ -2,6 +2,7 @@
 
 Aufruf: python -m unittest tests.test_update
 """
+import ctypes
 import os
 import re
 import shutil
@@ -67,17 +68,23 @@ class UpdateTest(unittest.TestCase):
         self.assertIn("ok True 0", self.ps("function Invoke-Native { throw 'unnötig' }; \"ok $(Repair-LibRights $env:LIB) 0\"", LIB=lib)[1])
 
     def test_folder_without_write_access_stops_before_anything_happens(self):
-        """Ordner gesperrt: Jeder Weg hält an und sagt, wohin. Immer mit -Update und ohne config.json: Griffe der Test nicht, richtete er hier nichts ein."""
+        """Ordner gesperrt oder als Administrator gestartet: Jeder Weg hält an und sagt, was zu tun ist. Immer mit -Update und ohne config.json: Griffe der Test nicht, richtete er hier nichts ein."""
         deck = self.tmp / "mit Leerzeichen"
         shutil.copytree(ROOT / "scripts", deck / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(ROOT / "install.ps1", deck)
+        helpers = deck / "scripts/install-helpers.ps1"
+        text = helpers.read_text(encoding="utf-8-sig")
+        as_admin = lambda yes: helpers.write_text(f"{text}\nfunction Test-AdminStart {{ ${yes} }}\n", encoding="utf-8-sig")      # die CI läuft mit Adminrechten
+        as_admin(False)
         before = sorted(p.name for p in deck.iterdir())
         env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
         deny = lambda right: subprocess.run(["icacls", str(deck), "/deny", f"*S-1-1-0:({right})"], check=True, capture_output=True)
         free = lambda: subprocess.run(["icacls", str(deck), "/remove:d", "*S-1-1-0"], check=True, capture_output=True)
         self.addCleanup(free)
-        for right, ways in ((None, ([], ["-Interactive"])), ("WD", ([], ["-Interactive"])), ("AD", ([],))):       # WD: keine Dateien, AD: keine Ordner
-            if right:
+        for right, ways in (("Admin", ([], ["-Interactive"])), (None, ([], ["-Interactive"])), ("WD", ([], ["-Interactive"])), ("AD", ([],))):       # WD: keine Dateien, AD: keine Ordner
+            admin = right == "Admin"
+            as_admin(admin)
+            if right and not admin:
                 deny(right)
             for way in ways:
                 with self.subTest(right=right, way=way):
@@ -85,11 +92,17 @@ class UpdateTest(unittest.TestCase):
                                        capture_output=True, env=env, stdin=subprocess.DEVNULL)
                     out = (r.stdout + r.stderr).decode("utf-8", "replace")
                     self.assertEqual(r.returncode, 1, out)
-                    self.assertEqual("lässt sich nichts speichern" in out, bool(right), out)
-                    self.assertEqual("TabletDeck verschieben" in out, bool(right), out)
+                    self.assertEqual("läuft als Administrator" in out, admin, out)
+                    self.assertEqual("lässt sich nichts speichern" in out, bool(right) and not admin, out)
+                    self.assertEqual("TabletDeck verschieben" in out, bool(right) and not admin, out)
                     self.assertEqual("noch nicht eingerichtet" in out or "Nicht zusammen mit -Update" in out, not right, out)
                     self.assertEqual(sorted(p.name for p in deck.iterdir()), before)
             free()
+
+    def test_normal_start_is_no_admin_start(self):
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            self.skipTest("läuft mit Adminrechten")
+        self.assertEqual(self.ps("\"admin: $(Test-AdminStart)\"")[1].strip(), "admin: False")
 
     def test_files_are_replaced_but_nothing_of_the_user(self):
         new, root, old = self.tmp / "neu", self.tmp / "deck", self.tmp / "vorher"
@@ -273,7 +286,7 @@ class BatchTest(unittest.TestCase):
         self.assertTrue(lines[0].endswith("exit /b"))
 
     def test_module_path_of_powershell_7_is_not_inherited(self):
-        for name in ("update.bat", "einrichten.bat"):
+        for name in ("update.bat", "install.bat"):
             text = (ROOT / name).read_text(encoding="ascii")
             self.assertLess(0, text.find('set "PSModulePath="'), name)
             self.assertLess(text.find('set "PSModulePath="'), text.find("powershell -"), name)

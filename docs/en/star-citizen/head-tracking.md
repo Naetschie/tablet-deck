@@ -9,7 +9,7 @@ New in 5.6 and not tested much yet; feedback is welcome as a [GitHub issue](http
 ```powershell
 .\install.ps1 -HeadTracking
 ```
-Or answer the question "Set up head tracking?" in `einrichten.bat` with Yes. This installs
+Or answer the question "Set up head tracking?" in `install.bat` with Yes. This installs
 
 - opentrack via winget (Windows asks for administrator rights),
 - its own Python environment with MediaPipe and the face model in `tools\headtrack` (400 MB),

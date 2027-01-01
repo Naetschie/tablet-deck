@@ -32,7 +32,7 @@
 #   .\install.ps1 -Interactive    geführte Einrichtung mit Erklärungen: prüft Ordner und Tablet-Verbindung Schritt für
 #                                 Schritt, liest das Tablet aus und schlägt Begleit-/Light-Modus vor, fragt nach
 #                                 Zweitbildschirm und PC-Werten; am Ende Verbindungstest Tablet <-> PC.
-#                                 Doppelklick auf einrichten.bat startet genau das.
+#                                 Doppelklick auf install.bat startet genau das.
 #   .\install.ps1 -Update         Update ohne Fragen: neuen Stand holen (git, sonst neuestes Release), Pakete und schon
 #                                 Eingerichtetes nachziehen, Hub samt Wächter neu starten, Launcher auf allen per USB
 #                                 angesteckten Geräten aktualisieren, die ihn schon haben (Betriebsart bleibt).
@@ -147,7 +147,7 @@ function Wait-Enter($q) {
 
 function Exit-ReadOnlyFolder {
     Note "Dort darf der Hub nicht schreiben (Log, Einstellungen, Kopplung) und startet nicht. Bitte den Ordner"
-    Note "z. B. nach C:\Users\<Name>\TabletDeck verschieben und einrichten.bat von dort starten."
+    Note "z. B. nach C:\Users\<Name>\TabletDeck verschieben und install.bat von dort starten."
     exit 1
 }
 function Assert-FolderWrite {
@@ -155,7 +155,15 @@ function Assert-FolderWrite {
     if ($why) { Warn "In $root lässt sich nichts speichern: $why"; Exit-ReadOnlyFolder }
 }
 
-if (-not $Interactive -and -not $Check -and -not $ListDevices) { Assert-FolderWrite }
+if (-not $Check -and -not $ListDevices) {
+    if (Test-AdminStart) {
+        Warn "Die Einrichtung läuft als Administrator."
+        Note "Der Hub läuft später ohne diese Rechte und darf dann manche Dateien nicht lesen oder ändern. Bitte dieses"
+        Note "Fenster schließen und normal starten, per Doppelklick. Wo es die Rechte braucht, fragt Windows danach."
+        exit 1
+    }
+    if (-not $Interactive) { Assert-FolderWrite }
+}
 if ($Interactive -and -not $Check -and -not $ListDevices) {
     Write-Host ""
     Write-Host (Tr "Tablet Deck - geführte Einrichtung") -ForegroundColor Cyan
@@ -350,7 +358,7 @@ if ($ListDevices) {
 if ($Update) {
     $odd = @($PSBoundParameters.Keys | Where-Object { $_ -notin "Update", "UpdateFrom", "SkipDownload", "SkipTablet", "SkipSensors", "Serial", "Apk", "Language" })
     if ($odd) { throw (Tr "Nicht zusammen mit -Update: -$($odd -join ', -')") }
-    if (-not (Test-Path (Join-Path $root "config.json"))) { throw (Tr "Hier ist Tablet Deck noch nicht eingerichtet - erst einrichten.bat starten") }
+    if (-not (Test-Path (Join-Path $root "config.json"))) { throw (Tr "Hier ist Tablet Deck noch nicht eingerichtet - erst install.bat starten") }
     $task = Get-ScheduledTask -TaskName "Tablet Deck Bridge" -ErrorAction SilentlyContinue
     $taskDir = if ($task) { "$($task.Actions[0].WorkingDirectory)".TrimEnd('\') }
     if ($taskDir -and $taskDir -ne $root.TrimEnd('\')) { throw (Tr "Der Hub läuft aus einem anderen Ordner - update.bat dort starten: $taskDir") }
@@ -430,7 +438,7 @@ if ($Interactive -and -not $SkipTablet) {
             $pick = Wait-Enter "Welches einrichten? Nummer (s = ohne Tablet weiter)"
             $n = 0
             if ([int]::TryParse("$pick".Trim(), [ref]$n) -and $n -ge 1 -and $n -le $ready.Count) { $target = $ready[$n - 1]; break }
-            if ("$pick".Trim() -match '^s') { $SkipTablet = $true; Warn "Tablet übersprungen - später: einrichten.bat erneut starten"; break }
+            if ("$pick".Trim() -match '^s') { $SkipTablet = $true; Warn "Tablet übersprungen - später: install.bat erneut starten"; break }
             continue
         }
         if ($all | Where-Object Zustand -eq "unauthorized") {
@@ -450,7 +458,7 @@ if ($Interactive -and -not $SkipTablet) {
             Note "3. Per USB-Datenkabel anstecken, Bildschirm entsperren, die Frage am Tablet mit 'Zulassen' bestätigen."
         }
         $a = Wait-Enter "Enter = erneut prüfen, s = ohne Tablet weiter"
-        if ("$a".Trim() -match '^s') { $SkipTablet = $true; Warn "Tablet übersprungen - später: einrichten.bat erneut starten"; break }
+        if ("$a".Trim() -match '^s') { $SkipTablet = $true; Warn "Tablet übersprungen - später: install.bat erneut starten"; break }
     }
     if ($target) {
         $s1 = @("-s", $target.Seriennummer)
@@ -781,7 +789,7 @@ function Update-LauncherApk {
 $tabletOld = $false   # Update: Launcher auf einem angesteckten Gerät womöglich nicht auf dem neuen Stand
 if ($Update -and -not $SkipTablet) {
     Step "Tablet"
-    # alle per USB angesteckten Geräte mit Launcher, jedes in seiner Betriebsart. Neue Geräte richtet einrichten.bat ein
+    # alle per USB angesteckten Geräte mit Launcher, jedes in seiner Betriebsart. Neue Geräte richtet install.bat ein
     $found = @(Get-AdbDevices | Where-Object { $_.Seriennummer -notmatch ':|_adb-tls|^adb-' })
     if ($Serial) { $found = @($found | Where-Object Seriennummer -eq $Serial) }
     $found | Where-Object Zustand -ne "device" | ForEach-Object {
@@ -953,7 +961,7 @@ if ($Interactive -and $target -and $null -ne $logStart -and -not $SkipTablet) {
     else {
         Warn "Das Tablet hat sich (noch) nicht gemeldet."
         Note "Tablet entsperren und die App 'Tablet Deck' öffnen. Kommt keine Verbindung: Kabel neu stecken, dann"
-        Note "einrichten.bat erneut starten. Details stehen in bridge.log."
+        Note "install.bat erneut starten. Details stehen in bridge.log."
     }
 }
 
@@ -975,5 +983,5 @@ Write-Host (Tr "`nFertig. Panel-Editor: Taskleisten-Symbol -> 'Panel-Editor öff
 if ($Interactive) {
     Note "Der Hub startet ab jetzt mit Windows (Taskleisten-Symbol). Am Tablet die App 'Tablet Deck' öffnen."
     Note "Spiele, Karten und Panels pflegt der Editor; Light-Modus: Editor → Einstellungen → Geräte."
-    Note "Prüfen, ob alles läuft: einrichten.bat erneut starten oder .\install.ps1 -Check."
+    Note "Prüfen, ob alles läuft: install.bat erneut starten oder .\install.ps1 -Check."
 }

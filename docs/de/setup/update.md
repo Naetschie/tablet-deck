@@ -16,4 +16,4 @@ Einrichtung kommen keine:
    Tablet länger aus, holt es zuerst seine Play-Store-Updates nach; die Installation wartet dann ein paar Minuten.
 
 Dazu möglich: `-SkipDownload` (nur den Stand im Ordner verteilen), `-SkipTablet`, `-SkipSensors`, `-Serial <Nr>`, `-Apk <Pfad>`. Meldet das Skript
-einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet erst entfernen, dann mit `einrichten.bat` neu einrichten.
+einen anderen Schlüssel (selbst gebaute App gegen Release), die App am Tablet erst entfernen, dann mit `install.bat` neu einrichten.

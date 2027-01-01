@@ -130,7 +130,7 @@ class PortcheckTest(unittest.TestCase):
         with mock.patch.object(portcheck, "reserved", return_value=(8700, 8799)), self.assertLogs("bridge", "ERROR") as logs:
             asyncio.run(with_port("Web-Proxy", 8766, fail(OSError(10048, "belegt"))))
             asyncio.run(with_port("WLAN-Zugang", 8767, fail(OSError(10048, "belegt")), movable=False))
-        self.assertIn("einrichten.bat", logs.output[0])
+        self.assertIn("install.bat", logs.output[0])
         self.assertIn("docs/install.md", logs.output[1])
         with self.assertRaises(FileNotFoundError):
             asyncio.run(with_port("WLAN-Zugang", 8767, fail(FileNotFoundError(2, "tls"))))

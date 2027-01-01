@@ -8,7 +8,7 @@ Cockpit Live shows the real state of your ship and presses your own keys. This t
 .\install.ps1 -StarCitizen
 ```
 
-Or answer the Star Citizen questions in `einrichten.bat` with yes. The script reads your [key bindings](key-bindings.md) from the game and sets up the [holograms](extras.md#hologram). Add the switch `-BindKeys` and the hub also binds [missing keys in the game](key-bindings.md#missing-keys).
+Or answer the Star Citizen questions in `install.bat` with yes. The script reads your [key bindings](key-bindings.md) from the game and sets up the [holograms](extras.md#hologram). Add the switch `-BindKeys` and the hub also binds [missing keys in the game](key-bindings.md#missing-keys).
 
 ## In the game
 
@@ -27,7 +27,7 @@ If the top of the tablet says "1 key missing", see [Key bindings](key-bindings.m
 
 ## Repeat on another PC
 
-`einrichten.bat`, answer "Set up Star Citizen?", "Bind missing keys automatically?"
+`install.bat`, answer "Set up Star Citizen?", "Bind missing keys automatically?"
 and "Use the HUD look?" each with yes (or `install.ps1 -StarCitizen -BindKeys -Hud`), then the two telemetry switches in
 the game ([above](#in-the-game)). Only these stay manual: in the game, put VoIP on a single key
 with "Hold", and for the phone the [start panel](phone.md). The hub generates holograms per ship the first time you board,

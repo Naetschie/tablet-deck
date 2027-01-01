@@ -1,6 +1,6 @@
 # Tastenbelegung
 
-Einmal `install.ps1 -StarCitizen` (oder die Frage in `einrichten.bat`), danach hält der Hub alles selbst aktuell:
+Einmal `install.ps1 -StarCitizen` (oder die Frage in `install.bat`), danach hält der Hub alles selbst aktuell:
 
 | Wann | Was |
 |---|---|
