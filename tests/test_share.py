@@ -834,7 +834,11 @@ class Sharing(tk.Hub):
             for _ in range(3):
                 await b.sharer.recall(r)
             self.assertEqual(ask.await_count, 3)                                                    # zwei Stellen und der Rucksack, danach Pause
-        self.assertEqual(len(r.todo), 2)
+            r.todo["x-m3"] = None
+            await b.sharer.recall(r)
+            self.assertEqual(ask.await_count, 4)                                                    # was neu dazukommt, wartet nicht mit
+            r.pin("x-m4", {"map": "https://mapgenie.io/x/maps/y", "lng": float("nan"), "lat": 1, "label": "L", "text": ""})
+        self.assertEqual(set(r.todo), {"x-m1", "x-m2", "x-m3"})
         b.sharer.later.clear()
         b.sharer.poke()
         await b.until(lambda: not r.todo and not r.bag_out)

@@ -227,9 +227,10 @@ class Reports:
                     number = await self.upload(data, lambda: self.crash == armed)
                 except ValueError as e:         # auch Refused. Morgen noch einmal
                     return log.warning("Absturz melden: nicht angekommen (%s)", e)
+                log.info("Absturz gemeldet: Nummer %s", number)
                 if self.crash == armed:
                     self.save("report_crash", {**armed, "after": found[0]})
-                return log.info("Absturz gemeldet: Nummer %s", number)
+                return
             await asyncio.sleep(CRASH_WAIT_S)
 
     def names(self):

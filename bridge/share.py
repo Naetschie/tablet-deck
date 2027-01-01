@@ -49,7 +49,7 @@ class Share:
         self.pause, self.broken, self.lock = 0, None, threading.Lock()      # nach einem Fehler erst dann weiter; Fehler beim Annehmen; für rounds
         self.told = {}                          # (Runde, Ding) -> zuletzt genannter Name
         self.shown = None                       # was die Tablets zuletzt über ihre Runden erfuhren
-        self.later = {}                         # Runde -> ab wann wieder versucht wird, dort etwas zurückzunehmen
+        self.later = {}                         # (Runde, Stelle oder None für den Rucksack) -> ab wann wieder versucht wird, es zurückzunehmen
         self.placed = {}                        # Spiel -> Stellen der Mitspieler, die auf der Karte sind
         self.said = None                        # zuletzt geloggter Fehler
         koop.share = self.chests.share = self
@@ -77,6 +77,7 @@ class Share:
             except OSError as e:
                 log.warning("Koop: Stand der Runde nicht gespeichert (%s)", e.__class__.__name__)
         self.pause = 0
+        self.later.clear()
         self.wake.set()
 
     def active(self, gid):
@@ -282,15 +283,16 @@ class Share:
 
     async def recall(self, r):
         """Zurücknehmen geht auch in einer ausgeschalteten Runde: Sonst sähen es die anderen, bis er sie wieder einschaltet."""
-        if time.monotonic() < self.later.get(r.dir.name, 0):        # eben abgelehnt
-            return
-        keys, bag = [k for k, p in list(r.todo.items()) if p is None] if "pins" in r.can else [], "bags" in r.can and r.bag_off()
+        def due(key):                           # eben abgelehnt: erst später wieder, Neues aber sofort
+            return time.monotonic() >= self.later.get((r.dir.name, key), 0)
+        keys = [k for k, p in list(r.todo.items()) if p is None and due(k)] if "pins" in r.can else []
+        bag = "bags" in r.can and r.bag_off() and due(None)
         for key in keys:
             try:
                 await self.koop.ask("unpin", key=key, round=r.dir.name)
             except Refused as e:
                 if e.why not in PART:           # bleibt vorgemerkt und hält die übrigen Runden nicht auf
-                    self.later[r.dir.name] = time.monotonic() + LATER_S
+                    self.later[r.dir.name, key] = time.monotonic() + LATER_S
                     log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
                     continue
             with r.lock:
@@ -300,7 +302,7 @@ class Share:
             try:
                 await self.unbag(r)
             except Refused as e:
-                self.later[r.dir.name] = time.monotonic() + LATER_S
+                self.later[r.dir.name, None] = time.monotonic() + LATER_S
                 log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
         if keys or bag:
             await asyncio.to_thread(r.save)

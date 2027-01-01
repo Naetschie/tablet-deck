@@ -608,9 +608,7 @@ class Round:
     @locked
     def pin(self, key, at):
         """Teilen, ändern oder (None) nicht mehr teilen. Gesendet wird es, sobald die Runde erreichbar ist."""
-        if at:
-            if not (at := place({"ts": self.now(), **at})):
-                return                          # so eine nimmt auch der Server nicht an
+        if at := at and place({"ts": self.now(), **at}):        # eine ungültige nähme auch der Server nicht an, sie gilt als nicht geteilt
             was = self.todo.get(key)
             self.todo[key] = {**at, "new": was["new"] if was else not self.pinned(key)}
         elif self.pinned(key):
