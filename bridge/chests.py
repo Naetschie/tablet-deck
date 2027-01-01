@@ -23,10 +23,13 @@ HIDDEN = 3                      # so viele volle Reihen über der ersten mit ein
 MARK = re.compile(r"\s*[#＃]+\s*")      # im Namen einer Kiste: Das ist meine
 
 
-def squares(cv, np, gray):
+PLAIN, FAINT = ((20, 60), (60, 150)), ((6, 18), (12, 36))       # so deutlich muss ein Rand sein. FAINT: auch der blasse um leere Felder
+
+
+def squares(cv, np, gray, limits=PLAIN):
     """Quadratische Umrisse von 3 bis 14 % der Bildhöhe -> [(x, y, Seite)], je Stelle einer."""
     h, out, found = gray.shape[0], [], []
-    for lo, hi in ((20, 60), (60, 150)):
+    for lo, hi in limits:
         edges = cv.dilate(cv.Canny(gray, lo, hi), np.ones((3, 3), np.uint8))
         for c in cv.findContours(edges, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE)[0]:
             x, y, w, b = cv.boundingRect(c)

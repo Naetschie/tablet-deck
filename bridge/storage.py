@@ -28,7 +28,9 @@ from .quests import alike as similar, key
 
 log = logging.getLogger("kisten")
 LOOK_S = 0.5, 0.15              # Abstand der Blicke: nichts offen, Kiste offen
-GATE_H = 360, 600               # so klein ist das Bild, in dem nach einem Raster gesucht wird. 600 für eng stehende Felder (Inventar in Enshrouded: bei 360 nie, bei 600 immer), sonst ist 360 besser
+# So wird im kleinen Bild nach einem Raster gesucht: (Höhe, Ränder). Gemessen am Inventar in Enshrouded ohne Kiste, wo der erste Blick nichts findet:
+# der zweite sieht leere Felder (1 bis 36 Dinge), der dritte einen vollen Rucksack. Für Kisten ist der erste am besten
+GATES = (360, chests.PLAIN), (360, chests.FAINT), (600, chests.PLAIN)
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
 BACK_S = 1.5                    # so lange bleibt das Bild nach dem Fensterwechsel vielleicht schwarz
 RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird trotzdem gelesen
@@ -179,7 +181,7 @@ class Storage:
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
-        self.size, self.odd = GATE_H[0], False   # in dieser Größe war zuletzt etwas zu sehen; nichts offen: Ist die zweite Größe dran?
+        self.way, self.turns = GATES[0], 0     # so war zuletzt etwas zu sehen; Zahl der Blicke, solange nichts offen ist
         self.past, self.done, self.still = [], [], 0      # Bilder der letzten Blicke, zuletzt gelesene, seit wann sich nichts mehr bewegt
         self.sizes = {}                          # (Spiel, Rucksack?, Maße eines Fensters) -> so oft gelesen, siehe whole()
         self.turn = {}                           # Spiel -> so oft geleert: Was vorher aufgenommen wurde, gehört zur vorigen Figur
@@ -640,14 +642,14 @@ class Storage:
         def small(h):
             f = min(1.0, h / high)
             return cv.cvtColor(cv.resize(view, (round(wide * f), round(high * f)), interpolation=cv.INTER_AREA), cv.COLOR_BGRA2GRAY)
-        # Ist etwas offen, zuerst dort, wo es zu sehen war. Sonst die zweite Größe nur jedes zweite Mal: Das läuft beim Spielen immer mit
-        self.odd = not self.odd
-        for h in (self.size, *(h for h in GATE_H if h != self.size)) if self.before is not None else GATE_H[:1 + self.odd]:
-            pic = small(h)
+        # Ist etwas offen, zuerst so, wie es zu sehen war. Sonst vom zweiten und dritten immer nur einer: Das läuft beim Spielen ständig mit
+        self.turns += 1
+        for way in (self.way, *(w for w in GATES if w != self.way)) if self.before is not None else (GATES[0], GATES[1 + self.turns % 2]):
+            pic = small(way[0])
             low = 0.7 * pic.shape[0]             # ganz unten liegt die Schnellleiste, die bleibt immer stehen
-            grids = [g for g in chests.lattices(np, chests.squares(cv, np, pic)) if g["y"] < low]
+            grids = [g for g in chests.lattices(np, chests.squares(cv, np, pic, way[1])) if g["y"] < low]
             if sum(len(g["cells"]) for g in grids) >= 2:
-                self.size = h
+                self.way = way
                 break
         else:
             self.missed += 1
