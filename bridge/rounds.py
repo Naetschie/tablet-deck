@@ -647,13 +647,18 @@ class Round:
         self.bag = on
         self.save()
 
+    def bag_known(self):
+        """War der Rucksack seit dem Einschalten einmal ganz zu sehen? Sonst liegt darin vielleicht noch etwas aus einer anderen Welt."""
+        start = self.start                           # der Lese-Thread fragt auch, während die Runde vielleicht gerade ausgeht
+        return bool(start and self.bag_full >= start)
+
     @locked
     def own_bag(self, boxes):
         """Eigener Rucksack, wenn die anderen diese Lesung noch nicht haben -> mit "at" oder None. Nur aus der Welt der Runde, und nie, solange die Welt in Frage steht.
         Erst wenn er seit dem Einschalten ganz zu sehen war: Unter einem verdeckten Platz liegt sonst noch, was er woanders dabei hatte."""
         b = next((b for b in boxes if b.get("own") and not b.get("loot") and not b.get("half")), None)
         at = max(b["ts"], self.bag_seen) if b else 0
-        if not b or not self.bag or not self.start or self.hold or self.odd or self.bag_void or self.bag_full < self.start or at <= self.bag_sent:
+        if not b or not self.bag or not self.start or self.hold or self.odd or self.bag_void or not self.bag_known() or at <= self.bag_sent:
             return None
         return {**b, "at": at, "voids": self.voids} if b["ts"] > self.bag_sent or at - self.bag_sent > BAG_MS else None
 

@@ -180,6 +180,7 @@ main.teach > :not(#teach) { display: none; }
 #asked p { margin: var(--sp-1) 0 0; color: var(--dim); font: 500 var(--fs-md)/1.3 var(--fb); }
 #asked .places { min-height: 0; overflow: hidden auto; touch-action: pan-y; }
 #asked .row b { flex: 1; text-align: left; }
+#asked .row b small { display: block; }
 #asked .row .count { color: var(--tx); font-size: var(--fs-lg); }
 .thing .pic { position: relative; aspect-ratio: 1; border-radius: var(--r); overflow: hidden; background: var(--s2); }
 .thing img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -190,12 +191,42 @@ main.teach > :not(#teach) { display: none; }
 .thing small { display: block; color: var(--dim); font: 500 var(--fs-sm)/1.3 var(--fb); }
 #sheet input[type="text"] { width: 100%; min-height: 48px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r); background: var(--s2); color: var(--tx); font: 500 var(--fs-md)/1.3 var(--fb); }
 #sheet .text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tx); }
-#sheet .step { color: var(--tx); }
-#sheet .step b, #sheet .step span { display: block; }
-#sheet .step b { font-weight: 600; }
 #sheet .pic img { width: 48px; height: 48px; border-radius: var(--r-sm); }
 .thing .none { color: var(--dim); font-weight: 500; }
 .row .mini { flex: none; width: 26px; height: 26px; margin-left: -2px; border-radius: var(--r-sm); object-fit: cover; background: var(--s2); }
+/* In einer Runde: Kisten, Rucksäcke oder Tauschen. Bleibt beim Scrollen stehen */
+.desks { position: sticky; top: 0; z-index: 1; display: flex; gap: var(--sp-1); margin-bottom: var(--sp-2); padding: var(--sp-1); border-radius: var(--r);
+  background: var(--s1); box-shadow: 0 0 0 var(--sp-1) var(--bg); }
+.desks button { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 0 var(--sp-1); border-radius: calc(var(--r) - 4px); color: var(--dim); font: 600 var(--fs-sm)/1.2 var(--fb); }
+.desks button[aria-pressed=true] { background: var(--acSoft); color: var(--tx); }
+/* Rucksäcke nebeneinander, am kleinen Tablet zwei */
+.bags { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr)); align-items: start; gap: var(--sp-5); }
+.bags > .hint { align-self: center; margin: 0; color: var(--dim); font: 500 var(--fs-md)/1.45 var(--fb); }
+.sack { min-width: 0; }
+#chest .sack h2, #list .sack h2, #field .sack h2 { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-2); color: var(--tx); font: 700 var(--fs-lg)/1.25 var(--fb); overflow-wrap: anywhere; }
+.sack h2 small { color: var(--dim); font: 500 var(--fs-sm)/1.35 var(--fb); }
+.sack .hint { color: var(--dim); font: 500 var(--fs-md)/1.45 var(--fb); }
+.sec .sack + .sack, .sec .sack + .hint { margin-top: var(--sp-5); }
+#list .sec .apart, #field .sec .apart { margin-bottom: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+/* Tauschen: in der Spalte ankreuzen, links die Übergaben */
+#list .choice { min-height: max(52px, calc(var(--hit) / var(--zoom, 1))); }      /* auch bei kleinem Inhalt groß genug zum Tippen */
+.choice .tick { flex: none; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--dim); border-radius: 6px; }
+.choice[aria-pressed=true] .tick { border-color: var(--ac); background: var(--ac); color: var(--acTx); }
+.choice .tick .ic { display: block; width: 100%; height: 100%; stroke-width: 3.5; }
+.choice .mini { width: 36px; height: 36px; margin: 0; }
+.choice:disabled { color: var(--dim); }
+.choice:disabled .tick { border-style: dashed; }
+.deal { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-3); }
+.deal .hint { margin: 0; color: var(--dim); font: 500 var(--fs-md)/1.45 var(--fb); }
+.deal .empty p { margin: var(--sp-3) 0 0; font-size: var(--fs-md); }
+.deal ol { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.deal li { padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--s1); }
+.deal h2 { margin: 0; font: 700 var(--fs-xl)/1.25 var(--fb); overflow-wrap: anywhere; }
+.gives { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3); }
+.gives .from { flex: 1 0 100%; color: var(--dim); font: 600 var(--fs-md)/1.3 var(--fb); }
+.good { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font: 500 var(--fs-lg)/1.25 var(--fb); }
+.good img { flex: none; width: 44px; height: 44px; border-radius: var(--r-sm); object-fit: cover; background: var(--s2); }
+.good b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .keep { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) 0 var(--sp-3); }
 .keep .act { flex: 1 1 auto; padding: 0 var(--sp-3); }
 .keep .hint { flex: 1 0 100%; }

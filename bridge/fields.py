@@ -19,7 +19,7 @@ from pathlib import Path
 log = logging.getLogger("merken")
 SPLITS = {"A": 3, "B": 2, "C": 1}
 WIDTHS, HEIGHTS, ZOOMS = ("s", "m", "l"), ("auto", "1", "2", "3"), (60, 75, 100, 125)
-BLOCK = re.compile(r"map|bag|all|box:[0-9]{1,6}|stock|craft|quests|marks|kept|macros")
+BLOCK = re.compile(r"map|bags?|all|box:[0-9]{1,6}|stock|craft|quests|marks|kept|macros")
 TABS = ("main", "craft", "chest", "kept", "macros")
 ICONS = ("quest", "hammer", "chest", "bookmark", "keyboard", "map", "pin", "grid", "star", "heart", "flag", "shield", "home", "zap", "target", "timer", "pencil", "globe")
 OWN, OWN_MAX, NAME = re.compile(r"u[1-9]"), 5, re.compile(r"[^\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]{1,16}")

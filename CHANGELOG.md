@@ -4,6 +4,15 @@
 
 ## Nächste Version
 
+### Mit Freunden teilen
+- **Kisten, Rucksäcke, Tauschen:** In einer Runde hat der Reiter **Kisten** oben drei Ansichten. Bisher standen die Rucksäcke und **Gleichmäßig verteilen** ganz unten unter allen Kisten.
+- **Rucksäcke** zeigt alle nebeneinander, deinen zuerst. Ein Tipp auf ein Ding sagt, wer davon wie viel hat, auch wenn du selbst keins hast.
+- **Tauschen** zeigt groß und mit Bildern, wer wem was gibt, und rechnet neu, sobald sich ein Rucksack ändert.
+- **Alle Rucksäcke** gibt es auch als Inhalt für die Übersicht und eigene Reiter.
+
+### Spiel-Ansicht
+- **Layout:** Einzelne Kisten stehen nicht mehr zur Wahl, die Auswahl war mit vielen Kisten unübersichtlich. Wo du schon eine eingestellt hast, bleibt sie.
+
 ### Einrichtung
 - **Neue Namen:** `einrichten.bat` heißt jetzt `install.bat`, `deinstallieren.bat` heißt `uninstall.bat`. Hast du das ZIP entpackt, liegen die alten Dateien nach dem Update noch im Ordner. Sie gehen weiter, du kannst sie löschen.
 - **Nicht als Administrator starten:** Die Einrichtung und das Update halten dann gleich an und sagen warum. Der Hub läuft ohne diese Rechte und konnte danach manche Dateien nicht lesen. Wo es sie braucht, fragt Windows weiter danach. Hält schon das Update auf diese Version so an, starte `update.bat` noch einmal normal.

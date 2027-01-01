@@ -6,6 +6,15 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
 ## Next version
 
+### Share with friends
+- **Chests, Backpacks, Swap:** in a round, the **Chests** tab has three views at the top. Until now the backpacks and **Share evenly** were at the very bottom, below all chests.
+- **Backpacks** shows all of them side by side, yours first. A tap on an item tells you who has how many of it, even if you have none yourself.
+- **Swap** shows large and with pictures who gives what to whom, and works it out again as soon as a backpack changes.
+- **All backpacks** is also available as content for the overview and your own tabs.
+
+### Game view
+- **Layout:** single chests can no longer be chosen, with many chests the selection was confusing. Where you have already set one, it stays.
+
 ### Setup
 - **New names:** `einrichten.bat` is now called `install.bat`, `deinstallieren.bat` is called `uninstall.bat`. If you unpacked the ZIP, the old files are still in the folder after the update. They keep working, you can delete them.
 - **Do not start as administrator:** the setup and the update then stop right away and say why. The hub runs without these rights and could not read some files afterwards. Where they are needed, Windows still asks for them. If the update to this version already stops like this, start `update.bat` once more normally.

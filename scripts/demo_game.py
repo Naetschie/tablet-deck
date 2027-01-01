@@ -196,6 +196,7 @@ def state(lang):
 
 
 PLAYERS = {1: "", 2: "Mika", 3: "Nora"}     # ausgedachte Mitspieler, 1 = man selbst
+PICKED = [0, 2, 11]                         # was im Bild verteilt wird
 BAGS = {2: {0: 40, 4: 2, 5: 6, 10: 20, 11: 15}, 3: {2: 14, 4: 1, 6: 3, 8: 5, 11: 30}}
 
 
@@ -223,7 +224,7 @@ def coop(lang):
     past = [{"state": str(n), "ts": NOW - ago * minute, "by": PLAYERS[p], "items": items(c)} for n, (ago, p, c) in enumerate(
         ((38, 3, {0: 95, 1: 240, 4: 34, 9: 35}), (190, 1, {0: 60, 1: 110, 5: 12, 9: 20}), (1500, 2, {0: 20, 1: 64})))]
     have = [{i: t[3] for i, t in enumerate(THINGS) if t[3]}, *BAGS.values()]
-    picked, every = [0, 2, 11], sorted({i for b in have for i in b if i not in (4, 5, 8)}, key=lambda i: THINGS[i][1 if de else 2].casefold())
+    picked, every = PICKED, sorted({i for b in have for i in b if i not in (4, 5, 8)}, key=lambda i: THINGS[i][1 if de else 2].casefold())
     steps = [{"a": a + 1, "b": b + 1, "give": [item(t, n) for t, n in f.items() if n > 0], "take": [item(t, -n) for t, n in f.items() if n < 0]} for a, b, f in trade.plan(have, picked)]
     return s, {"keep_round_past": {"t": "keep_past", "id": 2, "round": "r1", "title": store["title"], "past": past},
                "keep_round_trade": {"t": "keep_trade", "round": "r1", "most": [8, 12], "people": [{"id": p, "name": n, "ts": NOW - p * minute, "old": False} for p, n in PLAYERS.items()], "who": [1, 2, 3],

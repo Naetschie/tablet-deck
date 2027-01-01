@@ -459,7 +459,7 @@ class Storage:
             (self.folder(gid) / f"kiste-{t['id']}.jpg").unlink(missing_ok=True)
 
     def take(self, gid, panels, tip, now, visit=0):
-        """Gelesene Fenster eintragen. "hidden": verdeckte Plätze, True = Inhalt nicht zu bestimmen. panels: [{"title", "own", "hidden", "cells": {(Spalte, Zeile): (Ding, Menge)}}] -> hat sich etwas geändert?"""
+        """Gelesene Fenster eintragen. "hidden": verdeckte Plätze, True = Inhalt nicht zu bestimmen. panels: [{"title", "own", "hidden", "cells": {(Spalte, Zeile): (Ding, Menge)}}] -> hat sich etwas geändert, auch nur fürs Tauschen?"""
         d = self.load(gid)
         was = json.dumps(d)
         mine, bag = (next((x["title"] for x in xs if x.get("own")), "") for xs in (d["boxes"], panels))
@@ -471,7 +471,7 @@ class Storage:
         if not self.open or self.open["visit"] != (gid, visit):
             just = self.open and self.open["visit"][0] == gid and now - self.open["at"] < 1000 * JUST_S
             self.open = {"visit": (gid, visit), "ids": {}, "last": self.open["ids"] if just else {}, "doubts": 0, "loose": set(), "fresh": {}, "heard": {}}
-        self.open["at"], doubt = now, False
+        self.open["at"], doubt, first = now, False, False
         for n, p in enumerate(panels):
             if p["hidden"] is True:              # nicht zu sagen, was darin liegt
                 continue
@@ -581,7 +581,7 @@ class Storage:
             if json.dumps(box) != seen:
                 box["ts"] = now
             if self.share and box.get("own") and not box.get("half"):
-                self.share.bagged(gid, now, not p["hidden"])
+                first = self.share.bagged(gid, now, not p["hidden"]) or first
             if self.share and mark and not box.get("half") and (not p["hidden"] or box["ts"] == now):
                 self.share.looked(gid, box["title"], now)        # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
             if not p["own"] and not box.get("loot") and not p["hidden"]:
@@ -599,7 +599,7 @@ class Storage:
             at = panels[tip[0]]["cells"].get(tip[1])
             if at and at[0] is not None:
                 self.name(gid, at[0], tip[2])
-        return json.dumps(d) != was
+        return json.dumps(d) != was or first
 
     @staticmethod
     def settled(d, box, cells):

@@ -30,6 +30,16 @@ test("Fehlende Bausteine weichen, eine verschwundene Kiste bleibt stehen", () =>
   assert.deepEqual(F.fill(make(["map", "box:9", "quests"]), RPG).fields, ["map", "marks", "quests"]);
 });
 
+test("Einzelne Kisten stehen nicht zur Wahl, alle Rucksäcke nur in einer Runde", () => {
+  assert.ok(F.options(CRAFT).every(id => !/^box/.test(id)) && !F.options(CRAFT).includes("bags"));
+  assert.ok(F.options({ ...CRAFT, bags: true }).includes("bags"));
+  assert.ok(!F.options({ ...RPG, bags: true }).includes("bags"));
+  const saved = make(["map", "bags", "quests"]), shown = F.fill(saved, CRAFT);           // Runde gerade aus: Ersatz, gespeichert bleibt es
+  assert.deepEqual(shown.fields, ["map", "marks", "quests"]);
+  assert.deepEqual(F.keep(saved, shown, F.change(shown, { width: "m" })).fields, saved.fields);
+  assert.deepEqual(F.fill(saved, { ...CRAFT, bags: true }), saved);
+});
+
 test("Setzen tauscht, die Karte kommt nie in ein kleines Feld", () => {
   const l = make(["map", "bag", "quests"]);
   assert.deepEqual(F.put(l, 1, "quests", CRAFT).fields, ["map", "quests", "bag"]);

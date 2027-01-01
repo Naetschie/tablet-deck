@@ -280,7 +280,9 @@ class Keep:
         d = self.load(gid)
         kind, view = self.kind(gid, d), self.chests.view(gid) if self.bridge.mapfollow.installed() else None
         boxes = view["boxes"] if view else []
-        return {"kind": kind, "map": bool(self.maps(gid)), "chests": view is not None and (kind == "survival" or bool(boxes) or bool(self.chests.share and self.chests.share.info(gid))),
+        koop = self.chests.share.info(gid) if self.chests.share else None
+        return {"kind": kind, "map": bool(self.maps(gid)), "chests": view is not None and (kind == "survival" or bool(boxes) or bool(koop)),
+                "bags": bool(koop and koop["active"] and ("bags" in koop["can"] or koop["bags"])),
                 "crafts": kind == "survival" or any(not r.get("done") for r in d["recipes"]),
                 "boxes": [{"id": b["id"], "title": b["title"]} for b in boxes if not b["own"] and b["id"] > 0]}        # nur in der Runde: nicht fürs Layout
 

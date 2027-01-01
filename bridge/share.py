@@ -106,10 +106,14 @@ class Share:
                 log.warning("Koop: Stand der Runde nicht gespeichert (%s)", e.__class__.__name__)
 
     def bagged(self, gid, at, whole):
-        """Der Rucksack war gerade offen. whole: kein Platz verdeckt"""
-        if r := self.active(gid):
-            r.bag_seen = at
-            r.bag_full = at if whole else r.bag_full
+        """Der Rucksack war gerade offen. whole: kein Platz verdeckt -> zählt er erst jetzt beim Tauschen mit? Das Tablet weiß es sonst nicht, wenn darin alles beim Alten ist."""
+        r = self.active(gid)
+        if not r:
+            return False
+        was = r.bag_known()
+        r.bag_seen = at
+        r.bag_full = at if whole else r.bag_full
+        return r.bag_known() and not was
 
     def foreign(self, gid, box, cells, same):
         """Siehe Round.foreign"""
@@ -493,7 +497,7 @@ class Share:
             out |= {"state": how, "hold": r.hold, "odd": r.strange(), "full": r.full(), "offer": sorted(self.offer(gid, r)),
                     "still": r.still, "asks": r.doubts(self.lang(), self.speak(r.dir.name)),
                     "heard": r.heard, "gone": [{**b, "by": self.who(r, b["by"])} for b in r.removed(r.now() - GONE_MS)[:MAX_GONE]] if r.start else [],
-                    "can": r.can, "lead": any(x["id"] == r.dir.name and x.get("lead") for x in self.koop.known), "bag": r.bag, "bags": self.bags(r),
+                    "can": r.can, "lead": any(x["id"] == r.dir.name and x.get("lead") for x in self.koop.known), "bag": r.bag, "seen": r.bag_known(), "bags": self.bags(r),
                     "with": sorted(p["name"] for i, p in self.players.get(r.dir.name, {}).items() if p["on"] and i != r.me)}
         return out
 
@@ -553,7 +557,7 @@ class Share:
             own = next((b for b in self.chests.load(gid)["boxes"] if b.get("own") and not b.get("loot")), None)
             at = max(own["ts"], r.bag_seen) if own and not own.get("half") else 0
             mine = {t["id"]: (t["name"], f"kiste-{t['id']}.jpg") for t in self.chests.load(gid)["things"]}
-        seen = r.bag_full >= r.start and at and not r.hold and not r.odd       # sonst ist es vielleicht der aus einer anderen Welt
+        seen = r.bag_known() and at and not r.hold and not r.odd       # sonst ist es vielleicht der aus einer anderen Welt
         people = [{"id": r.me, "name": "", "ts": at if seen else None, "items": r.goods(own["cells"], self.lang(), self.speak(r.dir.name), mine) if seen else {}, "on": True}]
         people += [{"id": p, "name": there[p]["name"], "ts": b["ts"], "items": r.goods(b["cells"], self.lang(), self.speak(r.dir.name)), "on": there[p]["on"]}
                    for p, b in sorted(r.bags.items()) if p in there and p != r.me]

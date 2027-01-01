@@ -39,7 +39,7 @@ class Check(unittest.TestCase):
         for good in (A, B, C, lay("kept", "all", "stock", width="l", height="3"), lay("bag", "quests", zoom=[60, 125]), lay("map", "bag", zoom=[100, 75]), lay("map"), lay("all", zoom=[60])):
             self.assertEqual(check(dict(good, extra=1)), good)
         for bad in (None, [], {}, dict(A, split="D"), dict(A, split=[]), dict(A, width="xl"), dict(A, width=["s"]), dict(A, height=1), dict(A, fields="map"),
-                    dict(A, split="B"), dict(A, split="C"), lay("quests", "map", "bag"), lay("map", "bag", "bag"), lay("map", "box:", "bag"),
+                    dict(A, split="B"), dict(A, split="C"), lay("quests", "map", "bag"), lay("map", "bag", "bag"), lay("map", "box:", "bag"), lay("map", "bagss", "quests"),
                     lay("map", "box:1/../2", "bag"), lay("map", None, "bag"), lay("map", ["bag"], "quests"), lay("map", "bag\n", "quests"),
                     lay("map", "bag", zoom=[75, 100]), lay("map", "bag", zoom=[100]), lay("map", "bag", zoom=[100, 50]), lay("map", "bag", zoom=[100, "75"]),
                     lay("map", "bag", zoom=[100, 75.0]), lay("map", "bag", zoom="75"), dict(A, zoom=None)):
@@ -59,7 +59,7 @@ class Check(unittest.TestCase):
         icons = (Path(fields.__file__).parents[1] / "web/lib/icons.svg").read_text(encoding="utf-8")
         for x in fields.ICONS:
             self.assertIn(f'<symbol id="{x}"', icons)
-        for name in ("map", "bag", "all", "stock", "craft", "quests", "marks", "kept", "macros"):
+        for name in ("map", "bag", "bags", "all", "stock", "craft", "quests", "marks", "kept", "macros"):
             self.assertTrue(fields.BLOCK.fullmatch(name))
             self.assertIn(f'"{name}"', js)
 
@@ -263,9 +263,12 @@ class Messages(unittest.IsolatedAsyncioTestCase):
         await self.page("a", size=[866, 602])
         m = self.bridge.fields_msg()
         self.assertEqual((m["game"], [g["id"] for g in m["games"]]), ("spiel", ["spiel", "enshrouded"]))      # Star Citizen hat sein eigenes Cockpit
-        self.assertEqual(m["facts"], {"kind": "rpg", "map": True, "chests": False, "crafts": False, "boxes": []})
+        self.assertEqual(m["facts"], {"kind": "rpg", "map": True, "chests": False, "bags": False, "crafts": False, "boxes": []})
         self.assertEqual([(d["id"], d["size"], d["connected"], d["main"]) for d in m["devices"]], [("a", [866, 602], True, True), ("b", None, False, False)])
-        self.assertEqual(self.bridge.fields_msg("enshrouded")["facts"], {"kind": "survival", "map": False, "chests": True, "crafts": True, "boxes": []})
+        self.assertEqual(self.bridge.fields_msg("enshrouded")["facts"], {"kind": "survival", "map": False, "chests": True, "bags": False, "crafts": True, "boxes": []})
+        for koop, on in ((None, False), ({"active": None}, False), ({"active": "r", "can": [], "bags": []}, False), ({"active": "r", "can": ["bags"], "bags": []}, True)):
+            with mock.patch.object(self.keep.chests, "share", mock.Mock(info=lambda gid, koop=koop: koop, merge=lambda gid, d: d)):       # ohne Runde und mit altem Server keine Rucksäcke
+                self.assertIs(self.bridge.fields_msg("enshrouded")["facts"]["bags"], on)
         self.assertEqual(self.bridge.fields_msg("../x")["game"], "spiel")
 
     async def test_other_editors_follow(self):

@@ -286,6 +286,7 @@
     });
     return row;
   }
+  function there(id, f) { return Fields.options(f).indexOf(id) >= 0 || (f.boxes || []).some(function (b) { return "box:" + b.id === id; }); }      // einzelne Kisten stehen nicht mehr zur Wahl, eingestellte gelten weiter
   // Aufteilung, Breite, Höhe und Inhalte eines Reiters aus Feldern
   function picks(l, f, s) {
     var key = spot() + "/" + cur, was = more[key] = more[key] || { fields: [], zoom: [], height: "auto" };
@@ -293,7 +294,7 @@
       var n = Fields.split(l, v, f);
       for (var i = Fields.COUNT[l.split]; i < Fields.COUNT[v]; i++) {
         var id = was.fields[i];
-        if (id && l.fields.indexOf(id) < 0 && Fields.options(f).indexOf(id) >= 0) n = Fields.size(Fields.put(n, i, id, f), i, was.zoom[i]);
+        if (id && l.fields.indexOf(id) < 0 && there(id, f)) n = Fields.size(Fields.put(n, i, id, f), i, was.zoom[i]);
       }
       var same = Fields.change(n, { height: was.height });
       return v !== "A" || l.split === "A" || why(same) ? n : same;
@@ -317,7 +318,7 @@
         x.disabled = !!bad;
         sel.appendChild(x);
       });
-      if (Fields.options(f).indexOf(id) < 0) sel.appendChild(option(id, T("Kiste, die es nicht mehr gibt")));
+      if (Fields.options(f).indexOf(id) < 0) sel.appendChild(option(id, there(id, f) ? Fields.label(id, f) : T("Kiste, die es nicht mehr gibt")));
       sel.value = id;
       sel.onchange = function () { save(Fields.put(l, i, sel.value, f)); };
       lab.appendChild(sel);

@@ -4,6 +4,7 @@
 // „Übersicht“ und eigene Reiter bestehen aus Feldern mit frei wählbaren Bausteinen, die übrigen vier Reiter haben nur eine Größe
 // (Ansicht und Layout: /lib/fields.js, eingestellt im Editor am PC).
 // Nur „Rezepte“ und „Kisten“ nehmen auch den Platz der Karte: links Rezepte oder Inhalt, in der Spalte der Bestand oder die Kisten.
+// In einer Runde hat „Kisten“ drei Ansichten: Kisten, Rucksäcke (alle nebeneinander) und Tauschen (in der Spalte die Wahl, links die Übergaben).
 // Die Karte zeichnet nicht diese Seite: Sie meldet nur, wo Platz ist (keep_map_box), der Launcher legt dort seine
 // Karten-Kachel darüber und spart nur die gemeldete Fläche des Popups aus. Auswahl und Meldungen stehen in der Spalte.
 (function () {
@@ -24,6 +25,8 @@
   var pick = null, tapped = null, page = 0, known = null;    // gezeigter Eintrag, Seite, schon bekannte Bilder und Notizstände
   var found = null, craftAt = 0;              // gesuchtes Material {name, n, id: aus diesem Rezept}, Stelle im Reiter „Rezepte“
   var chest = 0, wanted = "", chestAt = 0;     // gezeigte Kiste (0 = alle zusammen), Suchwort, Stelle im Reiter „Kisten“
+  var desk = "boxes", who = "";                // Ansicht im Reiter „Kisten“: boxes | bags | trade, gezeigter Rucksack ("" = alle, "own" = deiner)
+  var trade = null, deal = null, dealt = "";     // Tauschen: {who: Nummern, null = alle, die da sind, things: gewählte Dinge}, Antwort des Hubs, wofür zuletzt gefragt
   var asked = null;                           // angetipptes Ding: Popup „In welcher Kiste?“
   var shutSecs = {};                          // zugeklappte Bereiche der Übersicht, je Spiel am Tablet gemerkt: {"spiel/quests": 1}
   try { shutSecs = JSON.parse(localStorage.getItem("shut")) || {}; } catch (e) {}
@@ -89,7 +92,7 @@
   function src(f) { return "/gemerkt/" + state.game + "/" + f; }
   // ---------------- Layout der Übersicht
   function facts() {
-    return { kind: state.kind, pc: !!state.pc, map: !!state.map, chests: chests(), crafts: crafts(),
+    return { kind: state.kind, pc: !!state.pc, map: !!state.map, chests: chests(), bags: desks(), crafts: crafts(),
       boxes: (state.chests ? state.chests.boxes : []).filter(function (b) { return !b.own; }).map(function (b) { return { id: b.id, title: boxName(b) }; }) };
   }
   function entry(id) { return Fields.view(state.view).tabs.filter(function (t) { return t.id === id; })[0]; }
@@ -433,8 +436,9 @@
   $("asked").addEventListener("click", function (e) { if (e.target === $("asked")) { asked = null; drawAsked(); } });      // daneben getippt
   function amount(i) { return (i.n || (i.more ? "?" : 0)) + (i.more && i.n ? "+" : ""); }         // + = eine Menge war nicht zu lesen
   function drawAsked() {                              // Popup: in welchen Kisten liegt das Ding, und wie viel?
-    var pop = $("asked"), old = pop.querySelector(".places"), at = old ? old.scrollTop : 0, all = asked && state.chests && state.chests.all.filter(function (i) {
-      return i.key === asked.key || i.img === asked.img; })[0];             // das Bild: Eben noch ohne Namen, jetzt hat es einen
+    var pop = $("asked"), old = pop.querySelector(".places"), at = old ? old.scrollTop : 0, same = function (i) { return i.key === asked.key || i.img === asked.img; };      // das Bild: Eben noch ohne Namen, jetzt hat es einen
+    var mine = asked && state.chests && state.chests.all.filter(same)[0], all = mine;
+    if (asked && !mine) bags().some(function (b) { all = b.items.filter(same)[0]; return all; });             // hat nur ein Mitspieler dabei
     var here = tab === "chest" || made();
     pop.hidden = !here || !all;
     if (!here || !all) { asked = null; return; }
@@ -450,7 +454,7 @@
     im.alt = "";
     head.appendChild(im);
     words.appendChild(el("h2", "", all.name || T("Ohne Namen")));
-    words.appendChild(el("p", "", T("Zusammen: {0}", amount(all))));
+    words.appendChild(el("p", "", mine ? T("Zusammen: {0}", amount(all)) : T("Du hast davon nichts.")));
     head.appendChild(words);
     var close = button("", function () { asked = null; drawAsked(); }, "act");
     close.appendChild(icon("x"));
@@ -458,18 +462,22 @@
     head.appendChild(close);
     card.appendChild(head);
     var rows = el("div", "places");
-    state.chests.boxes.map(function (b) { return { b: b, i: b.items.filter(function (i) { return i.key === all.key; })[0] }; })
-      .filter(function (x) { return x.i; }).sort(function (a, b) { return b.i.n - a.i.n; }).forEach(function (x) {
-        var r = el("button", "row");
-        r.appendChild(el("b", "", boxName(x.b)));
+    function holding(list) {
+      return list.map(function (b) { return { b: b, i: b.items.filter(function (i) { return i.key === all.key; })[0] }; })
+        .filter(function (x) { return x.i; }).sort(function (a, b) { return b.i.n - a.i.n; });
+    }
+    holding(state.chests.boxes).concat(holding(bags())).forEach(function (x) {
+        var r = el("button", "row"), bag = bags().indexOf(x.b) >= 0, name = el("b", "", boxName(x.b));
+        if (bag) name.appendChild(el("small", "", T("Rucksack, zählt nicht mit")));
+        r.appendChild(name);
         r.appendChild(el("span", "count", amount(x.i)));
-        r.addEventListener("click", function () { asked = null; show("chest"); chest = x.b.id; chestAt = 0; wanted = ""; if ($("wanted")) $("wanted").value = ""; $("chest").scrollTop = 0; draw(); });
+        r.addEventListener("click", function () { asked = null; show("chest"); desk = bag ? "bags" : "boxes"; if (bag) who = x.b.id; else chest = x.b.id; chestAt = 0; wanted = ""; if ($("wanted")) $("wanted").value = ""; $("chest").scrollTop = 0; draw(); });
         rows.appendChild(r);
       });
     card.appendChild(rows);
     if (all.unsure) card.appendChild(el("p", "", T("Ob das wirklich so heißt, ist nicht sicher: Ihr habt Verschiedenes gelesen, oder ein anderes Ding heißt genauso.")));
     else if (all.lang) card.appendChild(el("p", "", T("In deiner Sprache hat das noch niemand gelesen. Zeig im Spiel kurz mit der Maus darauf.")));
-    card.appendChild(button(all.name ? T("Name berichtigen") : T("Name eintragen"), function () { asked = null; drawAsked(); rename(all); }, "act"));
+    if (all.things) card.appendChild(button(all.name ? T("Name berichtigen") : T("Name eintragen"), function () { asked = null; drawAsked(); rename(all); }, "act"));
     pop.appendChild(card);
     rows.scrollTop = at;
   }
@@ -513,12 +521,15 @@
   }
   function looted() { return state.chests && state.chests.loot || []; }       // unterwegs geöffnet, gehört niemandem
   function bags() { return state.koop && state.koop.active && state.koop.bags || []; }       // Rucksäcke der Mitspieler, zählen nirgends mit
-  function boxed() { return state.chests && state.chests.boxes.concat(looted(), bags()).filter(function (b) { return b.id === chest; })[0]; }
+  function boxed() { return state.chests && state.chests.boxes.concat(looted()).filter(function (b) { return b.id === chest; })[0]; }
   function drawChest() {
     var page = $("chest"), at = page.firstChild ? page.scrollTop : chestAt, typing = document.activeElement && document.activeElement.id === "wanted";
     if (tab !== "chest") { page.textContent = ""; return; }
-    var b = boxed(), items = b ? b.items : state.chests.all, find = $("wanted"), head;
-    if (!state.chests.boxes.length && !looted().length && !bags().length) {
+    var now = view(), sack = now === "bags", b = sack ? null : boxed(), items = b ? b.items : state.chests.all, find, head;
+    if (page.dataset.desk !== now) { page.textContent = ""; page.dataset.desk = now; at = 0; }
+    if (now === "trade") { drawDeal(page); page.scrollTop = at; return; }
+    find = $("wanted");
+    if (!sack && !state.chests.boxes.length && !looted().length) {
       page.textContent = "";
       page.appendChild(el("div", "empty", T("Öffne im Spiel eine Kiste. Steht ein # in ihrem Namen, etwa „# Holz 1“, bleibt ihr Inhalt von selbst hier. Gib jeder einen eigenen Namen.")));
       return;
@@ -539,16 +550,24 @@
       find.addEventListener("input", function () { wanted = find.value; page.scrollTop = 0; drawChest(); });
       head.appendChild(find);
       page.appendChild(head);
-      page.appendChild(el("div", "stuff"));
+      page.appendChild(el("div", sack ? "bags" : "stuff"));
     }
-    page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
-    page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Nenn sie im Spiel etwa „# Holz 1“, jeder Name nur einmal") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : bags().indexOf(b) >= 0 ? T("Rucksack, {0}. Zählt bei dir nicht mit.", when(b.ts)) : "";
-    drawThings(page.lastChild, items, wanted.trim().toLowerCase());
+    if (sack) {
+      var one = mates().filter(function (x) { return x.id === who; })[0];
+      page.querySelector("h1").textContent = one ? one.title : T("Rucksäcke");
+      page.querySelector(".sub").textContent = T("In deinen Kisten und Rezepten zählt nur deiner mit");
+      page.lastChild.textContent = "";
+      drawBags(page.lastChild, one ? [one] : mates(), wanted.trim().toLowerCase());
+    } else {
+      page.querySelector("h1").textContent = b ? boxName(b) : T("Alles zusammen");
+      page.querySelector(".sub").textContent = !b ? T("Neue Kiste? Nenn sie im Spiel etwa „# Holz 1“, jeder Name nur einmal") : looted().indexOf(b) >= 0 ? T("Zählt nicht mit, bis du sie behältst") : "";
+      drawThings(page.lastChild, items, wanted.trim().toLowerCase());
+    }
     scale(page.firstChild, page.lastChild);
     if (typing) find.focus();
     page.scrollTop = at;
   }
-  function drawThings(grid, items, word) {
+  function drawThings(grid, items, word, foreign) {     // foreign: Rucksack eines anderen, dort kann man nichts benennen
     var nameless = 0;
     grid.textContent = "";
     items.forEach(function (i) {
@@ -566,7 +585,7 @@
       grid.appendChild(cell);
     });
     if (!grid.firstChild) grid.appendChild(el("p", "hint", word ? T("Nichts gefunden.") : T("Leer.")));
-    else if (nameless && !word) grid.appendChild(el("p", "hint", T("{0} ohne Namen. Zeig im Spiel kurz mit der Maus darauf, dann steht der Name hier.", nameless)));
+    else if (nameless && !word && !foreign) grid.appendChild(el("p", "hint", T("{0} ohne Namen. Zeig im Spiel kurz mit der Maus darauf, dann steht der Name hier.", nameless)));
   }
   function keepBox(x) {                               // eine nur geöffnete Kiste: behalten, oder ist es eine bekannte mit neuem Inhalt?
     var acts = el("div", "keep"), send = function (same) { return function () {
@@ -581,7 +600,178 @@
     return acts;
   }
   var saidAt = 0;
-  function drawRound(list) {                          // gemeinsame Kisten: mit welcher Runde, und was der Hub dazu wissen muss
+  // ---------------- Ansichten des Reiters „Kisten“ in einer Runde
+  function desks() { var k = state.koop; return !!k && !!k.active && (k.can.indexOf("bags") >= 0 || !!bags().length); }
+  function view() { return desks() ? desk : "boxes"; }
+  function mates() {                                  // dein Rucksack zuerst, dann die der Mitspieler
+    var own = state.chests.boxes.filter(function (b) { return b.own; })[0];
+    return [{ id: "own", title: T("Du"), own: true, ts: own ? own.ts : null, items: own ? own.items : [] }].concat(bags());
+  }
+  function drawDesks(list) {
+    var bar = el("nav", "desks"), z = entry(tab).zoom;
+    bar.style.zoom = Math.max(100, z) / z;           // schrumpft nicht mit: Hier wird getippt
+    [["boxes", T("Kisten")], ["bags", T("Rucksäcke")], ["trade", T("Tauschen")]].forEach(function (d) {
+      var b = button(d[1], function () {
+        if (desk === d[0] && !who && desk !== "trade") return;
+        desk = d[0]; who = ""; asked = sure = null;
+        dealt = "";                                   // „Tauschen“ fragt bei jedem Antippen neu
+        $("list").scrollTop = $("chest").scrollTop = chestAt = 0;
+        draw();
+      }, "");
+      b.setAttribute("aria-pressed", String(view() === d[0]));
+      bar.appendChild(b);
+    });
+    list.appendChild(bar);
+  }
+  function drawBags(to, all, word, apart) {           // je Rucksack Name, Alter und Inhalt. apart: dazwischen steht, dass fremde nicht mitzählen
+    all.forEach(function (x, n) {
+      if (apart && n === 1) to.appendChild(el("p", "hint apart", T("Von den anderen, zählen bei dir nicht mit:")));
+      var s = el("section", "sack"), h = el("h2", "", x.title), grid = el("div", "stuff");
+      if (x.ts != null) h.appendChild(el("small", "", when(x.ts)));
+      s.appendChild(h);
+      if (x.ts == null) noBag(s);
+      else { drawThings(grid, x.items, word, !x.own); s.appendChild(grid); }
+      to.appendChild(s);
+    });
+    if (!bags().length) to.appendChild(el("p", "hint", T("Von den anderen zeigt noch niemand seinen Rucksack.")));
+  }
+  function drawSacks(list) {                          // Spalte zu „Rucksäcke“
+    var k = state.koop, all = mates(), line = el("div", k.bag ? "keep line" : "keep"), names = bags().map(function (b) { return b.title; });
+    var none = k.with.filter(function (n) { return names.indexOf(n) < 0; });
+    if (who && !all.some(function (x) { return x.id === who; })) who = "";
+    function pick(id, name, note, items) { boxRow(list, { name: name, note: note, items: items, sum: items ? items.length : all.length, on: who === id, all: !id }, function () { who = id; $("chest").scrollTop = chestAt = 0; draw(); }); }
+    pick("", T("Alle Rucksäcke"), "");
+    all.forEach(function (x) {
+      pick(x.id, x.title, x.ts == null ? T("Noch nicht gelesen") : when(x.ts), x.items);
+      if (!x.own || k.can.indexOf("bags") < 0) return;
+      line.appendChild(el("p", "hint", k.bag ? T("Deinen sehen die anderen, sobald du dein Inventar öffnest.") : T("Deinen sehen die anderen nicht.")));
+      line.appendChild(button(k.bag ? T("Nicht mehr zeigen") : T("Den anderen zeigen"), function () { Hub.send({ t: "keep_round_bag", round: k.active, on: !k.bag }); }, k.bag ? "quiet" : "act"));
+      list.appendChild(line);
+    });
+    if (none.length) list.appendChild(el("p", "hint", T("Zeigt seinen noch nicht: {0}", none.join(", "))));
+  }
+  function boxRow(list, x, fn) {
+    var r = el("button", "row box" + (x.all ? " all" : "") + (x.on ? " on" : "")), words = el("span", "words");
+    words.appendChild(el("b", "", x.name));
+    if (x.note) words.appendChild(el("small", "", x.note));
+    r.appendChild(words);
+    (x.items || []).slice(0, 3).forEach(function (i) {
+      var im = el("img", "mini");
+      im.src = src(i.img);
+      im.alt = "";
+      r.appendChild(im);
+    });
+    r.appendChild(el("span", "sum", x.sum));
+    r.addEventListener("click", fn);
+    list.appendChild(r);
+  }
+
+  // ---------------- Tauschen: Der Hub rechnet, hier wird nur gewählt und gezeigt
+  function askTrade() {
+    if (!Hub.connected) return info("error");
+    Hub.send({ t: "keep_round_trade", round: state.koop.active, who: trade.who, things: trade.things });
+  }
+  function freshTrade() {                             // beim Öffnen und sobald jemand etwas anderes dabei hat
+    if (tab !== "chest" || view() !== "trade" || !Hub.connected) return;
+    var k = state.koop, key = JSON.stringify([state.game, k.active, k.with, k.hold, k.odd, k.seen, mates().map(function (x) { return [x.id, x.title, x.ts]; })]);
+    if (key === dealt) return;
+    dealt = key;
+    trade = trade || { who: null, things: [] };
+    askTrade();
+  }
+  function onTrade(m) {
+    if (!state.koop || state.koop.active !== m.round) return;
+    deal = m;
+    if (tab !== "chest" || view() !== "trade") return;
+    drawList();
+    drawChest();
+  }
+  function among() { return deal.people.filter(function (p) { return p.ts != null && (trade.who || deal.who).indexOf(p.id) >= 0; }).map(function (p) { return p.id; }); }
+  function wares() { return deal.things.filter(function (x) { return !x.more && trade.things.indexOf(x.key) >= 0; }).map(function (x) { return x.key; }); }
+  function equal(a, b) { return a.length === b.length && a.every(function (x) { return b.indexOf(x) >= 0; }); }
+  function flip(all, x) { return all.indexOf(x) >= 0 ? all.filter(function (y) { return y !== x; }) : all.concat([x]); }
+  function drawChoice(list) {                         // Spalte zu „Tauschen“: wer und was
+    if (!deal || !trade) return list.appendChild(el("p", "hint", T("Moment …")));
+    var on = among(), goods = wares();
+    function pick(text, note, img, set, fn, off) {
+      var b = button("", function () { if (!Hub.connected) return info("error"); fn(); askTrade(); draw(); }, "row box choice"), tick = el("span", "tick"), words = el("span", "words"), im;
+      if (set) tick.appendChild(icon("check"));
+      b.appendChild(tick);
+      if (img) {
+        im = el("img", "mini");
+        im.src = src(img);
+        im.alt = "";
+        b.appendChild(im);
+      }
+      words.appendChild(el("b", "", text));
+      words.appendChild(el("small", "", note));
+      b.appendChild(words);
+      b.setAttribute("aria-pressed", String(set));
+      b.disabled = !!off;
+      list.appendChild(b);
+    }
+    list.appendChild(el("h2", "", T("Wer ist dabei?")));
+    deal.people.forEach(function (p) {
+      var set = on.indexOf(p.id) >= 0;
+      pick(p.name || T("Du"), p.ts == null ? T("Erst Inventar öffnen") : p.old ? T("{0}, länger her", when(p.ts)) : when(p.ts), "", set,
+        function () { trade.who = flip(on, p.id); }, p.ts == null || !set && on.length >= deal.most[0]);
+    });
+    if (!deal.things.length) return;
+    list.appendChild(el("h2", "", T("Was wird verteilt?")));
+    deal.things.forEach(function (x) {
+      var set = goods.indexOf(x.key) >= 0;
+      pick(x.name, x.more ? T("Menge nicht lesbar") : T("zusammen {0}", x.n), x.img, set, function () { trade.things = flip(goods, x.key); }, x.more || !set && goods.length >= deal.most[1]);
+    });
+  }
+  function drawDeal(page) {                           // links: wer trifft wen, und was geht dabei über den Tisch
+    var head = el("div", "head"), words = el("div", "words"), body = el("div", "deal"), names = {};
+    page.textContent = "";
+    words.appendChild(el("h1", "", T("Gleichmäßig verteilen")));
+    words.appendChild(el("p", "sub", T("Öffnet vorher alle einmal euer Inventar, dann stimmen die Mengen.")));
+    head.appendChild(words);
+    page.appendChild(head);
+    page.appendChild(body);
+    function say(text, more) {
+      var e = el("div", "empty", text);
+      if (more) e.appendChild(el("p", "", more));
+      body.appendChild(e);
+    }
+    function gives(from, all) {
+      if (!all.length) return null;
+      var row = el("div", "gives");
+      row.appendChild(el("span", "from", from === deal.people[0].id ? T("Du gibst") : T("{0} gibt", names[from])));
+      all.forEach(function (i) {
+        var one = el("span", "good"), im = el("img");
+        im.src = src(i.img);
+        im.alt = "";
+        one.appendChild(im);
+        one.appendChild(el("b", "", i.n));
+        one.appendChild(el("span", "", i.name));
+        row.appendChild(one);
+      });
+      return row;
+    }
+    if (!deal || !trade || !equal(deal.picked, wares()) || !equal(deal.who, among())) say(T("Moment …"));
+    else if (deal.who.length < 2) say(T("Dafür braucht es mindestens zwei."), T("Die anderen müssen ihren Rucksack zeigen, und jeder muss einmal sein Inventar geöffnet haben."));
+    else if (!deal.things.length) say(T("Keiner hat etwas Stapelbares dabei."));
+    else if (!deal.picked.length) say(T("Wähl aus, was ihr aufteilen wollt. Hier steht dann, wer wem was gibt."));
+    else if (!deal.steps.length) say(T("Alle haben schon gleich viel."));
+    else {
+      deal.people.forEach(function (p) { names[p.id] = p.name || T("Du"); });
+      var list = el("ol");
+      body.appendChild(el("p", "hint", deal.steps.length === 1 ? T("Eine Übergabe") : T("{0} Übergaben, der Reihe nach", deal.steps.length)));
+      deal.steps.forEach(function (s, n) {
+        var li = el("li");
+        li.appendChild(el("h2", "", (n + 1) + ". " + T("{0} und {1}", names[s.a], names[s.b])));
+        [gives(s.a, s.give), gives(s.b, s.take)].forEach(function (row) { if (row) li.appendChild(row); });
+        list.appendChild(li);
+      });
+      body.appendChild(list);
+    }
+    scale(head, body);
+  }
+  // brief: in den anderen Ansichten nur, was dort stört
+  function drawRound(list, brief) {                   // gemeinsame Kisten: mit welcher Runde, und was der Hub dazu wissen muss
     var k = state.koop, now = k && k.active, acts, say = function (t, more) { return function () {
       if (Date.now() - saidAt < 500) return;          // Doppeltipp: An derselben Stelle steht vielleicht schon die nächste Frage
       saidAt = Date.now();
@@ -589,22 +779,23 @@
     }; };
     if (!k) return;
     function part(text) { acts = el("div", "keep"); acts.appendChild(el("p", "hint", text)); list.appendChild(acts); }
-    part(!now ? T("Nur deine eigenen Kisten") : k.state === "off" ? (k.heard ? T("Runde gerade nicht erreichbar, letzter Stand: {0}. Neues wird nachgereicht.", when(k.heard)) : T("Runde gerade nicht erreichbar. Neues wird nachgereicht.")) :
+    if (!brief || k.state !== "on") part(!now ? T("Nur deine eigenen Kisten") : k.state === "off" ? (k.heard ? T("Runde gerade nicht erreichbar, letzter Stand: {0}. Neues wird nachgereicht.", when(k.heard)) : T("Runde gerade nicht erreichbar. Neues wird nachgereicht.")) :
       k.state === "wait" ? T("Verbindet mit der Runde …") : k.state === "rest" ? T("Gerade läuft ein anderes Spiel. Danach geht es hier weiter.") :
       k.with.length ? T("Gemeinsame Kisten, gerade dabei: {0}", k.with.join(", ")) : T("Gemeinsame Kisten, sonst ist gerade niemand da"));
-    [{ id: null, name: T("Allein") }].concat(k.rounds).forEach(function (r) {
+    if (!brief) [{ id: null, name: T("Allein") }].concat(k.rounds).forEach(function (r) {
       var b = button(r.name || T("Runde"), say("keep_round", { round: r.id }), "act" + (r.id === now ? " go" : ""));
       b.setAttribute("aria-pressed", r.id === now);
       acts.appendChild(b);
     });
     if (!now) return;
-    if (k.full) part(T("Kein Platz mehr: Nicht alles von dir kommt in der Runde an. Entfernt Kisten, die es nicht mehr gibt, oder legt eine neue Runde an."));
+    if (k.full && !brief) part(T("Kein Platz mehr: Nicht alles von dir kommt in der Runde an. Entfernt Kisten, die es nicht mehr gibt, oder legt eine neue Runde an."));
     if (k.hold || k.odd.length) {
       part(k.hold ? T("In mehreren Kisten liegt etwas ganz anderes als in der Runde, der Hub schickt gerade nichts. Bist du in der gemeinsamen Welt? Dann tipp auf Ja und wiederhole, was du zuletzt geöffnet oder entfernt hast.") :
         T("In „{0}“ liegt etwas ganz anderes als in der Runde, sie bleibt erst einmal bei dir. Bist du gerade in der gemeinsamen Welt? Dann tipp auf Ja und öffne sie noch einmal.", k.odd.map(calm).join(", ")));
       acts.appendChild(button(T("Ja, dieselbe Welt"), say("keep_round_world"), "act"));
       acts.appendChild(button(T("Nein, ich spiele allein"), say("keep_round", { round: null }), "act"));
-    } else if (k.asks.length) {
+    } else if (brief) return;
+    else if (k.asks.length) {
       var q = k.asks[0];
       part(T("Ist das dasselbe?"));
       q.pics.forEach(function (p, n) {
@@ -624,23 +815,16 @@
     }
   }
   function drawBoxes(list) {
-    drawRound(list);
+    var now = view(), gone = state.koop && state.koop.state === "on" && state.koop.gone || [];
+    if (desks()) drawDesks(list);
+    drawRound(list, now !== "boxes");
+    if (now === "bags") return drawSacks(list);
     if (state.learnbag) noBag(list);
-    if (!state.chests.boxes.length && !looted().length && !bags().length) return drawBags(list);
+    if (now === "trade") return drawChoice(list);
+    if (!state.chests.boxes.length && !looted().length && !gone.length) return;
     var pickBox = function (id, name, note, items) {
-      var r = el("button", "row box" + (id ? "" : " all") + (chest === id ? " on" : "")), words = el("span", "words");
-      words.appendChild(el("b", "", name));
-      if (note) words.appendChild(el("small", "", note));
-      r.appendChild(words);
-      (items || []).slice(0, 3).forEach(function (i) {
-        var im = el("img", "mini");
-        im.src = src(i.img);
-        im.alt = "";
-        r.appendChild(im);
-      });
-      r.appendChild(el("span", "sum", id ? items.length : state.chests.all.length));
-      r.addEventListener("click", function () { chest = id; chestAt = $("chest").scrollTop = 0; sure = null; draw(); });
-      list.appendChild(r);
+      boxRow(list, { name: name, note: note, items: items, sum: id ? items.length : state.chests.all.length, on: chest === id, all: !id },
+        function () { chest = id; chestAt = $("chest").scrollTop = 0; sure = null; draw(); });
     };
     if (chest && !boxed()) chest = 0;
     pickBox(0, T("Alles zusammen"), "");
@@ -676,7 +860,6 @@
       }
       if (x.twice) list.appendChild(el("p", "hint", T("Mehrere Kisten heißen „{0}“. Der Hub erkennt sie am Namen: Gib jeder einen eigenen, etwa „# Holz 1“ und „# Holz 2“.", calm(x.title))));
     });
-    var gone = state.koop && state.koop.state === "on" && state.koop.gone || [];
     if (gone.length) list.appendChild(el("h2", "", T("Für alle entfernt")));
     gone.forEach(function (x) {
       var line = el("div", "keep line");
@@ -684,71 +867,11 @@
       line.appendChild(button(T("Zurückholen"), function () { Hub.send({ t: "keep_round_back", round: state.koop.active, id: x.id }); }, "quiet"));
       list.appendChild(line);
     });
-    drawBags(list, pickBox);
     if (loot.length) list.appendChild(el("h2", "", T("Zuletzt geöffnet")));
     loot.forEach(function (x) {
       pickBox(x.id, calm(x.title), when(x.ts), x.items);
       if (x === b) list.appendChild(keepBox(x));
     });
-  }
-  function drawBags(list, pickBox) {
-    var k = state.koop, line = el("div", "keep line");
-    if (!k || !k.active || k.can.indexOf("bags") < 0 && !bags().length) return;
-    list.appendChild(el("h2", "", T("Rucksäcke der Runde")));
-    if (pickBox) bags().forEach(function (x) { pickBox(x.id, x.title, when(x.ts), x.items); });
-    line.appendChild(el("p", "hint", k.bag ? T("Deinen sehen die anderen, sobald du dein Inventar öffnest.") : T("Deinen sehen die anderen nicht.")));
-    line.appendChild(button(k.bag ? T("Nicht mehr zeigen") : T("Zeigen"), function () { Hub.send({ t: "keep_round_bag", round: k.active, on: !k.bag }); }, "quiet"));
-    list.appendChild(line);
-    if (bags().length) list.appendChild(button(T("Gleichmäßig verteilen"), function () { trade = { who: null, things: [] }; askTrade(); }, "act solo"));
-  }
-  var trade = null;                                   // Tauschplan offen: {who: Nummern, null = alle, die da sind, things: gewählte Dinge}
-  function askTrade() {
-    if (!state.koop || !state.koop.active) return closeSheet();       // inzwischen ausgeschaltet
-    if (!Hub.connected) return info("error");
-    Hub.send({ t: "keep_round_trade", round: state.koop.active, who: trade.who, things: trade.things });
-  }
-  function showTrade(m) {
-    if (!trade || !state.koop || state.koop.active !== m.round) return;
-    var ask = trade, opts = [], names = {}, grid = $("sheet").querySelector(".opts"), at = grid && !$("sheet").hidden ? grid.scrollTop : 0;
-    function flip(all, x) { return all.indexOf(x) >= 0 ? all.filter(function (y) { return y !== x; }) : all.concat([x]); }
-    function pick(text, note, on, fn, off) {
-      var b = button(text, fn);
-      if (note) b.appendChild(el("small", "", note));
-      b.setAttribute("aria-pressed", on);
-      b.disabled = !!off;
-      opts.push(b);
-    }
-    function gives(who, all) {
-      var what = all.map(function (i) { return i.n + " " + i.name; }).join(", ");
-      return who === m.people[0].id ? T("Du gibst: {0}", what) : T("{0} gibt: {1}", names[who], what);
-    }
-    opts.push(el("h3", "", T("Wer ist dabei?")));
-    m.people.forEach(function (p) {
-      names[p.id] = p.name || T("Du");
-      var on = m.who.indexOf(p.id) >= 0;
-      pick(names[p.id], p.ts == null ? T("Erst Inventar öffnen") : p.old ? T("{0}, länger her", when(p.ts)) : when(p.ts), on,
-        function () { ask.who = flip(m.who, p.id); askTrade(); }, p.ts == null || !on && m.who.length >= m.most[0]);
-    });
-    opts.push(el("h3", "", T("Was wird verteilt?")));
-    m.things.forEach(function (x) {
-      var on = m.picked.indexOf(x.key) >= 0;
-      pick(x.name, x.more ? T("Menge nicht lesbar") : T("zusammen {0}", x.n), on, function () { ask.things = flip(m.picked, x.key); askTrade(); }, x.more || !on && m.picked.length >= m.most[1]);
-    });
-    if (m.who.length < 2) opts.push(el("p", "wide", T("Dafür braucht es mindestens zwei.")));
-    else if (!m.things.length) opts.push(el("p", "wide", T("Keiner hat etwas Stapelbares dabei.")));
-    if (m.picked.length) {
-      opts.push(el("h3", "", m.steps.length === 1 ? T("Eine Übergabe") : m.steps.length ? T("{0} Übergaben, der Reihe nach", m.steps.length) : T("Alle haben schon gleich viel.")));
-      m.steps.forEach(function (s, n) {
-        var p = el("p", "wide step");
-        p.appendChild(el("b", "", (n + 1) + ". " + T("{0} und {1}", names[s.a], names[s.b])));
-        if (s.give.length) p.appendChild(el("span", "", gives(s.a, s.give)));
-        if (s.take.length) p.appendChild(el("span", "", gives(s.b, s.take)));
-        opts.push(p);
-      });
-    }
-    openSheet(T("Gleichmäßig verteilen"), T("Öffnet vorher alle einmal euer Inventar, dann stimmen die Mengen."), opts, T("Schließen"), " long");
-    trade = ask;
-    $("sheet").querySelector(".opts").scrollTop = at;
   }
   function shares() { var k = state.koop; return k && k.active && k.can.indexOf("pins") >= 0; }
   function shareButton(kind, x, cls) {                // Marke oder Notiz mit Ort: für die Runde sichtbar machen
@@ -912,6 +1035,7 @@
     list.classList.toggle("split", made() && !old);
     var z = made() ? 100 : entry(tab).zoom;
     list.style.zoom = z / 100;
+    list.style.setProperty("--zoom", z / 100);
     if (tab === "macros") drawMacros(list);
     else if (tab === "craft") drawStock(list, T("Bestand"));
     else if (tab === "chest") drawBoxes(list);
@@ -1017,6 +1141,7 @@
       b = state.chests.boxes.filter(function (x) { return kind === "bag" ? x.own : "box:" + x.id === id; })[0];
       n = b ? b.items.length : 0;
     } else if (kind === "all") n = state.chests.all.length;
+    else if (kind === "bags") n = bags().length + 1;
     box = section(to, id, title, share, act, fn, n, i);
     var z = plan().zoom[i];                             // Symbole, Text und Abstände zusammen: kleiner heißt auch mehr je Reihe
     box.style.zoom = z / 100;
@@ -1027,6 +1152,7 @@
     else if (kind === "stock") drawStock(box);
     else if (kind === "macros") drawMacros(box);
     else if (kind === "kept") drawKept(box);
+    else if (kind === "bags") drawBags(box, mates(), "", true);
     else if (kind === "all" || b) {
       var grid = el("div", "stuff");
       drawThings(grid, b ? b.items : state.chests.all, "");
@@ -1276,7 +1402,6 @@
   // ---------------- Auswahl an Stelle der Liste
   function openSheet(title, text, opts, close, cols) {
     var s = $("sheet"), grid = el("div", "opts" + (cols || ""));
-    trade = null;
     s.textContent = "";
     s.appendChild(el("h2", "", title));
     if (text) s.appendChild(el("p", "", text));
@@ -1289,7 +1414,6 @@
   }
   function closeSheet() {
     if (sure != null) { sure = null; drawBig(); }
-    trade = null;
     $("sheet").hidden = true;
     $("list").hidden = false;
     bar();
@@ -1448,7 +1572,7 @@
     if (name !== tab && name !== "macros" && (tab === "macros" || shows("macros"))) Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
     if (state.map && (name !== tab || !made())) seek(null);
     if (tab === "craft" && name !== "craft") craftAt = $("craft").scrollTop;
-    if (tab === "chest" && name !== "chest") chestAt = $("chest").scrollTop;
+    if (tab === "chest" && name !== "chest") { chestAt = $("chest").scrollTop; dealt = ""; }
     if (name !== tab) old = open = false;
     peek = false;
     tab = name;
@@ -1499,6 +1623,7 @@
     drawBig();
     place();
     box();
+    freshTrade();
   }
 
   // ---------------- Meldungen und Timer
@@ -1569,7 +1694,7 @@
 
   // Neues Bild oder neue bzw. geänderte Notiz seit dem letzten Stand: diesen Eintrag zeigen
   function take(m) {
-    var same = m.game === state.game, start = !known, marks = {}, fresh = null, ran = shows("macros");
+    var same = m.game === state.game, start = !known, marks = {}, fresh = null, ran = shows("macros"), round = state.koop && state.koop.active;
     m.items.forEach(function (i) {
       i.files.forEach(function (f, n) {
         marks[f] = true;
@@ -1609,6 +1734,7 @@
     var was = same && entry(tab);
     if (!same || start) { state = m; show(first()); }
     if (!same) { chest = chestAt = 0; wanted = ""; asked = null; $("chest").textContent = ""; }
+    if (!same || round !== (m.koop && m.koop.active)) { desk = "boxes"; who = dealt = ""; trade = deal = null; }      // andere Runde
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;
@@ -1624,7 +1750,7 @@
     var on = fresh && $("list").querySelector(".on");
     if (on) on.scrollIntoView({ block: "nearest" });
   }
-  Hub.onStatus(function (ok) { boxSent = ""; found = null; if (lesson && lesson.wait) { lesson.wait = false; drawLesson(); } if (ok) sub(); });
+  Hub.onStatus(function (ok) { boxSent = dealt = ""; found = null; if (lesson && lesson.wait) { lesson.wait = false; drawLesson(); } if (ok) sub(); });
   // Fläche der Seite für die Vorschau im Editor. Beim Tippen verkleinert die Bildschirmtastatur sie, das zählt nicht.
   function size() { return /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName) ? null : [window.innerWidth, window.innerHeight]; }
   function sub() { Hub.send({ t: "keep_sub", size: size() }); }
@@ -1652,7 +1778,7 @@
     else if (m.t === "report_done") { reported(m); Hub.send({ t: "report_seen", id: m.id }); }
     else if (m.t === "keep_lesson") onLesson(m);
     else if (m.t === "keep_past") showPast(m);
-    else if (m.t === "keep_trade") showTrade(m);
+    else if (m.t === "keep_trade") onTrade(m);
     else if (m.t === "keep_found" && found && found.name === m.name) { found.n = m.n; draw(); }
     else if (m.t === "keep_pick" && !placing) {      // auf der Karte angetippt
       if (m.key[0] === "m") showMark(m.key);

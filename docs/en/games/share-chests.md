@@ -18,11 +18,13 @@ For **places on the map** and **backpacks**, the co-op server has to be at versi
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
 - **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 
+While a round is turned on, the **Chests** tab has three views at the top: **Chests**, **Backpacks** and **Swap**. With a co-op server older than version 6.7 there are only the chests.
+
 ## Chests
 
 ![Shared chests in the Chests tab: the round and who is there at the top, below it the chests with the name of whoever read them last](../../bilder/en/teilen-kisten.png)
 
-- **Shared are** only chests with `#` in their name that the hub has seen completely while the round was turned on. **Recently opened** stays with you, and so does the [backpack](#backpacks-and-sharing-evenly) unless you show it.
+- **Shared are** only chests with `#` in their name that the hub has seen completely while the round was turned on. **Recently opened** stays with you, and so does the [backpack](#backpacks) unless you show it.
 - **Chests from before** are offered in the **Chests** tab: **Share all** or **Do not ask again**. Later you can share a single one with **Share** at the chest.
   This only covers the contents the hub saw last. What you open without the round after that stays with you, even if the chest has the same name.
 - **From whom:** a chest that another player read last shows their name. If a chest has the same name for several of you, the newest contents count.
@@ -46,14 +48,24 @@ For **places on the map** and **backpacks**, the co-op server has to be at versi
   **From other players**. If you change the note, it changes there, too. **Done**, deleting or **Stop sharing** removes it, even while the round is
   turned off. If you leave the round, your places and your backpack go with you. Apart from you, only whoever leads the round can remove it.
 
-## Backpacks and sharing evenly
+## Backpacks
 
-![Share evenly: what is shared and below it the handovers in order](../../bilder/en/teilen-verteilen.png)
+![All backpacks of the round side by side, yours first, next to them the list to choose from](../../bilder/en/teilen-rucksaecke.png)
 
-- **Show your backpack:** by default nobody sees yours. Turn it on in the **Chests** tab under **Backpacks of the round** with **Show**. The others see it as soon as you open your inventory after that with no slot covered, and they can
-  only look inside: it does not count in their chests and recipes.
-- **Share evenly:** below the backpacks, as soon as another player shows theirs. Choose who takes part and what you want to split: the list says in order who gives how much to whom, in as few handovers
-  as possible. All of you open your inventory once before. It only covers things with a name that stack, for up to eight people. The hub does not know whether the other one has room.
+- **Look at them:** **Chests** → **Backpacks** shows all of them side by side, yours first, with the time they were last read. A tap on a name shows only that one, the search covers all of them.
+  A tap on an item tells you who has how many of it.
+- **Show yours:** by default nobody sees yours. Turn it on below your name with **Show the others**. The others see it as soon as you open your inventory after that with no slot covered.
+- **They do not count:** only your own backpack counts in your chests and recipes.
+- **Next to the map:** in the [overview and in your own tabs](layout.md) there is the content **All backpacks** for this.
+
+## Swap
+
+![Share evenly: on the left the handovers in order, next to them who takes part and what is shared](../../bilder/en/teilen-verteilen.png)
+
+- **Share evenly:** under **Chests** → **Swap**, choose who takes part and what you want to split. On the left you see in order who gives how much to whom, in as few handovers as possible.
+  The others have to show their backpacks, and everyone has to have opened their inventory once.
+- **All of you open your inventory once before.** If a backpack changes after that, the view works it out again by itself.
+- **Limits:** it only covers things with a name that stack, for up to eight people. The hub does not know whether the other one has room.
 
 ## When you play in a different world
 
