@@ -740,14 +740,14 @@ class Sharing(tk.Hub):
         """Teilen, ändern, zurücknehmen, auch ohne Netz. Die eigene steht nicht doppelt da."""
         a, b = await self.hub("A"), await self.hub("B")
         at = {"label": "", "text": "hinter dem\nWasserfall", "map": "/conan-exiles/maps/exiled-lands", "lng": -0.5, "lat": 0.25}
-        b.keep.store_changed = a.keep.store_changed = mock.AsyncMock()
+        b.keep.store_changed = a.keep.store_changed = b.keep.tell = mock.AsyncMock()
         b.sharer.pin(GAME, "n", 5, at)
         self.assertTrue(b.sharer.pinned(GAME, "n", 5))
         await a.until(lambda: a.sharer.places(GAME))
         p = a.sharer.places(GAME)[0]
         self.assertEqual(({k: p[k] for k in at}, p["who"], p["mine"]), (at, "B", False))
         await b.until(lambda: b.sharer.active(GAME).pins and not b.sharer.active(GAME).todo)
-        self.assertEqual(b.sharer.places(GAME), [])
+        self.assertEqual([(p["own"], p["mine"]) for p in b.sharer.places(GAME)], [("n5", True)])
         b.sharer.edited(GAME, {("n", 5): {**at, "text": "anders"}, ("n", 6): at})
         await a.until(lambda: [x["text"] for x in a.sharer.places(GAME)] == ["anders"])
         self.assertTrue(b.sharer.pin(GAME, "n", 5, None))
@@ -756,6 +756,47 @@ class Sharing(tk.Hub):
         await a.until(lambda: a.sharer.places(GAME))
         self.assertTrue(await a.sharer.command(GAME, "keep_round_unpin", {"round": self.round, "id": a.sharer.places(GAME)[0]["id"]}))      # A leitet die Runde
         await b.until(lambda: not b.sharer.pinned(GAME, "m", 7))
+        b.sharer.active(GAME).todo["x" * 8] = {**at, "new": True, "map": "falsch"}
+        b.sharer.poke()
+        await b.until(lambda: b.keep.tell.await_count)                                              # der Server nahm es nicht an
+        await b.until(lambda: not b.sharer.active(GAME).todo)
+
+    async def test_taken_back_while_the_round_is_off(self):
+        """Ausgeschaltet heißt nicht, dass es für die anderen stehen bleibt: Stelle und Rucksack verschwinden gleich. Auch nach einem Neustart."""
+        a, b = await self.hub("A"), await self.hub("B")
+        b.keep.store_changed = a.keep.store_changed = mock.AsyncMock()
+        at = {"label": "Eisen", "text": "", "map": "/conan-exiles/maps/exiled-lands", "lng": -0.5, "lat": 0.25}
+        for n in (1, 2):
+            b.sharer.pin(GAME, "m", n, at)
+        b.sharer.active(GAME).show_bag(True)
+        self.bag(b, 1)
+        await a.until(lambda: len(a.sharer.places(GAME)) == 2 and a.sharer.info(GAME)["bags"])
+        await self.switch(b, False)
+        await b.until(lambda: not b.sharer.at)
+        self.assertIsNone(b.sharer.unpin(GAME, "m", 1))                                             # None: nicht in der eingeschalteten
+        b.sharer.edited(GAME, {("m", 2): {**at, "label": "Kohle"}})
+        b.chests.clear(GAME)                                                                        # andere Figur
+        await a.until(lambda: len(a.sharer.places(GAME)) == 1 and not a.sharer.info(GAME)["bags"])
+        self.assertEqual(a.sharer.places(GAME)[0]["label"], "Eisen")                                # geändert wird erst, wenn sie wieder an ist
+        await self.switch(b)
+        await a.until(lambda: [p["label"] for p in a.sharer.places(GAME)] == ["Kohle"])
+        b.sharer.active(GAME).bag_sent = 0                                                          # die Antwort ging verloren
+        self.bag(b, 2)
+        await a.until(lambda: a.sharer.info(GAME)["bags"])
+        b.sharer.active(GAME).bag_sent = 0
+        await b.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": False})
+        await a.until(lambda: not a.sharer.info(GAME)["bags"])
+
+    async def test_who_leaves_takes_it_along(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        b.keep.store_changed = a.keep.store_changed = mock.AsyncMock()
+        b.sharer.pin(GAME, "m", 1, {"label": "Eisen", "text": "", "map": "/conan-exiles/maps/exiled-lands", "lng": -0.5, "lat": 0.25})
+        b.sharer.active(GAME).show_bag(True)
+        self.bag(b, 1)
+        await a.until(lambda: a.sharer.places(GAME) and a.sharer.active(GAME).bags)
+        await b.ask("leave", round=self.round)
+        await b.ask("join", invite=self.invite)                                                     # gleich wieder da: An den Mitspielern ist nichts zu sehen
+        await a.until(lambda: not a.sharer.places(GAME) and not a.sharer.active(GAME).bags)
 
     def bag(self, p, *things, at=None):
         cells = {(n, 0): (p.order.index(t) + 1, 5) for n, t in enumerate(things)}
@@ -769,6 +810,12 @@ class Sharing(tk.Hub):
         self.bag(a, 1, 2)
         await asyncio.sleep(0.3)
         self.assertEqual(bags(b), {})
+        r = a.sharer.active(GAME)
+        r.bag, r.bag_full = True, 0                                                               # ein Platz war verdeckt: Darunter liegt vielleicht noch etwas aus einer anderen Welt
+        a.sharer.poke()
+        await asyncio.sleep(0.3)
+        self.assertEqual(bags(b), {})
+        self.bag(a, 1, 2)
         self.assertTrue(await a.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": True}))
         await b.until(lambda: bags(b) == {"A": ["Ding 1", "Ding 2"]})
         self.assertEqual((bags(a), self.sees(b)), ({}, {}))                                       # zählt nirgends mit
@@ -776,8 +823,10 @@ class Sharing(tk.Hub):
         await b.until(lambda: bags(b) == {"A": ["Ding 7"]})
         a.sharer.active(GAME).hold = True                                                         # vielleicht eine andere Welt
         self.bag(a, 4)
-        await asyncio.sleep(0.3)
-        self.assertEqual(bags(b), {"A": ["Ding 7"]})
+        await b.until(lambda: bags(b) == {})                                                      # auch der vorige stammt vielleicht von dort
+        a.sharer.active(GAME).trust()
+        self.bag(a, 4)
+        await b.until(lambda: bags(b) == {"A": ["Ding 4"]})
         await a.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": False})
         await b.until(lambda: bags(b) == {})
 

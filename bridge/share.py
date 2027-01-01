@@ -48,7 +48,6 @@ class Share:
         self.told = {}                          # (Runde, Ding) -> zuletzt genannter Name
         self.shown = None                       # was die Tablets zuletzt über ihre Runden erfuhren
         self.placed = {}                        # Spiel -> Stellen der Mitspieler, die auf der Karte sind
-        self.can = set()                        # was der Server über Kisten hinaus kann
         self.said = None                        # zuletzt geloggter Fehler
         koop.share = self.chests.share = self
 
@@ -102,10 +101,11 @@ class Share:
             except OSError as e:
                 log.warning("Koop: Stand der Runde nicht gespeichert (%s)", e.__class__.__name__)
 
-    def bagged(self, gid, at):
-        """Der Rucksack war gerade offen."""
+    def bagged(self, gid, at, whole):
+        """Der Rucksack war gerade offen. whole: kein Platz verdeckt"""
         if r := self.active(gid):
             r.bag_seen = at
+            r.bag_full = at if whole else r.bag_full
 
     def foreign(self, gid, box, cells, same):
         """Siehe Round.foreign"""
@@ -121,8 +121,19 @@ class Share:
         r = self.active(gid)
         return began if r and r.start and began < r.start else now
 
+    def every(self, gid):
+        """Alle Runden dieses Spiels, auch ausgeschaltete"""
+        return [self.round(gid, f.name) for f in (self.chests.folder(gid) / "runde").glob("*") if ROUND.fullmatch(f.name)]
+
+    def bag_gone(self, gid):
+        for r in self.every(gid):
+            r.void()
+        self.poke()
+
     def dropped(self, gid, own=None, box=None):
         """Aus der Liste genommen -> gilt es auch für die Runde? Siehe Round.reaches."""
+        if own and own.get("own"):
+            self.bag_gone(gid)
         r = self.active(gid)
         how = r.drop(own, box) if r else None
         if how:
@@ -160,7 +171,7 @@ class Share:
 
     async def take(self, r, t, rid, m):
         if t == "welcome":
-            self.can = {x for x in m["can"] if isinstance(x, str)} if isinstance(m.get("can"), list) else set()
+            r.can = sorted({x for x in m["can"] if isinstance(x, str)}) if isinstance(m.get("can"), list) else []
             r.welcome(m.get("full") is True)
             if m.get("full") is True:
                 self.told = {k: v for k, v in self.told.items() if k[0] != rid}
@@ -169,6 +180,8 @@ class Share:
                 self.players[rid] = {p["id"]: {"name": text(p.get("name"), 80), "lang": text(p.get("lang"), 2), "on": p.get("on") is True}
                                      for p in m["players"][:50] if isinstance(p, dict) and number(p.get("id"), 1, 2 ** 53)}
             await asyncio.to_thread(r.state, *self.keep.bridge.mapfollow.libs, m)
+            if isinstance(m.get("players"), list) and not r.new:
+                await asyncio.to_thread(r.stay, set(self.players[rid]))
             self.fresh = not r.new
         elif t == "ready":
             await asyncio.to_thread(r.ready, m.get("rev"), m.get("epoch"))
@@ -228,6 +241,9 @@ class Share:
         if not self.koop.account:
             return
         await self.tidy()
+        for at, r in list(self.rounds.items()):
+            if at != self.at:
+                await self.recall(r)
         if not active and not self.at:
             return
         follow = self.keep.bridge.mapfollow
@@ -256,19 +272,42 @@ class Share:
                 return
             self.at = want
         if at := self.at:
-            if "pins" in self.can:
-                await self.push_pins(self.round(*at))
+            if "pins" in self.round(*at).can:
+                await self.push_pins(*at)
             if self.at == at:                   # unterwegs kann die Verbindung weg sein
                 await self.push(at[0], self.round(*at))
 
-    async def push_pins(self, r):
+    async def recall(self, r):
+        """Zurücknehmen geht auch in einer ausgeschalteten Runde: Sonst sähen es die anderen, bis er sie wieder einschaltet."""
+        keys, bag = [k for k, p in list(r.todo.items()) if p is None] if "pins" in r.can else [], "bags" in r.can and r.bag_off()
+        for key in keys:
+            try:
+                await self.koop.ask("unpin", key=key, round=r.dir.name)
+            except Refused as e:
+                if e.why not in PART:
+                    raise
+            with r.lock:
+                if r.todo.get(key, False) is None:
+                    del r.todo[key]
+        if bag:
+            await self.unbag(r)
+        if keys or bag:
+            await asyncio.to_thread(r.save)
+
+    async def unbag(self, r):
+        await self.koop.ask("bag", cells=None, round=r.dir.name)
+        r.bag_sent, r.bag_out, r.bag_void = 0, False, False
+
+    async def push_pins(self, gid, rid):
+        r = self.round(gid, rid)
         for key, at in list(r.todo.items()):
             try:
-                await (self.koop.ask("pin", key=key, **{k: at[k] for k in ("label", "text", "map", "lng", "lat")}) if at else self.koop.ask("unpin", key=key))
+                await (self.koop.ask("pin", key=key, **{k: at[k] for k in ("label", "text", "map", "lng", "lat", "new")}) if at else self.koop.ask("unpin", key=key))
             except Refused as e:
                 if e.why not in PART:
                     raise
                 log.warning("Koop: Eine Stelle auf der Karte passt nicht in die Runde (%s)", e.why)
+                await self.keep.tell({"t": "keep_info", "why": "pin_refused"}, gid)
             with r.lock:
                 if r.todo.get(key, False) == at:    # inzwischen nicht noch einmal geändert
                     del r.todo[key]
@@ -289,6 +328,9 @@ class Share:
                 for at in [at for at in self.rounds if at[1] not in mine]:
                     del self.rounds[at]
             await asyncio.to_thread(work)
+            for f in self.chests.folder("x").parent.glob("*/runde/*"):        # auch ausgeschaltete: Vielleicht ist dort noch etwas zurückzunehmen
+                if f.name in mine and ROUND.fullmatch(f.name):
+                    self.round(f.parent.parent.name, f.name)
 
     def gather(self, gid, r):
         """Was ist zu senden? (blockierend) -> None: erst neu abgleichen, sonst (Kisten, Dinge ohne Entsprechung, Paare zum Nachfragen, Namen)"""
@@ -299,7 +341,7 @@ class Share:
             got = r.match(cv, np, own)
             if got is None:
                 return None
-            return r.unsent(d["boxes"]), set(got[0]) - set(r.nothing), got[1], {t["id"]: (t["name"], t.get("hand") in (True, lang)) for t in d["things"] if t["name"]}, set(r.things), r.own_bag(d["boxes"]) if "bags" in self.can else None
+            return r.unsent(d["boxes"]), set(got[0]) - set(r.nothing), got[1], {t["id"]: (t["name"], t.get("hand") in (True, lang)) for t in d["things"] if t["name"]}, set(r.things), r.own_bag(d["boxes"]) if "bags" in r.can else None
 
     async def push(self, gid, r):
         """Was der Server an einer Kiste oder einem Ding nicht annimmt, hält die übrigen nicht auf (PART). Alles andere betrifft jede Anfrage: später noch einmal."""
@@ -356,7 +398,11 @@ class Share:
             r.sent[key] = r.given[key] = b["at"]
             r.refused.pop(key, None)
             r.sure.pop(key, None)
-        if bag and r.bag:
+        if "bags" in r.can and r.bag_off():
+            await self.unbag(r)
+        elif bag and r.bag and not r.bag_void:
+            r.bag_out = True                    # schon vorher gemerkt: Geht die Antwort verloren, haben ihn die anderen trotzdem
+            await asyncio.to_thread(r.save)
             try:
                 await self.koop.ask("bag", cells=[[c, w, r.map[t], n] for c, w, t, n in bag["cells"] if t in r.map], age=self.age(r, bag["at"]))
             except Refused as e:
@@ -364,9 +410,6 @@ class Share:
                     raise
                 log.warning("Koop: Der Rucksack passt nicht in die Runde (%s)", e.why)
             r.bag_sent = bag["at"]
-        elif not r.bag and r.bag_sent and "bags" in self.can:
-            await self.koop.ask("bag", cells=None)
-            r.bag_sent = 0
         for key, at in list(r.drops.items()) if not r.hold else ():
             try:
                 await self.koop.ask("drop", key=key, age=self.age(r, at))
@@ -424,7 +467,7 @@ class Share:
             out |= {"state": how, "hold": r.hold, "odd": r.strange(), "full": r.full(), "offer": sorted(self.offer(gid, r)),
                     "still": r.still, "asks": r.doubts(self.lang(), self.speak(r.dir.name)),
                     "heard": r.heard, "gone": [{**b, "by": self.who(r, b["by"])} for b in r.removed(r.now() - GONE_MS)[:MAX_GONE]] if r.start else [],
-                    "can": sorted(self.can), "lead": any(x["id"] == r.dir.name and x.get("lead") for x in self.koop.known), "bag": r.bag, "bags": self.bags(r),
+                    "can": r.can, "lead": any(x["id"] == r.dir.name and x.get("lead") for x in self.koop.known), "bag": r.bag, "bags": self.bags(r),
                     "with": sorted(p["name"] for i, p in self.players.get(r.dir.name, {}).items() if p["on"] and i != r.me)}
         return out
 
@@ -445,19 +488,28 @@ class Share:
             self.poke()
         return was
 
+    def unpin(self, gid, kind, nid):
+        """In keiner Runde dieses Spiels mehr teilen -> Kennung der eingeschalteten, wenn es dort geteilt war"""
+        on = self.active(gid)
+        was = bool(on) and on.pinned(f"{on.tag}-{kind}{nid}")
+        self.edited(gid, {(kind, nid): None})
+        return on.dir.name if was else None
+
     def edited(self, gid, entries):
-        """Gespeichert: Was geteilt ist und sich geändert hat, geht noch einmal hinaus. entries: {(Art, Nummer): Stelle}"""
-        r = self.active(gid)
-        for (kind, nid), at in entries.items() if r and (r.pins or r.todo) else ():
-            key = f"{r.tag}-{kind}{nid}"
-            now = r.todo.get(key) or r.pins.get(key)
-            if r.pinned(key) and now and any(now[k] != v for k, v in at.items()):
-                self.pin(gid, kind, nid, at)
+        """Gespeichert: Was geteilt ist und sich geändert hat, geht noch einmal hinaus, in eine ausgeschaltete Runde, sobald sie wieder an ist.
+        entries: {(Art, Nummer): Stelle, None = soll keiner mehr sehen}"""
+        for r in self.every(gid) if entries else ():
+            for (kind, nid), at in entries.items() if r.pins or r.todo else ():
+                key = f"{r.tag}-{kind}{nid}"
+                now = r.todo.get(key) or r.pins.get(key)
+                if r.pinned(key) and now and (not at or any(now[k] != v for k, v in at.items())):
+                    r.pin(key, at)
+                    self.poke()
 
     def places(self, gid):
-        """Stellen der Mitspieler auf der Karte, neueste zuerst"""
+        """Geteilte Stellen auf der Karte, neueste zuerst. "own": von diesem PC, Art und Nummer"""
         r = self.active(gid)
-        out = [{"id": k, "who": self.who(r, p["by"]), "mine": p["by"] == r.me, **p} for k, p in r.places().items()] if r else []
+        out = [{"id": k, "own": k[len(r.tag) + 1:] if k.startswith(r.tag + "-") else "", "who": self.who(r, p["by"]), "mine": p["by"] == r.me, **p} for k, p in r.places().items()] if r else []
         return sorted(out, key=lambda p: -p["ts"])
 
     def bags(self, r):
@@ -473,7 +525,7 @@ class Share:
             own = next((b for b in self.chests.load(gid)["boxes"] if b.get("own") and not b.get("loot")), None)
             at = max(own["ts"], r.bag_seen) if own and not own.get("half") else 0
             own = next((b["items"] for b in self.chests.view(gid)["boxes"] if b["own"]), [])
-        seen = at >= r.start and not r.hold and not r.odd       # sonst ist es vielleicht der aus einer anderen Welt
+        seen = r.bag_full >= r.start and at and not r.hold and not r.odd       # sonst ist es vielleicht der aus einer anderen Welt
         people = [{"id": r.me, "name": "", "ts": at if seen else None, "items": own if seen else [], "on": True}]
         people += [{"id": p, "name": b["title"], "ts": b["ts"], "items": b["items"], "on": there[p]["on"]} for b in self.bags(r) for p in [int(b["id"][4:])]]
         for p in people:

@@ -237,9 +237,31 @@ class Koop(Base):
         self.assertEqual((await a.ask("bag", cells=None))["t"], "ok")
         await b.until(lambda m: b.bags[me]["cells"] is None)
         self.assertEqual((await a.ask("bag", cells=[[0, 0, t, 7]], age=5000))["t"], "ok")        # wieder eingeschaltet: auch eine etwas ältere Lesung gilt
-        with self.store:
-            self.store.out(self.round, me)
-        self.assertEqual(self.store.one("SELECT COUNT(*) n FROM bags")["n"], 0)
+        await a.ask("away")
+        self.assertEqual((await a.ask("bag", cells=None))["why"], "no_round")
+        self.assertEqual((await a.ask("bag", cells=[], age=0, round=self.round))["why"], "no_round")      # zeigen nur, wer drin ist
+        self.assertEqual((await a.ask("bag", cells=None, round=self.round))["t"], "ok")                    # zurücknehmen geht von draußen
+        await b.until(lambda m: b.bags[me]["cells"] is None)
+
+    async def test_who_leaves_takes_pins_and_bag_along(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        t, me = await a.thing(1), b.account["person"]
+        pin = {"label": "Eisen", "text": "geheim", "map": "/conan-exiles/maps/exiled-lands", "lng": 1, "lat": 2}
+        await b.ask("pin", key="stelle-0001", new=True, **pin)
+        await b.ask("bag", cells=[[0, 0, t, 5]], age=0)
+        await a.until(lambda m: a.bags)
+        await b.ask("leave", round=self.round)
+        await a.until(lambda m: a.bags[me]["cells"] is None)
+        self.assertEqual([tuple(r) for r in self.store.all("SELECT gone, label, text FROM pins")], [(1, "", "")])
+        self.assertEqual((await b.ask("unpin", key="stelle-0001", round=self.round))["why"], "no_round")
+
+    async def test_late_change_does_not_bring_a_removed_pin_back(self):
+        a = await self.hub("A")
+        pin = {"key": "stelle-0001", "label": "Eisen", "map": "/conan-exiles/maps/exiled-lands", "lng": 1, "lat": 2}
+        for new, gone in ((True, 0), (False, 1), (True, 0)):
+            self.assertEqual((await a.ask("pin", new=new, **pin))["t"], "ok")
+            self.assertEqual(self.store.one("SELECT gone FROM pins")["gone"], gone)
+            await a.ask("unpin", key="stelle-0001")
 
     async def test_same_thing_from_two_hubs(self):
         a, b = await self.hub("A"), await self.hub("B")

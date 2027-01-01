@@ -36,6 +36,7 @@
     error: T("Das hat nicht geklappt. Versuch es noch einmal."), timer: T("Timer abgelaufen"),
     game_back: T("Das Spiel ließ sich nicht nach vorn holen. Klick kurz hinein und tipp noch einmal."),
     gone: T("Das gibt es nicht mehr"),
+    pin_refused: T("Die Runde nahm diese Stelle nicht an. Vielleicht ist sie voll."),
     marks_full: T("Mehr als 500 Markierungen je Spiel gehen nicht"),
     edit: T("Am PC öffnet sich der Editor, Reiter „Makros“"),
     layout: T("Am PC öffnet sich der Editor, Reiter „Layout“"),
@@ -746,7 +747,7 @@
     trade = ask;
     $("sheet").querySelector(".opts").scrollTop = at;
   }
-  function shares() { var k = state.koop; return k && k.active && (k.can.indexOf("pins") >= 0 || k.state !== "on"); }
+  function shares() { var k = state.koop; return k && k.active && k.can.indexOf("pins") >= 0; }
   function shareButton(kind, x, cls) {                // Marke oder Notiz mit Ort: für die Runde sichtbar machen
     return button(x.shared ? T("Nicht mehr teilen") : T("Mit der Runde teilen"), function () {
       if (!Hub.connected) return info("error");
@@ -755,7 +756,7 @@
     }, cls);
   }
   function friendName(x) { return x.label || x.text.split("\n")[0] || T("Notiz"); }
-  function friendWho(x) { return (x.mine ? T("von dir, an einem anderen PC") : x.who ? T("von {0}", x.who) : T("von einem früheren Mitspieler")) + " · " + when(x.ts); }
+  function friendWho(x) { return (x.mine ? T("von dir") : x.who ? T("von {0}", x.who) : T("von einem früheren Mitspieler")) + " · " + when(x.ts); }
   function drawFriends(box) {                         // Stellen der Mitspieler, nahe zuerst
     var all = (state.friends || []).slice().sort(function (a, b) { return (a.near == null ? 1e9 : a.near) - (b.near == null ? 1e9 : b.near) || b.ts - a.ts; });
     if (!all.length) return;
@@ -1525,7 +1526,7 @@
       });
       return say(n ? T("Eingelesen: {0}", n) : T("Eingelesen, nichts Neues"), m.lost || m.weak ? "" : "ok", m.lost || m.weak ? 15000 : 4000);
     }
-    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || why === "look" || why === "nogame" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
+    var ring = why === "timer", fail = why === "error" || why === "game_back" || why === "marks_full" || why === "pin_refused" || why === "look" || why === "nogame" || /^(save|quests|hint|recipe|read|chest)_(?!run)/.test(why), good = why === "kept" || why === "recipe" || why === "saved";
     say(INFO[why] || "", ring ? "ring" : fail ? "fail" : good ? "ok" : "",
       ring ? 60000 : fail || why === "shot" ? 8000 : /^(saved|edit|layout)/.test(why) ? 5000 : good ? 2500 : 0);
   }

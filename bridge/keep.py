@@ -194,19 +194,23 @@ class Keep:
             os.fsync(f.fileno())                 # nach einem Stromausfall gilt die alte oder die neue Liste, nie eine leere
         os.replace(tmp, p)
         if self.chests.share:
-            self.chests.share.edited(gid, {(kind[0], x["id"]): at for kind in ("marks", "notes") for x in data[kind] if (at := self.shareable(kind, x))})
+            self.chests.share.edited(gid, {(kind[0], x["id"]): self.shareable(kind, x) for kind in ("marks", "notes") for x in data[kind] if not x.get("done")})
 
     @staticmethod
     def shareable(kind, x):
-        """Was Mitspieler von einer Marke oder Notiz bekommen -> {"label", "text", "map", "lng", "lat"}, None ohne Ort"""
+        """Was Mitspieler von einer Marke oder Notiz bekommen -> {"label", "text", "map", "lng", "lat"}, None ohne Ort oder Text"""
+        def clean(s):                           # nur Druckbares nimmt der Server an: Tab und geschütztes Leerzeichen werden Leerzeichen
+            return "".join(c if c.isprintable() or c == "\n" else " " if c.isspace() else "" for c in s)
         k = parse_url(x["at"]["url"]) if x.get("at") else None
-        return {"label": x["label"] if kind == "marks" else "", "text": x["text"][:MAX_SHARED] if kind == "notes" else "", "map": f"/{k[0]}/maps/{k[1]}",
-                "lng": x["at"]["lng"], "lat": x["at"]["lat"]} if k else None
+        label, words = clean(x["label"]).strip() if kind == "marks" else "", clean(x["text"])[:MAX_SHARED] if kind == "notes" else ""
+        return {"label": label, "text": words, "map": f"/{k[0]}/maps/{k[1]}", "lng": x["at"]["lng"], "lat": x["at"]["lat"]} if k and (label or words.strip()) else None
 
     def friends(self, gid):
-        """Stellen der Mitspieler, soweit es ihre Karte hier gibt -> mit "at\""""
+        """Geteilte Stellen, die nicht in der eigenen Liste stehen, soweit es ihre Karte hier gibt -> mit "at\""""
+        d = self.load(gid)
+        here = {f"{kind[0]}{x['id']}" for kind in ("marks", "notes") for x in d[kind] if not x.get("done")}
         maps = {f"/{k[0]}/maps/{k[1]}": url for k, url in self.maps(gid).items()}
-        return [{**p, "at": {"url": maps[p["map"]], "lng": p["lng"], "lat": p["lat"]}} for p in (self.chests.share.places(gid) if self.chests.share else []) if p["map"] in maps]
+        return [{**p, "at": {"url": maps[p["map"]], "lng": p["lng"], "lat": p["lat"]}} for p in (self.chests.share.places(gid) if self.chests.share else []) if p["map"] in maps and p["own"] not in here]
 
     def image(self, path):
         """HTTP-Pfad /gemerkt/<spiel>/<datei> -> Bilddaten oder None."""
@@ -621,9 +625,9 @@ class Keep:
         else:
             x["done"] = on
         if share and (delete or on):             # für die anderen verschwindet es auch
-            if share.pin(gid, kind[0], nid, None) and not delete:
-                x["shared"] = True
-        elif share and x.pop("shared", None) and (at := self.shareable(kind, x)):       # „Erledigt“ zurückgenommen
+            if (rid := share.unpin(gid, kind[0], nid)) and not delete:
+                x["shared"] = rid
+        elif share and (rid := x.pop("shared", None)) and (r := share.active(gid)) and r.dir.name == rid and (at := self.shareable(kind, x)):       # „Erledigt“ zurückgenommen, und es ist noch dieselbe Runde
             share.pin(gid, kind[0], nid, at)
         if not delete:
             x.pop("gone", None)                  # von Hand entschieden, das nächste Einlesen ändert daran nichts

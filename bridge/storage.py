@@ -334,6 +334,8 @@ class Storage:
             self.hints = [h for h in self.hints if h[0] != gid]
             if self.spare and self.spare[0] == gid:
                 self.spare = None
+            if self.share:
+                self.share.bag_gone(gid)
             d["boxes"], self.open, self.last, self.base = [], None, None, None      # steht gerade eine offen, wird sie neu gelesen
             self.save(gid)
 
@@ -579,7 +581,7 @@ class Storage:
             if json.dumps(box) != seen:
                 box["ts"] = now
             if self.share and box.get("own") and not box.get("half"):
-                self.share.bagged(gid, now)
+                self.share.bagged(gid, now, not p["hidden"])
             if self.share and mark and not box.get("half") and (not p["hidden"] or box["ts"] == now):
                 self.share.looked(gid, box["title"], now)        # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
             if not p["own"] and not box.get("loot") and not p["hidden"]:

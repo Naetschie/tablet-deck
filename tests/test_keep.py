@@ -110,6 +110,27 @@ class Shots(Base):
         old, new = k.made("20261228-145103.jpg"), k.made("20261228-145103-007.jpg")
         self.assertEqual((new - old, time.localtime(old / 1000)[:5]), (7, (2026, 12, 28, 14, 51)))
 
+    def test_shared_with_the_round(self):
+        """Erledigt: für alle weg. Zurückgenommen wird es nur in der Runde wieder geteilt, in der es geteilt war."""
+        at, share, rid = {"url": MAP, "lng": 1.5, "lat": 2.5}, mock.Mock(), SimpleNamespace(dir=SimpleNamespace(name="eins"))
+        share.unpin.return_value, share.active.return_value, share.places.return_value = "eins", rid, []
+        self.keep.chests.share = share
+        d = self.keep.load("spiel")
+        d["notes"] = [{"id": 5, "text": "5\u00a0m\tlinks\u200d", "ts": 1, "at": at}, {"id": 6, "text": "\u200d", "ts": 1, "at": at}, {"id": 7, "text": "ohne Ort", "ts": 1}]
+        self.keep.save("spiel", d)
+        said = share.edited.call_args[0][1]
+        self.assertEqual((said["n", 5]["text"], said["n", 6], said["n", 7]), ("5 m links", None, None))      # so nimmt es der Server an
+        for name, n in (("zwei", 0), ("eins", 1)):
+            rid.dir.name = "eins"
+            self.keep.change("spiel", "notes", 5, False, True)
+            self.assertEqual(self.keep.load("spiel")["notes"][0]["shared"], "eins")
+            rid.dir.name = name
+            self.keep.change("spiel", "notes", 5, False, False)
+            self.assertEqual((share.pin.call_count, "shared" in self.keep.load("spiel")["notes"][0]), (n, False))
+        p = {"id": "x-n5", "own": "n5", "map": "/spiel/maps/a", "label": "", "text": "a", "lng": 1, "lat": 2}
+        share.places.return_value = [p, {**p, "id": "x-n9", "own": "n9"}, {**p, "id": "y-n5", "own": ""}]
+        self.assertEqual([f["id"] for f in self.keep.friends("spiel")], ["x-n9", "y-n5"])            # die eigene steht schon in der Liste, außer sie fehlt dort
+
     async def test_place_on_the_map(self):
         at = {"url": "https://mapgenie.io/spiel/maps/a", "lng": 1.5, "lat": 2.5}
         self.bridge.mapfollow.last = (time.monotonic(), {"t": "map_pos", "game": "spiel", "dir": 3, **at})

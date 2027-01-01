@@ -206,6 +206,7 @@ class Store:
     def __init__(self, path):
         self.db = sqlite3.connect(path, isolation_level=None, timeout=5)
         self.close = self.db.close
+        self.news = []                           # (Runde, was sich dort nebenbei geändert hat): Der Server sagt es den Verbundenen
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")          # die Befehle unten laufen neben dem Server
         self.db.execute("PRAGMA synchronous=NORMAL")        # bei Stromausfall fehlt höchstens das Letzte, die Datei bleibt heil
@@ -348,7 +349,11 @@ class Store:
     def out(self, rnd, person):
         self.db.execute("DELETE FROM members WHERE round = ? AND person = ?", (rnd, person))
         self.db.execute("DELETE FROM votes WHERE round = ? AND player = ?", (rnd, person))
-        self.db.execute("DELETE FROM bags WHERE round = ? AND person = ?", (rnd, person))      # die Hubs zeigen nur, wer in players steht
+        pins = self.all("SELECT key FROM pins WHERE round = ? AND person = ? AND gone = 0", rnd, person)      # was er zeigte, geht mit ihm. Die Zeilen bleiben: Auch wer gerade fort ist, erfährt es
+        pins = [self.unpinned(rnd, p["key"]) for p in pins]
+        bags = [self.bagged(rnd, person, None, now())] if self.one("SELECT 1 FROM bags WHERE round = ? AND person = ? AND cells IS NOT NULL", rnd, person) else []
+        if pins or bags:
+            self.news.append((rnd, {"pins": pins, "bags": bags}))
 
     def leave(self, me, msg):
         rnd = self.mine(me, msg, lead=False)
@@ -611,6 +616,8 @@ class Store:
         was = self.one("SELECT * FROM pins WHERE round = ? AND key = ?", rnd, key)
         if was and was["person"] != player["id"]:
             raise Refused("not_yours")
+        if was and was["gone"] and msg.get("new") is not True:      # nur geändert, und inzwischen nahm sie die Rundenleitung weg
+            return {"t": "ok"}, None
         if was and not was["gone"] and (was["label"], was["text"], was["map"], was["lng"], was["lat"]) == (label, words, place, *at):
             return {"t": "ok"}, None
         if not was and self.one("SELECT COUNT(*) n FROM pins WHERE round = ?", rnd)["n"] >= MAX_PINS:
@@ -631,8 +638,15 @@ class Store:
             return {"t": "ok"}, None
         if player["id"] not in (was["person"], was["lead"]):
             raise Refused("not_yours")
+        return {"t": "ok"}, {"pins": [self.unpinned(rnd, key)]}
+
+    def unpinned(self, rnd, key):
         self.db.execute("UPDATE pins SET gone = 1, label = '', text = '', ts = ?, rev = ? WHERE round = ? AND key = ?", (now(), self.bump(rnd), rnd, key))
-        return {"t": "ok"}, {"pins": [self.pin(self.one("SELECT * FROM pins WHERE round = ? AND key = ?", rnd, key))]}
+        return self.pin(self.one("SELECT * FROM pins WHERE round = ? AND key = ?", rnd, key))
+
+    def bagged(self, rnd, person, cells, ts):
+        self.db.execute("INSERT OR REPLACE INTO bags (round, person, cells, ts, rev) VALUES (?, ?, ?, ?, ?)", (rnd, person, cells, ts, self.bump(rnd)))
+        return self.bag(self.one("SELECT * FROM bags WHERE round = ? AND person = ?", rnd, person))
 
     def add_bag(self, rnd, player, msg):
         was = self.one("SELECT * FROM bags WHERE round = ? AND person = ?", rnd, player["id"])
@@ -648,8 +662,7 @@ class Store:
                 self.room_left()
             else:
                 self.room_left(RESERVE)
-        self.db.execute("INSERT OR REPLACE INTO bags (round, person, cells, ts, rev) VALUES (?, ?, ?, ?, ?)", (rnd, player["id"], cells, ts, self.bump(rnd)))
-        return {"t": "ok"}, {"bags": [self.bag(self.one("SELECT * FROM bags WHERE round = ? AND person = ?", rnd, player["id"]))]}
+        return {"t": "ok"}, {"bags": [self.bagged(rnd, player["id"], cells, ts)]}
 
     def get_history(self, rnd, player, msg):
         rows = self.all("SELECT * FROM history WHERE round = ? AND key = ? ORDER BY n DESC", rnd, text(msg, "key", 80))
@@ -906,10 +919,16 @@ class Server:
                     self.leave(ws, me)
                     answer = {"t": "ok"}
                 elif kind in self.MANAGE:
+                    self.store.news = []
                     with self.store:
                         answer, hit = self.MANAGE[kind](self.store, me, msg)
+                    for at, part in self.store.news:
+                        if self.rooms.get(at):
+                            self.tell(at, part, self.rev(at))
                 elif kind in self.DO:
                     with self.store:
+                        if "round" in msg and (kind == "unpin" or kind == "bag" and msg.get("cells") is None):      # zurücknehmen geht auch von draußen
+                            rnd = self.store.mine(me, msg, lead=False)
                         if not rnd or me["id"] not in self.store.in_round(rnd):
                             raise Refused("no_round")
                         answer, news = self.DO[kind](self.store, rnd, me, msg)

@@ -523,8 +523,9 @@ This is off by default.
 - **Correct the name:** tap an item. Your name takes precedence over the one that was read, also for the others with the same game language. What they corrected themselves, they keep. **Not sure** means you read different names, or two
   icons have the same one. A tag such as **DE** means nobody has read it in your language yet.
 - **Places on the map:** tap a marker or open a note with a place, then **Share with the round**. The others see it on their map, and with its text and your name in the **Kept** tab under
-  **From other players**. If you change the note, it changes there, too. **Done**, deleting or **Stop sharing** removes it. Apart from you, only whoever leads the round can remove it.
-- **Show your backpack:** by default nobody sees yours. Turn it on in the **Chests** tab under **Backpacks of the round** with **Show**. The others see it as soon as you open your inventory after that, and they can
+  **From other players**. If you change the note, it changes there, too. **Done**, deleting or **Stop sharing** removes it, even while the round is
+  turned off. If you leave the round, your places and your backpack go with you. Apart from you, only whoever leads the round can remove it.
+- **Show your backpack:** by default nobody sees yours. Turn it on in the **Chests** tab under **Backpacks of the round** with **Show**. The others see it as soon as you open your inventory after that with no slot covered, and they can
   only look inside: it does not count in their chests and recipes.
 - **Share evenly:** below the backpacks, as soon as another player shows theirs. Choose who takes part and what you want to split: the list says in order who gives how much to whom, in as few handovers
   as possible. All of you open your inventory once before. It only covers things with a name that stack, for up to eight people. The hub does not know whether the other one has room.

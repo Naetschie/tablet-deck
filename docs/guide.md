@@ -531,8 +531,9 @@ Ab Werk ist das aus.
 - **Name berichtigen:** Tipp ein Ding an. Dein Name gilt vor dem gelesenen, auch bei den anderen mit derselben Spielsprache. Was sie selbst berichtigt haben, behalten sie. **Unsicher** heißt: Ihr habt Verschiedenes gelesen, oder zwei
   Symbole heißen gleich. Ein Kürzel wie **EN** heißt: In deiner Sprache hat es noch niemand gelesen.
 - **Stellen auf der Karte:** Tipp eine Markierung an oder öffne eine Notiz mit Ort, dann **Mit der Runde teilen**. Die anderen sehen sie auf ihrer Karte, mit Text und deinem Namen im Reiter **Gemerkt**
-  unter **Von Mitspielern**. Änderst du die Notiz, ändert sie sich auch dort. Mit **Erledigt**, Löschen oder **Nicht mehr teilen** verschwindet sie. Entfernen kann sie außer dir nur, wer die Runde leitet.
-- **Rucksack zeigen:** Ab Werk sieht deinen niemand. Im Reiter **Kisten** unter **Rucksäcke der Runde** schaltest du es mit **Zeigen** ein. Die anderen sehen ihn, sobald du danach dein Inventar öffnest, und können
+  unter **Von Mitspielern**. Änderst du die Notiz, ändert sie sich auch dort. Mit **Erledigt**, Löschen oder **Nicht mehr teilen** verschwindet sie, auch wenn die Runde gerade
+  ausgeschaltet ist. Verlässt du die Runde, gehen deine Stellen und dein Rucksack mit. Entfernen kann sie außer dir nur, wer die Runde leitet.
+- **Rucksack zeigen:** Ab Werk sieht deinen niemand. Im Reiter **Kisten** unter **Rucksäcke der Runde** schaltest du es mit **Zeigen** ein. Die anderen sehen ihn, sobald du danach dein Inventar öffnest und kein Platz verdeckt ist, und können
   nur hineinsehen: In ihren Kisten und Rezepten zählt er nicht mit.
 - **Gleichmäßig verteilen:** Unter den Rucksäcken, sobald ein Mitspieler seinen zeigt. Wähl, wer dabei ist und was ihr aufteilen wollt: Die Liste sagt der Reihe nach, wer wem wie viel gibt, mit möglichst
   wenigen Übergaben. Öffnet vorher alle einmal euer Inventar. Es geht nur um Dinge mit Namen, die sich stapeln, mit höchstens acht Leuten. Ob beim anderen Platz ist, weiß der Hub nicht.

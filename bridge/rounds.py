@@ -91,7 +91,7 @@ def locked(f):
     return run
 
 
-KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang", "home", "heard", "pins", "bags", "tag", "todo", "bag", "bag_sent"
+KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang", "home", "heard", "pins", "bags", "tag", "todo", "bag", "bag_sent", "bag_out", "bag_void", "can"
 
 
 def number_of(key):
@@ -137,8 +137,8 @@ class Round:
             if "pins" in d:
                 self.pins = {k: q for k, p in d["pins"].items() if (q := place(p))}
                 self.bags = {int(p): {"cells": sound(b["cells"]), "ts": b["ts"] + 0} for p, b in d["bags"].items()}
-                self.tag, self.todo = d["tag"] + "", {k: p and place(p) for k, p in d["todo"].items()}
-                self.bag, self.bag_sent = d["bag"] is True, d["bag_sent"] + 0
+                self.tag, self.todo = d["tag"] + "", {k: q for k, p in d["todo"].items() if (q := p and place(p) and {**place(p), "new": p.get("new") is True}) or p is None}
+                self.bag, self.bag_sent, self.bag_out, self.bag_void, self.can = d["bag"] is True, d["bag_sent"] + 0, d["bag_out"] is True, d["bag_void"] is True, [*map(str, d["can"])]
             else:                               # Stand einer älteren Version: Pins und Rucksäcke überging sie, also alles noch einmal holen
                 self.rev = 0
         except FileNotFoundError:
@@ -154,6 +154,8 @@ class Round:
         self.pins, self.bags = {}, {}           # Stellen auf der Karte: Schlüssel -> siehe place(); Rucksäcke: Person -> {"cells", "ts"}
         self.tag, self.todo = secrets.token_hex(4), {}      # Anfang der eigenen Schlüssel auf diesem PC; noch zu melden: Schlüssel -> Stelle, None = weg
         self.bag, self.bag_sent, self.bag_seen = False, 0, 0        # zeigt er den anderen seinen Rucksack? Welche Lesung haben sie? Wann war er zuletzt offen?
+        self.bag_full, self.bag_out, self.bag_void = 0, False, False      # Wann war er zuletzt ganz zu sehen? Haben die anderen vielleicht einen? Soll der weg, obwohl er ihn zeigt?
+        self.can = []                           # was der Server über Kisten hinaus kann, soweit bekannt
         self.heard = 0                          # bis wann der Stand sicher der des Servers war
         self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu der eines anderen passt
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
@@ -195,7 +197,7 @@ class Round:
             return False
         new, self.new = self.new, None
         if epoch != self.epoch:                 # der Server fing neu an oder bekam eine Sicherung zurück: Ihm fehlt vielleicht, was er schon hatte
-            self.sent, self.bag_sent = {}, 0 if self.bag else 1       # 1: den zurückgezogenen zur Sicherheit noch einmal abmelden
+            self.sent, self.bag_sent, self.bag_out = {}, 0, True       # den zurückgezogenen zur Sicherheit noch einmal abmelden
         self.pins, self.bags = new.pins, new.bags
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.top = rev, epoch, new.things, new.boxes, new.votes, new.top
         if new.full:
@@ -247,6 +249,8 @@ class Round:
             if isinstance(p, dict) and (k := text(p.get("key"), 40)):
                 if p.get("gone") is True:
                     to.pins.pop(k, None)
+                    if (p := self.todo.get(k)) and not p["new"]:
+                        del self.todo[k]        # die Rundenleitung nahm sie weg, bevor die Änderung hinausging
                 elif (k in to.pins or len(to.pins) < MAX_PINS) and number(p.get("age"), 0, 2 ** 53) and (q := place({**p, "ts": self.now() - p["age"]})):
                     to.pins[k] = q
         for b in m["bags"] if isinstance(m.get("bags"), list) else []:
@@ -355,6 +359,7 @@ class Round:
         if on != bool(self.start):
             if not on and (self.odd or self.hold):  # „Nein, ich spiele allein“, oder er antwortete gar nicht
                 self.forget()
+                self.bag_void = self.bag_out
             # Liegt von vorher noch etwas, das der Server nicht hat, ist offen, aus welcher Welt es stammt
             if on and not any(at > self.home and self.sent.get(k) != at for k, at in self.given.items()) and not any(at > self.home for at in self.drops.values()):
                 self.home = self.now()
@@ -586,15 +591,37 @@ class Round:
     def pin(self, key, at):
         """Teilen, ändern oder (None) nicht mehr teilen. Gesendet wird es, sobald die Runde erreichbar ist."""
         if at:
-            self.todo[key] = place({"ts": self.now(), **at})
+            was = self.todo.get(key)
+            self.todo[key] = {**place({"ts": self.now(), **at}), "new": was["new"] if was else not self.pinned(key)}
         elif self.pinned(key):
             self.todo[key] = None
         self.save()
 
     @locked
     def places(self):
-        """Stellen, die nicht von diesem PC stammen: {Schlüssel: Stelle}"""
-        return {k: p for k, p in self.pins.items() if not k.startswith(self.tag + "-") and self.pinned(k)}
+        """Was alle sehen: {Schlüssel: Stelle}"""
+        return {k: p for k, p in self.pins.items() if self.pinned(k)}
+
+    @locked
+    def stay(self, people):
+        """Wer nicht mehr dabei ist, zeigt auch nichts mehr. Nimmt ihn der Betreiber heraus, sagt es der Server nur so."""
+        gone = [k for k, p in self.pins.items() if p["by"] not in people], [p for p in self.bags if p not in people]
+        if self.me in people and any(gone):
+            self.pins = {k: p for k, p in self.pins.items() if k not in gone[0]}
+            self.bags = {p: b for p, b in self.bags.items() if p not in gone[1]}
+            self.save()
+
+    @locked
+    def void(self):
+        """Falsches Fenster oder eine andere Figur: Auch bei den anderen soll er weg."""
+        if self.bag_out:
+            self.bag_void = True
+            self.save()
+
+    @locked
+    def bag_off(self):
+        """Haben die anderen vielleicht einen Rucksack, den sie nicht (mehr) sehen sollen? Auch, solange die Welt in Frage steht."""
+        return self.bag_out and (not self.bag or self.bag_void or bool(self.start and (self.hold or self.odd)))
 
     @locked
     def show_bag(self, on):
@@ -603,10 +630,11 @@ class Round:
 
     @locked
     def own_bag(self, boxes):
-        """Eigener Rucksack, wenn die anderen diese Lesung noch nicht haben -> mit "at" oder None. Nur aus der Welt der Runde, und nie, solange die Welt in Frage steht."""
+        """Eigener Rucksack, wenn die anderen diese Lesung noch nicht haben -> mit "at" oder None. Nur aus der Welt der Runde, und nie, solange die Welt in Frage steht.
+        Erst wenn er seit dem Einschalten ganz zu sehen war: Unter einem verdeckten Platz liegt sonst noch, was er woanders dabei hatte."""
         b = next((b for b in boxes if b.get("own") and not b.get("loot") and not b.get("half")), None)
         at = max(b["ts"], self.bag_seen) if b else 0
-        if not b or not self.bag or not self.start or self.hold or self.odd or at < self.start or at <= self.bag_sent:
+        if not b or not self.bag or not self.start or self.hold or self.odd or self.bag_void or self.bag_full < self.start or at <= self.bag_sent:
             return None
         return {**b, "at": at} if b["ts"] > self.bag_sent or at - self.bag_sent > BAG_MS else None
 
