@@ -209,6 +209,7 @@ main.teach > :not(#teach) { display: none; }
 .sec .sack + .sack, .sec .sack + .hint { margin-top: var(--sp-5); }
 #list .sec .apart, #field .sec .apart { margin-bottom: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
 /* Tauschen: in der Spalte ankreuzen, links die Übergaben */
+#list .choice { min-height: max(52px, calc(var(--hit) / var(--zoom, 1))); }      /* auch bei kleinem Inhalt groß genug zum Tippen */
 .choice .tick { flex: none; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--dim); border-radius: 6px; }
 .choice[aria-pressed=true] .tick { border-color: var(--ac); background: var(--ac); color: var(--acTx); }
 .choice .tick .ic { display: block; width: 100%; height: 100%; stroke-width: 3.5; }

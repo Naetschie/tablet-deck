@@ -612,8 +612,8 @@
     bar.style.zoom = Math.max(100, z) / z;           // schrumpft nicht mit: Hier wird getippt
     [["boxes", T("Kisten")], ["bags", T("Rucksäcke")], ["trade", T("Tauschen")]].forEach(function (d) {
       var b = button(d[1], function () {
-        if (desk === d[0] && !who) return;
-        desk = d[0]; who = ""; asked = sure = null;
+        if (desk === d[0] && !who && desk !== "trade") return;
+        desk = d[0]; who = dealt = "";                 // „Tauschen“ fragt bei jedem Antippen neu asked = sure = null;
         $("list").scrollTop = $("chest").scrollTop = chestAt = 0;
         draw();
       }, "");
@@ -672,7 +672,7 @@
   }
   function freshTrade() {                             // beim Öffnen und sobald jemand etwas anderes dabei hat
     if (tab !== "chest" || view() !== "trade" || !Hub.connected) return;
-    var k = state.koop, key = JSON.stringify([state.game, k.active, k.with, k.hold, k.odd, mates().map(function (x) { return [x.id, x.title, x.ts]; })]);
+    var k = state.koop, key = JSON.stringify([state.game, k.active, k.with, k.hold, k.odd, k.seen, mates().map(function (x) { return [x.id, x.title, x.ts]; })]);
     if (key === dealt) return;
     dealt = key;
     trade = trade || { who: null, things: [] };
@@ -751,7 +751,7 @@
       return row;
     }
     if (!deal || !trade || !equal(deal.picked, wares()) || !equal(deal.who, among())) say(T("Moment …"));
-    else if (deal.who.length < 2) say(T("Dafür braucht es mindestens zwei."), T("Mitmachen kann, wer seinen Rucksack zeigt und einmal sein Inventar geöffnet hat."));
+    else if (deal.who.length < 2) say(T("Dafür braucht es mindestens zwei."), T("Die anderen müssen ihren Rucksack zeigen, und jeder muss einmal sein Inventar geöffnet haben."));
     else if (!deal.things.length) say(T("Keiner hat etwas Stapelbares dabei."));
     else if (!deal.picked.length) say(T("Wähl aus, was ihr aufteilen wollt. Hier steht dann, wer wem was gibt."));
     else if (!deal.steps.length) say(T("Alle haben schon gleich viel."));
@@ -818,8 +818,8 @@
     if (desks()) drawDesks(list);
     drawRound(list, now !== "boxes");
     if (now === "bags") return drawSacks(list);
-    if (now === "trade") return drawChoice(list);
     if (state.learnbag) noBag(list);
+    if (now === "trade") return drawChoice(list);
     if (!state.chests.boxes.length && !looted().length && !gone.length) return;
     var pickBox = function (id, name, note, items) {
       boxRow(list, { name: name, note: note, items: items, sum: id ? items.length : state.chests.all.length, on: chest === id, all: !id },
@@ -1034,6 +1034,7 @@
     list.classList.toggle("split", made() && !old);
     var z = made() ? 100 : entry(tab).zoom;
     list.style.zoom = z / 100;
+    list.style.setProperty("--zoom", z / 100);
     if (tab === "macros") drawMacros(list);
     else if (tab === "craft") drawStock(list, T("Bestand"));
     else if (tab === "chest") drawBoxes(list);
@@ -1570,7 +1571,7 @@
     if (name !== tab && name !== "macros" && (tab === "macros" || shows("macros"))) Hub.send({ t: "keep_macro_stop" });    // nichts läuft unsichtbar weiter
     if (state.map && (name !== tab || !made())) seek(null);
     if (tab === "craft" && name !== "craft") craftAt = $("craft").scrollTop;
-    if (tab === "chest" && name !== "chest") chestAt = $("chest").scrollTop;
+    if (tab === "chest" && name !== "chest") { chestAt = $("chest").scrollTop; dealt = ""; }
     if (name !== tab) old = open = false;
     peek = false;
     tab = name;
@@ -1692,7 +1693,7 @@
 
   // Neues Bild oder neue bzw. geänderte Notiz seit dem letzten Stand: diesen Eintrag zeigen
   function take(m) {
-    var same = m.game === state.game, start = !known, marks = {}, fresh = null, ran = shows("macros");
+    var same = m.game === state.game, start = !known, marks = {}, fresh = null, ran = shows("macros"), round = state.koop && state.koop.active;
     m.items.forEach(function (i) {
       i.files.forEach(function (f, n) {
         marks[f] = true;
@@ -1732,7 +1733,7 @@
     var was = same && entry(tab);
     if (!same || start) { state = m; show(first()); }
     if (!same) { chest = chestAt = 0; wanted = ""; asked = null; $("chest").textContent = ""; }
-    if (!same || (state.koop && state.koop.active) !== (m.koop && m.koop.active)) { desk = "boxes"; who = dealt = ""; trade = deal = null; }      // andere Runde
+    if (!same || round !== (m.koop && m.koop.active)) { desk = "boxes"; who = dealt = ""; trade = deal = null; }      // andere Runde
     if (!same) craftAt = 0;                           // erst nach show(), das merkt sich die Stelle vom vorigen Spiel
     known = marks;
     state = m;

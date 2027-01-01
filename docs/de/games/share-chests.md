@@ -63,7 +63,7 @@ Ist eine Runde eingeschaltet, hat der Reiter **Kisten** oben drei Ansichten: **K
 ![Gleichmäßig verteilen: links die Übergaben der Reihe nach, daneben wer dabei ist und was verteilt wird](../../bilder/teilen-verteilen.png)
 
 - **Gleichmäßig verteilen:** Wähl unter **Kisten** → **Tauschen**, wer dabei ist und was ihr aufteilen wollt. Links steht der Reihe nach, wer wem wie viel gibt, mit möglichst wenigen Übergaben.
-  Mitmachen kann, wer seinen Rucksack zeigt und einmal sein Inventar geöffnet hat.
+  Die anderen müssen ihren Rucksack zeigen, und jeder muss einmal sein Inventar geöffnet haben.
 - **Öffnet vorher alle einmal euer Inventar.** Ändert sich danach ein Rucksack, rechnet die Ansicht von selbst neu.
 - **Grenzen:** Es geht nur um Dinge mit Namen, die sich stapeln, mit höchstens acht Leuten. Ob beim anderen Platz ist, weiß der Hub nicht.
 

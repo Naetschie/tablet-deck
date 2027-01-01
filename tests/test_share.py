@@ -864,6 +864,19 @@ class Sharing(tk.Hub):
         p.chests.open = None
         p.sharer.poke()
 
+    async def test_same_backpack_counts_for_the_swap_once_it_was_open(self):
+        a = await self.hub("A")
+        r, at = a.sharer.active(GAME), int(time.time() * 1000)
+        look = lambda hidden: a.chests.take(GAME, [{"title": "Inventory", "own": True, "hidden": hidden, "cells": {(0, 0): (a.order.index(1) + 1, 5)}}], None, at)
+        look(set())
+        r.bag_full = 0                                                                            # zuletzt vor dem Einschalten der Runde gelesen
+        self.assertEqual((a.sharer.info(GAME)["seen"], a.sharer.trade(GAME, r, None, [])["people"][0]["ts"]), (False, None))
+        self.assertFalse(look({(1, 0)}))                                                          # ein Platz ist verdeckt
+        self.assertFalse(a.sharer.info(GAME)["seen"])
+        self.assertTrue(look(set()))                                                              # derselbe Inhalt, trotzdem neu fürs Tablet
+        self.assertTrue(a.sharer.info(GAME)["seen"] and a.sharer.trade(GAME, r, None, [])["people"][0]["ts"])
+        self.assertFalse(look(set()))
+
     async def test_backpack_only_when_shown(self):
         a, b = await self.hub("A"), await self.hub("B", order=(3, 2, 1))
         bags = lambda p: {x["title"]: sorted(i["name"] for i in x["items"]) for x in p.sharer.info(GAME)["bags"]}

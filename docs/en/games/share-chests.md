@@ -63,7 +63,7 @@ While a round is turned on, the **Chests** tab has three views at the top: **Che
 ![Share evenly: on the left the handovers in order, next to them who takes part and what is shared](../../bilder/en/teilen-verteilen.png)
 
 - **Share evenly:** under **Chests** → **Swap**, choose who takes part and what you want to split. On the left you see in order who gives how much to whom, in as few handovers as possible.
-  Everyone who shows their backpack and has opened their inventory once can take part.
+  The others have to show their backpacks, and everyone has to have opened their inventory once.
 - **All of you open your inventory once before.** If a backpack changes after that, the view works it out again by itself.
 - **Limits:** it only covers things with a name that stack, for up to eight people. The hub does not know whether the other one has room.
 
