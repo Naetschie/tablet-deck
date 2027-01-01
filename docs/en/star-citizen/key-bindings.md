@@ -43,7 +43,7 @@ list. The hub only sees whether a key is bound, not whether the game reacts to i
 
 Many actions in SC are "tap": they only trigger on a short press (under about 0.25 s). Panel buttons therefore send a
 **pulse of 80 ms** by default, no matter how long the finger stays down. Actions that the game expects to be held
-(`activationMode` hold/smart_toggle among others, e.g. ping) get `"hold": true` from the script. Then the key is
+(`activationMode` hold/smart_toggle among others, e.g. ping) get `"hold": true` from the script `scripts/sc_bindings.py`. Then the key is
 pressed for as long as the finger is down. Horn is set to `hold` by hand.
 The panel cannot reproduce bindings with a double tap (`multiTap="2"` or `double_tap`). The script reports them; please
 bind such actions to a combination of your own.

@@ -18,7 +18,7 @@ Ab Werk ist das aus.
 
 ## Kisten
 
-- **Geteilt werden** nur Kisten mit `#` im Namen, die der Hub ganz gesehen hat, während die Runde eingeschaltet war. Rucksack und **Zuletzt geöffnet** bleiben bei dir.
+- **Geteilt werden** nur Kisten mit `#` im Namen, die der Hub ganz gesehen hat, während die Runde eingeschaltet war. **Zuletzt geöffnet** bleibt bei dir, der [Rucksack](#rucksäcke-und-verteilen) auch, solange du ihn nicht zeigst.
 - **Kisten von früher** bietet der Reiter **Kisten** an: **Alle teilen** oder **Nicht mehr fragen**. Einzeln geht es später über **Teilen** bei der Kiste.
   Das gilt nur für den Inhalt, den der Hub zuletzt gesehen hat. Was du danach ohne Runde öffnest, bleibt bei dir, auch wenn die Kiste gleich heißt.
 - **Von wem:** An einer Kiste, die ein Mitspieler zuletzt gelesen hat, steht sein Name. Heißt eine Kiste bei euch gleich, gilt der neueste Stand.

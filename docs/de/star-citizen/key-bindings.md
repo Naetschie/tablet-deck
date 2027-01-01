@@ -42,7 +42,7 @@ Der Hub sieht nur, ob eine Taste belegt ist, nicht ob das Spiel darauf reagiert.
 
 Viele Aktionen sind in SC „tap“: Sie lösen nur bei einem kurzen Druck aus (unter etwa 0,25 s). Panel-Tasten
 senden deshalb standardmäßig einen **Impuls von 80 ms**, egal wie lange der Finger liegt. Aktionen, die
-das Spiel gehalten erwartet (`activationMode` hold/smart_toggle u. a., z. B. Ping), bekommen vom Skript
+das Spiel gehalten erwartet (`activationMode` hold/smart_toggle u. a., z. B. Ping), bekommen vom Skript `scripts/sc_bindings.py`
 `"hold": true`. Dann ist die Taste so lange gedrückt wie der Finger. Hupe ist von Hand auf `hold` gesetzt.
 Belegungen per Doppeltipp (`multiTap="2"` bzw. `double_tap`) kann das Panel nicht nachbilden. Das Skript
 meldet sie, solche Aktionen bitte mit einer eigenen Kombination binden.

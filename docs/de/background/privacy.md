@@ -30,8 +30,9 @@ die Kistenliste, den eigenen Text und auf Wunsch ein Bild an den Koop-Server, ab
 | Steam | AppID oder Name des Spiels | einmal je Spiel, abschaltbar unter **⚙ Einstellungen** → **Art des Spiels** |
 | uexcorp.space | nichts aus dem Spiel, nur der Abruf von Orten | nur mit eingeschalteter [Systemkarte](../star-citizen/map.md) |
 | Anthropic oder OpenAI | Name des Spiels und der jeweilige Text, nie ein Bild | nur mit eigenem [KI-Schlüssel](../use/ai.md) und auf Tipp |
-| euer Koop-Server | geteilte Kisten und Stellen, dein Rucksack, solange du ihn zeigst | nur mit [Mit Freunden teilen](../games/share-chests.md) |
+| magicgameworld.com, allthings.how, space4games.com | Name des Spiels; danach lädt der Hub die Trefferseiten | nur, wenn du beim [Erzeugen eines Panels](../panels/generate.md) Standardtasten aus dem Netz holst; mit eigener Adresse nur diese Seite |
+| euer Koop-Server | geteilte Kisten und Stellen, Symbole und Namen der Dinge (auch berichtigte), dein Rucksack, solange du ihn zeigst, dazu Discord-Nummer, Anzeigename, Sprache und wann du da warst | nur mit [Mit Freunden teilen](../games/share-chests.md#was-der-koop-server-speichert) |
 | euer Koop-Server | Bericht mit Logs und Angaben zum PC | nur mit [Problem melden](../use/report-problem.md); ohne Rückfrage nur, wenn du das für Abstürze einschaltest |
-| GitHub, winget, python.org, pypi.org | nur Abruf von Programmen und Paketen | bei Einrichtung und Update |
+| GitHub, winget, python.org, pypi.org, Google (adb, Gesichtsmodell fürs Headtracking) | nur Abruf von Programmen und Paketen | bei Einrichtung und Update |
 
 Was du in den Kacheln **Web** und **Karten** öffnest, lädt wie in jedem Browser aus dem Internet.

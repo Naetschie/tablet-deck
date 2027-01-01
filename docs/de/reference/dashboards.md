@@ -33,7 +33,7 @@ mit den aktuellen Werten. Die Antworten auf Anlegen, Umbenennen, Löschen und St
 `width`/`height` sind die Zeichenfläche in beliebigen Einheiten (100 bis 10000). Die Seite skaliert sie auf die
 verfügbare Fläche (Seitenverhältnis bleibt, `meet`). Alle Maße der Widgets liegen in diesen Einheiten.
 Widgets werden in Listenreihenfolge gezeichnet (das letzte liegt vorn). Pflicht je Widget: `type`, `x`, `y`,
-`w`, `h`; optional `group` (Gruppenname für den Editor, `[a-z0-9_-]{1,20}`, ohne Wirkung auf die Anzeige); bei `value`, `gauge`, `bar`, `line` außerdem `sensor` (ID aus der Tabelle oben), bei `text` `text`.
+`w`, `h`; optional `group` (Gruppenname für den Editor, `[a-z0-9_-]{1,20}`, ohne Wirkung auf die Anzeige); bei `value`, `gauge`, `bar`, `line` außerdem `sensor` ([ID des Sensors](sensors.md#ids)), bei `text` `text`.
 
 | `type` | Zeigt | Weitere Felder |
 |---|---|---|

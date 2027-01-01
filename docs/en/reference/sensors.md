@@ -77,11 +77,11 @@ one: delete the file and restart the helper). Without or with a wrong token: 401
 | `fps.displayed`, `fps.frametime` | presentmon | FPS, ms |
 
 Network: sum of all connected interfaces without loopback. `gpu.temp.hotspot` only exists if the card reports the
-value (the RTX 5080 of this PC does not; it has `gpu.temp.mem` instead).
+value (an RTX 5080, for example, does not; it has `gpu.temp.mem` instead).
 
 ## Other PCs: generated IDs
 
-The fixed IDs above fit this PC (Intel i7-12700K, MSI board with NCT6687D, NVIDIA). On other PCs the helper derives
+The fixed IDs above fit the development PC (Intel i7-12700K, MSI board with NCT6687D, NVIDIA). On other PCs the helper derives
 additional IDs from the raw sensors on every sampling (`derive()` in `mapping.py`), without having to maintain
 `sensors.json`. Source of the LHM names: the LibreHardwareMonitor source code (`IntelCpu.cs`, `Amd17Cpu.cs`,
 `Amd10Cpu.cs`, `AmdGpu.cs`, `IntelDiscreteGpu.cs`, `IntelIntegratedGpu.cs`, `SuperIOHardware.cs`).
@@ -135,7 +135,7 @@ overrides or extends them; template: `sensors.example.json`.
    (`{"source": "lhm", "sensor": "System Fan #4", "type": "Fan", "hardware": "/lpc"}`), with `factor` if needed.
 3. Restart the helper.
 
-Still to check for the MSI MPG Z690 Edge WiFi DDR4 (Super-I/O NCT6687D), see `sensors.example.json`:
+Example, not confirmed yet: the MSI MPG Z690 Edge WiFi DDR4 (Super-I/O NCT6687D), see `sensors.example.json`:
 - `fan.sys1`–`fan.sys3` are mapped to the LHM names "System Fan #1–#3". Whether this matches the connectors SYS_FAN1–3
   can only be shown by a test (stop a fan briefly or change its speed).
 - `volt.3v3` has no default: for this chip LHM has no sensor "+3.3V". A candidate is "AVCC3"; only enter it once the

@@ -32,8 +32,8 @@ with the current values. The replies to create, rename, delete and default conta
 `width`/`height` are the canvas in arbitrary units (100 to 10000). The page scales it to the available area (aspect
 ratio stays, `meet`). All widget dimensions are in these units. Widgets are drawn in list order (the last one is in
 front). Required for each widget: `type`, `x`, `y`, `w`, `h`; optional `group` (group name for the editor,
-`[a-z0-9_-]{1,20}`, no effect on the display); for `value`, `gauge`, `bar`, `line` also `sensor` (ID from the table
-above), for `text` `text`.
+`[a-z0-9_-]{1,20}`, no effect on the display); for `value`, `gauge`, `bar`, `line` also `sensor` ([ID of the
+sensor](sensors.md#ids)), for `text` `text`.
 
 | `type` | Shows | Further fields |
 |---|---|---|

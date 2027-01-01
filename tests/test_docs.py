@@ -52,7 +52,7 @@ class DocsTest(unittest.TestCase):
                 for own, other, name in ((a, en, de), (b, de, en)) if (de, en) in PAIRS else ():
                     self.assertIn(f"]({Path(other).name})", "\n".join(own.split("\n")[:4]), name)
                     self.assertEqual(own.count("bilder/flaggen/"), 2, name)
-                self.assertNotRegex(b, r"\]\((?:docs/|(?:\.\./)+)?bilder/(?!en/|flaggen/)")
+                self.assertNotRegex(b, r"(?:\]\(|src=\")(?:docs/|(?:\.\./)+)?bilder/(?!en/|flaggen/)")
                 self.assertNotIn("bilder/en/", a)
                 if "CHANGELOG" not in de:           # ältere Versionen nur deutsch
                     self.assertEqual(len(re.findall(r"^#+ ", a, re.M)), len(re.findall(r"^#+ ", b, re.M)))

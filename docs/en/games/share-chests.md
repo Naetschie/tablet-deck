@@ -18,7 +18,7 @@ This is off by default.
 
 ## Chests
 
-- **Shared are** only chests with `#` in their name that the hub has seen completely while the round was turned on. The backpack and **Recently opened** stay with you.
+- **Shared are** only chests with `#` in their name that the hub has seen completely while the round was turned on. **Recently opened** stays with you, and so does the [backpack](#backpacks-and-sharing-evenly) unless you show it.
 - **Chests from before** are offered in the **Chests** tab: **Share all** or **Do not ask again**. Later you can share a single one with **Share** at the chest.
   This only covers the contents the hub saw last. What you open without the round after that stays with you, even if the chest has the same name.
 - **From whom:** a chest that another player read last shows their name. If a chest has the same name for several of you, the newest contents count.
