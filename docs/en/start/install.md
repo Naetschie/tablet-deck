@@ -15,7 +15,7 @@ because the sensor helper needs that; with `-SkipSensors` only for the current u
 
 ## With the guided setup
 
-This is the easiest way: put the project folder in your user folder (e.g. `C:\Users\<name>\TabletDeck`) and double-click
+This is the easiest way: [download](https://github.com/Naetschie/tablet-deck/releases/latest) Tablet Deck (**Source code (zip)**), unpack it and put the folder in your user folder (e.g. `C:\Users\<name>\TabletDeck`) and double-click
 **`einrichten.bat`** ("set up"). The hub can always write there. Directly under `C:\` that does not work on every PC, under `C:\Program Files` never,
 and **Downloads** or OneDrive get cleaned up or synced. The guided setup first asks for the
 language, explains every step, checks the connection to the tablet (developer options, USB debugging, permission

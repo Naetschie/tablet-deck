@@ -33,7 +33,7 @@ Free and open source. Android 8 or later, no root, over USB or Wi-Fi.
 
 ### Map and lists next to the game
 
-Quests, recipes and the contents of your chests sit next to the map, which jumps to your position in supported games. The tablet shows what the PC reads from the screen. Nothing in the game is changed.
+The map and your quests sit side by side, and in supported games the map jumps to your position. In survival games, recipes and the contents of your chests are one tap away. The PC reads this from the screen, nothing in the game is changed.
 
 [See the game view](games/game-view.md)
 
@@ -47,7 +47,7 @@ Quests, recipes and the contents of your chests sit next to the map, which jumps
 
 ### Share with friends
 
-You see each other's chests, places on the map and backpacks. If you like, the tablet tells you who gives what to whom so that everyone ends up with the same amount. One of you runs the server for it.
+Share chests and places on the map, and show your backpack if you like. The tablet then tells you who gives what to whom so that everyone ends up with the same amount. One of you runs the server for it.
 
 [Create a round](games/share-chests.md)
 
@@ -85,7 +85,7 @@ Shields, speed, fuel and contract come live from the game. The page changes with
 ## How to set it up
 
 1. Turn on USB debugging on the tablet and plug it into the PC.
-2. Put the project folder in your user folder, for example `C:\Users\<name>\TabletDeck`.
+2. [Download](https://github.com/Naetschie/tablet-deck/releases/latest) Tablet Deck (**Source code (zip)**), unpack it and put the folder in your user folder, for example `C:\Users\<name>\TabletDeck`.
 3. Double-click `einrichten.bat`. The setup explains every step and checks the connection.
 
 Everything else is under [Install](start/install.md). Already running? Then this helps: [Troubleshooting](setup/troubleshooting.md), [Update](setup/update.md), [Wi-Fi instead of cable](setup/wifi.md), [Several devices](setup/more-devices.md).

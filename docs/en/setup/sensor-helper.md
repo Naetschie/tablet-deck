@@ -33,7 +33,7 @@ profile.
 
 Manually (PowerShell as administrator):
 ```
-.\scripts\install-sensors.ps1 -Python C:\Python313\python.exe -Repo C:\TabletDeck
+.\scripts\install-sensors.ps1 -Python C:\Python313\python.exe -Repo "C:\Users\<name>\TabletDeck"
 .\scripts\install-sensors.ps1 -Remove        # remove task and program folder
 ```
 Remove PawnIO: `winget uninstall namazso.PawnIO`. Mapping of the sensors for other mainboards:

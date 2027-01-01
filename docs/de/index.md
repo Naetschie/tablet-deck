@@ -33,7 +33,7 @@ Kostenlos und quelloffen. Ab Android 8, ohne Root, per USB oder WLAN.
 
 ### Karte und Listen neben dem Spiel
 
-Quests, Rezepte und der Inhalt deiner Kisten stehen neben der Karte, in unterstützten Spielen springt sie zu deiner Position. Das Tablet zeigt, was der PC vom Bildschirm abliest. Am Spiel ändert sich nichts.
+Die Karte und deine Quests stehen nebeneinander, in unterstützten Spielen springt die Karte zu deiner Position. Bei Survival-Spielen sind Rezepte und der Inhalt deiner Kisten einen Tipp weiter. Der PC liest das vom Bildschirm ab, am Spiel ändert sich nichts.
 
 [Zur Spiel-Ansicht](games/game-view.md)
 
@@ -47,7 +47,7 @@ Quests, Rezepte und der Inhalt deiner Kisten stehen neben der Karte, in unterst�
 
 ### Mit Freunden teilen
 
-Ihr seht gegenseitig eure Kisten, Stellen auf der Karte und Rucksäcke. Auf Wunsch sagt euch das Tablet, wer wem was gibt, damit alle gleich viel haben. Den Server dafür betreibt einer von euch.
+Teilt Kisten und Stellen auf der Karte, und wer will, zeigt seinen Rucksack. Das Tablet sagt euch dann, wer wem was gibt, damit alle gleich viel haben. Den Server dafür betreibt einer von euch.
 
 [Runde anlegen](games/share-chests.md)
 
@@ -85,7 +85,7 @@ Schilde, Tempo, Treibstoff und Auftrag kommen live aus dem Spiel. Die Seite wech
 ## So richtest du es ein
 
 1. Am Tablet USB-Debugging einschalten und es an den PC anstecken.
-2. Den Projektordner in deinen Benutzerordner legen, zum Beispiel `C:\Users\<Name>\TabletDeck`.
+2. Tablet Deck [herunterladen](https://github.com/Naetschie/tablet-deck/releases/latest) (**Source code (zip)**), entpacken und den Ordner in deinen Benutzerordner legen, zum Beispiel `C:\Users\<Name>\TabletDeck`.
 3. `einrichten.bat` doppelklicken. Die Einrichtung erklärt jeden Schritt und prüft die Verbindung.
 
 Alles Weitere steht unter [Installieren](start/install.md). Läuft es schon? Dann hilft das hier: [Fehler beheben](setup/troubleshooting.md), [Aktualisieren](setup/update.md), [WLAN statt Kabel](setup/wifi.md), [Mehrere Geräte](setup/more-devices.md).

@@ -15,7 +15,7 @@ UAC-Abfrage, weil der Sensor-Helfer das braucht; mit `-SkipSensors` nur für den
 
 ## Mit geführter Einrichtung
 
-So geht es am einfachsten: den Projektordner in deinen Benutzerordner legen (z. B. `C:\Users\<Name>\TabletDeck`) und
+So geht es am einfachsten: Tablet Deck [herunterladen](https://github.com/Naetschie/tablet-deck/releases/latest) (**Source code (zip)**), entpacken und den Ordner in deinen Benutzerordner legen (z. B. `C:\Users\<Name>\TabletDeck`) und
 **`einrichten.bat`** doppelklicken. Dort darf der Hub immer schreiben. Direkt unter `C:\` klappt das nicht auf jedem PC, unter `C:\Program Files` nie,
 und **Downloads** oder OneDrive werden aufgeräumt oder synchronisiert. Die geführte
 Einrichtung erklärt jeden Schritt, prüft die Verbindung zum Tablet (Entwickleroptionen, USB-Debugging,
