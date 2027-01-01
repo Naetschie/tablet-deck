@@ -7,8 +7,8 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 ## Next version
 
 ### Setup
-- **New names:** `einrichten.bat` is now called `install.bat`, `deinstallieren.bat` is called `uninstall.bat`. After an update the old files are still in the folder and keep working, you can delete them.
-- **Do not start as administrator:** the setup and the update then stop right away and say why. The hub runs without these rights and could not read some files afterwards. Where they are needed, Windows still asks for them.
+- **New names:** `einrichten.bat` is now called `install.bat`, `deinstallieren.bat` is called `uninstall.bat`. If you unpacked the ZIP, the old files are still in the folder after the update. They keep working, you can delete them.
+- **Do not start as administrator:** the setup and the update then stop right away and say why. The hub runs without these rights and could not read some files afterwards. Where they are needed, Windows still asks for them. If the update to this version already stops like this, start `update.bat` once more normally.
 - **Folder without write access:** if the hub may not save anything in its folder, the setup says so right at the start and names a better place. Before, it stopped halfway through, or the hub did not start.
 
 ## 6.7 – January 1, 2027

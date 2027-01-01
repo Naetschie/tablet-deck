@@ -40,8 +40,6 @@ function Repair-LibRights($lib) {
     return (Test-LibRights $lib)
 }
 
-# PATH aus der Registry neu lesen (nach einer Installation im selben Fenster, ohne neues Terminal). Einträge,
-# die nur in diesem Prozess stehen, bleiben hinten erhalten.
 # „Als Administrator ausführen“? Ist die Benutzerkontensteuerung aus oder es das eingebaute Administratorkonto, hat jedes
 # Programm diese Rechte, auch der Hub: Dann stört es nicht und ließe sich nicht vermeiden.
 function Test-AdminStart {
@@ -63,6 +61,8 @@ function Get-WriteProblem($dir) {
     } catch { return $_.Exception.GetBaseException().Message }
 }
 
+# PATH aus der Registry neu lesen (nach einer Installation im selben Fenster, ohne neues Terminal). Einträge,
+# die nur in diesem Prozess stehen, bleiben hinten erhalten.
 function Update-SessionPath {
     $m = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $u = [Environment]::GetEnvironmentVariable("Path", "User")

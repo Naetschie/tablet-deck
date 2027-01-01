@@ -5,8 +5,8 @@
 ## Nächste Version
 
 ### Einrichtung
-- **Neue Namen:** `einrichten.bat` heißt jetzt `install.bat`, `deinstallieren.bat` heißt `uninstall.bat`. Nach einem Update liegen die alten Dateien noch im Ordner und gehen weiter, du kannst sie löschen.
-- **Nicht als Administrator starten:** Die Einrichtung und das Update halten dann gleich an und sagen warum. Der Hub läuft ohne diese Rechte und konnte danach manche Dateien nicht lesen. Wo es sie braucht, fragt Windows weiter danach.
+- **Neue Namen:** `einrichten.bat` heißt jetzt `install.bat`, `deinstallieren.bat` heißt `uninstall.bat`. Hast du das ZIP entpackt, liegen die alten Dateien nach dem Update noch im Ordner. Sie gehen weiter, du kannst sie löschen.
+- **Nicht als Administrator starten:** Die Einrichtung und das Update halten dann gleich an und sagen warum. Der Hub läuft ohne diese Rechte und konnte danach manche Dateien nicht lesen. Wo es sie braucht, fragt Windows weiter danach. Hält schon das Update auf diese Version so an, starte `update.bat` noch einmal normal.
 - **Ordner ohne Schreibrecht:** Darf der Hub in seinem Ordner nichts speichern, sagt die Einrichtung das gleich am Anfang und nennt einen besseren Ort. Bisher brach sie erst mittendrin ab, oder der Hub startete nicht.
 
 ## 6.7 – 01.01.2027
