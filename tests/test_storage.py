@@ -675,6 +675,9 @@ class Amounts(unittest.TestCase):
         others = [z("SOCIAL", 1806), z("WORLD", 2008), z("JOURNAL", 2213), z("CHARACTER", 2939)]
         [(text, bag, own)] = c.tabbed(grids(), [*others, z("BACKPACK", 2683, 255)], 1008, "")
         self.assertEqual((text, own, bag["off"], bag["cols"]), ("BACKPACK", True, (1, 0), 8))                 # links leer: Spalten wie die Schnellleiste
+        low = grids()
+        low[0]["y"] += 134
+        self.assertEqual(c.tabbed(low, [*others, z("BACKPACK", 2683, 255)], 1008, "")[0][1]["off"], (1, 1))      # oberste Reihe leer
         for lines in ([*others, z("BACKPACK", 2683)], [*others[:3], z("CHARACTER", 2939, 255), z("BACKPACK", 2683)],         # ein anderer Reiter ist gewählt
                       [*others[:2], z("BACKPACK", 2683, 255)], [*others, z("BACKPACK", 2683, 255, y=900)]):         # keine Leiste, oder sie steht darunter
             self.assertEqual(c.tabbed(grids(), lines, 1008, ""), [])

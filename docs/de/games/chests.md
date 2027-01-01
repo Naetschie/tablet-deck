@@ -38,5 +38,5 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
 - **Conan Exiles:** Der Rucksack heißt dort wie deine Figur. Der Hub erkennt ihn, sobald du dein Inventar oder eine Kiste mit `#` im Namen öffnest. Das Namensschild flackert im Spiel,
   bleib deshalb etwa eine Sekunde auf einem Ding.
 
-Der Rucksack wird in Enshrouded auch gelesen, wenn du nur dein Inventar öffnest, Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
+Der Rucksack wird in Enshrouded auch gelesen, wenn du nur dein Inventar öffnest (mit höchstens einem Ding darin bleibt der alte Stand stehen), Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
 werden nur die Symbole der Dinge. Alles bleibt auf deinem PC, außer du [teilst deine Kisten mit Freunden](../coop/start.md) oder [meldest ein Problem](../use/report-problem.md).

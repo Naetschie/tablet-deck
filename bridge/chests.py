@@ -629,7 +629,8 @@ def tabbed(grids, lines, limit, *names):
         same = [(round((g["x"] - bag["x"]) / bag["step"]), g) for g in grids if abs(g["step"] - bag["step"]) < 0.06 * bag["step"]
                 and abs((g["x"] - bag["x"]) / bag["step"] - round((g["x"] - bag["x"]) / bag["step"])) < 0.12]
         left = min(c for c, _ in same)
-        bag["off"], bag["cols"] = (-left, 0), 1 + max(c + max(k for k, _ in g["cells"] | g["filled"]) for c, g in same) - left
+        above = max(0, round((bag["y"] - cy) / bag["step"]) - 1)            # die oberste Reihe ist leer: Sie beginnt einen Schritt unter den Reitern
+        bag["off"], bag["cols"] = (-left, above), 1 + max(c + max(k for k, _ in g["cells"] | g["filled"]) for c, g in same) - left
         return [(z["t"], bag, True)]
     return []
 
