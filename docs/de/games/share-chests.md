@@ -48,7 +48,7 @@ Für **Stellen auf der Karte** und **Rucksäcke** muss der Koop-Server mindesten
 
 ## Rucksäcke und Verteilen
 
-![Gleichmäßig verteilen: wer dabei ist, was verteilt wird und darunter die Übergaben der Reihe nach](../../bilder/teilen-verteilen.png)
+![Gleichmäßig verteilen: was verteilt wird und darunter die Übergaben der Reihe nach](../../bilder/teilen-verteilen.png)
 
 - **Rucksack zeigen:** Ab Werk sieht deinen niemand. Im Reiter **Kisten** unter **Rucksäcke der Runde** schaltest du es mit **Zeigen** ein. Die anderen sehen ihn, sobald du danach dein Inventar öffnest und kein Platz verdeckt ist, und können
   nur hineinsehen: In ihren Kisten und Rezepten zählt er nicht mit.

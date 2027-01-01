@@ -318,6 +318,7 @@ def coop(lang):
     s.box(b, 284, 364, "Discord", ("bestätigt, wer du bist", "confirms who you are"))
     s.arrow(a[1], b[0], 130, ("Kisten, Stellen", "Chests, places"), "WSS", both=True, main=True)
     s.line(a[1] + 5, 212, b[0] - 5, 170, both=True, main=True)
+    s.line(a[1] + 5, 300, b[0] + 24, 188)
     s.arrow(a[1], b[0], 324, ("Anmeldung", "Sign-in"), "HTTPS")
     s.arrow(b[1], c[0], 130, "HTTP", ("nur intern", "internal only"), both=True)
     s.line(923, 160, 923, 179, both=True)

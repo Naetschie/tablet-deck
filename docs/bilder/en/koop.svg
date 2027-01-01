@@ -32,6 +32,7 @@
 <text x="368.0" y="121" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">Chests, places</text>
 <text x="368.0" y="149" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">WSS</text>
 <line x1="295" y1="212" x2="441" y2="170" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)" marker-start="url(#m)"/>
+<line x1="295" y1="300" x2="470" y2="188" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <line x1="295" y1="324" x2="441" y2="324" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="368.0" y="315" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Sign-in</text>
 <text x="368.0" y="343" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">HTTPS</text>

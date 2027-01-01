@@ -48,7 +48,7 @@ For **places on the map** and **backpacks**, the co-op server has to be at versi
 
 ## Backpacks and sharing evenly
 
-![Share evenly: who takes part, what is shared and below it the handovers in order](../../bilder/en/teilen-verteilen.png)
+![Share evenly: what is shared and below it the handovers in order](../../bilder/en/teilen-verteilen.png)
 
 - **Show your backpack:** by default nobody sees yours. Turn it on in the **Chests** tab under **Backpacks of the round** with **Show**. The others see it as soon as you open your inventory after that with no slot covered, and they can
   only look inside: it does not count in their chests and recipes.

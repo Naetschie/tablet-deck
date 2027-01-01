@@ -16,11 +16,14 @@ Ihr braucht Docker, einen Namen im Internet (Domain) und einen Reverse Proxy mit
 2. **Dateien kopieren.** Den Ordner [`server`](../../../server) auf den Server kopieren, daneben eine Datei `.env` anlegen, nur für dich lesbar (`chmod 600 .env`):
 
    ```
-   KOOP_BIND=<Adresse des Servers im eigenen Netz>
+   KOOP_BIND=<Adresse, unter der nur der Proxy den Server erreicht>
    KOOP_URL=https://<öffentlicher Name>
    KOOP_DISCORD_ID=<Client ID>
    KOOP_DISCORD_SECRET=<Client Secret>
    ```
+
+   **`KOOP_BIND` ist nie die öffentliche Adresse**, sonst ist der Server ohne HTTPS am Proxy vorbei erreichbar. Läuft der Proxy direkt auf demselben Rechner, nimm `127.0.0.1`, läuft er
+   im Heimnetz auf einem anderen, die Adresse des Servers im Heimnetz. Ist der Proxy selbst ein Container, nimm eine Adresse, die nur er erreicht.
 
 3. **Starten:** `docker compose up -d --build`
 4. **Reverse Proxy einrichten:** Name → `<KOOP_BIND>:8770`, WebSockets erlauben, HTTPS erzwingen und `X-Forwarded-For` setzen.
@@ -28,23 +31,47 @@ Ihr braucht Docker, einen Namen im Internet (Domain) und einen Reverse Proxy mit
    - `https://<Name>/health` antwortet mit `ok`.
    - `https://<Name>/ip`, von unterwegs geöffnet, zeigt deine eigene öffentliche Adresse. Steht dort eine Adresse aus deinem Netz, fehlt `X-Forwarded-For`: Der Server
      bremst das Anmelden je Adresse, dann zählen alle zusammen, und einer allein kann es blockieren.
+   - `http://<öffentliche IP>:8770/health` darf von unterwegs **nicht** antworten.
 6. **Loslegen:** Im Editor die Adresse eintragen und eine [Runde anlegen](../games/share-chests.md#runde-anlegen).
 
 **Ohne HTTPS** gehen die Schlüssel der Spieler offen durchs Netz. Schalte am besten auch das Zugriffslog des Proxys für diesen Namen ab: Darin stehen sonst IP-Adressen und
 beim Anmelden die (nur einmal gültigen) Codes von Discord.
 
+Heb die `.env` mit den Discord-Daten getrennt auf: Sie steckt nicht in der [Sicherung](#daten-sichern).
+
 ## Aktualisieren
 
-Den Inhalt des Ordners `server` durch den neuen ersetzen, die `.env` behalten, dann `docker compose up -d --build`. Die Daten liegen im Volume und bleiben.
+1. [Daten sichern](#daten-sichern) und die alten Dateien aufheben, das ist der Weg zurück.
+2. Den Inhalt des Ordners `server` durch den neuen ersetzen, die `.env` bleibt liegen.
+3. `docker compose up -d --build`. Runden und Anmeldungen bleiben, die Hubs verbinden sich von selbst wieder.
 
-**Seit Version 6.7** brauchen geteilte Stellen und Rucksäcke einen aktualisierten Server. Mit einem älteren läuft alles andere weiter, diese Knöpfe fehlen dann am Tablet.
+Erst den Server aktualisieren, dann die Hubs. **Seit Version 6.7** brauchen geteilte Stellen und Rucksäcke einen aktualisierten Server. Mit einem älteren laufen die Kisten weiter, Stellen und
+Rucksäcke fehlen dann am Tablet.
+
+**Nie `docker compose down -v`:** Das löscht alle Runden und Anmeldungen.
 
 ## Daten sichern
 
-Alles liegt im Volume `koop_data`. Halte den Server zum Sichern mit `docker compose stop` an, kopiere das Volume und starte ihn mit `docker compose start` wieder. Solange er steht, spielen alle
-mit dem letzten Stand weiter, Neues reicht der Hub nach.
+Alles liegt in der Datenbank `koop.db` im Volume `koop_data`. Kopiere nicht einfach diese Datei: Die neuesten Änderungen stehen daneben und würden fehlen. So geht es im laufenden Betrieb, die
+erste Zeile muss `ok` ausgeben:
 
-**Nie `docker compose down -v`:** Das löscht das Volume mit allen Runden und Anmeldungen.
+```
+docker exec koop python -c "import sqlite3; a=sqlite3.connect('/data/koop.db'); b=sqlite3.connect('/data/sicherung.db'); a.backup(b); print(b.execute('pragma integrity_check').fetchone()[0]); b.close()"
+docker cp koop:/data/sicherung.db .
+docker exec koop rm /data/sicherung.db
+```
+
+## Sicherung zurückspielen
+
+In dem Ordner mit `compose.yml` und `sicherung.db`. Das ersetzt alles, was seitdem dazukam:
+
+```
+docker compose stop
+docker run --rm --user root --entrypoint sh -v koop_data:/data -v "$PWD":/neu tablet-deck-koop:local -c "rm -f /data/koop.db-wal /data/koop.db-shm && cp /neu/sicherung.db /data/koop.db && chown koop /data/koop.db"
+docker compose start
+```
+
+Die zweite Zeile löscht die Reste der alten Datenbank und gibt die neue dem Benutzer, unter dem der Server läuft.
 
 ## Verwalten
 

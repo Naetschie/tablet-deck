@@ -208,7 +208,7 @@ def coop(lang):
 
     def items(cells):
         return sorted((item(i, n) for i, n in cells.items()), key=lambda x: x["name"].casefold())
-    own, store, work = s["chests"]["boxes"]
+    _, store, work = s["chests"]["boxes"]
     store.update(all=True, by=PLAYERS[2], ts=NOW - 4 * minute)
     work.update(all=True, by="", ts=NOW - 55 * minute)
     s["chests"]["loot"] = []
