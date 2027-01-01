@@ -4,7 +4,9 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Next version
+## 6.8 – January 1, 2027
+
+Sharing with friends is clearer, and the setup goes wrong less easily. Sharing has hardly been tried with real players yet, feedback is welcome.
 
 ### Share with friends
 - **Chests, Backpacks, Swap:** in a round, the **Chests** tab has three views at the top. Until now the backpacks and **Share evenly** were at the very bottom, below all chests.

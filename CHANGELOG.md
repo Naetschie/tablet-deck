@@ -2,7 +2,9 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Nächste Version
+## 6.8 – 01.01.2027
+
+Teilen mit Freunden ist übersichtlicher, und die Einrichtung geht weniger leicht schief. Das Teilen ist mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.
 
 ### Mit Freunden teilen
 - **Kisten, Rucksäcke, Tauschen:** In einer Runde hat der Reiter **Kisten** oben drei Ansichten. Bisher standen die Rucksäcke und **Gleichmäßig verteilen** ganz unten unter allen Kisten.
