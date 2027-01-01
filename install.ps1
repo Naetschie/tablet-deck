@@ -160,18 +160,18 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
     if (Test-Under @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432)) {
         Warn "Tablet Deck liegt unter $root."
         Note "Dort darf der Hub nicht schreiben (Log, Einstellungen, Kopplung) und startet nicht. Bitte den Ordner"
-        Note "z. B. nach C:\TabletDeck verschieben und einrichten.bat von dort starten."
+        Note "z. B. nach C:\Users\<Name>\TabletDeck verschieben und einrichten.bat von dort starten."
         exit 1
     }
     if ($root -match '^\\\\') {
         Warn "Tablet Deck liegt auf einem Netzlaufwerk ($root)."
-        Note "Hub und Autostart brauchen einen lokalen Ordner. Bitte z. B. nach C:\TabletDeck kopieren."
+        Note "Hub und Autostart brauchen einen lokalen Ordner. Bitte z. B. nach C:\Users\<Name>\TabletDeck kopieren."
         exit 1
     }
     if (Test-Under @((Join-Path $env:USERPROFILE "Downloads"), $env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial)) {
         Warn "Tablet Deck liegt unter $root."
         Note "Downloads/OneDrive sind kein guter Dauerort (wird aufgeräumt bzw. synchronisiert). Der Hub startet"
-        Note "später aus genau diesem Ordner. Besser vorher verschieben, z. B. nach C:\TabletDeck."
+        Note "später aus genau diesem Ordner. Besser vorher verschieben, z. B. nach C:\Users\<Name>\TabletDeck."
         if (-not (Ask-YesNo "Trotzdem hier einrichten?" $false)) { exit 1 }
     } else { Ok $root }
 

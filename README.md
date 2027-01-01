@@ -14,7 +14,7 @@ without root in [companion mode](docs/en/setup/companion.md).
 ## Install
 
 1. Turn on USB debugging on the tablet and connect it to the PC.
-2. Put the project folder in a permanent place, e.g. `C:\TabletDeck`.
+2. Put the project folder in your user folder, e.g. `C:\Users\<name>\TabletDeck`.
 3. Double-click **`einrichten.bat`** ("set up"). The guided setup asks for the language, explains every step and checks the connection.
 
 Requirements, switches and other ways: [Install](docs/en/start/install.md). To update, double-click **`update.bat`**, to uninstall **`deinstallieren.bat`**.

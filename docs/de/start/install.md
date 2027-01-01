@@ -15,8 +15,9 @@ UAC-Abfrage, weil der Sensor-Helfer das braucht; mit `-SkipSensors` nur für den
 
 ## Mit geführter Einrichtung
 
-So geht es am einfachsten: den Projektordner an einen festen Ort legen (z. B. `C:\TabletDeck`, nicht unter
-`C:\Program Files` - dort darf der Hub nicht schreiben) und **`einrichten.bat`** doppelklicken. Die geführte
+So geht es am einfachsten: den Projektordner in deinen Benutzerordner legen (z. B. `C:\Users\<Name>\TabletDeck`) und
+**`einrichten.bat`** doppelklicken. Dort darf der Hub immer schreiben. Direkt unter `C:\` klappt das nicht auf jedem PC, unter `C:\Program Files` nie,
+und **Downloads** oder OneDrive werden aufgeräumt oder synchronisiert. Die geführte
 Einrichtung erklärt jeden Schritt, prüft die Verbindung zum Tablet (Entwickleroptionen, USB-Debugging,
 Freigabe-Dialog), liest das Tablet aus (Android, RAM, Grafik, Root) und schlägt danach Begleit- oder
 Startbildschirm-Modus und den [Light-Modus](../setup/light-mode.md) vor. Sie fragt, ob Zweitbildschirm und

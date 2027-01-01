@@ -15,8 +15,9 @@ because the sensor helper needs that; with `-SkipSensors` only for the current u
 
 ## With the guided setup
 
-This is the easiest way: put the project folder in a permanent place (e.g. `C:\TabletDeck`, not under `C:\Program Files` -
-the hub may not write there) and double-click **`einrichten.bat`** ("set up"). The guided setup first asks for the
+This is the easiest way: put the project folder in your user folder (e.g. `C:\Users\<name>\TabletDeck`) and double-click
+**`einrichten.bat`** ("set up"). The hub can always write there. Directly under `C:\` that does not work on every PC, under `C:\Program Files` never,
+and **Downloads** or OneDrive get cleaned up or synced. The guided setup first asks for the
 language, explains every step, checks the connection to the tablet (developer options, USB debugging, permission
 dialog), reads the tablet's data (Android, RAM, graphics, root) and then suggests companion or home screen mode and
 [light mode](../setup/light-mode.md). It asks whether to set up the second screen, all PC stats, Star Citizen and
