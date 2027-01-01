@@ -496,7 +496,7 @@ Geht etwas nicht, stellt der Hub eine Meldung zusammen, mit der sich der Fehler 
 Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas geht nicht?**, am Tablet und im Fenster am PC. Im Cockpit von Star Citizen gibt es ihn nicht.
 
 1. **Problem melden** antippen und kurz dazuschreiben, was du gemacht hast und was schiefging.
-2. Darunter steht alles, was gesendet wird, ein Tipp zeigt den Text. **Von selbst verschickt der Hub keine Meldung.**
+2. Darunter steht alles, was gesendet wird, ein Tipp zeigt den Text. **Ungefragt verschickt der Hub nichts**, außer du schaltest es für Abstürze ein (siehe unten).
 3. **Senden**. Ohne Verbindung zum Koop-Server heißt der Knopf **Als ZIP speichern**.
 
 - **Drin sind** das Ende von `bridge.log` und `supervise.log`, Angaben zu Version, Windows, Bildschirm und Spiel, dazu die Liste deiner Kisten in diesem Spiel.
@@ -508,6 +508,8 @@ Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas ge
 - **Wohin:** an den Betreiber des [Koop-Servers](#11-mit-freunden-teilen), bei dem du angemeldet bist. Dort wird sie nach 30 Tagen gelöscht. Dafür muss **Mit Freunden teilen** eingeschaltet
   und der Server erreichbar sein. Geht das nicht oder nimmt der Server sie nicht an, etwa bei zu vielen Meldungen an einem Tag, liegt sie als ZIP im Ordner `meldungen`, und du
   kannst sie selbst weitergeben.
+- **Abstürze automatisch senden:** ein zweiter Schalter daneben, ab Werk aus. Startet der Hub nach einem Absturz neu, schickt er `bridge.log`, `supervise.log` und die Angaben zum PC ohne Rückfrage,
+  ebenso bereinigt, höchstens einmal am Tag. Bild und Kisten sind nicht dabei. Abstürze von vor dem Einschalten bleiben bei dir.
 
 ## 11. Mit Freunden teilen
 Spielt ihr zusammen in einer Welt, gleicht der Hub eure [Kisten](#kisten) ab: Jeder sieht, was die anderen gelesen haben, und die [Rezepte](#rezepte) zählen es mit.

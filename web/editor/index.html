@@ -384,10 +384,13 @@
     </div>
   </div>
   <h3>Problem melden</h3>
-  <p class="hint">Zeigt in der Spiel-Ansicht unter „Mehr“ den Punkt „Problem melden“. Von selbst verschickt der Hub keine Meldung: Du siehst vorher, was
+  <p class="hint">Zeigt in der Spiel-Ansicht unter „Mehr“ den Punkt „Problem melden“. Du siehst vorher, was
     gesendet wird. Die Meldung geht an den Betreiber deines Koop-Servers, der sie nach 30 Tagen löscht. Bist du damit nicht verbunden, landet sie
     als ZIP im Ordner „meldungen“.</p>
   <label class="inline"><input type="checkbox" id="koReport"> „Problem melden“ anzeigen</label>
+  <label class="inline"><input type="checkbox" id="koCrash"> Abstürze automatisch senden</label>
+  <p class="hint">Startet der Hub nach einem Absturz neu, schickt er seine Logs ohne Rückfrage an den Koop-Server, höchstens einmal am Tag. Namen und Adressen
+    werden auch dabei ersetzt, ein Bild oder deine Kisten sind nicht dabei.</p>
   <h3>KI für Panel-Erzeugung und Tastensuche</h3>
   <p class="hint">Für „Mit KI erstellen“ und „Mit KI suchen“. Dafür brauchst du einen eigenen API-Schlüssel des Anbieters
     (Anthropic: console.anthropic.com → API Keys; OpenAI: platform.openai.com → API keys); jede Nutzung kostet etwas

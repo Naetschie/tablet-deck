@@ -165,6 +165,7 @@ class Storage:
         self.failed = False                      # das letzte Lesen ist gescheitert
         self.told = None                         # beim laufenden Lesen schon eingetragen: Namen (dann: letztes Symbol bekannt?, sonst sein Name) oder "all"
         self.spare = None                        # überholtes Bild wie in frames, falls das neuere unlesbar ist
+        self.blind = None                        # (Spiel, Besuch): Felder offen, aber kein Rucksack erkannt, steht schon im Log
         self.base = None                         # (Spiel, visit, kleines Bild, Hinweisfenster darin): zuletzt ganz gelesen und eingetragen
         self.unsaved = False
         self.other = None                        # zuletzt übergangenes Menü, das nur so ähnlich heißt wie der Rucksack
@@ -880,6 +881,9 @@ class Storage:
             got = self.whole(cv, np, gid, img, folder, turn)
         self.spare = None
         if not got:
+            if self.blind != (gid, visit):       # sonst ist aus dem Log nicht zu sehen, warum eine Kiste fehlt
+                self.blind = gid, visit
+                log.info("Kisten %s: Fenster mit Feldern offen, aber kein Rucksack erkannt", gid)
             self.hints += [(gid, *f) for f in found]
             return gid if self.missed_bag(cv, np, gid, img, turn) or changed else None
         self.lessons.drop(gid)

@@ -374,7 +374,7 @@ class Editor(unittest.IsolatedAsyncioTestCase):
         async def send(raw):
             sent.append(json.loads(raw))
         ws, p = SimpleNamespace(send=send), K.Koop("nirgends", {}, lambda *_: None)
-        b = SimpleNamespace(koop=p, editors=[ws], report=SimpleNamespace(on=False))
+        b = SimpleNamespace(koop=p, editors=[ws], report=SimpleNamespace(crash=None, on=False))
         b.send_koop = lambda: Bridge.send_koop(b)
         was = i18n.lang()
         self.addCleanup(i18n.set_lang, was)

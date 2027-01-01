@@ -614,7 +614,7 @@ class Bridge:
                         else:
                             said = await self.voice.say("test") if t == "callouts_test" else None
                             await ws.send(json.dumps(dict(self.voice_msg(), said=said)))
-                    elif t in ("koop", "koop_set", "koop_login", "koop_active", "koop_do", "koop_report"):
+                    elif t in ("koop", "koop_set", "koop_login", "koop_active", "koop_do", "koop_report", "koop_crash"):
                         await self.koop_edit(ws, t, msg)
                     elif t in ("steam_kinds", "steam_kinds_set"):
                         if t == "steam_kinds_set":
@@ -675,15 +675,17 @@ class Bridge:
         """Nur Launcher, deren Steuerseite Ansagen kennt: eine alte würde sie wortlos verschlucken."""
         return [ws for ws in self.send_targets() if ws in self.ctl_say]
 
+    def device_names(self):
+        return {v["name"] for v in self.devices.data.values() if isinstance(v.get("name"), str)} | set(self.devices.data)
+
     async def report_problem(self, ws, msg):
         """„Problem melden“ (bridge/report.py): Vorschau zeigen oder genau diese abschicken."""
         dev = self.device_of(ws)
         try:
             if msg["t"] == "report_open":
                 gid = self.keep.gid(self.device_of(ws))
-                names = {v["name"] for v in self.devices.data.values() if isinstance(v.get("name"), str)} | set(self.devices.data)
                 about = {"Geräte": len(self.ctl_clients), "Weg": "PC-Fenster" if self.device_of(ws) == pcview.DEV else "USB" if is_loopback(ws.remote_address) else "WLAN"}
-                out = await self.report.prepare(gid, names, about, lambda exe: self.mapfollow._is_game(gid, exe))
+                out = await self.report.prepare(gid, self.device_names(), about, lambda exe: self.mapfollow._is_game(gid, exe))
             else:
                 out = await self.report.send(msg.get("id"), msg.get("text"), msg.get("picture"))
                 out = out and {**out, "id": msg.get("id")}
@@ -730,13 +732,15 @@ class Bridge:
         elif t == "koop_report":
             self.report.switch(msg.get("on"))
             await self.broadcast({"t": "report_on", "on": self.report.on})
+        elif t == "koop_crash":
+            self.report.switch_crash(msg.get("on"))
         elif t == "koop_do":
             await ws.send(json.dumps({"t": "koop_done", "do": msg.get("do"), **await self.koop.do(msg.get("do"), msg)}))
         await self.send_koop()
 
     async def send_koop(self):
         """Nur an Editoren: Einladungen und Anmeldung gehen das Tablet nichts an."""
-        data = json.dumps(dict(i18n.fields(self.koop.info(), "why"), report=self.report.on))
+        data = json.dumps(dict(i18n.fields(self.koop.info(), "why"), report=self.report.on, crash=bool(self.report.crash)))
         for ws in list(self.editors):
             try:
                 await ws.send(data)
@@ -2516,7 +2520,8 @@ async def main():
                      asyncio.create_task(auto_modes(bridge, cfg)), asyncio.create_task(watch_games(bridge, cfg)),
                      asyncio.create_task(bridge.stats.run()), asyncio.create_task(bridge.sc.run()),
                      asyncio.create_task(watch_loop()), asyncio.create_task(bridge.mapfollow.run()),
-                     asyncio.create_task(bridge.keep.chests.run()), asyncio.create_task(bridge.keep.steam.run()), asyncio.create_task(bridge.koop.run()), asyncio.create_task(bridge.share.run())]
+                     asyncio.create_task(bridge.keep.chests.run()), asyncio.create_task(bridge.keep.steam.run()), asyncio.create_task(bridge.koop.run()), asyncio.create_task(bridge.share.run()),
+                     asyncio.create_task(bridge.report.watch_crash(bridge.device_names))]
             bridge.sc_keys.start(20)     # läuft das Spiel schon, startet set_game() die Prüfung sofort
             if cfg.get("web", True):
                 web_port = int(cfg.get("web_proxy_port", 8766))

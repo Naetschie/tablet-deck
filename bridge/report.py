@@ -1,7 +1,7 @@
 """„Problem melden“: packt Logs und ein paar Angaben zum PC, zeigt sie vorher am Gerät und schickt sie an den Betreiber des Koop-Servers.
 
-Ab Werk aus (config.json "report", ⚙ Einstellungen). Es geht nie etwas von selbst hinaus: Die Seite zeigt den fertigen, bereinigten Text, gesendet
-wird genau dieser. Ohne Server oder Anmeldung liegt dasselbe Paket als ZIP im Ordner meldungen/.
+Ab Werk aus (config.json "report", ⚙ Einstellungen). Die Seite zeigt den fertigen, bereinigten Text, gesendet wird genau dieser. Von selbst geht nur
+etwas hinaus, wenn der Nutzer auch "report_crash" einschaltet: nach einem Absturz dieselben Logs, ohne Bild und Kisten, höchstens einmal am Tag. Ohne Server oder Anmeldung liegt dasselbe Paket als ZIP im Ordner meldungen/.
 Clean ersetzt, was Personen oder das Heimnetz verrät, durch Platzhalter mit Nummer: Gleiches bleibt so im Log als Gleiches erkennbar.
 Namen aus dem Spiel (Figur, Kisten) bleiben stehen: Ohne sie ließe sich ein Lesefehler nicht nachvollziehen, die Vorschau sagt das dazu."""
 import asyncio
@@ -30,6 +30,9 @@ MAX_DRAFTS = 4
 KEEP_S = 1800                   # so lange gilt eine Vorschau
 LATE_S = 600                    # so lange wartet eine Antwort, bis eine Seite des Geräts sie bestätigt
 PIC_WIDTH = 1600
+CRASH = re.compile(r"(?m)^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) Bridge beendet mit Code (-?\d+)")       # schreibt der Wächter (supervise.py)
+STAMP = "%Y-%m-%d %H:%M:%S"
+CRASH_WAIT_S = 60               # erst dann sind die Geräte verbunden, deren Namen zu ersetzen sind
 
 IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
 IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?![\w:])")
@@ -189,17 +192,55 @@ class Reports:
         if not on:
             self.drafts.clear()
 
+    @property
+    def crash(self):
+        """Abstürze von selbst melden? -> {"after": ab wann sie zählen, "sent": wann zuletzt gemeldet} oder None"""
+        c = self.cfg.get("report_crash")
+        return c if isinstance(c, dict) and all(isinstance(c.get(k), str) for k in ("after", "sent")) else None
+
+    def switch_crash(self, on):
+        if not isinstance(on, bool):
+            raise ValueError("Unbekannter Befehl")
+        if on != bool(self.crash):
+            self.save("report_crash", {"after": time.strftime(STAMP), "sent": ""} if on else None)       # was früher war, bleibt hier
+
+    def crashed(self):
+        """Neuester Absturz, der noch zu melden ist -> (wann, Code) oder None"""
+        c, now = self.crash, time.time()
+        found = CRASH.findall(tail(self.root / "supervise.log", LOGS[1][1])) if c else []
+        return found[-1] if found and found[-1][0] > c["after"] and c["sent"] <= time.strftime(STAMP, time.localtime(now - 86400)) else None
+
+    async def watch_crash(self, devices):
+        """Einmal nach jedem Start. Ohne Koop-Server wartet die Meldung, bis er da ist."""
+        await asyncio.sleep(CRASH_WAIT_S)
+        found = await asyncio.to_thread(self.crashed)
+        if not found:
+            return
+        files, _ = await asyncio.to_thread(self.collect, "", devices(), {}, None, False)
+        data = await asyncio.to_thread(self.pack, files, f"Automatisch nach einem Absturz: {found[0]}, Code {found[1]}", None)
+        while self.crash:
+            if self.koop.account:
+                try:
+                    number = await self.upload(data)
+                    self.save("report_crash", {"after": found[0], "sent": time.strftime(STAMP)})
+                    return log.info("Absturz gemeldet: Nummer %s", number)
+                except ValueError as e:         # auch Refused
+                    log.warning("Absturz melden: nicht angekommen (%s)", e)
+                    if self.koop.account:       # der Server nimmt es nicht an: nach dem nächsten Start noch einmal
+                        return
+            await asyncio.sleep(CRASH_WAIT_S)
+
     def names(self):
         """Wie der Nutzer und sein PC heißen."""
         e = os.environ
         return {n for n in (e.get("USERNAME"), e.get("COMPUTERNAME"), e.get("USERDOMAIN"), Path(e.get("USERPROFILE") or "x").name) if n}
 
-    def collect(self, game, devices, info, is_game):
+    def collect(self, game, devices, info, is_game, look=True):
         """Läuft in einem Thread -> ({Dateiname: Text}, Bild oder None)"""
         clean = Clean(self.names(), devices)
         shot = None
         try:
-            shot = picture(is_game)
+            shot = picture(is_game) if look else None
         except Exception as e:                  # noqa: BLE001 - ohne Bild geht es auch
             log.warning("Problem melden: kein Bild vom Spiel (%s)", e.__class__.__name__)
         about = {"Version": version(self.root), "Windows": platform.version(), "Python": platform.python_version(), "Bildschirm": screen(),

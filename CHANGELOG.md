@@ -15,6 +15,9 @@
 - Für Stellen und Rucksäcke muss der Betreiber den Koop-Server aktualisieren. Alles andere läuft auch mit dem bisherigen.
 - Ist der Koop-Server nicht erreichbar, steht dabei, von wann der letzte Stand ist.
 
+### Problem melden
+- **Abstürze automatisch senden:** ein neuer Schalter unter Editor → Einstellungen, ab Werk aus. Nach einem Absturz gehen die bereinigten Logs dann ohne Rückfrage an den Koop-Server.
+
 ## 6.6 – 01.01.2027
 
 Mit Freunden teilen: Spielt ihr zusammen in einer Welt, sieht jeder die Kisten der anderen. Das ist neu und mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.

@@ -17,6 +17,9 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 - Places and backpacks need an update of the co-op server by whoever runs it. Everything else also works with the current one.
 - If the co-op server cannot be reached, the tablet says how old the last state is.
 
+### Report a problem
+- **Send crashes automatically:** a new switch under Editor → Settings, off by default. After a crash, the cleaned logs then go to the co-op server without asking.
+
 ## 6.6 – January 1, 2027
 
 Share with friends: if you play together in one world, everyone sees the chests of the others. This is new and has hardly been tried with real players yet, feedback is welcome.

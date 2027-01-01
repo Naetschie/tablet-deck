@@ -488,7 +488,7 @@ If something does not work, the hub puts together a report that helps to find th
 After that, it is in the game view under the **three dots** → **Something not working?**, on the tablet and in the window on the PC. The Star Citizen cockpit does not have it.
 
 1. Tap **Report a problem** and briefly describe what you did and what went wrong.
-2. Below it is everything that will be sent, a tap shows the text. **The hub never sends a report on its own.**
+2. Below it is everything that will be sent, a tap shows the text. **The hub sends nothing without asking**, unless you turn that on for crashes (see below).
 3. **Send**. Without a connection to the co-op server the button is called **Save as ZIP**.
 
 - **It contains** the end of `bridge.log` and `supervise.log`, details about the version, Windows, screen and game, and the list of your chests in this game.
@@ -500,6 +500,8 @@ After that, it is in the game view under the **three dots** → **Something not 
 - **Where it goes:** to the operator of the [co-op server](#11-sharing-with-friends) you are signed in to, where it is deleted after 30 days. For this, **Share with friends** has to be
   turned on and the server reachable. If that is not possible or the server does not accept it, for example after too many reports in one day, it is saved as a ZIP in the `meldungen`
   folder, and you can pass it on yourself.
+- **Send crashes automatically:** a second switch next to it, off by default. If the hub restarts after a crash, it sends `bridge.log`, `supervise.log` and the details about the PC without asking,
+  cleaned in the same way, at most once a day. Picture and chests are not included. Crashes from before you turned it on stay with you.
 
 ## 11. Sharing with friends
 If you play together in one world, the hub keeps your [chests](#chests) in sync: everyone sees what the others have read, and the [recipes](#recipes) count it.

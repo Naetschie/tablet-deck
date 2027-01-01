@@ -185,6 +185,33 @@ class Sending(test_koop.Hub):
         r.clock = lambda: time.monotonic() + R.LATE_S
         self.assertEqual(r.waiting("a"), [])
 
+    async def test_crash_is_sent_only_when_wanted(self):
+        r = self.reports(await self.person("Mika"), on=False)
+        old, new = "2026-12-01 10:00:00 Bridge beendet mit Code 1 - Neustart in 5 s\n", time.strftime(R.STAMP, time.localtime(time.time() + 5)) + " Bridge beendet mit Code -5 - Neustart in 5 s\n"
+        f = self.dir / "supervise.log"
+        f.write_text(old + new, encoding="utf-8")
+        count = lambda: self.store.one("SELECT COUNT(*) n FROM reports")["n"]
+        with mock.patch.object(R, "CRASH_WAIT_S", 0):
+            await r.watch_crash(set)
+            self.assertEqual(count(), 0)                                        # ab Werk aus
+            r.switch_crash(True)
+            f.write_text(old, encoding="utf-8")
+            await r.watch_crash(set)
+            self.assertEqual(count(), 0)                                        # von vor dem Einschalten
+            f.write_text(old + new, encoding="utf-8")
+            await r.watch_crash(lambda: {"Lenas Handy"})
+            self.assertEqual(count(), 1)
+            await r.watch_crash(set)                                            # derselbe, und nur einer am Tag
+            self.assertEqual(count(), 1)
+        data = b"".join(p["data"] for p in self.store.all("SELECT data FROM report_parts ORDER BY n"))
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            self.assertEqual(sorted(z.namelist()), ["angaben.txt", "bridge.log", "nachricht.txt", "supervise.log"])      # keine Kisten, kein Bild
+            self.assertIn("Code -5", z.read("nachricht.txt").decode())
+            self.assertNotIn(b"192.168", z.read("bridge.log"))
+        r.switch_crash(False)
+        self.assertIsNone(r.crash)
+        self.assertRaises(ValueError, r.switch_crash, "ja")
+
     async def test_off_and_old(self):
         r = self.reports(SimpleNamespace(account=None))
         r.clock = lambda: 0
