@@ -31,7 +31,7 @@ may send input.
 ## Path of a shared chest
 
 1. You open a chest in the game. The hub reads it from the screen, just as it does without a round.
-2. If a round is turned on, the name contains a `#` and the whole chest was visible, the hub compares it with the state of the round. If it does not fit at all, it sends nothing and
+2. If a round is turned on, the name contains a `#` and the whole chest was visible, the hub compares it with the state of the round. If it does not fit at all, the chest stays with you and the hub
    asks whether you are [in the shared world right now](../coop/play.md#when-you-play-in-a-different-world).
 3. Otherwise heading, slots, amounts and new icons go to your co-op server, encrypted. It is always the hub that opens the connection.
 4. The server knows nothing about the game: it stores the change, gives it a number and passes it on to all hubs that are in the round right now.

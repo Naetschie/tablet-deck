@@ -32,7 +32,7 @@ Hubs (Origin-Prüfung, CSP) dürfen Eingaben senden.
 ## Weg einer geteilten Kiste
 
 1. Du öffnest im Spiel eine Kiste. Der Hub liest sie vom Bildschirm, wie ohne Runde auch.
-2. Ist eine Runde eingeschaltet, steht ein `#` im Namen und war die Kiste ganz zu sehen, vergleicht er sie mit dem Stand der Runde. Passt sie gar nicht dazu, sendet er nichts und
+2. Ist eine Runde eingeschaltet, steht ein `#` im Namen und war die Kiste ganz zu sehen, vergleicht er sie mit dem Stand der Runde. Passt sie gar nicht dazu, behält er sie bei dir und
    fragt, ob du gerade [in der gemeinsamen Welt bist](../coop/play.md#wenn-du-in-einer-anderen-welt-spielst).
 3. Sonst gehen Überschrift, Plätze, Mengen und neue Symbole verschlüsselt an euren Koop-Server. Die Verbindung baut immer der Hub auf.
 4. Der Server versteht nichts vom Spiel: Er speichert, gibt der Änderung eine Nummer und verteilt sie an alle Hubs, die gerade in der Runde sind.
