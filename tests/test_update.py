@@ -4,6 +4,7 @@ Aufruf: python -m unittest tests.test_update
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,31 @@ class UpdateTest(unittest.TestCase):
                 self.assertEqual(out.count(f'RunAs "{lib}" /reset'), asked, out)
         self.ps("icacls $env:LIB /reset /T /C /Q", LIB=lib)
         self.assertIn("ok True 0", self.ps("function Invoke-Native { throw 'unnötig' }; \"ok $(Repair-LibRights $env:LIB) 0\"", LIB=lib)[1])
+
+    def test_folder_without_write_access_stops_before_anything_happens(self):
+        """Ordner gesperrt: Jeder Weg hält an und sagt, wohin. Immer mit -Update und ohne config.json: Griffe der Test nicht, richtete er hier nichts ein."""
+        deck = self.tmp / "mit Leerzeichen"
+        shutil.copytree(ROOT / "scripts", deck / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(ROOT / "install.ps1", deck)
+        before = sorted(p.name for p in deck.iterdir())
+        env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+        deny = lambda right: subprocess.run(["icacls", str(deck), "/deny", f"*S-1-1-0:({right})"], check=True, capture_output=True)
+        free = lambda: subprocess.run(["icacls", str(deck), "/remove:d", "*S-1-1-0"], check=True, capture_output=True)
+        self.addCleanup(free)
+        for right, ways in ((None, ([], ["-Interactive"])), ("WD", ([], ["-Interactive"])), ("AD", ([],))):       # WD: keine Dateien, AD: keine Ordner
+            if right:
+                deny(right)
+            for way in ways:
+                with self.subTest(right=right, way=way):
+                    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(deck / "install.ps1"), "-Update", "-Language", "de", *way],
+                                       capture_output=True, env=env, stdin=subprocess.DEVNULL)
+                    out = (r.stdout + r.stderr).decode("utf-8", "replace")
+                    self.assertEqual(r.returncode, 1, out)
+                    self.assertEqual("lässt sich nichts speichern" in out, bool(right), out)
+                    self.assertEqual("TabletDeck verschieben" in out, bool(right), out)
+                    self.assertEqual("noch nicht eingerichtet" in out or "Nicht zusammen mit -Update" in out, not right, out)
+                    self.assertEqual(sorted(p.name for p in deck.iterdir()), before)
+            free()
 
     def test_files_are_replaced_but_nothing_of_the_user(self):
         new, root, old = self.tmp / "neu", self.tmp / "deck", self.tmp / "vorher"

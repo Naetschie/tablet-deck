@@ -145,6 +145,17 @@ function Wait-Enter($q) {
     return $a
 }
 
+function Exit-ReadOnlyFolder {
+    Note "Dort darf der Hub nicht schreiben (Log, Einstellungen, Kopplung) und startet nicht. Bitte den Ordner"
+    Note "z. B. nach C:\Users\<Name>\TabletDeck verschieben und einrichten.bat von dort starten."
+    exit 1
+}
+function Assert-FolderWrite {
+    $why = Get-WriteProblem $root
+    if ($why) { Warn "In $root lässt sich nichts speichern: $why"; Exit-ReadOnlyFolder }
+}
+
+if (-not $Interactive -and -not $Check -and -not $ListDevices) { Assert-FolderWrite }
 if ($Interactive -and -not $Check -and -not $ListDevices) {
     Write-Host ""
     Write-Host (Tr "Tablet Deck - geführte Einrichtung") -ForegroundColor Cyan
@@ -159,15 +170,14 @@ if ($Interactive -and -not $Check -and -not $ListDevices) {
     }
     if (Test-Under @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432)) {
         Warn "Tablet Deck liegt unter $root."
-        Note "Dort darf der Hub nicht schreiben (Log, Einstellungen, Kopplung) und startet nicht. Bitte den Ordner"
-        Note "z. B. nach C:\Users\<Name>\TabletDeck verschieben und einrichten.bat von dort starten."
-        exit 1
+        Exit-ReadOnlyFolder
     }
     if ($root -match '^\\\\') {
         Warn "Tablet Deck liegt auf einem Netzlaufwerk ($root)."
         Note "Hub und Autostart brauchen einen lokalen Ordner. Bitte z. B. nach C:\Users\<Name>\TabletDeck kopieren."
         exit 1
     }
+    Assert-FolderWrite
     if (Test-Under @((Join-Path $env:USERPROFILE "Downloads"), $env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial)) {
         Warn "Tablet Deck liegt unter $root."
         Note "Downloads/OneDrive sind kein guter Dauerort (wird aufgeräumt bzw. synchronisiert). Der Hub startet"

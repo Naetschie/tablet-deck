@@ -42,6 +42,18 @@ function Repair-LibRights($lib) {
 
 # PATH aus der Registry neu lesen (nach einer Installation im selben Fenster, ohne neues Terminal). Einträge,
 # die nur in diesem Prozess stehen, bleiben hinten erhalten.
+# Lässt sich in $dir speichern? Datei und Ordner anlegen und löschen: Direkt unter C:\ geht ohne Adminrechte nur der Ordner.
+# Liefert den Grund, $null heißt ja. Mit Adminrechten gestartet sagt das nichts über den Hub, der ohne läuft.
+function Get-WriteProblem($dir) {
+    $test = Join-Path $dir "schreibtest-$([guid]::NewGuid().ToString('N'))"
+    try {
+        [IO.File]::WriteAllText($test, "x")
+        [IO.File]::Delete($test)
+        [IO.Directory]::CreateDirectory($test) | Out-Null
+        [IO.Directory]::Delete($test)
+    } catch { return $_.Exception.GetBaseException().Message }
+}
+
 function Update-SessionPath {
     $m = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $u = [Environment]::GetEnvironmentVariable("Path", "User")

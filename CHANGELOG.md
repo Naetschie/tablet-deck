@@ -2,6 +2,11 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Einrichtung
+- **Ordner ohne Schreibrecht:** Darf der Hub in seinem Ordner nichts speichern, sagt die Einrichtung das gleich am Anfang und nennt einen besseren Ort. Bisher lief sie durch, und der Hub startete nicht.
+
 ## 6.7 – 01.01.2027
 
 Mit Freunden teilen kann jetzt mehr: Stellen auf der Karte, Rucksäcke, gleichmäßig verteilen und frühere Stände zurückholen. Auch das ist mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.

@@ -9,6 +9,7 @@
  "Tablet Deck liegt unter {0}.": "Tablet Deck is located in {0}.",
  "Dort darf der Hub nicht schreiben (Log, Einstellungen, Kopplung) und startet nicht. Bitte den Ordner": "The hub may not write there (log, settings, pairing) and will not start. Please move the folder,",
  "z. B. nach C:\\Users\\<Name>\\TabletDeck verschieben und einrichten.bat von dort starten.": "e.g. to C:\\Users\\<name>\\TabletDeck, and start einrichten.bat from there.",
+ "In {0} lässt sich nichts speichern: {1}": "Nothing can be saved in {0}: {1}",
  "Tablet Deck liegt auf einem Netzlaufwerk ({0}).": "Tablet Deck is on a network drive ({0}).",
  "Hub und Autostart brauchen einen lokalen Ordner. Bitte z. B. nach C:\\Users\\<Name>\\TabletDeck kopieren.": "The hub and autostart need a local folder. Please copy it, e.g. to C:\\Users\\<name>\\TabletDeck.",
  "Downloads/OneDrive sind kein guter Dauerort (wird aufgeräumt bzw. synchronisiert). Der Hub startet": "Downloads/OneDrive is not a good permanent place (gets cleaned up or synced). The hub will later",

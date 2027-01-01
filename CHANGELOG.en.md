@@ -4,6 +4,11 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
+## Next version
+
+### Setup
+- **Folder without write access:** if the hub may not save anything in its folder, the setup says so right at the start and names a better place. Before, it ran through and the hub did not start.
+
 ## 6.7 – January 1, 2027
 
 Share with friends can do more now: places on the map, backpacks, sharing evenly and bringing back earlier states. This, too, has hardly been tried with real players yet, feedback is welcome.
