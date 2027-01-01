@@ -38,5 +38,5 @@ the hub knows a chest is yours and which one it is. The backpack next to it coun
 - **Conan Exiles:** the backpack there carries the name of your character. The hub recognizes it as soon as you open your inventory or a chest with `#` in its name. The name label flickers
   in the game, so stay on a thing for about a second.
 
-In Enshrouded the backpack is only read while a chest is open next to it, the action bar and the equipment never. No screenshots are kept, only the icons of the things are stored.
+In Enshrouded the backpack is also read when you only open your inventory, the action bar and the equipment never. No screenshots are kept, only the icons of the things are stored.
 Everything stays on your PC, unless you [share your chests with friends](../coop/start.md) or [report a problem](../use/report-problem.md).

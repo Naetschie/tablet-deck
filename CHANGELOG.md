@@ -2,6 +2,11 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
+## Nächste Version
+
+### Kisten
+- **Rucksack unterwegs:** In Enshrouded liest der Hub deinen Rucksack jetzt auch, wenn du nur das Inventar öffnest. Bisher kam ein neuer Stand nur an, wenn daneben eine Kiste offen war.
+
 ## 6.8 – 01.01.2027
 
 Teilen mit Freunden ist übersichtlicher, und die Einrichtung geht weniger leicht schief. Das Teilen ist mit echten Mitspielern noch kaum erprobt, Rückmeldungen sind willkommen.

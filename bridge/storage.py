@@ -28,7 +28,7 @@ from .quests import alike as similar, key
 
 log = logging.getLogger("kisten")
 LOOK_S = 0.5, 0.15              # Abstand der Blicke: nichts offen, Kiste offen
-GATE_H = 360                    # so klein ist das Bild, in dem nach einem Raster gesucht wird
+GATE_H = 360, 600               # so klein ist das Bild, in dem nach einem Raster gesucht wird. 600 für eng stehende Felder (Inventar in Enshrouded: bei 360 nie, bei 600 immer), sonst ist 360 besser
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
 BACK_S = 1.5                    # so lange bleibt das Bild nach dem Fensterwechsel vielleicht schwarz
 RESTLESS_S = 1.5                # kommt das Bild so lange nicht zur Ruhe, wird trotzdem gelesen
@@ -179,6 +179,7 @@ class Storage:
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
+        self.size, self.odd = GATE_H[0], False   # in dieser Größe war zuletzt etwas zu sehen; nichts offen: Ist die zweite Größe dran?
         self.past, self.done, self.still = [], [], 0      # Bilder der letzten Blicke, zuletzt gelesene, seit wann sich nichts mehr bewegt
         self.sizes = {}                          # (Spiel, Rucksack?, Maße eines Fensters) -> so oft gelesen, siehe whole()
         self.turn = {}                           # Spiel -> so oft geleert: Was vorher aufgenommen wurde, gehört zur vorigen Figur
@@ -639,8 +640,16 @@ class Storage:
         def small(h):
             f = min(1.0, h / high)
             return cv.cvtColor(cv.resize(view, (round(wide * f), round(high * f)), interpolation=cv.INTER_AREA), cv.COLOR_BGRA2GRAY)
-        grids = chests.lattices(np, chests.squares(cv, np, small(GATE_H)))
-        if sum(len(g["cells"]) for g in grids if g["y"] < 0.7 * GATE_H) < 2:      # ganz unten liegt die Schnellleiste, die bleibt immer stehen
+        # Ist etwas offen, zuerst dort, wo es zu sehen war. Sonst die zweite Größe nur jedes zweite Mal: Das läuft beim Spielen immer mit
+        self.odd = not self.odd
+        for h in (self.size, *(h for h in GATE_H if h != self.size)) if self.before is not None else GATE_H[:1 + self.odd]:
+            pic = small(h)
+            low = 0.7 * pic.shape[0]             # ganz unten liegt die Schnellleiste, die bleibt immer stehen
+            grids = [g for g in chests.lattices(np, chests.squares(cv, np, pic)) if g["y"] < low]
+            if sum(len(g["cells"]) for g in grids) >= 2:
+                self.size = h
+                break
+        else:
             self.missed += 1
             if self.missed > 1:
                 self.closed()
@@ -654,9 +663,9 @@ class Storage:
             away, self.away = self.away, None
             self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: away[1] if away and away[0] == gid and away[1] else int(time.time() * 1000)}
         now, before, seen = time.monotonic(), self.before, small(SEE_H)
-        f = seen.shape[0] / GATE_H
+        f = seen.shape[0] / pic.shape[0]
         rects = set()                            # nur das Innere der Felder: Der Rahmen des gewählten pulsiert, daneben flackert vielleicht ein Feuer
-        for g in (g for g in grids if g["y"] < 0.7 * GATE_H):
+        for g in grids:
             cols, rows = zip(*g["cells"])
             rects |= {tuple(max(0, round(f * v)) for v in (x - 0.36 * g["step"], y - 0.36 * g["step"], x + 0.36 * g["step"], y + 0.36 * g["step"]))
                       for x in (g["x"] + c * g["step"] for c in range(max(cols) + 1)) for y in (g["y"] + r * g["step"] for r in range(max(rows) + 1))}

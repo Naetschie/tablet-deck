@@ -606,6 +606,34 @@ def headed(grids, lines, limit=float("inf"), own="", frames=None, taught=()):
     return found if any(own and mine(t, *taught) for t, _, own in found) else []
 
 
+def glow(np, gray, z):
+    """So hell ist diese Schrift, 0 bis 255."""
+    x, y = max(0, int(z["x"])), max(0, int(z["y"]))
+    box = gray[y:max(y, int(z["y"] + z["h"])), x:max(x, int(z["x"] + z["w"]))]
+    return float(np.percentile(box, 95)) if box.size else 0.0
+
+
+def tabbed(grids, lines, limit, *names):
+    """Wie headed() für ein Menü, in dem über den Feldern nichts steht: Den Rucksack nennt nur der Reiter in der Leiste ganz oben, und der leuchtet.
+    lines brauchen dafür "glow". Gemessen in Enshrouded: der gewählte 255, die anderen 156 bis 160."""
+    for z in lines:
+        if not mine(z["t"], *names) or letters(z["t"]) < 3:
+            continue
+        cy = z["y"] + z["h"] / 2
+        bar = [o["glow"] for o in lines if o is not z and letters(o["t"]) >= 3 and abs(o["y"] + o["h"] / 2 - cy) < 0.5 * z["h"] and 0.6 < o["h"] / z["h"] < 1.6]
+        near = [g for g in grids if not g.get("bare") and g["filled"] and g["y"] < limit and 0.55 < (g["y"] - cy) / g["step"] < 2.4]
+        if len(bar) < 3 or z["glow"] < 1.25 * max(bar) or not near:
+            continue
+        bag = max(near, key=lambda g: len(g["filled"]))
+        # Spalten wie die Schnellleiste darunter: Im Rucksack ist die äußerste vielleicht leer
+        same = [(round((g["x"] - bag["x"]) / bag["step"]), g) for g in grids if abs(g["step"] - bag["step"]) < 0.06 * bag["step"]
+                and abs((g["x"] - bag["x"]) / bag["step"] - round((g["x"] - bag["x"]) / bag["step"])) < 0.12]
+        left = min(c for c, _ in same)
+        bag["off"], bag["cols"] = (-left, 0), 1 + max(c + max(k for k, _ in g["cells"] | g["filled"]) for c, g in same) - left
+        return [(z["t"], bag, True)]
+    return []
+
+
 def scattered(cv, np, gray, g, over, limit):
     """Belegte Plätze, die abseits der anderen liegen: jeden Platz des Fensters prüfen -> {(Spalte, Zeile)} in der Zählung des Rasters."""
     if not g["cols"]:
@@ -830,6 +858,9 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
     pages = recognize(cv, pics, ocr, folder)
     lines = [dict(z, x=z["x"] * wide, w=z["w"] * wide, y=y0 + z["y"] * (y1 - y0), h=z["h"] * (y1 - y0)) for z in pages[0] or []]
     panels = headed(grids, lines, 0.7 * high, own, frames, taught)
+    if not panels:
+        shades = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+        panels = tabbed(grids, [{**z, "glow": glow(np, shades, z)} for z in lines], 0.7 * high, own, *taught)
     if not panels:
         return None
     read = result(nums, pages[1:], rows)

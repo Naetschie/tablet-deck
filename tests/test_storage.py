@@ -665,6 +665,21 @@ class Amounts(unittest.TestCase):
         self.assertEqual(c.headed([box], lines[1:]), [])                           # ohne Rucksack: Händler oder Menü
         self.assertEqual(c.headed([bag], [z("WORLD", 1050), z("BACKPACK", 1500)]), [])            # Reiterleiste eines Menüs
 
+    def test_backpack_named_only_by_the_lit_tab(self):
+        """Enshrouded ohne Kiste: Über den Feldern steht nichts, der Rucksack ist ein Reiter ganz oben."""
+        def z(t, x, glow=157, y=73, h=21):
+            return {"t": t, "x": x, "y": y, "w": 110, "h": h, "glow": glow}
+        def grids():
+            bag = {"x": 1700, "y": 218, "step": 134, "cells": {(0, 0), (1, 0)}, "filled": {(0, 0), (1, 0), (0, 1)}}
+            return [bag, {"x": 1566, "y": 1254, "step": 134, "cells": {(c, 0) for c in range(8)}, "filled": set()}]
+        others = [z("SOCIAL", 1806), z("WORLD", 2008), z("JOURNAL", 2213), z("CHARACTER", 2939)]
+        [(text, bag, own)] = c.tabbed(grids(), [*others, z("BACKPACK", 2683, 255)], 1008, "")
+        self.assertEqual((text, own, bag["off"], bag["cols"]), ("BACKPACK", True, (1, 0), 8))                 # links leer: Spalten wie die Schnellleiste
+        for lines in ([*others, z("BACKPACK", 2683)], [*others[:3], z("CHARACTER", 2939, 255), z("BACKPACK", 2683)],         # ein anderer Reiter ist gewählt
+                      [*others[:2], z("BACKPACK", 2683, 255)], [*others, z("BACKPACK", 2683, 255, y=900)]):         # keine Leiste, oder sie steht darunter
+            self.assertEqual(c.tabbed(grids(), lines, 1008, ""), [])
+        self.assertEqual(c.tabbed([dict(g, bare=True) for g in grids()], [*others, z("BACKPACK", 2683, 255)], 1008, ""), [])
+
 
 @unittest.skipUnless(LIBS, "OpenCV fehlt")
 class Picture(unittest.TestCase):
@@ -690,6 +705,53 @@ class Picture(unittest.TestCase):
         if tip:
             cv.rectangle(img, tip[:2], tip[2:], (15, 15, 15), -1)
         return img
+
+    def test_inventory_without_a_chest(self):
+        """Wie Enshrouded: Den Rucksack nennt nur der gewählte Reiter, und im kleinsten Suchbild verschmelzen die Ränder der Felder (gemessen: 0 von 18 Bildern)."""
+        cv, np = LIBS
+        squares = c.squares
+        tabs = [("WORLD", 2008), ("JOURNAL", 2213), ("CRAFTING", 2428), ("BACKPACK", 2683), ("CHARACTER", 2939)]
+
+        def menu(active, n=12):
+            img = np.full((1440, 5120, 3), 60, np.uint8)
+            for t, x in tabs:
+                cv.putText(img, t, (x, 95), cv.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255) if t == active else (150, 150, 150), 3, cv.LINE_AA)
+            for i in range(n):
+                x, y, rnd = 1502 + i % 8 * 134, 154 + i // 8 * 134, random.Random(i)
+                cv.rectangle(img, (x, y), (x + 128, y + 128), (45, 43, 40), -1)
+                for _ in range(9):
+                    a = [rnd.randint(30, 95) for _ in range(4)]
+                    cv.line(img, (x + a[0], y + a[1]), (x + a[2], y + a[3]), [rnd.choice((0, 40, 200, 250)) for _ in range(3)], 5)
+                cv.rectangle(img, (x, y), (x + 128, y + 128), (120, 130, 120), 3)
+            return cv.cvtColor(img, cv.COLOR_BGR2BGRA)
+
+        def ocr(files):
+            high = cv.imdecode(np.frombuffer(files[0].read_bytes(), np.uint8), 0).shape[0]
+            return [[{"t": t, "x": x / 5120, "y": 72 / high, "w": 150 / 5120, "h": 26 / high} for t, x in tabs]] + [[]] * (len(files) - 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp))
+            keep.bridge.mapfollow.libs = LIBS
+            keep.bridge.mapfollow._is_game = lambda gid, exe: True
+            s, cam, clock = storage.Storage(keep), mock.Mock(), [0.0]
+            s.read = ocr
+
+            def look(img, n):
+                cam.grab.return_value = img
+                for _ in range(n):
+                    clock[0] += 0.5
+                    s.watch("spiel")
+                    s.digest()
+                return [(b["title"], b.get("own"), len(b["cells"])) for b in s.load("spiel")["boxes"]]
+            with mock.patch.object(storage, "foreground", lambda: ("spiel.exe", (0, 0, 9, 9))), \
+                    mock.patch.object(storage, "Grabber", lambda np: cam), mock.patch.object(storage.time, "monotonic", lambda: clock[0]), \
+                    mock.patch.object(c, "squares", lambda cv, np, gray: [] if gray.shape[0] == 360 else squares(cv, np, gray)):
+                self.assertEqual(look(menu("CHARACTER"), 5), [])
+                self.assertEqual(look(np.zeros((1440, 5120, 4), np.uint8), 3), [])
+                self.assertEqual(look(menu("BACKPACK"), 5), [("BACKPACK", True, 12)])
+                self.assertEqual((s.size, s.before is not None), (600, True))
+                look(np.zeros((1440, 5120, 4), np.uint8), 3)
+                self.assertIsNone(s.before)                             # zu
+                self.assertEqual(look(menu("BACKPACK", 9), 5), [("BACKPACK", True, 9)])          # unterwegs verbraucht, ohne dass eine Kiste offen war
 
     def test_grids_icons_and_windows(self):
         cv, np = LIBS
