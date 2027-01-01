@@ -25,7 +25,7 @@ The interface is available in English (default) and German; more languages can b
 | | |
 |---|---|
 | ![Game view: the map with your own position on the left, marks and quests on the right (made-up game)](docs/bilder/en/spiel-uebersicht.png) **[Game view](docs/en/games/game-view.md):** map, [quests](docs/en/games/quests.md), pictures, notes and timer next to the game | ![Maps tile with a map from Map Genie](docs/bilder/en/tablet-karten.png) **[Maps](docs/en/use/maps.md):** in supported games the map jumps to your position |
-| ![Recipes with available and missing material (made-up game)](docs/bilder/en/spiel-rezepte.png) **[Recipes](docs/en/games/recipes.md):** what you have and what is missing | ![Chests with a popup showing where a thing is (made-up game)](docs/bilder/en/spiel-kisten.png) **[Chests](docs/en/games/chests.md):** what is in which chest, also [shared with friends](docs/en/games/share-chests.md) |
+| ![Recipes with available and missing material (made-up game)](docs/bilder/en/spiel-rezepte.png) **[Recipes](docs/en/games/recipes.md):** what you have and what is missing | ![Chests with a popup showing where a thing is (made-up game)](docs/bilder/en/spiel-kisten.png) **[Chests](docs/en/games/chests.md):** what is in which chest, also [shared with friends](docs/en/coop/start.md) |
 | ![PC stats](docs/bilder/en/tablet-pc-werte.png) **[PC stats](docs/en/use/pc-stats.md):** load, temperatures, fans, FPS | ![Panel for DayZ](docs/bilder/en/panel-dayz.png) **[Button panels](docs/en/panels/button-panels.md):** build your own or [generate them](docs/en/panels/generate.md) |
 
 Without a tablet, overview, PC stats and sound also run as a [window on the PC](docs/en/use/pc-window.md).
@@ -63,7 +63,7 @@ Without a tablet, overview, PC stats and sound also run as a [window on the PC](
 
 Blue is the path of a key press. Over Wi-Fi, web and maps go straight to the internet.
 
-![Architecture: the tablet sends key presses to the hub on the PC, which passes them to the game; live data and PC stats come back](docs/bilder/en/architektur.svg)
+![Architecture: tablet and PC are connected over USB or Wi-Fi, the hub presses keys in the game and reads it; to share with friends, the hub connects to your own co-op server](docs/bilder/en/architektur.svg)
 
 More: [processes, ports and modules](docs/en/background/how-it-works.md), [settings](docs/en/reference/config.md), [files](docs/en/reference/files.md),
 [build it yourself](docs/en/background/development.md), [contribute](CONTRIBUTING.en.md).

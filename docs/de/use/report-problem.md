@@ -13,7 +13,7 @@ Danach steht der Punkt in der Spiel-Ansicht unter **drei Punkte** → **Etwas ge
   Was du selbst dazuschreibst, geht unverändert mit.
 - **Bild vom Spiel:** nur, wenn du es dazugibst, und nur, wenn das Spiel gerade vorn ist. Im Fenster am PC fehlt es deshalb meist. Im Bild wird nichts ersetzt, darauf können
   Chat und Namen von Mitspielern stehen.
-- **Wohin:** an den Betreiber des [Koop-Servers](../games/share-chests.md), bei dem du angemeldet bist. Dort wird sie nach 30 Tagen gelöscht. Dafür muss **Mit Freunden teilen** eingeschaltet
+- **Wohin:** an den Betreiber des [Koop-Servers](../coop/server.md), bei dem du angemeldet bist. Dort wird sie nach 30 Tagen gelöscht. Dafür muss **Mit Freunden teilen** eingeschaltet
   und der Server erreichbar sein. Geht das nicht oder nimmt der Server sie nicht an, etwa bei zu vielen Meldungen an einem Tag, liegt sie als ZIP im Ordner `meldungen`, und du
   kannst sie selbst weitergeben.
 - **Abstürze automatisch senden:** ein zweiter Schalter daneben, ab Werk aus. Startet der Hub nach einem Absturz neu, schickt er `bridge.log`, `supervise.log` und die Angaben zum PC ohne Rückfrage,

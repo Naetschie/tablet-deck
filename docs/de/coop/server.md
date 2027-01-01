@@ -1,6 +1,6 @@
 # Koop-Server betreiben
 
-Damit ihr [Kisten, Stellen und Rucksäcke teilen](../games/share-chests.md) könnt, betreibt einer von euch diesen Server. Er läuft für sich auf einem eigenen Rechner, zum Beispiel einem
+Damit ihr [Kisten, Stellen und Rucksäcke teilen](play.md) könnt, betreibt einer von euch diesen Server. Er läuft für sich auf einem eigenen Rechner, zum Beispiel einem
 kleinen Heimserver oder einem gemieteten. Die Hubs bauen die Verbindung auf, kein Mitspieler öffnet einen Port.
 
 ![Die Hubs der Mitspieler verbinden sich mit dem eigenen Server; davor steht ein Reverse Proxy, angemeldet wird mit Discord](../../bilder/koop.svg)
@@ -32,7 +32,7 @@ Ihr braucht Docker, einen Namen im Internet (Domain) und einen Reverse Proxy mit
    - `https://<Name>/ip`, von unterwegs geöffnet, zeigt deine eigene öffentliche Adresse. Steht dort eine Adresse aus deinem Netz, fehlt `X-Forwarded-For`: Der Server
      bremst das Anmelden je Adresse, dann zählen alle zusammen, und einer allein kann es blockieren.
    - `http://<öffentliche IP>:8770/health` darf von unterwegs **nicht** antworten.
-6. **Loslegen:** Im Editor die Adresse eintragen und eine [Runde anlegen](../games/share-chests.md#runde-anlegen).
+6. **Loslegen:** Im Editor die Adresse eintragen und eine [Runde anlegen](start.md#runde-anlegen).
 
 **Ohne HTTPS** gehen die Schlüssel der Spieler offen durchs Netz. Schalte am besten auch das Zugriffslog des Proxys für diesen Namen ab: Darin stehen sonst IP-Adressen und
 beim Anmelden die (nur einmal gültigen) Codes von Discord.
@@ -108,9 +108,5 @@ verbraucht ist. Alle Werte stehen oben in `koop_server.py`.
 
 ## Was gespeichert wird
 
-- **In der Datenbank:** Discord-Nummer und Anzeigename, Sprache, letzter Besuch, Runden, Kisten mit den letzten zehn Ständen, Stellen mit Notiz, gezeigte Rucksäcke, Symbole und Namen der Dinge.
-  Keine E-Mail, kein Discord-Token. Schlüssel und Einladungen nur als Prüfsumme.
-- **Meldungen:** Logs und auf Wunsch ein Bild vom Spiel, Namen und Adressen ersetzt der Hub vorher. Lesen kannst sie nur du als Betreiber, nach 30 Tagen sind sie weg.
-- **Im Log:** Nummern von Runden und Personen, keine Namen, Adressen oder Schlüssel. IP-Adressen merkt sich der Server nur beim Anmelden, zehn Minuten lang und nur im Arbeitsspeicher.
-
-Jeder kann sein Konto selbst löschen, damit verschwinden auch seine Runden und sein Name. Das Protokoll steht oben in `koop_server.py`, die Anmeldung in `discord_login.py`.
+Was der Server wie lange behält und wer es sieht, steht unter [Was der Koop-Server speichert](../background/privacy.md#was-der-koop-server-speichert).
+Das Protokoll steht oben in `koop_server.py`, die Anmeldung in `discord_login.py`.

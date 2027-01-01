@@ -31,8 +31,27 @@ off by default) sends the heading and contents of the shared chests and the icon
 | uexcorp.space (api.uexcorp.uk) | nothing from the game, only the download of places | only with the [system map](../star-citizen/map.md) turned on |
 | Anthropic or OpenAI | name of the game and the text in question, never an image. If you look for default keys with **Search with AI**, the hub then downloads up to four pages that the AI found | only with your own [AI key](../use/ai.md) and after a tap |
 | magicgameworld.com, allthings.how, space4games.com | name of the game; the hub then downloads the pages found | only if you get default keys from the web when [generating a panel](../panels/generate.md); with an address of your own only that page |
-| your co-op server | shared chests and places, icons and names of the things (also corrected ones), your backpack while you show it, plus Discord number, display name, language and when you were there | only with [Share with friends](../games/share-chests.md#what-the-co-op-server-stores) |
+| your co-op server | shared chests and places, icons and names of the things (also corrected ones), your backpack while you show it, plus Discord number, display name, language and when you were there | only with [Share with friends](#what-the-co-op-server-stores) |
 | your co-op server | report with logs and details about the PC | only with [Report a problem](../use/report-problem.md); without asking only if you turn that on for crashes |
 | GitHub, winget, python.org, pypi.org, Google (adb, face model for head tracking) | only downloads of programs and packages | during setup and update |
 
 What you open in the **Web** and **Maps** tiles is loaded from the internet, as in any browser.
+
+## What the co-op server stores
+
+The co-op server belongs to one of you ([instructions](../coop/server.md)). Tablet Deck does not run one itself.
+
+| What | How long |
+|---|---|
+| Discord number, display name, language, last visit | until you delete your account |
+| rounds with their players, invitations only as a checksum | until the round is deleted |
+| shared chests with their last ten states, icons and names of the things | with the round |
+| shared places on the map with their note | until you stop sharing them |
+| your backpack | while you show it |
+| [reports](../use/report-problem.md): logs and, if you want, a picture of the game | 30 days |
+
+- **Not included:** no e-mail and no Discord token. The server knows the key of your PC only as a checksum.
+- **Players in your rounds see** your display name, whether you are online and when you were last there.
+- **The operator can read everything** listed here, including the chests of every round and the reports. The log contains numbers of rounds and people, no names, addresses or keys. The server remembers IP addresses only while signing in, for ten
+  minutes and only in memory.
+- **Delete account** in the settings removes you there together with your reports and the rounds you created. Chests you shared in rounds of others stay there without your name.

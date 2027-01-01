@@ -195,10 +195,15 @@
 <text x="746" y="685" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start"></text>
 <text x="746" y="703" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Andere Spiele liest der</text>
 <text x="746" y="721" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Hub vom Bildschirm ab.</text>
+<rect x="982" y="658" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="994" y="681" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">spacedesk</text>
+<text x="994" y="699" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">eigener Treiber und App:</text>
+<text x="994" y="717" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Tablet als Bildschirm,</text>
+<text x="994" y="735" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">nicht über den Hub</text>
 <rect x="734" y="902" width="444" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="746" y="925" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Helfer für die Spiel-Ansicht</text>
-<text x="746" y="943" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">ocr.ps1, snip.py</text>
-<text x="746" y="961" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Texterkennung von Windows, ohne Internet;</text>
+<text x="746" y="943" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">ocr.ps1, readworker.py, snip.py</text>
+<text x="746" y="961" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Texterkennung ohne Internet (Windows, RapidOCR);</text>
 <text x="746" y="979" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Rahmen ziehen, Notizen schreiben, Tagebuch aufnehmen</text>
 <rect x="982" y="536" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
 <text x="994" y="559" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">opentrack</text>
@@ -246,7 +251,7 @@
 <rect x="734" y="1274" width="444" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
 <text x="746" y="1297" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Koop-Server</text>
 <text x="746" y="1315" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">server/koop_server.py</text>
-<text x="746" y="1333" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">betreibt ihr selbst, Anmeldung mit Discord (optional)</text>
+<text x="746" y="1333" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, betreibt einer von euch; Anmeldung mit Discord</text>
 <line x1="649" y1="1314" x2="729" y2="1314" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="689.0" y="1305" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">WSS</text>
 <line x1="740" y1="1414" x2="790" y2="1414" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>

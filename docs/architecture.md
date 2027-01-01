@@ -11,4 +11,4 @@ Diese Anleitung steht jetzt auf eigenen kurzen Seiten: **[Doku von Tablet Deck](
 → [Was Tablet Deck liest und sendet](de/background/privacy.md#was-der-hub-vom-bildschirm-liest)
 
 ## Ports
-→ [So arbeitet Tablet Deck](de/background/how-it-works.md#ports)
+→ [So arbeitet Tablet Deck](de/reference/ports.md#ports)

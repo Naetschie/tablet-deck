@@ -12,15 +12,16 @@ const icon = 'data:image/svg+xml,' + encodeURIComponent(readFileSync(resolve(DOC
 const GROUPS: [de: string, en: string, pages: string[]][] = [
   ['Loslegen', 'Get started', ['start/install', 'start/first-steps']],
   ['Einrichten', 'Set up', ['setup/companion', 'setup/wifi', 'setup/more-devices', 'setup/color-scheme', 'setup/light-mode',
-    'setup/sensor-helper', 'setup/second-screen', 'setup/home-screen', 'setup/sleep', 'setup/koop-server']],
+    'setup/sensor-helper', 'setup/second-screen', 'setup/home-screen', 'setup/sleep']],
   ['Benutzen', 'Use', ['use/bar', 'use/touchpad-sound', 'use/maps', 'use/web', 'use/pc-stats', 'use/pc-window', 'use/ai']],
   ['Im Spiel', 'In the game', ['games/game-view', 'games/layout', 'games/notes', 'games/quests', 'games/recipes', 'games/chests',
-    'games/share-chests', 'games/macros', 'games/saves']],
+    'games/macros', 'games/saves']],
+  ['Mit Freunden teilen', 'Share with friends', ['coop/start', 'coop/play', 'coop/server']],
   ['Tasten-Panels', 'Button panels', ['panels/button-panels', 'panels/editor', 'panels/generate']],
   ['Star Citizen', 'Star Citizen', ['star-citizen/setup', 'star-citizen/cockpit-live', 'star-citizen/phone', 'star-citizen/map',
     'star-citizen/extras', 'star-citizen/key-bindings', 'star-citizen/ship-colors', 'star-citizen/head-tracking']],
   ['Pflege und Hilfe', 'Maintenance and help', ['setup/troubleshooting', 'use/report-problem', 'setup/update', 'setup/hub', 'setup/uninstall']],
-  ['Nachschlagen', 'Reference', ['reference/config', 'reference/files', 'reference/install-script', 'reference/sensors',
+  ['Nachschlagen', 'Reference', ['reference/config', 'reference/files', 'reference/ports', 'reference/install-script', 'reference/sensors',
     'reference/dashboards', 'reference/telemetry']],
   ['Hintergrund', 'Background', ['background/privacy', 'background/how-it-works', 'background/cockpit-live', 'background/lenovo',
     'background/development']],
@@ -28,7 +29,7 @@ const GROUPS: [de: string, en: string, pages: string[]][] = [
 const title = (file: string) => readFileSync(resolve(DOCS, file), 'utf8').match(/^# (.+)$/m)![1].replace(/`/g, '')
 const sidebar = (lang: 'de' | 'en'): DefaultTheme.SidebarItem[] => GROUPS.map(([de, en, pages], i) => ({
   text: lang === 'de' ? de : en,
-  collapsed: i > 3,
+  collapsed: i > 4,
   items: pages.map(p => ({ text: title(`${lang}/${p}.md`), link: (lang === 'de' ? '/de/' : '/') + p })),
 }))
 

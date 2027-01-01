@@ -1,6 +1,6 @@
 # Run a co-op server
 
-To [share chests, places and backpacks](../games/share-chests.md), one of you runs this server. It runs on its own on a separate machine, for example a small home server or a rented one.
+To [share chests, places and backpacks](play.md), one of you runs this server. It runs on its own on a separate machine, for example a small home server or a rented one.
 The hubs open the connection, no player has to open a port.
 
 ![The players' hubs connect to your own server; a reverse proxy sits in front of it, sign-in is done with Discord](../../bilder/en/koop.svg)
@@ -32,7 +32,7 @@ You need Docker, a name on the internet (domain) and a reverse proxy with HTTPS.
    - `https://<name>/ip`, opened from outside your network, shows your own public address. If it shows an address from your network, `X-Forwarded-For` is missing: the server
      slows down sign-ins per address, so everyone would count as one, and a single person could block it.
    - `http://<public IP>:8770/health` must **not** answer from outside your network.
-6. **Go:** enter the address in the editor and [create a round](../games/share-chests.md#create-a-round).
+6. **Go:** enter the address in the editor and [create a round](start.md#create-a-round).
 
 **Without HTTPS** the players' keys travel through the network in the open. It is also best to turn off the proxy's access log for this name: otherwise it contains IP addresses and, when
 signing in, the codes from Discord (valid only once).
@@ -108,9 +108,5 @@ as well. All values are at the top of `koop_server.py`.
 
 ## What is stored
 
-- **In the database:** Discord number and display name, language, last visit, rounds, chests with their last ten states, places with their note, backpacks that are shown, icons and names of the things.
-  No e-mail, no Discord token. Keys and invitations only as a checksum.
-- **Reports:** logs and, if wanted, a picture of the game; the hub replaces names and addresses beforehand. Only you as the operator can read them, after 30 days they are gone.
-- **In the log:** numbers of rounds and people, no names, addresses or keys. The server remembers IP addresses only while signing in, for ten minutes and only in memory.
-
-Everyone can delete their own account, which also removes their rounds and their name. The protocol is described at the top of `koop_server.py`, the sign-in in `discord_login.py`.
+What the server keeps for how long and who sees it is listed under [What the co-op server stores](../background/privacy.md#what-the-co-op-server-stores).
+The protocol is described at the top of `koop_server.py`, the sign-in in `discord_login.py`.

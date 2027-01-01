@@ -49,11 +49,11 @@ Die Karte und deine Quests stehen nebeneinander, in unterstützten Spielen sprin
 
 Teilt Kisten und Stellen auf der Karte, und wer will, zeigt seinen Rucksack. Das Tablet sagt euch dann, wer wem was gibt, damit alle gleich viel haben. Den Server dafür betreibt einer von euch.
 
-[Runde anlegen](games/share-chests.md)
+[Runde einrichten](coop/start.md)
 
 </div>
 
-![Gemeinsame Kisten: oben die Runde und wer dabei ist, darunter die Kisten (erfundenes Spiel)](../bilder/teilen-kisten.png)
+![Tauschen: wer wem was gibt, damit alle gleich viel haben (erfundenes Spiel)](../bilder/teilen-verteilen.png)
 
 </div>
 <div class="what">

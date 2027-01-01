@@ -1,11 +1,8 @@
 # So arbeitet Tablet Deck
 
-![Architektur: Das Tablet schickt Tastendrücke an den Hub am PC, der gibt sie ans Spiel; Live-Daten und PC-Werte kommen zurück](../../bilder/architektur.svg)
+![Architektur: Tablet und PC sind per USB oder WLAN verbunden, der Hub drückt Tasten im Spiel und liest es aus; wer mit Freunden teilt, verbindet den Hub mit dem eigenen Koop-Server](../../bilder/architektur.svg)
 
-Blau ist der Weg eines Tastendrucks. Im WLAN gehen Web und Karten direkt ins Internet. Hier folgt eine Ebene tiefer: welche Prozesse laufen,
-über welche Ports sie sprechen und welche Datei was macht.
-
-![Aufbau im Detail: oben die Launcher-App, darunter die Kanäle mit Ports, der Hub mit seinen Modulen und die weiteren Prozesse am PC](../../bilder/architektur-detail.svg)
+Blau ist der Weg eines Tastendrucks. Der Hub am PC ist die Mitte: Das Tablet zeigt nur seine Seiten an. Der Koop-Server kommt dazu, wenn ihr [mit Freunden teilt](../coop/start.md), alles andere läuft ohne ihn.
 
 ## Was der Hub macht
 
@@ -32,46 +29,20 @@ Hubs (Origin-Prüfung, CSP) dürfen Eingaben senden.
 5. Bricht die Verbindung ab, lässt der Hub alles los, was dieses Tablet hält. Beim Wechsel der Ansicht lässt er alles
    Gehaltene los, beim Ende des Spiels die Tasten der Panels.
 
-## Nachrichten des Ton-Felds
+## Weg einer geteilten Kiste
 
-Nachrichten (`/ws`, Details in `bridge/pcinput.py`):
-- Tablet → PC: `{"t":"app_volume","k":"1234","v":0.4}`, `{"t":"app_mute","k":"1234","on":true}`,
-  `{"t":"output","id":"…"}` (`k` = PID als Text oder `"sys"`; nur Geräte-IDs aus der aktuellen Liste gelten)
-- PC → Tablet: `{"t":"mixer","sessions":[{"k","name","v","mute"}],"devices":[{"id","name"}],"default":"id"}`,
-  etwa jede Sekunde, nur bei Änderung; beim Verbinden gleich nach `hello`. Läuft ein Spiel, trägt dessen
-  Prozess den Spielnamen, sonst gilt die Programmbeschreibung der exe.
+1. Du öffnest im Spiel eine Kiste. Der Hub liest sie vom Bildschirm, wie ohne Runde auch.
+2. Ist eine Runde eingeschaltet, steht ein `#` im Namen und war die Kiste ganz zu sehen, vergleicht er sie mit dem Stand der Runde. Passt sie gar nicht dazu, sendet er nichts und
+   fragt, ob du gerade [in der gemeinsamen Welt bist](../coop/play.md#wenn-du-in-einer-anderen-welt-spielst).
+3. Sonst gehen Überschrift, Plätze, Mengen und neue Symbole verschlüsselt an euren Koop-Server. Die Verbindung baut immer der Hub auf.
+4. Der Server versteht nichts vom Spiel: Er speichert, gibt der Änderung eine Nummer und verteilt sie an alle Hubs, die gerade in der Runde sind.
+5. Deren Hubs prüfen alles, was ankommt, ordnen die Symbole ihren eigenen zu und legen den Stand getrennt von der eigenen Liste ab. Dann zeigen es ihre Tablets.
+6. War ein Hub weg, holt er beim nächsten Verbinden alles ab der letzten Nummer nach und reicht Gelesenes nach.
 
-## Ports
+## Eine Ebene tiefer
 
-Tablet Deck öffnet außer 8767 nur Ports auf 127.0.0.1, also nur für den PC selbst. Über das
-Kabel (`adb reverse`) erreicht das Tablet davon 8765, 8766 und 8769 sowie Ports eigener Kacheln (`launcher.json`), den
-Sensor-Helfer nicht. 2942 gehört zum Spiel, 4242 zu opentrack. Sind 8765 oder 8766 am PC belegt, trägt `install.ps1` andere in
-`config.json` ein (`bridge/portcheck.py`); am Tablet bleiben es diese beiden, `adb reverse` leitet um.
+Welche Prozesse laufen, über welche Wege sie sprechen und welche Datei was macht. Die Ports stehen einzeln unter [Ports und Nachrichten](../reference/ports.md).
 
-| Port | Dienst | Schutz |
-|---|---|---|
-| 8765 | Hub: Seiten, `/ws`, `/ctl`, `/edit`, `/send`, `/pc/` | `/ws`, `/ctl`: Kopplungs-Cookie und Herkunft; `/edit`, `/send`: eigener Schlüssel; Seiten und Panels lesen: am PC und über das Kabel offen |
-| 8766 | Web-Proxy fürs Tablet | nur öffentliche Adressen, Ports 80 und 443 |
-| 8767 | Hub im WLAN (abschaltbar) | TLS mit eigenem Zertifikat; Daten und Tasten nur mit Kopplungs-Cookie |
-| 8768 | Sensor-Helfer | Token |
-| 8769 | Kamerabilder fürs Headtracking | Token je Kamerastart, nur über USB |
-| 2942 | Telemetrie von Star Citizen (vom Spiel) | Passphrase des Spiels |
-| 4242 (UDP) | opentrack | keiner durch Tablet Deck |
+![Aufbau im Detail: oben die Launcher-App, darunter die Kanäle mit Ports, der Hub mit seinen Modulen und die weiteren Prozesse am PC](../../bilder/architektur-detail.svg)
 
-**Koop-Server:** Für [Mit Freunden teilen](../games/share-chests.md) und [Problem melden](../use/report-problem.md) verbindet sich der Hub nach außen mit eurem [Koop-Server](../setup/koop-server.md). Der lauscht auf seinem
-Rechner auf Port 8770 hinter einem Reverse Proxy; am PC öffnet sich dafür kein Port.
-
-Im WLAN geht das Tablet für Web und Karten direkt ins Internet, der Web-Proxy wird dann nicht benutzt.
-
-**Fenster am PC** (`/pc/`, `bridge/pcview.py`): Die Taskleiste öffnet es mit einem Schlüssel, der einmal und eine Minute lang gilt. Der Hub tauscht
-ihn gegen ein eigenes Cookie, das nur am PC selbst und nur für das Gerät „gamingPC“ gilt; das Kopplungsgeheimnis kommt nicht in den Browser. Browser schicken
-ein Cookie an alle Ports von 127.0.0.1. Ein anderer Dienst auf diesem PC könnte damit also dasselbe wie das Fenster: die Spiel-Ansicht lesen und ändern
-(auch löschen und Bilder vom Spiel aufnehmen), Spiele zuordnen, Lesezeichen und Web-Verlauf ändern, Ansagen einstellen, Karten einlesen und den Ton bedienen, aber keine Spieltasten drücken.
-Ein neues `secret.key` macht es ungültig. Von diesem
-Gerät nimmt der Hub nur Anzeige, Spielwahl, Spiel-Ansicht, Kartenbilder und Ton an, nie Tasten, Makros, Maus oder Text.
-
-Das Kartenfenster steuert die Erweiterung `extension-map/`. Edge lädt sie beim Öffnen in ein eigenes Profil (`fenster/`, nie im Git: Dort liegt auch deine
-Anmeldung bei Map Genie). Sie spricht nur mit dem Fenster am PC, nicht mit dem Hub, und darf nur auf `127.0.0.1` und `mapgenie.io` zugreifen. Das
-Kartenskript ist dasselbe wie am Tablet (`mapfollow.js`).
-
-Die Bilder erzeugt `python scripts/architecture.py` in beiden Sprachen.
+Den Koop-Server von innen zeigt das Bild unter [Koop-Server betreiben](../coop/server.md). Alle Bilder erzeugt `python scripts/architecture.py` in beiden Sprachen.

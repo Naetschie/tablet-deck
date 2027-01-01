@@ -86,4 +86,4 @@ This guide now lives on short pages of its own: **[Tablet Deck documentation](ht
 → [Report a problem](en/use/report-problem.md)
 
 ## 11. Sharing with friends
-→ [Share with friends](en/games/share-chests.md)
+→ [Share with friends](en/coop/start.md)

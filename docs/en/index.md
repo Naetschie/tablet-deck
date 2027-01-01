@@ -49,11 +49,11 @@ The map and your quests sit side by side, and in supported games the map jumps t
 
 Share chests and places on the map, and show your backpack if you like. The tablet then tells you who gives what to whom so that everyone ends up with the same amount. One of you runs the server for it.
 
-[Create a round](games/share-chests.md)
+[Set up a round](coop/start.md)
 
 </div>
 
-![Shared chests: the round and who is there at the top, the chests below (made-up game)](../bilder/en/teilen-kisten.png)
+![Swap: who gives what to whom so that everyone ends up with the same amount (made-up game)](../bilder/en/teilen-verteilen.png)
 
 </div>
 <div class="what">

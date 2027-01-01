@@ -25,7 +25,7 @@ Die Oberfläche gibt es auf Englisch (ab Werk) und Deutsch; weitere Sprachen bra
 | | |
 |---|---|
 | ![Spiel-Ansicht: links die Karte mit eigener Position, rechts Markierungen und Quests (erfundenes Spiel)](docs/bilder/spiel-uebersicht.png) **[Spiel-Ansicht](docs/de/games/game-view.md):** Karte, [Quests](docs/de/games/quests.md), Bilder, Notizen und Timer neben dem Spiel | ![Karten-Kachel mit einer Karte von Map Genie](docs/bilder/tablet-karten.png) **[Karten](docs/de/use/maps.md):** in unterstützten Spielen springt die Karte zu deiner Position |
-| ![Rezepte mit vorhandenem und fehlendem Material (erfundenes Spiel)](docs/bilder/spiel-rezepte.png) **[Rezepte](docs/de/games/recipes.md):** was du hast und was fehlt | ![Kisten mit Popup, wo ein Ding liegt (erfundenes Spiel)](docs/bilder/spiel-kisten.png) **[Kisten](docs/de/games/chests.md):** was in welcher Kiste liegt, auch [mit Freunden geteilt](docs/de/games/share-chests.md) |
+| ![Rezepte mit vorhandenem und fehlendem Material (erfundenes Spiel)](docs/bilder/spiel-rezepte.png) **[Rezepte](docs/de/games/recipes.md):** was du hast und was fehlt | ![Kisten mit Popup, wo ein Ding liegt (erfundenes Spiel)](docs/bilder/spiel-kisten.png) **[Kisten](docs/de/games/chests.md):** was in welcher Kiste liegt, auch [mit Freunden geteilt](docs/de/coop/start.md) |
 | ![PC-Werte](docs/bilder/tablet-pc-werte.png) **[PC-Werte](docs/de/use/pc-stats.md):** Auslastung, Temperaturen, Lüfter, FPS | ![Panel für DayZ](docs/bilder/panel-dayz.png) **[Tasten-Panels](docs/de/panels/button-panels.md):** selbst bauen oder [erzeugen lassen](docs/de/panels/generate.md) |
 
 Ohne Tablet laufen Übersicht, PC-Werte und Ton auch als [Fenster am PC](docs/de/use/pc-window.md).
@@ -63,7 +63,7 @@ Ohne Tablet laufen Übersicht, PC-Werte und Ton auch als [Fenster am PC](docs/de
 
 Blau ist der Weg eines Tastendrucks. Im WLAN gehen Web und Karten direkt ins Internet.
 
-![Architektur: Das Tablet schickt Tastendrücke an den Hub am PC, der gibt sie ans Spiel; Live-Daten und PC-Werte kommen zurück](docs/bilder/architektur.svg)
+![Architektur: Tablet und PC sind per USB oder WLAN verbunden, der Hub drückt Tasten im Spiel und liest es aus; wer mit Freunden teilt, verbindet den Hub mit dem eigenen Koop-Server](docs/bilder/architektur.svg)
 
 Mehr: [Prozesse, Ports und Module](docs/de/background/how-it-works.md), [Einstellungen](docs/de/reference/config.md), [Dateien](docs/de/reference/files.md),
 [selbst bauen](docs/de/background/development.md), [mitmachen](CONTRIBUTING.md).

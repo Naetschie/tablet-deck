@@ -16,7 +16,7 @@ einstellen**). Jeder Klick ist sofort gespeichert und am Tablet zu sehen, **Rüc
 **Felder** in der Übersicht und in eigenen Reitern
 - **Aufteilung:** ein großes Feld und daneben ein oder zwei kleine, dazu Breite und Höhe der kleinen Felder. Oder **Ein Feld** über die ganze
   Breite, dann stehen Reiter und Werkzeuge als Leiste darüber, hochkant darunter.
-- **Inhalt:** Karte (nur im großen Feld), Rucksack, alle Rucksäcke (in einer [Runde](share-chests.md#rucksäcke)), alle Kisten, Rezepte, Bestand, Quests, Markierungen, Gemerktes oder
+- **Inhalt:** Karte (nur im großen Feld), Rucksack, alle Rucksäcke (in einer [Runde](../coop/play.md#rucksäcke)), alle Kisten, Rezepte, Bestand, Quests, Markierungen, Gemerktes oder
   Makros, je nachdem, was es bei dem Spiel gibt.
 - **Größe:** 60, 75, 100 oder 125 % je Feld. Kleiner heißt auch mehr Symbole je Reihe. Die Karte bleibt, wie sie ist.
 - **Je Tablet:** Das Layout gilt für alle Tablets, oder du wählst links ein Tablet und gibst ihm ein eigenes. Die Vorschau zeigt es im Format

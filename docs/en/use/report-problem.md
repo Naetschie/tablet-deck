@@ -13,7 +13,7 @@ After that, it is in the game view under the **three dots** → **Something not 
   What you write yourself is sent unchanged.
 - **Picture of the game:** only if you add it, and only while the game is in front. In the window on the PC it is therefore usually missing. Nothing is replaced in the picture,
   it may show chat and names of other players.
-- **Where it goes:** to the operator of the [co-op server](../games/share-chests.md) you are signed in to, where it is deleted after 30 days. For this, **Share with friends** has to be
+- **Where it goes:** to the operator of the [co-op server](../coop/server.md) you are signed in to, where it is deleted after 30 days. For this, **Share with friends** has to be
   turned on and the server reachable. If that is not possible or the server does not accept it, for example after too many reports in one day, it is saved as a ZIP in the `meldungen`
   folder, and you can pass it on yourself.
 - **Send crashes automatically:** a second switch next to it, off by default. If the hub restarts after a crash, it sends `bridge.log`, `supervise.log` and the details about the PC without asking,

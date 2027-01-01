@@ -86,4 +86,4 @@ Diese Anleitung steht jetzt auf eigenen kurzen Seiten: **[Doku von Tablet Deck](
 → [Problem melden](de/use/report-problem.md)
 
 ## 11. Mit Freunden teilen
-→ [Mit Freunden teilen](de/games/share-chests.md)
+→ [Mit Freunden teilen](de/coop/start.md)

@@ -39,4 +39,4 @@ der Hub, dass sie dir gehört und welche es ist. Der Rucksack daneben zählt wie
   bleib deshalb etwa eine Sekunde auf einem Ding.
 
 Der Rucksack wird in Enshrouded nur gelesen, wenn daneben eine Kiste offen ist, Schnellleiste und Ausrüstung gar nicht. Es entstehen keine Bildschirmfotos auf Dauer, gespeichert
-werden nur die Symbole der Dinge. Alles bleibt auf deinem PC, außer du [teilst deine Kisten mit Freunden](share-chests.md) oder [meldest ein Problem](../use/report-problem.md).
+werden nur die Symbole der Dinge. Alles bleibt auf deinem PC, außer du [teilst deine Kisten mit Freunden](../coop/start.md) oder [meldest ein Problem](../use/report-problem.md).

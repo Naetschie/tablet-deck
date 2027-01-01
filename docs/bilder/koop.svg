@@ -18,19 +18,19 @@
 <text x="48" y="340.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">nur zum Anmelden</text>
 <rect x="446" y="104" width="240" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="460" y="140.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Reverse Proxy</text>
-<text x="460" y="160.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">HTTPS, WebSockets</text>
+<text x="460" y="160.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">HTTPS, WebSockets (WSS)</text>
 <rect x="806" y="92" width="234" height="66" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="820" y="121.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Koop-Server</text>
 <text x="820" y="141.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Docker, Port 8770</text>
 <rect x="806" y="182" width="234" height="66" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="820" y="211.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">koop_data</text>
-<text x="820" y="231.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">SQLite: Runden, Kisten …</text>
+<text x="820" y="231.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Runden, Kisten, Meldungen</text>
 <rect x="446" y="284" width="240" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="460" y="320.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Discord</text>
 <text x="460" y="340.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">bestätigt, wer du bist</text>
 <line x1="295" y1="130" x2="441" y2="130" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)" marker-start="url(#m)"/>
-<text x="368.0" y="121" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">Kisten, Stellen</text>
-<text x="368.0" y="149" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">WSS</text>
+<text x="368.0" y="121" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">Kisten, Stellen,</text>
+<text x="368.0" y="149" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">Rucksäcke</text>
 <line x1="295" y1="212" x2="441" y2="170" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)" marker-start="url(#m)"/>
 <line x1="295" y1="300" x2="470" y2="188" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <line x1="295" y1="324" x2="441" y2="324" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>

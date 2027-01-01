@@ -39,4 +39,4 @@ the hub knows a chest is yours and which one it is. The backpack next to it coun
   in the game, so stay on a thing for about a second.
 
 In Enshrouded the backpack is only read while a chest is open next to it, the action bar and the equipment never. No screenshots are kept, only the icons of the things are stored.
-Everything stays on your PC, unless you [share your chests with friends](share-chests.md) or [report a problem](../use/report-problem.md).
+Everything stays on your PC, unless you [share your chests with friends](../coop/start.md) or [report a problem](../use/report-problem.md).

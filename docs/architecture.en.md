@@ -11,4 +11,4 @@ This guide now lives on short pages of its own: **[Tablet Deck documentation](ht
 → [What Tablet Deck reads and sends](en/background/privacy.md#what-the-hub-reads-from-the-screen)
 
 ## Ports
-→ [How Tablet Deck works](en/background/how-it-works.md#ports)
+→ [How Tablet Deck works](en/reference/ports.md#ports)
