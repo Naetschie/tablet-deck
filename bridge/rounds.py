@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import shutil
 import threading
 import time
@@ -33,6 +34,8 @@ log = logging.getLogger("koop")
 SURE = 0.1                      # gemessen am 31.12.2026 an drei PCs: darunter 296 Paare, keines falsch
 MAYBE = 0.2                     # dazwischen 19 Paare, 2 falsch: nachfragen
 MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16      # wie der Server
+MAX_PINS, MAX_BAGS, MAX_NOTE = 600, 64, 2000
+MAP = re.compile(r"/[a-z0-9-]{1,80}/maps/[a-z0-9-]{1,80}")
 MAX_VOTES = 64                  # je Ding, auch von früheren Mitspielern
 MAX_ICON = 10 * 1024
 FULL = "too_many", "full"       # abgelehnt, weil dort kein Platz ist
@@ -41,6 +44,7 @@ RETRY_MS = 600_000              # Abgelehntes nach so langer Zeit noch einmal ve
 SLACK_MS = 2000                 # so viel jünger wirkt eine Lesung durch den Weg über den Server: Die eigene käme sonst als neuere zurück
 ROUND = re.compile(r"[\w-]{1,40}", re.A)
 PIC = re.compile(r"runde-[0-9a-f]{16}\.jpg")
+BAG_MS = 300_000                # so oft erfahren die anderen höchstens, dass er noch stimmt
 LEVEL = re.compile(r"\s+[IVX]{1,5}$")           # Stufe am Ende: Zauber jeder Stufe haben dasselbe Symbol
 
 
@@ -87,12 +91,21 @@ def locked(f):
     return run
 
 
-KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang", "home", "heard"
+KEPT = "rev", "epoch", "things", "boxes", "votes", "map", "top", "start", "sent", "drops", "given", "asks", "me", "still", "looked", "lang", "home", "heard", "pins", "bags", "tag", "todo", "bag", "bag_sent"
 
 
 def number_of(key):
     """Nummer einer Kiste, die es nur in der Runde gibt: negativ, die eigenen zählen ab 1"""
     return -1 - zlib.crc32(key.encode())
+
+
+def place(p):
+    """Stelle auf der Karte, nur was stimmt -> {"by", "label", "text", "map", "lng", "lat", "ts"} oder None"""
+    at, words = [p.get("lng"), p.get("lat")], p.get("text")
+    if not isinstance(p.get("map"), str) or not MAP.fullmatch(p["map"]) or not all(type(v) in (int, float) and abs(v) <= 360 for v in at) or not number(p.get("ts"), 0, 2 ** 53):
+        return None
+    return {"by": p["by"] if number(p.get("by"), 1, 2 ** 53) else 0, "label": text(p.get("label"), 80), "text": words[:MAX_NOTE] if isinstance(words, str) else "", "map": p["map"],
+            "lng": at[0], "lat": at[1], "ts": p["ts"]}
 
 
 def sound(cells):
@@ -121,6 +134,13 @@ class Round:
             self.sent, self.drops, self.looked, self.given = ({k: v + 0 for k, v in d.get(n, {}).items()} for n in ("sent", "drops", "looked", "given"))
             self.lang, self.heard = d.get("lang"), d.get("heard", 0) + 0
             self.asks = [[a + 0, b + 0] for a, b in d.get("asks", [])]
+            if "pins" in d:
+                self.pins = {k: q for k, p in d["pins"].items() if (q := place(p))}
+                self.bags = {int(p): {"cells": sound(b["cells"]), "ts": b["ts"] + 0} for p, b in d["bags"].items()}
+                self.tag, self.todo = d["tag"] + "", {k: p and place(p) for k, p in d["todo"].items()}
+                self.bag, self.bag_sent = d["bag"] is True, d["bag_sent"] + 0
+            else:                               # Stand einer älteren Version: Pins und Rucksäcke überging sie, also alles noch einmal holen
+                self.rev = 0
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as e:       # kein Verlust: Der Server hat alles
@@ -131,6 +151,9 @@ class Round:
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.map = 0, None, {}, {}, {}, {}
         self.top, self.start, self.sent, self.drops, self.given, self.asks = 0, None, {}, {}, {}, []
         self.still, self.looked, self.lang = False, {}, None
+        self.pins, self.bags = {}, {}           # Stellen auf der Karte: Schlüssel -> siehe place(); Rucksäcke: Person -> {"cells", "ts"}
+        self.tag, self.todo = secrets.token_hex(4), {}      # Anfang der eigenen Schlüssel auf diesem PC; noch zu melden: Schlüssel -> Stelle, None = weg
+        self.bag, self.bag_sent, self.bag_seen = False, 0, 0        # zeigt er den anderen seinen Rucksack? Welche Lesung haben sie? Wann war er zuletzt offen?
         self.heard = 0                          # bis wann der Stand sicher der des Servers war
         self.home = 0                           # wann zuletzt sicher in der Welt der Runde: eingeschaltet, als nichts mehr offen war, oder eine Kiste gelesen, die zu der eines anderen passt
         self.refused, self.nothing = {}, {}     # vom Server abgelehnt: Schlüssel -> (Zeit der Lesung, warum, wann); eigenes Ding -> (warum, wann)
@@ -162,8 +185,8 @@ class Round:
     @locked
     def welcome(self, full):
         """Beginnt der Abgleich von vorn, können die Nummern der Dinge andere sein."""
-        self.new = SimpleNamespace(full=full, things={}, boxes={}, votes={}, top=0) if full else SimpleNamespace(
-            full=full, things=dict(self.things), boxes=dict(self.boxes), votes={i: dict(v) for i, v in self.votes.items()}, top=self.top)
+        self.new = SimpleNamespace(full=full, things={}, boxes={}, votes={}, pins={}, bags={}, top=0) if full else SimpleNamespace(
+            full=full, things=dict(self.things), boxes=dict(self.boxes), votes={i: dict(v) for i, v in self.votes.items()}, pins=dict(self.pins), bags=dict(self.bags), top=self.top)
 
     @locked
     def ready(self, rev, epoch):
@@ -172,7 +195,8 @@ class Round:
             return False
         new, self.new = self.new, None
         if epoch != self.epoch:                 # der Server fing neu an oder bekam eine Sicherung zurück: Ihm fehlt vielleicht, was er schon hatte
-            self.sent = {}
+            self.sent, self.bag_sent = {}, 0 if self.bag else 1       # 1: den zurückgezogenen zur Sicherheit noch einmal abmelden
+        self.pins, self.bags = new.pins, new.bags
         self.rev, self.epoch, self.things, self.boxes, self.votes, self.top = rev, epoch, new.things, new.boxes, new.votes, new.top
         if new.full:
             self.map, self.asks = {}, []
@@ -219,8 +243,20 @@ class Round:
                 there = to.votes.setdefault(i, {})
                 if who in there or len(there) < MAX_VOTES:
                     there[who] = {"lang": text(v.get("lang"), 2), "name": name, "hand": v.get("hand") is True}
+        for p in m["pins"] if isinstance(m.get("pins"), list) else []:
+            if isinstance(p, dict) and (k := text(p.get("key"), 40)):
+                if p.get("gone") is True:
+                    to.pins.pop(k, None)
+                elif (k in to.pins or len(to.pins) < MAX_PINS) and number(p.get("age"), 0, 2 ** 53) and (q := place({**p, "ts": self.now() - p["age"]})):
+                    to.pins[k] = q
+        for b in m["bags"] if isinstance(m.get("bags"), list) else []:
+            if isinstance(b, dict) and number(who := b.get("by"), 1, 2 ** 53):
+                if isinstance(b.get("cells"), list) and number(b.get("age"), 0, 2 ** 53) and (who in to.bags or len(to.bags) < MAX_BAGS):
+                    to.bags[who] = {"cells": sound(b["cells"]), "ts": self.now() - b["age"]}
+                elif b.get("cells") is None:
+                    to.bags.pop(who, None)
         if not self.new and number(m.get("rev"), self.rev, 2 ** 53):
-            self.rev = m["rev"]
+            self.rev, self.heard = m["rev"], self.now()
 
     @locked
     def lost(self):
@@ -461,9 +497,10 @@ class Round:
 
     @locked
     def doubts(self, lang, players=None):
-        """Fast gleiche Symbole, nach denen noch zu fragen ist -> [{"a", "b", "pics", "names"}]"""
+        """Fast gleiche Symbole, nach denen noch zu fragen ist, das erste Paar -> [{"a", "b", "pics", "names"}]"""
         self.asks = [p for p in self.asks if all(i in self.things for i in p) and self.root(p[0]) != self.root(p[1])]
-        return [{"a": a, "b": b, "pics": [self.things[i]["pic"] for i in (a, b)], "names": [self.name(i, lang, players)[0] for i in (a, b)]} for a, b in self.asks]
+        votes = self.ballots(players) if self.asks else None
+        return [{"a": a, "b": b, "pics": [self.things[i]["pic"] for i in (a, b)], "names": [self.name(i, lang, players, votes)[0] for i in (a, b)]} for a, b in self.asks[:1]]
 
     @locked
     def asked(self, a, b):
@@ -493,7 +530,10 @@ class Round:
                     by[p] = v
         at = {}
         for t, by in out.items():
+            hand = {v["lang"] for v in by.values() if v["hand"]}
             for v in by.values():
+                if v["lang"] in hand and not v["hand"]:
+                    continue                    # überstimmt: Der Name gehört nicht mehr zu diesem Symbol
                 at.setdefault((v["lang"], plain(v["name"])), set()).add(t)
         return out, at
 
@@ -501,7 +541,10 @@ class Round:
     def name(self, thing, lang, players=None, ballots=None):
         """Name nach Stimmen -> (Name, unsicher?, Sprache, falls es ihn nur in einer anderen gibt). ballots: schon gezählt, für viele Dinge nacheinander."""
         ballots, at = ballots or self.ballots(players)
-        votes = list(ballots.get(self.root(thing), {}).values())
+        votes = ballots.get(self.root(thing), {})
+        mine, votes = votes.get(self.me), list(votes.values())
+        if mine and mine["hand"] and mine["lang"] == lang:          # selbst berichtigt: gilt hier, auch wenn andere es anders sehen
+            return mine["name"], any(v["hand"] and v["lang"] == lang and plain(v["name"]) != plain(mine["name"]) for v in votes), None
         here = [v for v in votes if v["lang"] == lang]
         if not (use := here or votes):
             return "", False, None
@@ -527,10 +570,44 @@ class Round:
         out, votes = {}, self.ballots(players)
         for _, _, t, n in cells:
             if (t := self.root(t)) in self.things:
-                i = out.setdefault(t, {"name": self.name(t, lang, players, votes)[0], "img": self.things[t]["pic"], "n": 0, "more": False})
+                name = self.name(t, lang, players, votes)[0]
+                i = out.setdefault(t, {"key": name or str(-t), "name": name, "img": self.things[t]["pic"], "n": 0, "more": False})
                 i["n"] += n or 0
                 i["more"] = i["more"] or n is None
         return sorted(out.values(), key=lambda i: (not i["name"], i["name"].casefold(), i["img"]))
+
+    # -------- Stellen auf der Karte und Rucksäcke
+    @locked
+    def pinned(self, key):
+        return self.todo[key] is not None if key in self.todo else key in self.pins
+
+    @locked
+    def pin(self, key, at):
+        """Teilen, ändern oder (None) nicht mehr teilen. Gesendet wird es, sobald die Runde erreichbar ist."""
+        if at:
+            self.todo[key] = place({"ts": self.now(), **at})
+        elif self.pinned(key):
+            self.todo[key] = None
+        self.save()
+
+    @locked
+    def places(self):
+        """Stellen, die nicht von diesem PC stammen: {Schlüssel: Stelle}"""
+        return {k: p for k, p in self.pins.items() if not k.startswith(self.tag + "-") and self.pinned(k)}
+
+    @locked
+    def show_bag(self, on):
+        self.bag = on
+        self.save()
+
+    @locked
+    def own_bag(self, boxes):
+        """Eigener Rucksack, wenn die anderen diese Lesung noch nicht haben -> mit "at" oder None. Nur aus der Welt der Runde, und nie, solange die Welt in Frage steht."""
+        b = next((b for b in boxes if b.get("own") and not b.get("loot") and not b.get("half")), None)
+        at = max(b["ts"], self.bag_seen) if b else 0
+        if not b or not self.bag or not self.start or self.hold or self.odd or at < self.start or at <= self.bag_sent:
+            return None
+        return {**b, "at": at} if b["ts"] > self.bag_sent or at - self.bag_sent > BAG_MS else None
 
     @locked
     def key(self, box, own):
@@ -589,11 +666,11 @@ class Round:
         for new, thing in extra.items():
             name, unsure, other = self.name(thing, lang, players, votes)
             d["things"].append({"id": new, "name": name, "pic": self.things[thing]["pic"], **({"unsure": True} if unsure else {}), **({"lang": other} if other else {})})
-        for t in d["things"]:                           # eigenes Ding ohne Namen: den der Runde, aber nie einen anderen darüber
+        for t in d["things"]:                           # eigenes Ding: ohne Namen den der Runde
             if not t["name"] and t["id"] in self.map:
                 t["name"], unsure, other = self.name(self.map[t["id"]], lang, players, votes)
                 t |= {**({"unsure": True} if unsure else {}), **({"lang": other} if other else {})}
-            elif t["name"] and not t.get("hand") and t["id"] in self.map:
+            elif t["name"] and t.get("hand") not in (True, lang) and t["id"] in self.map:
                 thing = self.map[t["id"]]
                 name, unsure, _ = self.name(thing, lang, players, votes)
                 if unsure:

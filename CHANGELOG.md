@@ -9,6 +9,9 @@
   Steht **unsicher** darunter, habt ihr Verschiedenes gelesen, oder zwei Symbole heißen gleich.
 - **Frühere Stände:** An einer gemeinsamen Kiste zeigt **Früher**, was vorher darin lag, und holt es zurück. Hat jemand eine Kiste für alle entfernt, steht sie
   sieben Tage lang unter **Für alle entfernt** und lässt sich ebenfalls zurückholen.
+- **Stellen auf der Karte:** Eine Markierung oder eine Notiz mit Ort teilst du über **Mit der Runde teilen**. Die anderen sehen sie auf ihrer Karte und im Reiter **Gemerkt** unter **Von Mitspielern**.
+- **Rucksäcke:** Im Reiter **Kisten** kannst du den anderen deinen Rucksack zeigen und ihre ansehen. Ab Werk sieht deinen niemand, und fremde zählen bei dir nicht mit.
+- Für Stellen und Rucksäcke muss der Betreiber den Koop-Server aktualisieren. Alles andere läuft auch mit dem bisherigen.
 - Ist der Koop-Server nicht erreichbar, steht dabei, von wann der letzte Stand ist.
 
 ## 6.6 – 01.01.2027

@@ -189,6 +189,7 @@ main.teach > :not(#teach) { display: none; }
   font: 600 var(--fs-sm)/1.25 var(--fb); }
 .thing small { display: block; color: var(--dim); font: 500 var(--fs-sm)/1.3 var(--fb); }
 #sheet input[type="text"] { width: 100%; min-height: 48px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r); background: var(--s2); color: var(--tx); font: 500 var(--fs-md)/1.3 var(--fb); }
+#sheet .text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--tx); }
 #sheet .pic img { width: 48px; height: 48px; border-radius: var(--r-sm); }
 .thing .none { color: var(--dim); font-weight: 500; }
 .row .mini { flex: none; width: 26px; height: 26px; margin-left: -2px; border-radius: var(--r-sm); object-fit: cover; background: var(--s2); }

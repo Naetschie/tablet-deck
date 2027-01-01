@@ -11,6 +11,9 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
   **Not sure** below it means you read different names, or two icons have the same one.
 - **Earlier states:** on a shared chest, **Earlier** shows what used to be in it and brings it back. If someone removed a chest for everyone, it stays under
   **Removed for everyone** for seven days and can be brought back as well.
+- **Places on the map:** share a marker or a note with a place via **Share with the round**. The others see it on their map and in the **Kept** tab under **From other players**.
+- **Backpacks:** in the **Chests** tab you can show your backpack to the others and look at theirs. By default nobody sees yours, and those of others do not count for you.
+- Places and backpacks need an update of the co-op server by whoever runs it. Everything else also works with the current one.
 - If the co-op server cannot be reached, the tablet says how old the last state is.
 
 ## 6.6 – January 1, 2027

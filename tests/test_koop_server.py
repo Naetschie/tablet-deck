@@ -38,6 +38,7 @@ class Hub:
     def __init__(self, ws):
         self.ws, self.n, self.rev, self.epoch = ws, 0, 0, None
         self.things, self.boxes, self.votes, self.players, self.welcome = {}, {}, {}, {}, None
+        self.pins, self.bags = {}, {}
 
     def take(self, m):
         if m["t"] == "welcome":
@@ -49,6 +50,8 @@ class Hub:
             self.things.update({x["id"]: x for x in m.get("things", [])})
             self.boxes.update({x["key"]: x for x in m.get("boxes", [])})
             self.votes.update({(x["thing"], x["player"], x["lang"]): x for x in m.get("votes", [])})
+            self.pins.update({x["key"]: x for x in m.get("pins", [])})
+            self.bags.update({x["by"]: x for x in m.get("bags", [])})
             if "players" in m:
                 self.players = {x["name"]: x for x in m["players"]}
         return m
@@ -186,6 +189,57 @@ class Koop(Base):
                 await a.ask("box", key="x", title="X", cells=[[0, 0, t, n]], age=0)
         past = (await a.ask("history", key="x"))["boxes"]
         self.assertEqual([p["cells"][0][3] for p in past], list(range(13, 3, -1)))
+
+    PLACE = {"map": "/conan-exiles/maps/exiled-lands", "lng": -0.5, "lat": 0.25}
+
+    async def test_pins_reach_others_and_belong_to_their_author(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        self.assertEqual(a.welcome["can"], ["pins", "bags"])
+        pin = {"key": "stelle-0001", "label": "Eisen", "text": "hinter dem\nWasserfall", **self.PLACE}
+        self.assertEqual((await b.ask("pin", **pin))["t"], "ok")
+        await a.until(lambda m: a.pins)
+        self.assertEqual({k: a.pins["stelle-0001"][k] for k in pin}, pin)
+        self.assertEqual((await a.ask("pin", **{**pin, "text": "meins"}))["why"], "not_yours")
+        rev = self.store.one("SELECT rev FROM rounds")["rev"]
+        self.assertEqual((await b.ask("pin", **pin))["t"], "ok")
+        self.assertEqual(self.store.one("SELECT rev FROM rounds")["rev"], rev)                   # nichts Neues
+        c = await self.hub("C")
+        self.assertIn("stelle-0001", c.pins)
+        self.assertEqual((await c.ask("unpin", key="stelle-0001"))["why"], "not_yours")
+        self.assertEqual((await a.ask("unpin", key="stelle-0001"))["t"], "ok")                   # A leitet die Runde
+        await b.until(lambda m: b.pins["stelle-0001"]["gone"])
+        self.assertNotIn("text", b.pins["stelle-0001"])
+        self.assertEqual(self.store.one("SELECT text FROM pins")["text"], "")
+
+    async def test_bad_pins_and_a_full_list(self):
+        a = await self.hub("A")
+        pin = {"key": "stelle-0001", "label": "Eisen", **self.PLACE}
+        for bad, why in (({"key": "x"}, "bad_key"), ({"label": " "}, "bad_text"), ({"label": "x" * 81}, "bad_label"), ({"text": "x" * 2001}, "bad_text"), ({"text": "\x07"}, "bad_text"), ({"text": 5}, "bad_text"),
+                         ({"map": "https://boese.example/maps/x"}, "bad_map"), ({"lng": float("nan")}, "bad_map"), ({"lat": True}, "bad_map"), ({"lat": "1"}, "bad_map")):
+            with self.subTest(bad=bad):
+                self.assertEqual((await a.ask("pin", **{**pin, **bad}))["why"], why)
+        with mock.patch.object(k, "MAX_PINS", 2):
+            for n in (1, 2):
+                await a.ask("pin", **{**pin, "key": f"stelle-000{n}"})
+            self.assertEqual((await a.ask("pin", **{**pin, "key": "stelle-0003"}))["why"], "too_many")
+            await a.ask("unpin", key="stelle-0001")
+            self.assertEqual((await a.ask("pin", **{**pin, "key": "stelle-0003"}))["t"], "ok")
+        self.assertEqual(sorted(r["key"] for r in self.store.all("SELECT key FROM pins")), ["stelle-0002", "stelle-0003"])
+
+    async def test_bag_is_shown_until_withdrawn(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        t, me = await a.thing(1), a.account["person"]
+        self.assertEqual((await a.ask("bag", cells=[[0, 0, t, 5]], age=1000))["t"], "ok")
+        await b.until(lambda m: b.bags)
+        self.assertEqual(b.bags[me]["cells"], [[0, 0, t, 5]])
+        self.assertEqual((await a.ask("bag", cells=[], age=9000))["t"], "old")
+        self.assertEqual((await a.ask("bag", cells=[[0, 0, 99, 5]], age=0))["why"], "bad_thing")
+        self.assertEqual((await a.ask("bag", cells=None))["t"], "ok")
+        await b.until(lambda m: b.bags[me]["cells"] is None)
+        self.assertEqual((await a.ask("bag", cells=[[0, 0, t, 7]], age=5000))["t"], "ok")        # wieder eingeschaltet: auch eine etwas ältere Lesung gilt
+        with self.store:
+            self.store.out(self.round, me)
+        self.assertEqual(self.store.one("SELECT COUNT(*) n FROM bags")["n"], 0)
 
     async def test_same_thing_from_two_hubs(self):
         a, b = await self.hub("A"), await self.hub("B")

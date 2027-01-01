@@ -20,7 +20,8 @@ Runden verwalten
 Problem melden
   report  n, last, data (Base64), ab n 1 auch report: ein Paket in Teilen, der Reihe nach -> ok mit report (Nummer). Nur der Betreiber kann es lesen
 Mitspielen, je Verbindung in höchstens einer Runde
-  enter   round, lang (zwei Buchstaben), since und epoch vom letzten Mal -> welcome, state (things, boxes, votes, players; mehrere hintereinander), ready.
+  enter   round, lang (zwei Buchstaben), since und epoch vom letzten Mal -> welcome, state (things, boxes, votes, pins, bags, players; mehrere hintereinander), ready.
+          welcome nennt in can, was dieser Server über Kisten hinaus kann ("pins", "bags"). Ein älterer nennt nichts
           Jede Änderung einer Runde bekommt die nächste Nummer rev, nach einer Unterbrechung kommt alles ab since.
           ready nennt rev und epoch. Der Hub speichert beide nur zusammen und erst dann: Reißt der Abgleich vorher ab, beginnt er sonst mitten im neuen Stand.
           welcome mit full: Der Hub verwirft seinen Stand der Runde und bekommt alles neu, auch die Nummern der Dinge können andere sein
@@ -33,6 +34,9 @@ Mitspielen, je Verbindung in höchstens einer Runde
   vote    thing, name, hand: So heißt das Ding in der Sprache des Spielers; hand = von Hand bestätigt.
           Stimmen zählen nur, wenn der Spieler in players steht und dort dieselbe Sprache hat
   history key: frühere Stände einer Kiste
+  pin     key (vom Hub vergeben), label, text (Notiz, darf fehlen), map (/spiel/maps/karte), lng, lat: Stelle auf der Karte. Ändern darf sie nur, wer sie setzte
+  unpin   key: weg. Darf auch, wer die Runde leitet
+  bag     cells wie bei box, age: eigener Rucksack, je Person einer. cells null: nicht mehr zeigen
 Schließt der Server mit 4001, hat sich dasselbe Gerät noch einmal verbunden: nicht von selbst neu verbinden."""
 import argparse
 import asyncio
@@ -64,6 +68,7 @@ log = logging.getLogger("koop")
 PROTO = 1
 MAX_MSG = 32 * 1024             # Die größte echte Nachricht ist ein Symbol mit rund 14 KB
 MAX_ICON = 10 * 1024
+MAX_PINS, MAX_NOTE = 300, 2000  # Stellen je Runde, Zeichen einer Notiz dazu
 MAX_THINGS, MAX_BOXES, MAX_CELLS, MAX_PLAYERS = 1500, 200, 400, 16
 MAX_ROUNDS = 3                  # eigene Runden je Person, solange der Betreiber nichts anderes einstellt (Befehl grenze)
 MAX_JOINED, MAX_DEVICES = 50, 10                # je Person
@@ -94,6 +99,8 @@ HTTP_S = 25                     # so lange darf der Rückweg von Discord dauern,
 GAME = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 KEY = re.compile(r"[\w-]{32,80}", re.A)
 LANG = re.compile(r"[a-z]{2}")
+MAP = re.compile(r"/[a-z0-9-]{1,80}/maps/[a-z0-9-]{1,80}")
+PIN = re.compile(r"[\w-]{8,40}", re.A)
 THINGS_AT_ONCE, BOXES_AT_ONCE, VOTES_AT_ONCE = 40, 20, 500      # je Nachricht, damit sie unter 1 MB bleibt
 
 SCHEMA = """
@@ -114,6 +121,9 @@ CREATE TABLE IF NOT EXISTS history (n INTEGER PRIMARY KEY AUTOINCREMENT, round T
 CREATE INDEX IF NOT EXISTS history_box ON history (round, key, n);
 CREATE TABLE IF NOT EXISTS votes (round TEXT, thing INTEGER, player INTEGER, lang TEXT, name TEXT NOT NULL, hand INTEGER NOT NULL, rev INTEGER NOT NULL,
   PRIMARY KEY (round, thing, player));
+CREATE TABLE IF NOT EXISTS pins (round TEXT, key TEXT, person INTEGER NOT NULL, label TEXT NOT NULL, text TEXT NOT NULL, map TEXT NOT NULL, lng REAL NOT NULL, lat REAL NOT NULL,
+  ts INTEGER NOT NULL, gone INTEGER NOT NULL, rev INTEGER NOT NULL, PRIMARY KEY (round, key));
+CREATE TABLE IF NOT EXISTS bags (round TEXT, person INTEGER, cells TEXT, ts INTEGER NOT NULL, rev INTEGER NOT NULL, PRIMARY KEY (round, person));
 CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, person INTEGER NOT NULL, created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS report_parts (report INTEGER, n INTEGER, data BLOB NOT NULL, PRIMARY KEY (report, n));
 """
@@ -338,6 +348,7 @@ class Store:
     def out(self, rnd, person):
         self.db.execute("DELETE FROM members WHERE round = ? AND person = ?", (rnd, person))
         self.db.execute("DELETE FROM votes WHERE round = ? AND player = ?", (rnd, person))
+        self.db.execute("DELETE FROM bags WHERE round = ? AND person = ?", (rnd, person))      # die Hubs zeigen nur, wer in players steht
 
     def leave(self, me, msg):
         rnd = self.mine(me, msg, lead=False)
@@ -365,7 +376,7 @@ class Store:
 
     def remove(self, rnd):
         there = self.in_round(rnd)
-        for table in ("things", "boxes", "history", "votes", "members"):
+        for table in ("things", "boxes", "history", "votes", "pins", "bags", "members"):
             self.db.execute(f"DELETE FROM {table} WHERE round = ?", (rnd,))
         self.db.execute("DELETE FROM rounds WHERE id = ?", (rnd,))
         return there
@@ -462,9 +473,18 @@ class Store:
     def vote(r):
         return {"thing": r["thing"], "player": r["player"], "lang": r["lang"], "name": r["name"], "hand": bool(r["hand"])}
 
+    @staticmethod
+    def pin(r):
+        return {"key": r["key"], "by": r["person"], "gone": bool(r["gone"]), "age": max(0, now() - r["ts"]), **({} if r["gone"] else {k: r[k] for k in ("label", "text", "map", "lng", "lat")})}
+
+    @staticmethod
+    def bag(r):
+        return {"by": r["person"], "cells": json.loads(r["cells"]) if r["cells"] else None, "age": max(0, now() - r["ts"])}
+
     def since(self, rnd, rev, last):
         """Alles nach rev bis last als Nachrichtenteile, immer nur ein Teil im Speicher. Jede Änderung hat ihre eigene rev."""
-        for table, shape, size in (("things", self.thing, THINGS_AT_ONCE), ("boxes", self.box, BOXES_AT_ONCE), ("votes", self.vote, VOTES_AT_ONCE)):
+        for table, shape, size in (("things", self.thing, THINGS_AT_ONCE), ("boxes", self.box, BOXES_AT_ONCE), ("votes", self.vote, VOTES_AT_ONCE),
+                                   ("pins", self.pin, BOXES_AT_ONCE), ("bags", self.bag, BOXES_AT_ONCE)):
             at = rev
             while rows := self.all(f"SELECT * FROM {table} WHERE round = ? AND rev > ? AND rev <= ? ORDER BY rev LIMIT ?", rnd, at, last, size):
                 at = rows[-1]["rev"]
@@ -510,6 +530,23 @@ class Store:
         self.db.execute("UPDATE things SET same = ?, rev = ? WHERE round = ? AND id = ?", (a, self.bump(rnd), rnd, b))
         return {"t": "ok"}, {"things": [self.thing(self.one("SELECT * FROM things WHERE round = ? AND id = ?", rnd, b))]}
 
+    def cells(self, rnd, msg):
+        cells = msg.get("cells")
+        if not isinstance(cells, list) or len(cells) > MAX_CELLS or not all(isinstance(c, list) and len(c) == 4 for c in cells):
+            raise Refused("bad_cells")
+        for c, r, t, n in cells:
+            number(c, 0, 99, "cells"), number(r, 0, 99, "cells"), number(t, 1, 2 ** 53, "cells")
+            n is None or number(n, 0, 10 ** 9, "cells")
+        if len({(c[0], c[1]) for c in cells}) < len(cells):
+            raise Refused("bad_cells")
+        if not {c[2] for c in cells} <= {r["id"] for r in self.all("SELECT id FROM things WHERE round = ?", rnd)}:
+            raise Refused("bad_thing")
+        return cells
+
+    @staticmethod
+    def packed(cells):
+        return json.dumps(sorted(cells, key=lambda c: (c[1], c[0])), separators=(",", ":"))
+
     def add_box(self, rnd, player, msg, gone=False):
         key, ts = text(msg, "key", 80), now() - number(msg.get("age"), 0, MAX_AGE, "age")
         was = self.one("SELECT * FROM boxes WHERE round = ? AND key = ?", rnd, key)
@@ -518,17 +555,7 @@ class Store:
                 raise Refused("bad_key")
             title, cells = was["title"], []
         else:
-            title, cells = text(msg, "title", 80), msg.get("cells")
-            if not isinstance(cells, list) or len(cells) > MAX_CELLS or not all(isinstance(c, list) and len(c) == 4 for c in cells):
-                raise Refused("bad_cells")
-            for c, r, t, n in cells:
-                number(c, 0, 99, "cells"), number(r, 0, 99, "cells"), number(t, 1, 2 ** 53, "cells")
-                n is None or number(n, 0, 10 ** 9, "cells")
-            if len({(c[0], c[1]) for c in cells}) < len(cells):
-                raise Refused("bad_cells")
-            known = {r["id"] for r in self.all("SELECT id FROM things WHERE round = ?", rnd)}
-            if not {c[2] for c in cells} <= known:
-                raise Refused("bad_thing")
+            title, cells = text(msg, "title", 80), self.cells(rnd, msg)
         if was and was["ts"] > ts:               # jemand hat später hineingesehen
             return {"t": "old"}, None
         if not was and self.one("SELECT COUNT(*) n FROM boxes WHERE round = ?", rnd)["n"] >= MAX_BOXES:
@@ -539,7 +566,7 @@ class Store:
             for table in ("boxes", "history"):
                 self.db.execute(f"DELETE FROM {table} WHERE round = ? AND key = ?", (rnd, old["key"]))
             self.db.execute("UPDATE rounds SET evicted = ? WHERE id = ?", (self.bump(rnd), rnd))     # wer die Löschung verpasst hat, bekommt alles neu
-        cells = json.dumps(sorted(cells, key=lambda c: (c[1], c[0])), separators=(",", ":"))
+        cells = self.packed(cells)
         if not was:
             self.room_left()
         elif not gone:
@@ -572,13 +599,66 @@ class Store:
                         (*at, player["lang"], name, int(hand), self.bump(rnd)))
         return {"t": "ok"}, {"votes": [self.vote(self.one("SELECT * FROM votes WHERE round = ? AND thing = ? AND player = ?", *at))]}
 
+    def add_pin(self, rnd, player, msg):
+        key, label, place = text(msg, "key", 40), text(msg, "label", 80, empty=True), text(msg, "map", 170)
+        words, at = msg.get("text", ""), [msg.get("lng"), msg.get("lat")]
+        if not PIN.fullmatch(key):
+            raise Refused("bad_key")
+        if not isinstance(words, str) or not (label or words.strip()) or len(words) > MAX_NOTE or not words.replace("\n", " ").isprintable():
+            raise Refused("bad_text")
+        if not MAP.fullmatch(place) or not all(type(v) in (int, float) and -360 <= v <= 360 for v in at):      # NaN und unendlich fallen auch heraus
+            raise Refused("bad_map")
+        was = self.one("SELECT * FROM pins WHERE round = ? AND key = ?", rnd, key)
+        if was and was["person"] != player["id"]:
+            raise Refused("not_yours")
+        if was and not was["gone"] and (was["label"], was["text"], was["map"], was["lng"], was["lat"]) == (label, words, place, *at):
+            return {"t": "ok"}, None
+        if not was and self.one("SELECT COUNT(*) n FROM pins WHERE round = ?", rnd)["n"] >= MAX_PINS:
+            old = self.one("SELECT key FROM pins WHERE round = ? AND gone = 1 ORDER BY ts LIMIT 1", rnd)
+            if not old:
+                raise Refused("too_many")
+            self.db.execute("DELETE FROM pins WHERE round = ? AND key = ?", (rnd, old["key"]))
+            self.db.execute("UPDATE rounds SET evicted = ? WHERE id = ?", (self.bump(rnd), rnd))     # wer die Löschung verpasst hat, bekommt alles neu
+        self.room_left()
+        self.db.execute("INSERT OR REPLACE INTO pins (round, key, person, label, text, map, lng, lat, ts, gone, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                        (rnd, key, player["id"], label, words, place, *at, now(), self.bump(rnd)))
+        return {"t": "ok"}, {"pins": [self.pin(self.one("SELECT * FROM pins WHERE round = ? AND key = ?", rnd, key))]}
+
+    def add_unpin(self, rnd, player, msg):
+        key = text(msg, "key", 40)
+        was = self.one("SELECT p.*, r.lead FROM pins p JOIN rounds r ON r.id = p.round WHERE p.round = ? AND p.key = ?", rnd, key)
+        if not was or was["gone"]:
+            return {"t": "ok"}, None
+        if player["id"] not in (was["person"], was["lead"]):
+            raise Refused("not_yours")
+        self.db.execute("UPDATE pins SET gone = 1, label = '', text = '', ts = ?, rev = ? WHERE round = ? AND key = ?", (now(), self.bump(rnd), rnd, key))
+        return {"t": "ok"}, {"pins": [self.pin(self.one("SELECT * FROM pins WHERE round = ? AND key = ?", rnd, key))]}
+
+    def add_bag(self, rnd, player, msg):
+        was = self.one("SELECT * FROM bags WHERE round = ? AND person = ?", rnd, player["id"])
+        if msg.get("cells") is None:
+            if not was or was["cells"] is None:
+                return {"t": "ok"}, None
+            cells, ts = None, now()
+        else:
+            cells, ts = self.packed(self.cells(rnd, msg)), now() - number(msg.get("age"), 0, MAX_AGE, "age")
+            if was and was["cells"] and was["ts"] > ts:
+                return {"t": "old"}, None
+            if not was:
+                self.room_left()
+            else:
+                self.room_left(RESERVE)
+        self.db.execute("INSERT OR REPLACE INTO bags (round, person, cells, ts, rev) VALUES (?, ?, ?, ?, ?)", (rnd, player["id"], cells, ts, self.bump(rnd)))
+        return {"t": "ok"}, {"bags": [self.bag(self.one("SELECT * FROM bags WHERE round = ? AND person = ?", rnd, player["id"]))]}
+
     def get_history(self, rnd, player, msg):
         rows = self.all("SELECT * FROM history WHERE round = ? AND key = ? ORDER BY n DESC", rnd, text(msg, "key", 80))
         return {"t": "history", "boxes": [self.box(r) for r in rows]}, None
 
 
 class Server:
-    DO = {"thing": Store.add_thing, "same": Store.add_same, "box": Store.add_box, "drop": Store.add_drop, "vote": Store.add_vote, "history": Store.get_history}
+    DO = {"thing": Store.add_thing, "same": Store.add_same, "box": Store.add_box, "drop": Store.add_drop, "vote": Store.add_vote, "history": Store.get_history,
+          "pin": Store.add_pin, "unpin": Store.add_unpin, "bag": Store.add_bag}
     MANAGE = {"create": Store.create, "join": Store.join, "leave": Store.leave, "rename": Store.rename, "invite": Store.invite, "kick": Store.kick,
               "delete": Store.delete, "forget_me": Store.forget_me, "logout": Store.logout, "logout_others": Store.logout_others, "report": Store.report}
 
@@ -768,7 +848,7 @@ class Server:
         me["lang"], now_rev = lang, rnd["rev"]
         full = since == 0 or since > now_rev or since < rnd["evicted"] or msg.get("epoch") != self.epoch
         at = 0 if full else since
-        await send(ws, {"t": "welcome", "round": rid, "full": full})
+        await send(ws, {"t": "welcome", "round": rid, "full": full, "can": ["pins", "bags"]})
         while (last := self.store.one("SELECT rev FROM rounds WHERE id = ?", rid)) and last["rev"] != at:
             for part in self.store.since(rid, at, last["rev"]):
                 if me["id"] not in self.store.in_round(rid):         # mittendrin entfernt: Wer langsam liest, bekäme sonst noch lange Neues
@@ -986,6 +1066,7 @@ def manage(store, a):
     def size(where, *args):
         n = store.one(f"SELECT COUNT(*) n, COALESCE(SUM(LENGTH(icon)), 0) b FROM things WHERE {where}", *args)
         more = sum(store.one(f"SELECT COALESCE(SUM(LENGTH(cells)), 0) b FROM {table} WHERE {where}", *args)["b"] for table in ("boxes", "history"))
+        more += store.one(f"SELECT COALESCE(SUM(LENGTH(text)), 0) b FROM pins WHERE {where}", *args)["b"]
         return f"{n['n']} Dinge, {(n['b'] + more) / 1e6:.1f} MB"
     if a.cmd == "personen":
         print(f"Standard: {store.default()} eigene Runden je Person")

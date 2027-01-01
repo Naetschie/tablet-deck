@@ -1,5 +1,17 @@
 {
  "web": {
+  "Das gibt es nicht mehr": "This no longer exists",
+  "Rucksack, {0}. Zählt bei dir nicht mit.": "Backpack, {0}. Does not count for you.",
+  "Rucksäcke der Runde": "Backpacks of the round",
+  "Deinen sehen die anderen, sobald du dein Inventar öffnest.": "The others see yours as soon as you open your inventory.",
+  "Deinen sehen die anderen nicht.": "The others do not see yours.",
+  "Nicht mehr zeigen": "Stop showing",
+  "Nicht mehr teilen": "Stop sharing",
+  "Mit der Runde teilen": "Share with the round",
+  "Notiz": "Note",
+  "von dir, an einem anderen PC": "by you, on another PC",
+  "von einem früheren Mitspieler": "by a former player",
+  "Von Mitspielern": "From other players",
   "unsicher": "not sure",
   "Name": "Name",
   "Speichern": "Save",

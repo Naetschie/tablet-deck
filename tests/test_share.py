@@ -711,7 +711,7 @@ class Sharing(tk.Hub):
         box, ask = a.chests.view(GAME)["boxes"][0]["id"], {"round": self.round}
         past = await a.sharer.command(GAME, "keep_round_past", {**ask, "id": box})
         self.assertEqual([([i["name"] for i in p["items"]], p["by"]) for p in past["past"]], [(["Ding 1", "Ding 2"], "")])
-        self.assertTrue(await a.sharer.command(GAME, "keep_round_back", {**ask, "id": box, "ts": past["past"][0]["ts"]}))
+        self.assertTrue(await a.sharer.command(GAME, "keep_round_back", {**ask, "id": box, "state": past["past"][0]["state"]}))
         await b.until(lambda: self.named(b) == {"Holz": ["Ding 1", "Ding 2"]})
         self.assertEqual(self.sees(a), self.sees(b))
         b.chests.drop(GAME, b.chests.view(GAME)["boxes"][0]["id"])                               # aus Versehen, für alle
@@ -722,6 +722,79 @@ class Sharing(tk.Hub):
         await b.until(lambda: self.named(b) == {"Holz": ["Ding 1", "Ding 2"]})
         await a.until(lambda: self.sees(a) == self.sees(b) and not a.sharer.info(GAME)["gone"])
         self.assertFalse(await a.sharer.command(GAME, "keep_round_back", {**ask, "id": 999}))
+        self.assertFalse(await a.sharer.command(GAME, "keep_round_back", {**ask, "id": gone[0]["id"]}))     # ein Tipp von vorhin: Es gibt sie wieder
+
+    async def test_the_chosen_state_comes_back(self):
+        """Umräumen: Stände nur Millisekunden auseinander."""
+        a, b = await self.hub("A"), await self.hub("B")
+        for things in ((1, 2, 3), (1, 2), (1,), (4,)):
+            self.read(a, "Holz", *things)
+            await b.until(lambda: self.named(b) == {"Holz": [f"Ding {n}" for n in things]})
+        box, ask = b.chests.view(GAME)["boxes"][0]["id"], {"round": self.round}
+        past = (await b.sharer.command(GAME, "keep_round_past", {**ask, "id": box}))["past"]
+        self.assertEqual([len(p["items"]) for p in past], [1, 2, 3])
+        self.assertTrue(await b.sharer.command(GAME, "keep_round_back", {**ask, "id": box, "state": past[2]["state"]}))
+        await a.until(lambda: self.named(a) == {"Holz": ["Ding 1", "Ding 2", "Ding 3"]})
+
+    async def test_places_on_the_map(self):
+        """Teilen, ändern, zurücknehmen, auch ohne Netz. Die eigene steht nicht doppelt da."""
+        a, b = await self.hub("A"), await self.hub("B")
+        at = {"label": "", "text": "hinter dem\nWasserfall", "map": "/conan-exiles/maps/exiled-lands", "lng": -0.5, "lat": 0.25}
+        b.keep.store_changed = a.keep.store_changed = mock.AsyncMock()
+        b.sharer.pin(GAME, "n", 5, at)
+        self.assertTrue(b.sharer.pinned(GAME, "n", 5))
+        await a.until(lambda: a.sharer.places(GAME))
+        p = a.sharer.places(GAME)[0]
+        self.assertEqual(({k: p[k] for k in at}, p["who"], p["mine"]), (at, "B", False))
+        await b.until(lambda: b.sharer.active(GAME).pins and not b.sharer.active(GAME).todo)
+        self.assertEqual(b.sharer.places(GAME), [])
+        b.sharer.edited(GAME, {("n", 5): {**at, "text": "anders"}, ("n", 6): at})
+        await a.until(lambda: [x["text"] for x in a.sharer.places(GAME)] == ["anders"])
+        self.assertTrue(b.sharer.pin(GAME, "n", 5, None))
+        await a.until(lambda: not a.sharer.places(GAME))
+        b.sharer.pin(GAME, "m", 7, {**at, "label": "Eisen", "text": ""})
+        await a.until(lambda: a.sharer.places(GAME))
+        self.assertTrue(await a.sharer.command(GAME, "keep_round_unpin", {"round": self.round, "id": a.sharer.places(GAME)[0]["id"]}))      # A leitet die Runde
+        await b.until(lambda: not b.sharer.pinned(GAME, "m", 7))
+
+    def bag(self, p, *things, at=None):
+        cells = {(n, 0): (p.order.index(t) + 1, 5) for n, t in enumerate(things)}
+        p.chests.take(GAME, [{"title": "Inventory", "own": True, "hidden": set(), "cells": cells}], None, at or int(time.time() * 1000))
+        p.chests.open = None
+        p.sharer.poke()
+
+    async def test_backpack_only_when_shown(self):
+        a, b = await self.hub("A"), await self.hub("B", order=(3, 2, 1))
+        bags = lambda p: {x["title"]: sorted(i["name"] for i in x["items"]) for x in p.sharer.info(GAME)["bags"]}
+        self.bag(a, 1, 2)
+        await asyncio.sleep(0.3)
+        self.assertEqual(bags(b), {})
+        self.assertTrue(await a.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": True}))
+        await b.until(lambda: bags(b) == {"A": ["Ding 1", "Ding 2"]})
+        self.assertEqual((bags(a), self.sees(b)), ({}, {}))                                       # zählt nirgends mit
+        self.bag(a, 7)
+        await b.until(lambda: bags(b) == {"A": ["Ding 7"]})
+        a.sharer.active(GAME).hold = True                                                         # vielleicht eine andere Welt
+        self.bag(a, 4)
+        await asyncio.sleep(0.3)
+        self.assertEqual(bags(b), {"A": ["Ding 7"]})
+        await a.sharer.command(GAME, "keep_round_bag", {"round": self.round, "on": False})
+        await b.until(lambda: bags(b) == {})
+
+    async def test_state_from_before_places_is_fetched_again(self):
+        """Ein Hub, der Stellen und Rucksäcke noch nicht kannte, hat sie übergangen: Nach dem Update fehlen sie sonst für immer."""
+        a = await self.hub("A")
+        await a.until(lambda: a.sharer.active(GAME).rev >= 0)
+        r = a.sharer.active(GAME)
+        r.rev = 7
+        r.save()
+        f = r.dir / "stand.json"
+        d = json.loads(f.read_text(encoding="utf-8"))
+        self.assertEqual(rounds.Round(r.dir).rev, 7)
+        for k in ("pins", "bags", "tag", "todo", "bag", "bag_sent"):
+            del d[k]
+        f.write_text(json.dumps(d), encoding="utf-8")
+        self.assertEqual(rounds.Round(r.dir).rev, 0)
 
     async def test_offline_says_how_old_the_state_is(self):
         a = await self.hub("A")

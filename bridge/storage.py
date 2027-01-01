@@ -420,21 +420,26 @@ class Storage:
     def name(self, gid, thing, name):
         """Name aus dem Hinweisfenster. Ein anderer als der bekannte gilt erst, wenn er zweimal nacheinander kam."""
         t = next((t for t in self.load(gid)["things"] if t["id"] == thing), None)
-        if not t or t["name"] == name or t.get("hand"):          # hand: am Tablet berichtigt
+        if not t or t["name"] == name or t.get("hand") in (True, self.lang()):          # am Tablet berichtigt, für diese Sprache
             return bool(t and t.pop("alt", None))
         if t["name"] and t.get("alt") != name:
             t["alt"] = name
         else:
             t["name"] = name
             t.pop("alt", None)
+            t.pop("hand", None)
         return True
+
+    def lang(self):
+        """Sprache im Spiel"""
+        return self.share.lang() if self.share else True
 
     def rename(self, gid, thing, name):
         """Am Tablet berichtigt: Gilt, auch wenn das Spiel danach etwas anderes zu lesen gibt."""
         with self.lock:
             t = next((t for t in self.load(gid)["things"] if t["id"] == thing), None)
             if t:
-                t |= {"name": name, "hand": True}
+                t |= {"name": name, "hand": self.lang()}
                 t.pop("alt", None)
                 self.save(gid)
         if t and self.share:
@@ -572,6 +577,8 @@ class Storage:
                 box["cells"] = cells
             if json.dumps(box) != seen:
                 box["ts"] = now
+            if self.share and box.get("own") and not box.get("half"):
+                self.share.bagged(gid, now)
             if self.share and mark and not box.get("half") and (not p["hidden"] or box["ts"] == now):
                 self.share.looked(gid, box["title"], now)        # auch ohne Änderung: Für die Runde zählt, wer zuletzt hineinsah
             if not p["own"] and not box.get("loot") and not p["hidden"]:

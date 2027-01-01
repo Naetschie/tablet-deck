@@ -41,6 +41,7 @@ log = logging.getLogger("merken")
 ROOT = Path(__file__).resolve().parent.parent
 STORE = ROOT / "gemerkt"
 MAX_TEXT = 4000
+MAX_SHARED = 2000               # so viel einer Notiz bekommen Mitspieler (server/koop_server.py)
 MAX_PAGES = 40                  # Seiten je Eintrag
 FREE = "allgemein"              # Ablage, solange noch nie ein Spiel lief
 PLACE_S = 15 * 60               # so alt darf die Stelle auf der Karte höchstens sein
@@ -192,6 +193,20 @@ class Keep:
             f.flush()
             os.fsync(f.fileno())                 # nach einem Stromausfall gilt die alte oder die neue Liste, nie eine leere
         os.replace(tmp, p)
+        if self.chests.share:
+            self.chests.share.edited(gid, {(kind[0], x["id"]): at for kind in ("marks", "notes") for x in data[kind] if (at := self.shareable(kind, x))})
+
+    @staticmethod
+    def shareable(kind, x):
+        """Was Mitspieler von einer Marke oder Notiz bekommen -> {"label", "text", "map", "lng", "lat"}, None ohne Ort"""
+        k = parse_url(x["at"]["url"]) if x.get("at") else None
+        return {"label": x["label"] if kind == "marks" else "", "text": x["text"][:MAX_SHARED] if kind == "notes" else "", "map": f"/{k[0]}/maps/{k[1]}",
+                "lng": x["at"]["lng"], "lat": x["at"]["lat"]} if k else None
+
+    def friends(self, gid):
+        """Stellen der Mitspieler, soweit es ihre Karte hier gibt -> mit "at\""""
+        maps = {f"/{k[0]}/maps/{k[1]}": url for k, url in self.maps(gid).items()}
+        return [{**p, "at": {"url": maps[p["map"]], "lng": p["lng"], "lat": p["lat"]}} for p in (self.chests.share.places(gid) if self.chests.share else []) if p["map"] in maps]
 
     def image(self, path):
         """HTTP-Pfad /gemerkt/<spiel>/<datei> -> Bilddaten oder None."""
@@ -225,6 +240,9 @@ class Keep:
         left = max(0, round(self.timer[0] - time.monotonic())) if self.timer else None
         here = self.bridge.mapfollow.here(gid)
 
+        def shared(kind, x):
+            return {"shared": True} if self.chests.share and self.chests.share.pinned(gid, kind, x["id"]) else {}
+
         def more(x):
             if x.get("done"):
                 return {k: v for k, v in x.items() if k != "n"}
@@ -235,8 +253,9 @@ class Keep:
                 "map": bool(self.maps(gid)), "here": here, "kind": self.kind(gid, d), "learn": self.bridge.mapfollow.teachable(gid), "relearn": self.bridge.mapfollow.again(gid),
                 "learnbag": self.chests.teachable(gid),
                 "items": [more(dict(i, ms=made(i["files"][0]))) for i in sorted(d["items"], key=lambda i: i["id"], reverse=True)],
-                "notes": [more(n) for n in sorted(d["notes"], key=lambda n: -n["ts"])],
-                "marks": [{k: m[k] for k in ("id", "label", "color")} for m in d["marks"]], "hide": d["hide"],
+                "notes": [{**more(n), **shared("n", n)} for n in sorted(d["notes"], key=lambda n: -n["ts"])],
+                "marks": [{**{k: m[k] for k in ("id", "label", "color")}, **shared("m", m)} for m in d["marks"]],
+                "friends": [{**{k: p[k] for k in ("id", "who", "mine", "label", "text", "ts")}, "near": self.bridge.mapfollow.near(p["at"]) if here else None} for p in self.friends(gid)], "hide": d["hide"],
                 "quests": [self.shown(gid, more(q)) for q in d["quests"]], "framed": bool(d["qshare"]),
                 "recipes": self.shown_recipes(gid, d), "stock": sorted(d["stock"], key=lambda s: s["name"].casefold()), "rframed": bool(d["rshares"]), "rareas": sorted(d["rshares"]),
                 "chests": self.chests.view(gid) if self.bridge.mapfollow.installed() else None,
@@ -350,6 +369,8 @@ class Keep:
             for x in d[kind]:
                 if x.get("n") and not x.get("done"):
                     add(key % x["id"], x["at"], n=x["n"])
+        for p in self.friends(gid):              # Name des Mitspielers und Text bleiben hier
+            add("f" + p["id"], p["at"], label=p["label"] or i18n.tr("Notiz"), color=next((m["color"] for m in d["marks"] if m["label"] == p["label"]), themes.MARKS[zlib.crc32(p["label"].encode()) % len(themes.MARKS)]))
         return {"t": "map_pins", "game": gid, "pins": out}
 
     def spot(self, gid, at):
@@ -480,6 +501,12 @@ class Keep:
         elif t == "keep_chest_own" and isinstance(nid, int):   # nur geöffnete Kiste behalten, eigener Typ: Ein älterer Hub würde sie sonst löschen
             self.chests.adopt(gid, nid, msg.get("same"))
             await self.store_changed()           # auch wenn es sie nicht mehr gibt: Dann verschwindet sie am Tablet
+        elif t == "keep_share" and msg.get("kind") in ("mark", "note") and self.chests.share:       # mit der Runde teilen oder nicht mehr
+            kind = KINDS[msg["kind"]]
+            x = next((x for x in self.load(gid)[kind] if x["id"] == nid and not x.get("done")), None)
+            if x and (at := self.shareable(kind, x)):
+                self.chests.share.pin(gid, kind[0], nid, at if msg.get("on") is True else None)
+            await self.store_changed()
         elif t == "keep_thing" and isinstance(nid, int) and isinstance(msg.get("name"), str) and (name := " ".join(msg["name"].split())[:80]):      # Name berichtigt
             if not (self.chests.rename(gid, nid, name) if nid > 0 else self.chests.share and await self.chests.share.rename(gid, -nid, name)):
                 await ws.send(json.dumps({"t": "keep_info", "why": "round" if nid < 0 else "gone"}))
@@ -588,10 +615,17 @@ class Keep:
         x = next((x for x in d[kind] if x["id"] == nid), None)
         if not x or (not delete if kind == "marks" else delete and not x.get("done")):
             return
+        share = self.chests.share if kind in ("marks", "notes") else None
         if delete:
             d[kind].remove(x)
         else:
             x["done"] = on
+        if share and (delete or on):             # für die anderen verschwindet es auch
+            if share.pin(gid, kind[0], nid, None) and not delete:
+                x["shared"] = True
+        elif share and x.pop("shared", None) and (at := self.shareable(kind, x)):       # „Erledigt“ zurückgenommen
+            share.pin(gid, kind[0], nid, at)
+        if not delete:
             x.pop("gone", None)                  # von Hand entschieden, das nächste Einlesen ändert daran nichts
             if not on and any(o is not x and not o.get("done") and o.get("n") == x.get("n") for o in d["items"] + d["notes"] + d["quests"]):
                 x.pop("n", None)                 # inzwischen neu vergeben
@@ -642,7 +676,8 @@ class Keep:
     async def show(self, ws, gid, nid):
         """Karte im Panel desselben Geräts an die Stelle eines Eintrags setzen."""
         d = self.load(gid)
-        at = next((x.get("at") for kind in KINDS.values() for x in d[kind] if x["id"] == nid), None)
+        at = next((x.get("at") for kind in KINDS.values() for x in d[kind] if x["id"] == nid), None) or next(
+            (p["at"] for p in self.friends(gid) if p["id"] == nid), None)
         if at:
             await self.bridge.ctl_keep({"t": "map_go", "game": gid, **{k: at[k] for k in ("url", "lng", "lat")}},
                                       self.bridge.device_of(ws))

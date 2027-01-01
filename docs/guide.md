@@ -530,6 +530,10 @@ Ab Werk ist das aus.
   für alle und ändert nur die Liste, nicht das Spiel. Beides braucht eine Verbindung zum Koop-Server.
 - **Name berichtigen:** Tipp ein Ding an. Dein Name gilt vor dem gelesenen, auch bei den anderen mit derselben Spielsprache. Was sie selbst berichtigt haben, behalten sie. **Unsicher** heißt: Ihr habt Verschiedenes gelesen, oder zwei
   Symbole heißen gleich. Ein Kürzel wie **EN** heißt: In deiner Sprache hat es noch niemand gelesen.
+- **Stellen auf der Karte:** Tipp eine Markierung an oder öffne eine Notiz mit Ort, dann **Mit der Runde teilen**. Die anderen sehen sie auf ihrer Karte, mit Text und deinem Namen im Reiter **Gemerkt**
+  unter **Von Mitspielern**. Änderst du die Notiz, ändert sie sich auch dort. Mit **Erledigt**, Löschen oder **Nicht mehr teilen** verschwindet sie. Entfernen kann sie außer dir nur, wer die Runde leitet.
+- **Rucksack zeigen:** Ab Werk sieht deinen niemand. Im Reiter **Kisten** unter **Rucksäcke der Runde** schaltest du es mit **Zeigen** ein. Die anderen sehen ihn, sobald du danach dein Inventar öffnest, und können
+  nur hineinsehen: In ihren Kisten und Rezepten zählt er nicht mit.
 - **Volle Runde:** Mehr als 200 Kisten passen nicht hinein. Das Tablet sagt es dir, dann entfernt welche, die es nicht mehr gibt.
 - **Ist das dasselbe?** fragt der Hub, wenn sich zwei Symbole fast gleichen. Die Antwort **Ja** gilt für alle in der Runde.
 - **Andere Welt:** Schalte die Runde aus, bevor du woanders spielst. Heißt eine Kiste wie eine in der Runde, enthält aber etwas ganz anderes, bleibt sie bei dir, und das Tablet fragt,
@@ -542,7 +546,7 @@ Ab Werk ist das aus.
 - **Ohne Netz** siehst du den letzten Stand der Runde und von wann er ist. Neues reicht der Hub nach.
 - **Die Runde leitet, wer sie angelegt hat:** einladen, Mitspieler entfernen, umbenennen, löschen. Alle anderen können sie verlassen.
 
-**Was der Koop-Server speichert:** deine Discord-Nummer, deinen Anzeigenamen und deine Sprache, wann du zuletzt da warst, die Runden, die geteilten Kisten mit ihren letzten Ständen und
+**Was der Koop-Server speichert:** deine Discord-Nummer, deinen Anzeigenamen und deine Sprache, wann du zuletzt da warst, die Runden, die geteilten Kisten mit ihren letzten Ständen, geteilte Stellen auf der Karte mit Notiz, deinen Rucksack, solange du ihn zeigst, und
 die Symbole und Namen der Dinge darin. Dazu 30 Tage lang deine [Meldungen](#10-problem-melden). Keine E-Mail,
 und ein Bild vom Spiel nur, wenn du es einer Meldung beilegst. Mitspieler deiner Runden sehen deinen
 Anzeigenamen, ob du online bist und wann du zuletzt da warst.

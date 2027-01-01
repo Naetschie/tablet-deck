@@ -522,6 +522,10 @@ This is off by default.
   everyone and only changes the list, not the game. Both need a connection to the co-op server.
 - **Correct the name:** tap an item. Your name takes precedence over the one that was read, also for the others with the same game language. What they corrected themselves, they keep. **Not sure** means you read different names, or two
   icons have the same one. A tag such as **DE** means nobody has read it in your language yet.
+- **Places on the map:** tap a marker or open a note with a place, then **Share with the round**. The others see it on their map, and with its text and your name in the **Kept** tab under
+  **From other players**. If you change the note, it changes there, too. **Done**, deleting or **Stop sharing** removes it. Apart from you, only whoever leads the round can remove it.
+- **Show your backpack:** by default nobody sees yours. Turn it on in the **Chests** tab under **Backpacks of the round** with **Show**. The others see it as soon as you open your inventory after that, and they can
+  only look inside: it does not count in their chests and recipes.
 - **Full round:** no more than 200 chests fit in. The tablet tells you, then remove some that no longer exist.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
 - **A different world:** turn the round off before you play elsewhere. If a chest has the same name as one in the round but holds something completely different, it stays with you, and the
@@ -535,7 +539,7 @@ This is off by default.
 - **Without a network** you see the last state of the round and how old it is. The hub sends new contents later.
 - **Whoever created the round leads it:** invite, remove players, rename, delete. Everyone else can leave it.
 
-**What the co-op server stores:** your Discord number, display name and language, when you were last there, the rounds, the shared chests with their latest states and the icons and
+**What the co-op server stores:** your Discord number, display name and language, when you were last there, the rounds, the shared chests with their latest states, shared places on the map with their note, your backpack while you show it, and the icons and
 names of the things in them. Also your [reports](#10-reporting-a-problem), for 30 days. No email, and a picture of the game only
 if you add one to a report. Players in your rounds see your display name, whether you
 are online and when you were last there.

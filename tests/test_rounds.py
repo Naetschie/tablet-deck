@@ -175,6 +175,13 @@ class Names(Base):
         self.assertEqual(self.r.name(2, "en"), ("Iron Bar", False, None))
         self.r.votes[1][1] = v("Cloth", True)
         self.assertEqual(self.r.name(1, "en"), ("Cloth", False, None))
+        self.r.votes = {1: {1: v("Cloth")}, 2: {1: v("Cloth"), 2: v("Iron Bar", True)}}
+        self.assertEqual(self.r.name(1, "en"), ("Cloth", False, None))                       # am anderen Symbol ist er überstimmt
+
+    def test_own_correction_wins_here(self):
+        self.vote(("en", "Ash", True), ("en", "Oak", True), ("en", "Ash", True))
+        self.r.me = 2
+        self.assertEqual(self.r.name(1, "en"), ("Oak", True, None))
 
     def test_corrected_by_another_replaces_only_what_was_read(self):
         self.vote(("en", "Iron Bar", True), ("en", "Cloth", False))
