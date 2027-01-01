@@ -61,6 +61,15 @@ GAME_VIEWS = {
     "spiel-rezepte": "document.querySelector('[data-tab=craft]').click()",
     "spiel-kisten": "document.querySelector('[data-tab=chest]').click(); document.querySelectorAll('#list .row')[0].click(); setTimeout(() => [...document.querySelectorAll('.thing')].find(x => /Holz|Wood/.test(x.textContent)).click(), 200)",
 }
+# dasselbe in einer Runde mit ausgedachten Mitspielern (demo_game.coop)
+PRESS = "[...document.querySelectorAll('button')].find(x => /^(%s)$/.test(x.textContent)).click()"
+COOP_VIEWS = {
+    "teilen-kisten": "document.querySelector('[data-tab=chest]').click(); document.querySelectorAll('#list .box')[2].click()",
+    "teilen-frueher": "document.querySelector('[data-tab=chest]').click(); document.querySelectorAll('#list .box')[2].click(); " + PRESS % "Früher|Earlier",
+    "teilen-verteilen": "document.querySelector('[data-tab=chest]').click(); " + PRESS % "Gleichmäßig verteilen|Share evenly" + "; setTimeout(() => { document.querySelector('#sheet .opts').scrollTop = 1e4; }, 500)",
+    "teilen-stellen": "document.querySelector('[data-tab=kept]').click()",
+}
+GAME_VIEWS.update(COOP_VIEWS)
 SHOTS.update({name: ("/merken/", GAME_SIZE) for name in GAME_VIEWS})
 # Seiteninhalt für tablets(), landet nur im Temp-Ordner
 PARTS = {"start": ("/start/", (1152, 737, 1)), "stats": ("/stats/", TABLET), 
@@ -172,7 +181,7 @@ INJECT = """(() => {
       setTimeout(() => { const now = Date.now, list = %s; let left = list.filter(m => m.t === "stats").length;
         for (const m of list) { if (m.t === "stats") { left--; Date.now = () => now() - left * 1000; } this.onmessage({ data: JSON.stringify(m) }); }
         Date.now = now; }, 1200); }
-    send(s) { if (s.includes('"ping"')) this.onmessage({ data: '{"t":"pong"}' }); } close() {} };
+    send(s) { const a = %s[JSON.parse(s).t]; if (a) this.onmessage({ data: JSON.stringify(a) }); } close() {} };
   const game = %s; if (game) localStorage.setItem("game", game);
   document.addEventListener("DOMContentLoaded", () => { const s = document.createElement("style");
     s.textContent = ".mk-demo-btn{display:none!important}"; document.head.appendChild(s); });
@@ -283,6 +292,7 @@ AUTO = "document.getElementById('genPanel').click()"
 
 async def shoot(shots, lang, out_dir, bridge):
     model = ship()
+    round_, answers = demo_game.coop(lang)
     msgs = messages(lang)
     pictures = {f"/gemerkt/{demo_game.GAME}/{k}": v for k, v in demo_game.files(lang, font).items()}
     if not starcitizen.load_makers(ROOT):
@@ -322,7 +332,8 @@ async def shoot(shots, lang, out_dir, bridge):
                 await page("Page.addScriptToEvaluateOnNewDocument", source=INJECT % (
                     "hersteller=1&" + path.split("&")[-1] if name.startswith("hersteller/") else "", json.dumps(dict(MAKERS, KRIG="Kruger Intergalactic") if lang == "en" else MAKERS),
                     "Beispielschiff" if lang == "de" else "Sample ship",
-                    json.dumps(msgs if path in ("/stats/", "/ton/") else [demo_game.state(lang)] if name in GAME_VIEWS else []), json.dumps(game[0] if game else None)))
+                    json.dumps(msgs if path in ("/stats/", "/ton/") else [round_ if name in COOP_VIEWS else demo_game.state(lang)] if name in GAME_VIEWS else []),
+                    json.dumps({"ping": {"t": "pong"}, **answers}), json.dumps(game[0] if game else None)))
             await page.send("Page.navigate", url=HUB + path + (
                 f"#k={bridge.editor_token}&tab=" + ("layout&game=dayz" if name == "editor-layout" else "panels") if edit else ""))
             await page.wait(2.5)
@@ -337,7 +348,7 @@ async def shoot(shots, lang, out_dir, bridge):
             if name in GAME_VIEWS:             # die Karte zeichnet am Tablet der Launcher hinter die Seite
                 await page("Runtime.evaluate", expression=GAME_VIEWS[name] + f""";
                     document.getElementById("mapbox").textContent = "";
-                    document.getElementById("mapbox").style.background = "linear-gradient(to left, var(--bg), transparent 48px), url(/gemerkt/{demo_game.GAME}/karte.jpg) left top / cover";""")
+                    document.getElementById("mapbox").style.background = "linear-gradient(to left, var(--bg), transparent 48px), url(/gemerkt/{demo_game.GAME}/karte{"-runde" if name in COOP_VIEWS else ""}.jpg) left top / cover";""")
                 await page.wait(1)
             if name == "editor-layout":
                 await page("Runtime.evaluate", expression="document.querySelector('#layTabs [data-id=u1]').click()")
@@ -354,7 +365,7 @@ async def shoot(shots, lang, out_dir, bridge):
             out = out_dir / f"{name}.png"
             out.parent.mkdir(parents=True, exist_ok=True)
             im = Image.open(io.BytesIO(base64.b64decode(png["data"]))).convert("RGB")
-            if name != "spiel-uebersicht":         # die Karte braucht mehr Farben
+            if name not in ("spiel-uebersicht", "teilen-stellen"):         # die Karte braucht mehr Farben
                 im = im.quantize(256, dither=Image.Dither.NONE)
             im.save(out, optimize=True)
         urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/close/{tab['id']}", timeout=5).read()

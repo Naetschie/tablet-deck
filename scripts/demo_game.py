@@ -1,4 +1,4 @@
-"""Erfundenes Spiel für die Bilder der Spiel-Ansicht (scripts/screenshots.py): Liste, Rezepte, Kisten, Karte und Symbole.
+"""Erfundenes Spiel für die Bilder der Spiel-Ansicht (scripts/screenshots.py): Liste, Rezepte, Kisten, Karte, Symbole und eine Runde mit Freunden.
 Alles ist hier ausgedacht und selbst gezeichnet: Bilder aus echten Spielen gehören nie ins Repo."""
 import io
 import math
@@ -6,6 +6,8 @@ import random
 import time
 
 from PIL import Image, ImageDraw, ImageFilter
+
+from bridge import trade
 
 GAME = "demo-spiel"
 NOW = int(time.time() * 1000)
@@ -152,6 +154,8 @@ def files(lang, font):
     pins = [(250, 330, "", 1), (520, 200, "", 2), (120, 590, "#ff9f43", ore), (420, 610, "#ff9f43", ore), (610, 420, "#4fc3f7", camp), (225, 470, "", "")]
     out = {f"kiste-{i}.jpg": icon(i) for i in range(len(THINGS))}
     out["karte.jpg"] = world(font, pins)
+    tower, traps = ("Turm", "Fallen") if lang == "de" else ("Tower", "Traps")
+    out["karte-runde.jpg"] = world(font, pins[:-1] + [(195, 160, "#b388ff", tower), (190, 680, "#ff6b6b", traps), (330, 60, "#ffd54f", "Notiz" if lang == "de" else "Note"), pins[-1]])
     return out
 
 
@@ -189,3 +193,38 @@ def state(lang):
             "chests": {"all": items((3, 4, 5)), "boxes": [{"id": i + 1, "title": b[0 if de else 1], "own": not i, "ts": NOW, "items": items((3 + i,))} for i, b in enumerate(box)],
                        "loot": [{"id": 9, "title": "Alte Truhe" if de else "Old chest", "own": False, "ts": NOW - 240000, "items": items((3,))[2:5], "like": None}]},
             "macros": {"game": [], "all": []}, "save": None}
+
+
+PLAYERS = {1: "", 2: "Mika", 3: "Nora"}     # ausgedachte Mitspieler, 1 = man selbst
+BAGS = {2: {0: 40, 4: 2, 5: 6, 10: 20, 11: 15}, 3: {2: 14, 4: 1, 6: 3, 8: 5, 11: 30}}
+
+
+def coop(lang):
+    """Dasselbe Spiel in einer Runde mit Freunden -> (Stand, {Anfrage der Seite: Antwort des Hubs})"""
+    de, s, minute = lang == "de", state(lang), 60_000
+
+    def item(i, n):
+        return {"key": str(i), "name": THINGS[i][1 if de else 2], "img": f"kiste-{i}.jpg", "n": n, "more": False, "things": {str(i): f"kiste-{i}.jpg"}}
+
+    def items(cells):
+        return sorted((item(i, n) for i, n in cells.items()), key=lambda x: x["name"].casefold())
+    own, store, work = s["chests"]["boxes"]
+    store.update(all=True, by=PLAYERS[2], ts=NOW - 4 * minute)
+    work.update(all=True, by="", ts=NOW - 55 * minute)
+    s["chests"]["loot"] = []
+    bags = [{"id": f"bag:{p}", "title": PLAYERS[p], "ts": NOW - p * minute, "items": items(b)} for p, b in BAGS.items()]
+    s["koop"] = {"rounds": [{"id": "r1", "name": "Unsere Insel" if de else "Our island"}], "active": "r1", "state": "on", "hold": False, "odd": [], "full": False, "offer": [], "still": True,
+                 "asks": [], "heard": NOW, "gone": [{"id": "alt", "title": "# " + ("Zelt" if de else "Tent"), "ts": NOW - 26 * 60 * minute, "by": PLAYERS[3]}],
+                 "can": ["pins", "bags"], "lead": True, "bag": True, "bags": bags, "with": [PLAYERS[2], PLAYERS[3]]}
+    s["notes"] = [{"id": NOW - 90 * minute, "text": "Hinter dem Wasserfall ist eine Höhle" if de else "There is a cave behind the waterfall", "ts": NOW - 90 * minute, "n": 3, "at": {"url": "", "lng": 0, "lat": 0}, "shared": True}]
+    s["friends"] = [{"id": "a", "who": PLAYERS[2], "mine": False, "label": "Turm" if de else "Tower", "text": "", "ts": NOW - 12 * minute, "near": None},
+                    {"id": "b", "who": PLAYERS[3], "mine": False, "label": "", "text": "Hier wachsen viele Beeren" if de else "Lots of berries grow here", "ts": NOW - 34 * minute, "near": None},
+                    {"id": "c", "who": PLAYERS[3], "mine": False, "label": "Fallen" if de else "Traps", "text": "", "ts": NOW - 50 * minute, "near": None}]
+    past = [{"state": str(n), "ts": NOW - ago * minute, "by": PLAYERS[p], "items": items(c)} for n, (ago, p, c) in enumerate(
+        ((38, 3, {0: 95, 1: 240, 4: 34, 9: 35}), (190, 1, {0: 60, 1: 110, 5: 12, 9: 20}), (1500, 2, {0: 20, 1: 64})))]
+    have = [{i: t[3] for i, t in enumerate(THINGS) if t[3]}, *BAGS.values()]
+    picked, every = [0, 2, 11], sorted({i for b in have for i in b if i not in (4, 5, 8)}, key=lambda i: THINGS[i][1 if de else 2].casefold())
+    steps = [{"a": a + 1, "b": b + 1, "give": [item(t, n) for t, n in f.items() if n > 0], "take": [item(t, -n) for t, n in f.items() if n < 0]} for a, b, f in trade.plan(have, picked)]
+    return s, {"keep_round_past": {"t": "keep_past", "id": 2, "round": "r1", "title": store["title"], "past": past},
+               "keep_round_trade": {"t": "keep_trade", "round": "r1", "most": [8, 12], "people": [{"id": p, "name": n, "ts": NOW - p * minute, "old": False} for p, n in PLAYERS.items()], "who": [1, 2, 3],
+                                    "things": [{**item(i, sum(b.get(i, 0) for b in have)), "key": i} for i in every], "picked": picked, "steps": steps}}

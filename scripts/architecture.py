@@ -1,5 +1,5 @@
 """Architekturbilder, je Sprache in docs/bilder/ (Deutsch) und docs/bilder/en/: architektur.svg (Überblick, README) und
-architektur-detail.svg (Prozesse, Ports, Module; docs/architecture.md).
+architektur-detail.svg (Prozesse, Ports, Module), koop.svg (Mit Freunden teilen).
 
     python scripts/architecture.py
 
@@ -96,45 +96,47 @@ class Svg:
 
 def draw(lang):
     s = Svg(lang)
-    bottom = y(7) + ROW + 20
+    bottom = y(8) + ROW + 20
     height = bottom + 20
-    # Rahmen: Tablet; PC mit Aussparung oben rechts (Internet liegt außerhalb)
+    # Rahmen: Tablet; PC mit Aussparung oben rechts (Internet und Koop-Server liegen außerhalb)
     s.rect(14, 20, 296, bottom, FRAME, r=14)
-    s.out.append(f'<path d="M450 20H716a14 14 0 0 1 14 14V{y(1) - 26}a14 14 0 0 0 14 14H1072a14 14 0 0 1 14 14V{bottom - 14}a14 14 0 0 1 -14 14H450'
+    s.out.append(f'<path d="M450 20H716a14 14 0 0 1 14 14V{y(2) - 26}a14 14 0 0 0 14 14H1072a14 14 0 0 1 14 14V{bottom - 14}a14 14 0 0 1 -14 14H450'
                  f'a14 14 0 0 1 -14 -14V34a14 14 0 0 1 14 -14Z" fill="{FRAME}" stroke="{LINE}"/>')
     s.text(34, 50, ("Tablet oder Handy", "Tablet or phone"), 18, 700, TX, room=250)
     s.text(34, 74, ("Launcher-App „Tablet Deck“", "Launcher app “Tablet Deck”"), 14, 500, AC, room=250)
     s.text(456, 50, ("Windows-PC", "Windows PC"), 18, 700, TX, room=250)
     s.text(366, 44, "USB: adb reverse", 13, 600, TX, "middle", 134)
     s.text(366, 63, ("WLAN: TLS, 8767", "Wi-Fi: TLS, 8767"), 13, 400, DIM, "middle", 134)
-    # Hub = ein Prozess, sechs Aufgaben
-    s.rect(446, 60, 710, y(5) + ROW + 10, HUB, AC, r=12)
+    # Hub = ein Prozess, sieben Aufgaben
+    s.rect(446, 60, 710, y(6) + ROW + 10, HUB, AC, r=12)
     s.text(456, 86, ("Hub (python -m bridge)", "Hub (python -m bridge)"), 14, 600, AC, room=244)
 
     s.box(TAB, y(0), y(0) + ROW, ("Web und Karten", "Web and maps"), ("fremde Webseiten,", "third-party websites,"), ("getrennt vom Hub", "kept apart from the hub"))
-    s.box(TAB, y(1), y(4) + ROW, ("Seiten vom Hub", "Pages from the hub"), ("Spiel-Ansicht: Karte, Quests,", "Game view: map, quests,"),
+    s.box(TAB, y(1), y(5) + ROW, ("Seiten vom Hub", "Pages from the hub"), ("Spiel-Ansicht: Karte, Quests,", "Game view: map, quests,"),
           ("Rezepte, Kisten, Notizen", "recipes, chests, notes"), ("Tasten-Panels für Spiele", "Key panels for games"), "Cockpit Live (Star Citizen)", "Touchpad",
           ("PC-Werte", "PC stats"), ("Ton: Lautstärke, Mixer", "Sound: volume, mixer"))
-    s.box(TAB, y(5), y(5) + ROW, ("Leiste mit Kacheln", "Bar with tiles"), ("wechselt die Ansicht,", "switches the view,"), ("wählt USB oder WLAN", "picks USB or Wi-Fi"))
-    s.box(TAB, y(6), y(6) + ROW, ("Kamera", "Camera"), ("optional, nur nach Tipp", "optional, only after a tap"), dash=True)
-    s.box(TAB, y(7), y(7) + ROW, "spacedesk", ("optional, eigene App", "optional, separate app"), dash=True)
+    s.box(TAB, y(6), y(6) + ROW, ("Leiste mit Kacheln", "Bar with tiles"), ("wechselt die Ansicht,", "switches the view,"), ("wählt USB oder WLAN", "picks USB or Wi-Fi"))
+    s.box(TAB, y(7), y(7) + ROW, ("Kamera", "Camera"), ("optional, nur nach Tipp", "optional, only after a tap"), dash=True)
+    s.box(TAB, y(8), y(8) + ROW, "spacedesk", ("optional, eigene App", "optional, separate app"), dash=True)
 
     s.box(HUBX, y(0), y(0) + ROW, ("Web-Proxy", "Web proxy"), ("Internet über das Kabel,", "internet over the cable,"), ("Heimnetz gesperrt", "home network blocked"))
-    s.box(HUBX, y(1), y(1) + ROW, ("Eingaben", "Input"), ("prüft Taste und Panel,", "checks button and panel,"), ("drückt und lässt los", "presses and releases"))
-    s.box(HUBX, y(2), y(2) + ROW, ("Live-Daten", "Live data"), ("verdichtet, höchstens", "condensed, at most"), ("5-mal pro Sekunde", "5 times per second"))
-    s.box(HUBX, y(3), y(3) + ROW, ("Bildschirm lesen", "Screen reading"), ("Kartenposition, Quests,", "map position, quests,"), ("Rezepte, Kisten", "recipes, chests"))
-    s.box(HUBX, y(4), y(4) + ROW, ("PC-Werte und Ton", "PC stats and sound"), ("Last, Temperatur, FPS,", "load, temperature, FPS,"), ("Lautstärke je Programm", "volume per program"))
-    s.box(HUBX, y(5), y(5) + ROW, ("Steuerung", "Control"), ("Spielerkennung, Editor,", "game detection, editor,"), ("Taskleisten-Symbol", "tray icon"))
-    s.box(HUBX, y(6), y(6) + ROW, ("Headtracking", "Head tracking"), ("optional, eigener Prozess", "optional, own process"), dash=True)
-    s.box(HUBX, y(7), y(7) + ROW, ("spacedesk-Treiber", "spacedesk driver"), ("nicht über den Hub", "not through the hub"), dash=True)
+    s.box(HUBX, y(1), y(1) + ROW, ("Mit Freunden teilen", "Share with friends"), ("optional: Kisten, Stellen,", "optional: chests, places,"), ("Rucksäcke, Meldungen", "backpacks, reports"), dash=True)
+    s.box(HUBX, y(2), y(2) + ROW, ("Eingaben", "Input"), ("prüft Taste und Panel,", "checks button and panel,"), ("drückt und lässt los", "presses and releases"))
+    s.box(HUBX, y(3), y(3) + ROW, ("Live-Daten", "Live data"), ("verdichtet, höchstens", "condensed, at most"), ("5-mal pro Sekunde", "5 times per second"))
+    s.box(HUBX, y(4), y(4) + ROW, ("Bildschirm lesen", "Screen reading"), ("Kartenposition, Quests,", "map position, quests,"), ("Rezepte, Kisten", "recipes, chests"))
+    s.box(HUBX, y(5), y(5) + ROW, ("PC-Werte und Ton", "PC stats and sound"), ("Last, Temperatur, FPS,", "load, temperature, FPS,"), ("Lautstärke je Programm", "volume per program"))
+    s.box(HUBX, y(6), y(6) + ROW, ("Steuerung", "Control"), ("Spielerkennung, Editor,", "game detection, editor,"), ("Taskleisten-Symbol", "tray icon"))
+    s.box(HUBX, y(7), y(7) + ROW, ("Headtracking", "Head tracking"), ("optional, eigener Prozess", "optional, own process"), dash=True)
+    s.box(HUBX, y(8), y(8) + ROW, ("spacedesk-Treiber", "spacedesk driver"), ("nicht über den Hub", "not through the hub"), dash=True)
 
     s.box(RIGHT, y(0) - 10, y(0) + ROW - 24, "Internet", dash=False)
-    s.box(RIGHT, y(1), y(3) + ROW, ("Spiel", "Game"), ("bekommt Tasten wie von", "gets keys as if from a"), ("einer echten Tastatur;", "real keyboard;"),
+    s.box(RIGHT, y(1) - 20, y(1) + ROW - 34, ("Koop-Server", "Co-op server"), ("betreibt ihr selbst", "you run it yourselves"), dash=True)
+    s.box(RIGHT, y(2), y(4) + ROW, ("Spiel", "Game"), ("bekommt Tasten wie von", "gets keys as if from a"), ("einer echten Tastatur;", "real keyboard;"),
           ("Star Citizen meldet", "Star Citizen reports"), ("seinen Zustand zurück,", "its state back, other"), ("andere Spiele liest der", "games are read by the"), ("Hub vom Bildschirm ab", "hub from the screen"))
-    s.box(RIGHT, y(4), y(4) + 37, ("Sensor-Helfer", "Sensor helper"))
-    s.box(RIGHT, y(4) + 43, y(4) + ROW, ("Windows-Ton", "Windows sound"))
-    s.box(RIGHT, y(5), y(5) + ROW, ("Dateien am PC", "Files on the PC"), ("Panels, Einstellungen,", "panels, settings,"), ("Belegungen, Gemerktes", "key bindings, notes"))
-    s.box(RIGHT, y(6), y(6) + ROW, "opentrack", ("gibt den Blick ans Spiel", "passes the view on"), dash=True)
+    s.box(RIGHT, y(5), y(5) + 37, ("Sensor-Helfer", "Sensor helper"))
+    s.box(RIGHT, y(5) + 43, y(5) + ROW, ("Windows-Ton", "Windows sound"))
+    s.box(RIGHT, y(6), y(6) + ROW, ("Dateien am PC", "Files on the PC"), ("Panels, Einstellungen,", "panels, settings,"), ("Belegungen, Gemerktes", "key bindings, notes"))
+    s.box(RIGHT, y(7), y(7) + ROW, "opentrack", ("gibt den Blick ans Spiel", "passes the view on"), dash=True)
 
     def left(row, *a, back=False, **k):
         x = (TAB[1], HUBX[0])
@@ -145,21 +147,23 @@ def draw(lang):
         s.arrow(*(x[::-1] if back else x), yy, *a, **k)
 
     left(0, ("Webseiten", "Websites"), ("nur über USB", "USB only"))
-    left(1, ("Tasten, Maus, Text", "Keys, mouse, text"), "WebSocket", main=True)
-    left(2, ("Spielzustand", "Game state"), back=True)
-    left(3, ("Position, Listen", "Position, lists"), ("Listen: WLAN optional", "lists: Wi-Fi optional"), back=True)
-    left(4, ("Werte, Lautstärke", "Values, volume"), both=True)
-    left(5, ("Modus, Kacheln", "Mode, tiles"), ("Steuerkanal", "control channel"), both=True)
-    left(6, ("Kamerabild", "Camera image"), ("nur über USB", "USB only"))
-    left(7, ("Zweitbildschirm", "Second screen"), back=True)
+    left(1, ("Kisten, Stellen", "Chests, places"), both=True)
+    left(2, ("Tasten, Maus, Text", "Keys, mouse, text"), "WebSocket", main=True)
+    left(3, ("Spielzustand", "Game state"), back=True)
+    left(4, ("Position, Listen", "Position, lists"), ("Listen: WLAN optional", "lists: Wi-Fi optional"), back=True)
+    left(5, ("Werte, Lautstärke", "Values, volume"), both=True)
+    left(6, ("Modus, Kacheln", "Mode, tiles"), ("Steuerkanal", "control channel"), both=True)
+    left(7, ("Kamerabild", "Camera image"), ("nur über USB", "USB only"))
+    left(8, ("Zweitbildschirm", "Second screen"), back=True)
     right(y(0) + 23, ("öffentliche Seiten", "public pages"))
-    right(y(1) + ROW / 2, "SendInput", main=True)
-    right(y(2) + ROW / 2, ("Telemetrie", "Telemetry"), ("lokal, gRPC", "local, gRPC"), both=True)
-    right(y(3) + ROW / 2, ("Bild vom Fenster", "Window image"), ("nur lesen", "read only"), back=True)
-    right(y(4) + 18, ("Messwerte", "Readings"), back=True)
-    right(y(4) + 62, ("Lautstärke", "Volume"), both=True)
-    right(y(5) + ROW / 2, ("liest, speichert", "reads, saves"), both=True)
-    right(y(6) + ROW / 2, ("Blickrichtung", "View direction"))
+    right(y(1) + 13, ("verschlüsselt", "encrypted"), "WSS", both=True)
+    right(y(2) + ROW / 2, "SendInput", main=True)
+    right(y(3) + ROW / 2, ("Telemetrie", "Telemetry"), ("lokal, gRPC", "local, gRPC"), both=True)
+    right(y(4) + ROW / 2, ("Bild vom Fenster", "Window image"), ("nur lesen", "read only"), back=True)
+    right(y(5) + 18, ("Messwerte", "Readings"), back=True)
+    right(y(5) + 62, ("Lautstärke", "Volume"), both=True)
+    right(y(6) + ROW / 2, ("liest, speichert", "reads, saves"), both=True)
+    right(y(7) + ROW / 2, ("Blickrichtung", "View direction"))
 
     return s.done(W, height, ("Architektur von Tablet Deck: Tastendrücke gehen vom Tablet über den Hub am PC an das Spiel, Live-Daten, Gelesenes vom Bildschirm und PC-Werte zurück",
                               "Architecture of Tablet Deck: key presses go from the tablet through the hub on the PC to the game, live data, what is read from the screen and PC stats come back"))
@@ -193,10 +197,10 @@ def detail(lang):
     s.text(c[1][0] + 12, 209, ("USB zuerst; nach etwa 9 s ohne: WLAN mit Zertifikat", "USB first; about 9 s without it: Wi-Fi, verified cert"), 13, room=390)
 
     # PC mit Aussparung unten rechts (Internet und Legende liegen außerhalb)
-    end, notch = row(7) + h + 44, row(5) + h + 12
+    end, notch = row(8) + h + 44, row(5) + h + 12
     s.out.append(f'<path d="M24 340H1176a14 14 0 0 1 14 14V{notch - 14}a14 14 0 0 1 -14 14H674a14 14 0 0 0 -14 14V{end - 14}a14 14 0 0 1 -14 14H24'
                  f'a14 14 0 0 1 -14 -14V354a14 14 0 0 1 14 -14Z" fill="{FRAME}" stroke="{LINE}"/>')
-    s.rect(14, 350, 644, row(6) + h + 10, HUB, AC, r=12)
+    s.rect(14, 350, 644, row(7) + h + 10, HUB, AC, r=12)
     s.text(26, 374, ("Hub", "Hub"), 17, 700, TX)
     s.mono(66, 374, "python -m bridge", 200)
     s.text(26, 396, ("ein Prozess; supervise.py (geplante Aufgabe) startet ihn und nach einem Absturz neu",
@@ -239,6 +243,9 @@ def detail(lang):
     part(0, 6, "Editor", "layout.py, generate.py", ("baut Panels, auch", "builds panels, also"), ("aus Vorlagen", "from templates"))
     part(1, 6, ("Web-Startseite", "Web start page"), "webhome.py", ("Lesezeichen, Verlauf,", "bookmarks, history,"), ("vom PC Gesendetes", "pages sent by the PC"))
     part(2, 6, ("Karten und KI", "Maps and AI"), "mapgenie.py, ai_*.py", ("sucht Karten; KI nur", "finds maps; AI only"), ("mit eigenem Schlüssel", "with your own key"))
+    part(0, 7, ("Mit Freunden teilen", "Share with friends"), "koop.py, share.py", ("gleicht Kisten, Stellen", "syncs chests, places"), ("und Rucksäcke ab", "and backpacks"), dash=True)
+    part(1, 7, ("Problem melden", "Report a problem"), "report.py", ("bereinigt Logs, sendet", "cleans logs, sends them"), ("nach Tipp oder Absturz", "after a tap or a crash"), dash=True)
+    part(2, 7, ("Fenster am PC", "Window on the PC"), "pcview.py, tray.py", ("Spiel-Ansicht, PC-Werte", "game view, PC stats"), ("und Ton ohne Tablet", "and sound, no tablet"))
     s.line(c[2][0] + 98, row(0) + h + 1, c[2][0] + 98, row(1) - 2, main=True)
 
     # andere Prozesse
@@ -271,7 +278,9 @@ def detail(lang):
     s.part(c[3][0], row(6) + 14, c[4][1], row(6) + h - 4, "Internet", None, ("Webseiten, Map Genie, KI-Anbieter (optional);", "websites, Map Genie, AI provider (optional);"),
            ("Tablet Deck betreibt keinen eigenen Cloud-Dienst", "Tablet Deck runs no cloud service of its own"))
     s.arrow(644, c[3][0], row(6) + 54, "HTTP(S)")
-    ly = row(7) + 40
+    s.part(c[3][0], row(7) + 6, c[4][1], row(7) + h - 12, ("Koop-Server", "Co-op server"), "server/koop_server.py", ("betreibt ihr selbst, Anmeldung mit Discord (optional)", "you run it yourselves, sign-in with Discord (optional)"), dash=True)
+    s.arrow(644, c[3][0], row(7) + 46, "WSS", both=True)
+    ly = row(8) + 24
     s.line(740, ly, 790, ly, main=True)
     s.text(804, ly + 5, ("Weg eines Tastendrucks", "path of a key press"), 13)
     s.rect(740, ly + 18, 790, ly + 38, dash=True, r=5)
@@ -280,20 +289,47 @@ def detail(lang):
     s.text(804, ly + 63, ("Quelltext: bridge/, am Tablet android/ und web/", "source: bridge/, on the tablet android/ and web/"), 13)
 
     # Unter dem Hub: wer ihn am PC bedient, was er liest und speichert
-    f = row(7) + 32
+    f = row(8) + 32
     s.part(c[0][0], f, c[0][1], f + h, ("Browser am PC", "Browser on the PC"), "/edit, /send", ("Editor mit Token,", "editor with token,"), ("„An Tablet senden“", "“Send to tablet”"))
     s.part(c[1][0], f, c[1][1], f + h, ("Eigene Dateien", "Your files"), "profiles/, gemerkt/", ("Panels, Einstellungen,", "panels, settings, notes,"), ("Notizen, Kisten, Quests", "chests, quests"))
     s.part(c[2][0], f, c[2][1], f + h, ("Geheimnisse", "Secrets"), "secret.key, tls/", ("nie im Git und nie", "never in Git, never"), ("im Log", "in the log"))
     for i, both in ((0, True), (1, True), (2, False)):
         x = c[i][0] + 98
-        s.line(x, f - 2 if i != 1 else row(6) + h + 12, x, row(6) + h + 12 if i != 1 else f - 2, both=both)
+        s.line(x, f - 2 if i != 1 else row(7) + h + 12, x, row(7) + h + 12 if i != 1 else f - 2, both=both)
     return s.done(1200, end + 14, ("Aufbau von Tablet Deck im Detail: Teile der Launcher-App, Kanäle mit Ports, Module des Hubs, weitere Prozesse und Dateien am PC",
                                    "Tablet Deck in detail: parts of the launcher app, channels with ports, modules of the hub, other processes and files on the PC"))
 
 
+def coop(lang):
+    """Mit Freunden teilen: wer sich wohin verbindet."""
+    s = Svg(lang)
+    a, b, c = (34, 290), (446, 686), (806, 1040)
+    s.rect(14, 20, 310, 384, FRAME, r=14)
+    s.text(34, 50, ("PCs der Mitspieler", "Players' PCs"), 18, 700, TX, room=250)
+    s.rect(426, 20, 1086, 264, FRAME, r=14)
+    s.text(446, 50, ("Euer Server", "Your server"), 18, 700, TX, room=250)
+    s.text(446, 72, ("Einer von euch betreibt ihn. Nur der Proxy ist von außen erreichbar.", "One of you runs it. Only the proxy can be reached from outside."), 13, room=610)
+    s.box(a, 84, 164, ("Dein Hub", "Your hub"), ("gleicht ab und legt den", "syncs and keeps the state"), ("Stand am PC ab", "on the PC"))
+    s.box(a, 180, 260, ("Hub eines Mitspielers", "Another player's hub"), ("kein Port muss offen sein", "no port has to be open"))
+    s.box(a, 284, 364, ("Browser am PC", "Browser on the PC"), ("nur zum Anmelden", "only to sign in"))
+    s.box(b, 104, 184, "Reverse Proxy", ("HTTPS, WebSockets", "HTTPS, WebSockets"))
+    s.box(c, 92, 158, ("Koop-Server", "Co-op server"), ("Docker, Port 8770", "Docker, port 8770"))
+    s.box(c, 182, 248, "koop_data", ("SQLite: Runden, Kisten …", "SQLite: rounds, chests …"))
+    s.box(b, 284, 364, "Discord", ("bestätigt, wer du bist", "confirms who you are"))
+    s.arrow(a[1], b[0], 130, ("Kisten, Stellen", "Chests, places"), "WSS", both=True, main=True)
+    s.line(a[1] + 5, 212, b[0] - 5, 170, both=True, main=True)
+    s.arrow(a[1], b[0], 324, ("Anmeldung", "Sign-in"), "HTTPS")
+    s.arrow(b[1], c[0], 130, "HTTP", ("nur intern", "internal only"), both=True)
+    s.line(923, 160, 923, 179, both=True)
+    s.out.append(f'<path d="M1040 125H1063V324H{b[1] + 5}" fill="none" stroke="{DIM}" stroke-width="1.5" marker-end="url(#a)"/>')
+    s.text(875, 314, ("fragt Nummer und Anzeigename ab", "asks for number and display name"), 13, 500, TX, "middle", 360)
+    return s.done(W, 404, ("Mit Freunden teilen: Die Hubs verbinden sich verschlüsselt mit dem eigenen Koop-Server hinter einem Reverse Proxy, angemeldet wird mit Discord",
+                           "Share with friends: the hubs connect, encrypted, to your own co-op server behind a reverse proxy, sign-in is done with Discord"))
+
+
 if __name__ == "__main__":
     for lang, folder in enumerate((OUT, OUT / "en")):
-        for name, make in (("architektur", draw), ("architektur-detail", detail)):
+        for name, make in (("architektur", draw), ("architektur-detail", detail), ("koop", coop)):
             path = folder / f"{name}.svg"
             path.write_text(make(lang), encoding="utf-8", newline="\n")
             print(path.relative_to(ROOT))

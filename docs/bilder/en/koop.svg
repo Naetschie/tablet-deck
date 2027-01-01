@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 404" width="1100" height="404" role="img" aria-label="Share with friends: the hubs connect, encrypted, to your own co-op server behind a reverse proxy, sign-in is done with Discord" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#9AA6B2"/></marker><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4FB3FF"/></marker></defs>
+<rect width="1100" height="404" rx="16" fill="#0E1114"/>
+<rect x="14" y="20" width="296" height="364" rx="14" fill="#161A1F" stroke="#3A4654"/>
+<text x="34" y="50" font-size="18" font-weight="700" fill="#E8ECF0" text-anchor="start">Players&#x27; PCs</text>
+<rect x="426" y="20" width="660" height="244" rx="14" fill="#161A1F" stroke="#3A4654"/>
+<text x="446" y="50" font-size="18" font-weight="700" fill="#E8ECF0" text-anchor="start">Your server</text>
+<text x="446" y="72" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">One of you runs it. Only the proxy can be reached from outside.</text>
+<rect x="34" y="84" width="256" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="48" y="111.0" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Your hub</text>
+<text x="48" y="131.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">syncs and keeps the state</text>
+<text x="48" y="150.0" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">on the PC</text>
+<rect x="34" y="180" width="256" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="48" y="216.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Another player&#x27;s hub</text>
+<text x="48" y="236.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">no port has to be open</text>
+<rect x="34" y="284" width="256" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="48" y="320.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Browser on the PC</text>
+<text x="48" y="340.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">only to sign in</text>
+<rect x="446" y="104" width="240" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="460" y="140.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Reverse Proxy</text>
+<text x="460" y="160.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">HTTPS, WebSockets</text>
+<rect x="806" y="92" width="234" height="66" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="820" y="121.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Co-op server</text>
+<text x="820" y="141.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">Docker, port 8770</text>
+<rect x="806" y="182" width="234" height="66" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="820" y="211.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">koop_data</text>
+<text x="820" y="231.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">SQLite: rounds, chests …</text>
+<rect x="446" y="284" width="240" height="80" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="460" y="320.5" font-size="16" font-weight="650" fill="#E8ECF0" text-anchor="start">Discord</text>
+<text x="460" y="340.5" font-size="14" font-weight="400" fill="#9AA6B2" text-anchor="start">confirms who you are</text>
+<line x1="295" y1="130" x2="441" y2="130" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)" marker-start="url(#m)"/>
+<text x="368.0" y="121" font-size="13" font-weight="600" fill="#E8ECF0" text-anchor="middle">Chests, places</text>
+<text x="368.0" y="149" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">WSS</text>
+<line x1="295" y1="212" x2="441" y2="170" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)" marker-start="url(#m)"/>
+<line x1="295" y1="324" x2="441" y2="324" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="368.0" y="315" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">Sign-in</text>
+<text x="368.0" y="343" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">HTTPS</text>
+<line x1="691" y1="130" x2="801" y2="130" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="746.0" y="121" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">HTTP</text>
+<text x="746.0" y="149" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="middle">internal only</text>
+<line x1="923" y1="160" x2="923" y2="179" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M1040 125H1063V324H691" fill="none" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="875" y="314" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">asks for number and display name</text>
+</svg>

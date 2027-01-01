@@ -58,6 +58,9 @@ Sensor-Helfer nicht. 2942 gehört zum Spiel, 4242 zu opentrack. Sind 8765 oder 8
 | 2942 | Telemetrie von Star Citizen (vom Spiel) | Passphrase des Spiels |
 | 4242 (UDP) | opentrack | keiner durch Tablet Deck |
 
+**Koop-Server:** Für [Mit Freunden teilen](../games/share-chests.md) und [Problem melden](../use/report-problem.md) verbindet sich der Hub nach außen mit eurem [Koop-Server](../setup/koop-server.md). Der lauscht auf seinem
+Rechner auf Port 8770 hinter einem Reverse Proxy; am PC öffnet sich dafür kein Port.
+
 Im WLAN geht das Tablet für Web und Karten direkt ins Internet, der Web-Proxy wird dann nicht benutzt.
 
 **Fenster am PC** (`/pc/`, `bridge/pcview.py`): Die Taskleiste öffnet es mit einem Schlüssel, der einmal und eine Minute lang gilt. Der Hub tauscht

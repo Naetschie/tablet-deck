@@ -3,7 +3,9 @@
 If you play together in one world, the hub keeps your [chests](chests.md) in sync: everyone sees what the others have read, and the [recipes](recipes.md) count it.
 This is off by default.
 
-**You need** a co-op server that one of you runs ([instructions, in German](../../../server/README.md)), and everyone needs a Discord account to sign in.
+**You need** a co-op server that one of you runs ([instructions](../setup/koop-server.md)), and everyone needs a Discord account to sign in.
+
+For **places on the map** and **backpacks**, the co-op server has to be at version 6.7 or later ([update](../setup/koop-server.md#update)). Everything else also works with an older one.
 
 ## Create a round
 
@@ -18,6 +20,8 @@ This is off by default.
 
 ## Chests
 
+![Shared chests in the Chests tab: the round and who is there at the top, below it the chests with the name of whoever read them last](../../bilder/en/teilen-kisten.png)
+
 - **Shared are** only chests with `#` in their name that the hub has seen completely while the round was turned on. **Recently opened** stays with you, and so does the [backpack](#backpacks-and-sharing-evenly) unless you show it.
 - **Chests from before** are offered in the **Chests** tab: **Share all** or **Do not ask again**. Later you can share a single one with **Share** at the chest.
   This only covers the contents the hub saw last. What you open without the round after that stays with you, even if the chest has the same name.
@@ -25,6 +29,9 @@ This is off by default.
 - **Remove** takes a shared chest off the list for everyone if the tablet asks **Delete for everyone?** first. With **Really delete?** it is only about your own list. **Clear all** only clears your own list, the chests of the round stay.
 - **Bring back:** **Earlier** on a shared chest shows up to ten older states. Chests removed for everyone stay under **Removed for everyone** for seven days, five at most. Bringing back applies to
   everyone and only changes the list, not the game. Both need a connection to the co-op server.
+
+  ![Earlier states of a shared chest, each with a button to bring it back](../../bilder/en/teilen-frueher.png)
+
 - **Correct the name:** tap an item. Your name takes precedence over the one that was read, also for the others with the same game language. What they corrected themselves, they keep. **Not sure** means you read different names, or two
   icons have the same one. A tag such as **DE** means nobody has read it in your language yet.
 - **Is this the same thing?** is what the hub asks when two icons are almost the same. The answer **Yes** counts for everyone in the round.
@@ -33,11 +40,15 @@ This is off by default.
 
 ## Places on the map
 
+![Places from other players on the map and in the Kept tab](../../bilder/en/teilen-stellen.png)
+
 - **Places on the map:** tap a marker or open a note with a place, then **Share with the round**. The others see it on their map, and with its text and your name in the **Kept** tab under
   **From other players**. If you change the note, it changes there, too. **Done**, deleting or **Stop sharing** removes it, even while the round is
   turned off. If you leave the round, your places and your backpack go with you. Apart from you, only whoever leads the round can remove it.
 
 ## Backpacks and sharing evenly
+
+![Share evenly: who takes part, what is shared and below it the handovers in order](../../bilder/en/teilen-verteilen.png)
 
 - **Show your backpack:** by default nobody sees yours. Turn it on in the **Chests** tab under **Backpacks of the round** with **Show**. The others see it as soon as you open your inventory after that with no slot covered, and they can
   only look inside: it does not count in their chests and recipes.

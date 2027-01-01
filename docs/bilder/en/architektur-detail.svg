@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1424" width="1200" height="1424" role="img" aria-label="Tablet Deck in detail: parts of the launcher app, channels with ports, modules of the hub, other processes and files on the PC" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1546" width="1200" height="1546" role="img" aria-label="Tablet Deck in detail: parts of the launcher app, channels with ports, modules of the hub, other processes and files on the PC" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#9AA6B2"/></marker><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#4FB3FF"/></marker></defs>
-<rect width="1200" height="1424" rx="16" fill="#0E1114"/>
+<rect width="1200" height="1546" rx="16" fill="#0E1114"/>
 <rect x="10" y="14" width="1180" height="218" rx="14" fill="#161A1F" stroke="#3A4654"/>
 <text x="22" y="42" font-size="17" font-weight="700" fill="#E8ECF0" text-anchor="start">Tablet or phone: launcher app “Tablet Deck”</text>
 <rect x="22" y="56" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
@@ -32,8 +32,8 @@
 <text x="242" y="190" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Connection path</text>
 <text x="420" y="190" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">HubLink, HubTrust</text>
 <text x="242" y="209" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">USB first; about 9 s without it: Wi-Fi, verified cert</text>
-<path d="M24 340H1176a14 14 0 0 1 14 14V1120a14 14 0 0 1 -14 14H674a14 14 0 0 0 -14 14V1396a14 14 0 0 1 -14 14H24a14 14 0 0 1 -14 -14V354a14 14 0 0 1 14 -14Z" fill="#161A1F" stroke="#3A4654"/>
-<rect x="14" y="350" width="630" height="904" rx="12" fill="#1A2733" stroke="#4FB3FF"/>
+<path d="M24 340H1176a14 14 0 0 1 14 14V1120a14 14 0 0 1 -14 14H674a14 14 0 0 0 -14 14V1518a14 14 0 0 1 -14 14H24a14 14 0 0 1 -14 -14V354a14 14 0 0 1 14 -14Z" fill="#161A1F" stroke="#3A4654"/>
+<rect x="14" y="350" width="630" height="1026" rx="12" fill="#1A2733" stroke="#4FB3FF"/>
 <text x="26" y="374" font-size="17" font-weight="700" fill="#E8ECF0" text-anchor="start">Hub</text>
 <text x="66" y="374" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">python -m bridge</text>
 <text x="26" y="396" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">one process; supervise.py (scheduled task) starts it, and again after a crash</text>
@@ -158,6 +158,21 @@
 <text x="450" y="1187" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">mapgenie.py, ai_*.py</text>
 <text x="450" y="1205" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">finds maps; AI only</text>
 <text x="450" y="1223" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">with your own key</text>
+<rect x="22" y="1268" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="34" y="1291" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Share with friends</text>
+<text x="34" y="1309" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">koop.py, share.py</text>
+<text x="34" y="1327" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">syncs chests, places</text>
+<text x="34" y="1345" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">and backpacks</text>
+<rect x="230" y="1268" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="242" y="1291" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Report a problem</text>
+<text x="242" y="1309" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">report.py</text>
+<text x="242" y="1327" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">cleans logs, sends them</text>
+<text x="242" y="1345" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">after a tap or a crash</text>
+<rect x="438" y="1268" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="1291" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Window on the PC</text>
+<text x="450" y="1309" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">pcview.py, tray.py</text>
+<text x="450" y="1327" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">game view, PC stats</text>
+<text x="450" y="1345" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">and sound, no tablet</text>
 <line x1="536" y1="513" x2="536" y2="534" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
 <rect x="734" y="414" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
 <text x="746" y="437" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">adb server</text>
@@ -228,28 +243,34 @@
 <text x="746" y="1219" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">Tablet Deck runs no cloud service of its own</text>
 <line x1="649" y1="1200" x2="729" y2="1200" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 <text x="689.0" y="1191" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">HTTP(S)</text>
-<line x1="740" y1="1308" x2="790" y2="1308" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
-<text x="804" y="1313" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">path of a key press</text>
-<rect x="740" y="1326" width="50" height="20" rx="5" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
-<text x="804" y="1341" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, works without it</text>
-<text x="740" y="1371" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">name.py</text>
-<text x="804" y="1371" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">source: bridge/, on the tablet android/ and web/</text>
-<rect x="22" y="1300" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
-<text x="34" y="1323" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Browser on the PC</text>
-<text x="34" y="1341" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">/edit, /send</text>
-<text x="34" y="1359" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">editor with token,</text>
-<text x="34" y="1377" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">“Send to tablet”</text>
-<rect x="230" y="1300" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
-<text x="242" y="1323" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Your files</text>
-<text x="242" y="1341" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">profiles/, gemerkt/</text>
-<text x="242" y="1359" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">panels, settings, notes,</text>
-<text x="242" y="1377" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">chests, quests</text>
-<rect x="438" y="1300" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
-<text x="450" y="1323" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Secrets</text>
-<text x="450" y="1341" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">secret.key, tls/</text>
-<text x="450" y="1359" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">never in Git, never</text>
-<text x="450" y="1377" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">in the log</text>
-<line x1="120" y1="1298" x2="120" y2="1256" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="328" y1="1256" x2="328" y2="1298" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-<line x1="536" y1="1298" x2="536" y2="1256" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="734" y="1274" width="444" height="80" rx="10" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="746" y="1297" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Co-op server</text>
+<text x="746" y="1315" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">server/koop_server.py</text>
+<text x="746" y="1333" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">you run it yourselves, sign-in with Discord (optional)</text>
+<line x1="649" y1="1314" x2="729" y2="1314" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="689.0" y="1305" font-size="13" font-weight="500" fill="#E8ECF0" text-anchor="middle">WSS</text>
+<line x1="740" y1="1414" x2="790" y2="1414" stroke="#4FB3FF" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="804" y="1419" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">path of a key press</text>
+<rect x="740" y="1432" width="50" height="20" rx="5" fill="#1E242B" stroke="#3A4654" stroke-dasharray="5 4"/>
+<text x="804" y="1447" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">optional, works without it</text>
+<text x="740" y="1477" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">name.py</text>
+<text x="804" y="1477" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">source: bridge/, on the tablet android/ and web/</text>
+<rect x="22" y="1422" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="34" y="1445" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Browser on the PC</text>
+<text x="34" y="1463" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">/edit, /send</text>
+<text x="34" y="1481" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">editor with token,</text>
+<text x="34" y="1499" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">“Send to tablet”</text>
+<rect x="230" y="1422" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="242" y="1445" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Your files</text>
+<text x="242" y="1463" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">profiles/, gemerkt/</text>
+<text x="242" y="1481" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">panels, settings, notes,</text>
+<text x="242" y="1499" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">chests, quests</text>
+<rect x="438" y="1422" width="196" height="98" rx="10" fill="#1E242B" stroke="#3A4654"/>
+<text x="450" y="1445" font-size="15" font-weight="650" fill="#E8ECF0" text-anchor="start">Secrets</text>
+<text x="450" y="1463" font-size="12" fill="#4FB3FF" font-family="ui-monospace, Consolas, Menlo, monospace">secret.key, tls/</text>
+<text x="450" y="1481" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">never in Git, never</text>
+<text x="450" y="1499" font-size="13" font-weight="400" fill="#9AA6B2" text-anchor="start">in the log</text>
+<line x1="120" y1="1420" x2="120" y2="1378" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="328" y1="1378" x2="328" y2="1420" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="536" y1="1420" x2="536" y2="1378" stroke="#9AA6B2" stroke-width="1.5" marker-end="url(#a)"/>
 </svg>

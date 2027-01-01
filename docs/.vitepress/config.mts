@@ -12,7 +12,7 @@ const icon = 'data:image/svg+xml,' + encodeURIComponent(readFileSync(resolve(DOC
 const GROUPS: [de: string, en: string, pages: string[]][] = [
   ['Loslegen', 'Get started', ['start/install', 'start/first-steps']],
   ['Einrichten', 'Set up', ['setup/companion', 'setup/wifi', 'setup/more-devices', 'setup/color-scheme', 'setup/light-mode',
-    'setup/sensor-helper', 'setup/second-screen', 'setup/home-screen', 'setup/sleep']],
+    'setup/sensor-helper', 'setup/second-screen', 'setup/home-screen', 'setup/sleep', 'setup/koop-server']],
   ['Benutzen', 'Use', ['use/bar', 'use/touchpad-sound', 'use/maps', 'use/web', 'use/pc-stats', 'use/pc-window', 'use/ai']],
   ['Im Spiel', 'In the game', ['games/game-view', 'games/layout', 'games/notes', 'games/quests', 'games/recipes', 'games/chests',
     'games/share-chests', 'games/macros', 'games/saves']],

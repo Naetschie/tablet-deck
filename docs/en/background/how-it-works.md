@@ -57,6 +57,9 @@ on the PC, `install.ps1` enters other ports in `config.json` (`bridge/portcheck.
 | 2942 | Star Citizen telemetry (from the game) | passphrase of the game |
 | 4242 (UDP) | opentrack | none by Tablet Deck |
 
+**Co-op server:** for [Share with friends](../games/share-chests.md) and [Report a problem](../use/report-problem.md) the hub connects outward to your [co-op server](../setup/koop-server.md). It listens on its
+own machine on port 8770 behind a reverse proxy; no port is opened on the PC for this.
+
 On Wi-Fi the tablet goes straight to the internet for web and maps; the web proxy is not used then.
 
 **Window on the PC** (`/pc/`, `bridge/pcview.py`): the tray opens it with a key that works once and for one minute. The hub exchanges it for a cookie of
