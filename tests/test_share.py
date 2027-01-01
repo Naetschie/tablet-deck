@@ -805,6 +805,40 @@ class Sharing(tk.Hub):
             await asyncio.sleep(0.3)
         self.assertEqual(a.sharer.active(GAME).bags, {})
 
+    async def test_bag_stays_when_the_world_gets_doubtful_while_sending(self):
+        a, b = await self.hub("A"), await self.hub("B")
+        r = b.sharer.active(GAME)
+        r.bag, r.bag_out = True, False
+        ask = b.ask
+
+        async def slow(t, *args, **kw):
+            if t == "box":
+                r.hold = True
+                r.switch(False)                                                                     # „Nein, ich spiele allein“
+            return await ask(t, *args, **kw)
+        with mock.patch.object(b, "ask", slow):
+            self.read(b, "Holz", 2)
+            self.bag(b, 1)
+            await a.until(lambda: self.sees(a))
+            await asyncio.sleep(0.3)
+        self.assertEqual(a.sharer.active(GAME).bags, {})
+
+    async def test_refused_recall_waits(self):
+        b = await self.hub("B")
+        await b.until(lambda: b.sharer.active(GAME).can)
+        r = b.sharer.active(GAME)
+        await self.switch(b, False)
+        await b.until(lambda: not b.sharer.at)
+        r.todo, r.bag_out = {"x-m1": None, "x-m2": None}, True
+        with mock.patch.object(b, "ask", mock.AsyncMock(side_effect=S.Refused("storage"))) as ask:
+            for _ in range(3):
+                await b.sharer.recall(r)
+            self.assertEqual(ask.await_count, 3)                                                    # zwei Stellen und der Rucksack, danach Pause
+        self.assertEqual(len(r.todo), 2)
+        b.sharer.later.clear()
+        b.sharer.poke()
+        await b.until(lambda: not r.todo and not r.bag_out)
+
     async def test_who_leaves_takes_it_along(self):
         a, b = await self.hub("A"), await self.hub("B")
         b.keep.store_changed = a.keep.store_changed = mock.AsyncMock()

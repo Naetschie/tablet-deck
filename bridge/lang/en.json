@@ -1331,7 +1331,7 @@
   "Problem melden": "Report a problem",
   "„Problem melden“ anzeigen": "Show “Report a problem”",
   "Abstürze automatisch senden": "Send crashes automatically",
-  "Startet der Hub nach einem Absturz neu, schickt er seine Logs ohne Rückfrage an den Koop-Server, höchstens einmal am Tag. Namen und Adressen werden auch dabei ersetzt, ein Bild oder deine Kisten sind nicht dabei.": "If the hub restarts after a crash, it sends its logs to the co-op server without asking, at most once a day. Names and addresses are replaced here, too. A picture or your chests are not included.",
+  "Startet der Hub nach einem Absturz neu, schickt er seine Logs ohne Rückfrage an den Koop-Server, höchstens einmal am Tag. Dein Name, deine Geräte und Adressen werden auch dabei ersetzt, Namen aus dem Spiel bleiben stehen. Ein Bild oder deine Kisten sind nicht dabei.": "If the hub restarts after a crash, it sends its logs to the co-op server without asking, at most once a day. Your name, your devices and addresses are replaced here, too, names from the game stay. A picture or your chests are not included.",
   "Zeigt in der Spiel-Ansicht unter „Mehr“ den Punkt „Problem melden“. Du siehst vorher, was gesendet wird. Die Meldung geht an den Betreiber deines Koop-Servers, der sie nach 30 Tagen löscht. Bist du damit nicht verbunden, landet sie als ZIP im Ordner „meldungen“.": "Adds “Report a problem” under “More” in the game view. You see what will be sent first. The report goes to the operator of your co-op server, who deletes it after 30 days. If you are not connected to it, it is saved as a ZIP in the “meldungen” folder.",
   "Mehr": "More",
   "Die Karte erscheint hier am Tablet.": "The map appears here on the tablet.",

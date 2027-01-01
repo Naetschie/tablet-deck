@@ -30,6 +30,7 @@ MAX_GONE = 5
 TRIES = 5                       # so oft kommt uns ein anderer Hub mit einem neuen Ding zuvor
 
 
+LATER_S = 600
 OLD_MS = 600_000                # Rucksack so lange nicht geöffnet: Im Tauschplan steht „länger her“
 MAX_TRADE = 24                  # so viele Sorten verteilt ein Plan
 
@@ -48,6 +49,7 @@ class Share:
         self.pause, self.broken, self.lock = 0, None, threading.Lock()      # nach einem Fehler erst dann weiter; Fehler beim Annehmen; für rounds
         self.told = {}                          # (Runde, Ding) -> zuletzt genannter Name
         self.shown = None                       # was die Tablets zuletzt über ihre Runden erfuhren
+        self.later = {}                         # Runde -> ab wann wieder versucht wird, dort etwas zurückzunehmen
         self.placed = {}                        # Spiel -> Stellen der Mitspieler, die auf der Karte sind
         self.said = None                        # zuletzt geloggter Fehler
         koop.share = self.chests.share = self
@@ -280,13 +282,17 @@ class Share:
 
     async def recall(self, r):
         """Zurücknehmen geht auch in einer ausgeschalteten Runde: Sonst sähen es die anderen, bis er sie wieder einschaltet."""
+        if time.monotonic() < self.later.get(r.dir.name, 0):        # eben abgelehnt
+            return
         keys, bag = [k for k, p in list(r.todo.items()) if p is None] if "pins" in r.can else [], "bags" in r.can and r.bag_off()
         for key in keys:
             try:
                 await self.koop.ask("unpin", key=key, round=r.dir.name)
             except Refused as e:
                 if e.why not in PART:           # bleibt vorgemerkt und hält die übrigen Runden nicht auf
-                    return log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
+                    self.later[r.dir.name] = time.monotonic() + LATER_S
+                    log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
+                    continue
             with r.lock:
                 if r.todo.get(key, False) is None:
                     del r.todo[key]
@@ -294,7 +300,8 @@ class Share:
             try:
                 await self.unbag(r)
             except Refused as e:
-                return log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
+                self.later[r.dir.name] = time.monotonic() + LATER_S
+                log.warning("Koop: Zurücknehmen ging nicht (%s)", e.why)
         if keys or bag:
             await asyncio.to_thread(r.save)
 
@@ -305,7 +312,7 @@ class Share:
     async def show(self, r, bag):
         """Rucksack an die Runde. Abgebrochen wird, wenn er inzwischen zu vergessen ist: andere Figur, oder es war das falsche Fenster."""
         def off():
-            return not r.bag or r.bag_void or bag["voids"] != r.voids
+            return not r.start or r.hold or r.odd or not r.bag or r.bag_void or bag["voids"] != r.voids
         if off():
             return
         r.bag_out = True                        # schon vorher gemerkt: Geht die Antwort verloren, haben ihn die anderen trotzdem

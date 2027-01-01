@@ -203,6 +203,27 @@ class Sending(test_koop.Hub):
             self.assertEqual(count(), 1)
             await r.watch_crash(set)                                            # derselbe, und nur einer am Tag
             self.assertEqual(count(), 1)
+            r.switch_crash(False)
+            r.switch_crash(True)
+            upload = r.upload
+
+            async def off(data, wanted):
+                r.switch_crash(False)                                           # Haken weg, während gesendet wird
+                return await upload(data, wanted)
+            with mock.patch.object(r, "upload", off):
+                await r.watch_crash(set)
+            self.assertEqual((count(), r.crash), (1, None))
+            r.switch_crash(True)
+            f.write_text(new.replace("Code -5", "Code -75"), encoding="utf-8")   # ein anderes Programm hatte den Port
+            self.assertIsNone(r.crashed())
+            koop, r.koop = r.koop, SimpleNamespace(account=None)
+            f.write_text(new, encoding="utf-8")
+            job = asyncio.create_task(r.watch_crash(set))                       # wartet auf den Server
+            await asyncio.sleep(0.2)
+            r.save("report_crash", {"after": "2999-01-01 00:00:00", "sent": ""})     # aus und wieder ein
+            r.koop = koop
+            await asyncio.wait_for(job, 5)
+            self.assertEqual(count(), 1)
         data = b"".join(p["data"] for p in self.store.all("SELECT data FROM report_parts ORDER BY n"))
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             self.assertEqual(sorted(z.namelist()), ["angaben.txt", "bridge.log", "nachricht.txt", "supervise.log"])      # keine Kisten, kein Bild

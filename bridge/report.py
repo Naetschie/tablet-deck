@@ -207,27 +207,29 @@ class Reports:
     def crashed(self):
         """Neuester Absturz, der noch zu melden ist -> (wann, Code) oder None"""
         c, now = self.crash, time.time()
-        found = CRASH.findall(tail(self.root / "supervise.log", LOGS[1][1])) if c else []
+        found = [f for f in CRASH.findall(tail(self.root / "supervise.log", LOGS[1][1])) if f[1] != "-75"] if c else []      # -75: ein anderes Programm hatte den Port
         return found[-1] if found and found[-1][0] > c["after"] and c["sent"] <= time.strftime(STAMP, time.localtime(now - 86400)) else None
 
     async def watch_crash(self, devices):
         """Einmal nach jedem Start. Ohne Koop-Server wartet die Meldung, bis er da ist."""
         await asyncio.sleep(CRASH_WAIT_S)
+        armed = self.crash                      # schaltet er aus oder neu ein, gilt dieser Absturz nicht mehr
         found = await asyncio.to_thread(self.crashed)
         if not found:
             return
         files, _ = await asyncio.to_thread(self.collect, "", devices(), {}, None, False)
         data = await asyncio.to_thread(self.pack, files, f"Automatisch nach einem Absturz: {found[0]}, Code {found[1]}", None)
-        while self.crash:
+        while self.crash == armed:
             if self.koop.account:
+                armed = {**armed, "sent": time.strftime(STAMP)}
+                self.save("report_crash", armed)                    # schon vor dem Versuch: Geht nur die Antwort verloren, käme er sonst bei jedem Start noch einmal
                 try:
-                    number = await self.upload(data)
-                    self.save("report_crash", {"after": found[0], "sent": time.strftime(STAMP)})
-                    return log.info("Absturz gemeldet: Nummer %s", number)
-                except ValueError as e:         # auch Refused
-                    log.warning("Absturz melden: nicht angekommen (%s)", e)
-                    if self.koop.account:       # der Server nimmt es nicht an: nach dem nächsten Start noch einmal
-                        return
+                    number = await self.upload(data, lambda: self.crash == armed)
+                except ValueError as e:         # auch Refused. Morgen noch einmal
+                    return log.warning("Absturz melden: nicht angekommen (%s)", e)
+                if self.crash == armed:
+                    self.save("report_crash", {**armed, "after": found[0]})
+                return log.info("Absturz gemeldet: Nummer %s", number)
             await asyncio.sleep(CRASH_WAIT_S)
 
     def names(self):
@@ -337,11 +339,13 @@ class Reports:
                 z.writestr("bild.jpg", shot, zipfile.ZIP_STORED)
         return out.getvalue()
 
-    async def upload(self, data):
+    async def upload(self, data, wanted=lambda: True):
         if len(data) > MAX_ZIP:
             raise ValueError("Die Meldung ist zu groß")
         number, parts = None, [data[i:i + PART] for i in range(0, len(data), PART)]
         for i, part in enumerate(parts):
+            if not wanted():
+                raise ValueError("Abgebrochen")
             got = await self.koop.ask("report", n=i, last=i == len(parts) - 1, data=base64.b64encode(part).decode(), **({"report": number} if i else {}))
             number = got.get("report")
             if type(number) is not int:
