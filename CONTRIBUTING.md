@@ -36,7 +36,7 @@ außerdem Code und die Prüfung selbst ändern. **Deshalb wird jeder Beitrag von
 Makros, `hold`/`toggle` und alles außerhalb von `panels/`, `profiles/` und `dashboards/`.
 
 ## Dashboard für die PC-Werte
-Dateien unter `dashboards/<name>.json`, Aufbau und Widget-Arten in [docs/sensors.md](docs/sensors.md).
+Dateien unter `dashboards/<name>.json`, Aufbau und Widget-Arten in [Dashboards](docs/de/reference/dashboards.md).
 Nur IDs verwenden, die der Sensor-Helfer kennt (`python -m bridge.sensors --list`). Prüfen:
 `python scripts/check_contrib.py dashboards/<name>.json`
 

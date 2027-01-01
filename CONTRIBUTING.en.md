@@ -35,7 +35,7 @@ ordinary shortcuts such as Ctrl+L or Del work there too. A pull request can also
 `panels/`, `profiles/` and `dashboards/`.
 
 ## Dashboard for the PC stats
-Files in `dashboards/<name>.json`, structure and widget types in [docs/sensors.en.md](docs/sensors.en.md).
+Files in `dashboards/<name>.json`, structure and widget types in [Dashboards](docs/en/reference/dashboards.md).
 Only use IDs that the sensor helper knows (`python -m bridge.sensors --list`). Check:
 `python scripts/check_contrib.py dashboards/<name>.json`
 

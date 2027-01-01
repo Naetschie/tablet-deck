@@ -101,3 +101,8 @@ makros.tmp
 
 # Aufnahmen aus Spielen für den Prüfstand (scripts/pruefstand.py), nie veröffentlichen
 /aufnahmen/
+
+# Doku-Webseite (docs/.vitepress)
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
