@@ -28,8 +28,8 @@ off by default) sends the heading and contents of the shared chests and the icon
 |---|---|---|
 | mapgenie.io | names of the installed games, one request per game and month | in the background, for the [Maps](../use/maps.md) tile |
 | Steam | AppID or name of the game | once per game, can be turned off under **⚙ Settings** → **Kind of game** |
-| uexcorp.space | nothing from the game, only the download of places | only with the [system map](../star-citizen/map.md) turned on |
-| Anthropic or OpenAI | name of the game and the text in question, never an image | only with your own [AI key](../use/ai.md) and after a tap |
+| uexcorp.space (api.uexcorp.uk) | nothing from the game, only the download of places | only with the [system map](../star-citizen/map.md) turned on |
+| Anthropic or OpenAI | name of the game and the text in question, never an image. If you look for default keys with **Search with AI**, the hub then downloads up to four pages that the AI found | only with your own [AI key](../use/ai.md) and after a tap |
 | magicgameworld.com, allthings.how, space4games.com | name of the game; the hub then downloads the pages found | only if you get default keys from the web when [generating a panel](../panels/generate.md); with an address of your own only that page |
 | your co-op server | shared chests and places, icons and names of the things (also corrected ones), your backpack while you show it, plus Discord number, display name, language and when you were there | only with [Share with friends](../games/share-chests.md#what-the-co-op-server-stores) |
 | your co-op server | report with logs and details about the PC | only with [Report a problem](../use/report-problem.md); without asking only if you turn that on for crashes |
