@@ -4,7 +4,9 @@
 
 Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 
-## Next version
+## 6.8.1 – January 2, 2027
+
+A small fix for Enshrouded.
 
 ### Chests
 - **Backpack on the move:** in Enshrouded the hub now also reads your backpack when you only open the inventory. Until now it only noticed changes while a chest was open next to it. Looking for it takes slightly more processing time while you play.

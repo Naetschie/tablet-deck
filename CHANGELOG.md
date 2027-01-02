@@ -2,7 +2,9 @@
 
 <img src="docs/bilder/flaggen/gb.svg" alt="" width="20"> [English](CHANGELOG.en.md) · <img src="docs/bilder/flaggen/de.svg" alt="" width="20"> **Deutsch**
 
-## Nächste Version
+## 6.8.1 – 02.01.2027
+
+Kleine Korrektur für Enshrouded.
 
 ### Kisten
 - **Rucksack unterwegs:** In Enshrouded liest der Hub deinen Rucksack jetzt auch, wenn du nur das Inventar öffnest. Bisher kam ein neuer Stand nur an, wenn daneben eine Kiste offen war. Die Suche danach braucht beim Spielen etwas mehr Rechenzeit.
