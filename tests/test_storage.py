@@ -827,12 +827,19 @@ class Picture(unittest.TestCase):
                 self.assertEqual(look(dark, 6), full)
                 self.assertEqual((s.visit, s.visit in s.pale, len(read)), (visit + 1, True, 2))                # einmal angesehen und verworfen
                 self.assertEqual((s.slots[1], s.hints), (visit, []))                                            # auch keine Plätze und Namen daraus
+                tip = {"tab": False, "slots": [], "places": [], "tip": (1, (0, 0), "Falsch"), "tipped": dark}
+                with mock.patch.object(s, "whole", lambda *a: tip):
+                    s.enter([("spiel", s.visit, dark)])
+                self.assertEqual(s.hints, [])
                 s.spare = "spiel", s.visit, dark                                        # das neueste Bild ist unlesbar, das davor zeigt die Kiste abgedunkelt
                 s.enter([("spiel", s.visit, np.zeros_like(dark))])
                 self.assertEqual([(b["title"], len(b["cells"])) for b in s.load("spiel")["boxes"]], full)
                 dull[0] = False
                 self.assertEqual(look(img, 3), [("Rucksack", 5), ("Holz", 10)])
-                self.assertEqual((s.visit, s.visit in s.pale), (visit + 1, False))
+                self.assertEqual(s.visit, visit + 1)
+                name[0], dull[0] = "# Erz", True                                                  # im selben Besuch wieder die Frage davor
+                s.enter([("spiel", s.visit, dark)])
+                self.assertEqual([(b["title"], len(b["cells"])) for b in s.load("spiel")["boxes"]], [("Rucksack", 5), ("Holz", 10)])
 
     def test_grids_icons_and_windows(self):
         cv, np = LIBS

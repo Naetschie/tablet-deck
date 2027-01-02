@@ -738,12 +738,9 @@ class Storage:
         return not any(self.fields(cv, np, cv.resize(gray, None, fx=(f := min(1.0, h / gray.shape[0])), fy=f, interpolation=cv.INTER_AREA), limits) for h, limits in GATES if limits is chests.PLAIN)
 
     def shaded(self, cv, np, visit, got, img):
-        """Steht das Gelesene nur abgedunkelt hinter einer Frage? Dann zählt nichts davon, auch kein Platz und kein Name."""
-        if not got or got["tab"] or visit not in self.pale:
-            return False
-        if not (dim := self.dimmed(cv, np, img)):
-            self.pale = self.pale - {visit}      # jetzt richtig zu sehen: eine gewöhnliche Kiste
-        return dim
+        """Steht das Gelesene nur abgedunkelt hinter einer Frage? Dann zählt nichts davon, auch kein Platz und kein Name. Das gilt je Bild:
+        Auch wenn die Kiste im selben Besuch schon richtig zu sehen war, kann das nächste Bild wieder abgedunkelt sein."""
+        return bool(got) and not got["tab"] and visit in self.pale and self.dimmed(cv, np, img)
 
     def push(self, frame):
         with self.gate:
