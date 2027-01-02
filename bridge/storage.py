@@ -915,6 +915,8 @@ class Storage:
             if got := self.whole(cv, np, gid, img, folder, turn):
                 break
         dim = self.shaded(cv, np, visit, got, img)
+        if dim:
+            self.base = None                     # danach ganz lesen: Vielleicht heißt die Kiste jetzt anders, an den Plätzen ist das nicht zu sehen
         if got and not dim:
             self.slots = gid, visit, img.shape[0], got["slots"], got["places"]
             if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal

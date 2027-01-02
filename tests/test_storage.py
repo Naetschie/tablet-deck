@@ -838,8 +838,10 @@ class Picture(unittest.TestCase):
                 self.assertEqual(look(img, 3), [("Rucksack", 5), ("Holz", 10)])
                 self.assertEqual(s.visit, visit + 1)
                 name[0], dull[0] = "# Erz", True                                                  # im selben Besuch wieder die Frage davor
-                s.enter([("spiel", s.visit, dark)])
-                self.assertEqual([(b["title"], len(b["cells"])) for b in s.load("spiel")["boxes"]], [("Rucksack", 5), ("Holz", 10)])
+                self.assertEqual(look(dark, 3), [("Rucksack", 5), ("Holz", 10)])
+                dull[0] = False
+                self.assertEqual(look(img, 5), [("Rucksack", 5), ("Erz", 10)])          # Frage beantwortet: dieselbe Kiste heißt jetzt anders
+                self.assertEqual(s.visit, visit + 1)
 
     def test_grids_icons_and_windows(self):
         cv, np = LIBS
