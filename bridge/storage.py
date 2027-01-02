@@ -722,7 +722,8 @@ class Storage:
 
     def pace(self):
         """Abstand zum nächsten Blick. Was nur die zusätzlichen sehen und kein Rucksack ist, etwa das Quest-Buch, braucht keinen dichten."""
-        idle = self.before is None or self.way is not GATES[0] and self.blind and self.blind[1] == self.visit
+        blind = self.blind                       # enter() läuft nebenher und löscht es
+        idle = self.before is None or self.way is not GATES[0] and blind and blind[1] == self.visit
         return LOOK_S[not idle]
 
     @staticmethod
@@ -735,6 +736,14 @@ class Storage:
         """Fallen die Felder in diesem Bild nur mit feinen Rändern auf?"""
         gray = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
         return not any(self.fields(cv, np, cv.resize(gray, None, fx=(f := min(1.0, h / gray.shape[0])), fy=f, interpolation=cv.INTER_AREA), limits) for h, limits in GATES if limits is chests.PLAIN)
+
+    def shaded(self, cv, np, visit, got, img):
+        """Steht das Gelesene nur abgedunkelt hinter einer Frage? Dann zählt nichts davon, auch kein Platz und kein Name."""
+        if not got or got["tab"] or visit not in self.pale:
+            return False
+        if not (dim := self.dimmed(cv, np, img)):
+            self.pale = self.pale - {visit}      # jetzt richtig zu sehen: eine gewöhnliche Kiste
+        return dim
 
     def push(self, frame):
         with self.gate:
@@ -908,7 +917,8 @@ class Storage:
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
             if got := self.whole(cv, np, gid, img, folder, turn):
                 break
-        if got:
+        dim = self.shaded(cv, np, visit, got, img)
+        if got and not dim:
             self.slots = gid, visit, img.shape[0], got["slots"], got["places"]
             if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal
                 found.append((got["tipped"], got["tip"][2]))
@@ -922,12 +932,11 @@ class Storage:
         if not got and self.spare and self.spare[:2] == (gid, visit):        # das letzte Bild ist unlesbar: das davor
             img = self.spare[2]
             got = self.whole(cv, np, gid, img, folder, turn)
+            dim = self.shaded(cv, np, visit, got, img)
         self.spare = None
-        if got and visit in self.pale and not got["tab"]:
-            if self.dimmed(cv, np, img):
-                self.hints += [(gid, *f) for f in found]
-                return gid if changed else None
-            self.pale = self.pale - {visit}      # jetzt richtig zu sehen: eine gewöhnliche Kiste
+        if dim:
+            self.hints += [(gid, *f) for f in found]
+            return gid if changed else None
         if not got:
             if self.blind != (gid, visit):       # sonst ist aus dem Log nicht zu sehen, warum eine Kiste fehlt
                 self.blind = gid, visit
