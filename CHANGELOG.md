@@ -5,7 +5,7 @@
 ## Nächste Version
 
 ### Kisten
-- **Rucksack unterwegs:** In Enshrouded liest der Hub deinen Rucksack jetzt auch, wenn du nur das Inventar öffnest. Bisher kam ein neuer Stand nur an, wenn daneben eine Kiste offen war.
+- **Rucksack unterwegs:** In Enshrouded liest der Hub deinen Rucksack jetzt auch, wenn du nur das Inventar öffnest. Bisher kam ein neuer Stand nur an, wenn daneben eine Kiste offen war. Die Suche danach braucht beim Spielen etwas mehr Rechenzeit.
 
 ## 6.8 – 01.01.2027
 

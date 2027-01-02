@@ -755,7 +755,7 @@ class Picture(unittest.TestCase):
                 self.assertEqual(look(menu("CHARACTER"), 5), [])
                 self.assertEqual(look(np.zeros((1440, 5120, 4), np.uint8), 3), [])
                 self.assertEqual(look(menu("BACKPACK"), 5), [("BACKPACK", True, 12)])
-                self.assertEqual((s.way, s.before is not None), ((600, c.PLAIN), True))
+                self.assertIsNotNone(s.before)
                 look(np.zeros((1440, 5120, 4), np.uint8), 3)
                 self.assertIsNone(s.before)                             # zu
                 self.assertEqual(look(menu("BACKPACK", 9), 5), [("BACKPACK", True, 9)])          # unterwegs verbraucht, ohne dass eine Kiste offen war
@@ -766,6 +766,59 @@ class Picture(unittest.TestCase):
                 self.assertEqual((s.way, s.before is not None), ((360, c.FAINT), True))
                 look(np.zeros((1440, 3440, 4), np.uint8), 3)
                 self.assertIsNone(s.before)
+
+    def test_extra_looks_only_when_the_picture_rests(self):
+        """Beim Spielen bewegt sich das Bild: Die zusätzlichen Blicke kosten dann fast nichts. Im Quest-Buch wird nicht so dicht hingesehen wie in einer Kiste."""
+        cv, np = LIBS
+        s, rng = storage.Storage(mock.Mock(store=Path("."))), np.random.default_rng(1)
+        world = [rng.integers(0, 255, (360, 860), np.uint8) for _ in range(16)]
+        self.assertEqual([len(s.extra(cv, np, p)) for p in world], [0, 0, 0, 0, 0, 0, 0, 1] * 2)
+        cursor = world[0].copy()
+        cursor[100:140, 100:140] = 255
+        self.assertEqual([len(s.extra(cv, np, p)) for p in (world[0], cursor, world[0], world[0])], [0, 2, 0, 0])        # Menü offen, nur die Maus bewegt sich
+        self.assertEqual(s.pace(), storage.LOOK_S[0])
+        s.before, s.way = world[0], storage.GATES[2]
+        self.assertEqual(s.pace(), storage.LOOK_S[1])
+        s.blind = "spiel", s.visit
+        self.assertEqual(s.pace(), storage.LOOK_S[0])
+        s.way = storage.GATES[0]
+        self.assertEqual(s.pace(), storage.LOOK_S[1])
+
+    def test_dimmed_behind_a_dialog_is_closed(self):
+        """Enshrouded, Kiste umbenennen: Beide Fenster stehen abgedunkelt hinter der Frage nach dem Namen, nur die feinen Ränder fallen auf. Davon zählt nichts."""
+        cv, np = LIBS
+        with tempfile.TemporaryDirectory() as tmp:
+            keep = mock.Mock(store=Path(tmp))
+            keep.bridge.mapfollow.libs = LIBS
+            keep.bridge.mapfollow._is_game = lambda gid, exe: True
+            s, cam, clock, read, name, dull, squares = storage.Storage(keep), mock.Mock(), [0.0], [], ["# Kiste"], [False], c.squares
+
+            def ocr(files):
+                read.append(len(files))
+                return [[{"t": t, "x": x / 2560, "y": 0.4, "w": 0.08, "h": 0.15} for t, x in (("Rucksack", 560), (name[0], 1560))]] + [[]] * (len(files) - 1)
+            s.read = ocr
+
+            def look(img, n):
+                cam.grab.return_value = cv.cvtColor(img, cv.COLOR_BGR2BGRA)
+                for _ in range(n):
+                    clock[0] += 0.5
+                    s.watch("spiel")
+                    s.digest()
+                return [(b["title"], len(b["cells"])) for b in s.load("spiel")["boxes"]]
+            img = self.draw([(300, [(k, 1) for k in range(5)]), (1300, [(k, 1) for k in range(8, 18)])])
+            dark = cv.convertScaleAbs(img, alpha=0.5)
+            cv.rectangle(dark, (1100, 240), (2300, 700), (60, 40, 40), -1)               # verdeckt die zweite Reihe der Kiste
+            full = [("Rucksack", 5), ("Kiste", 10)]
+            with mock.patch.object(c, "squares", lambda cv, np, gray, limits=c.PLAIN: [] if dull[0] and gray.shape[0] < 720 and limits is c.PLAIN else squares(cv, np, gray, limits)), \
+                    mock.patch.object(storage, "foreground", lambda: ("spiel.exe", (0, 0, 9, 9))), \
+                    mock.patch.object(storage, "Grabber", lambda np: cam), mock.patch.object(storage.time, "monotonic", lambda: clock[0]):
+                self.assertEqual(look(img, 3), full)
+                visit, name[0], dull[0] = s.visit, "# Holz", True
+                self.assertEqual(look(dark, 6), full)
+                self.assertEqual((s.visit, s.visit in s.pale, len(read)), (visit + 1, True, 2))                # einmal angesehen und verworfen
+                dull[0] = False
+                self.assertEqual(look(img, 3), [("Rucksack", 5), ("Holz", 10)])
+                self.assertEqual((s.visit, s.visit in s.pale), (visit + 1, False))
 
     def test_grids_icons_and_windows(self):
         cv, np = LIBS

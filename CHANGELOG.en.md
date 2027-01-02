@@ -7,7 +7,7 @@ Versions before 5.7 are described in German only: [CHANGELOG.md](CHANGELOG.md).
 ## Next version
 
 ### Chests
-- **Backpack on the move:** in Enshrouded the hub now also reads your backpack when you only open the inventory. Until now it only noticed changes while a chest was open next to it.
+- **Backpack on the move:** in Enshrouded the hub now also reads your backpack when you only open the inventory. Until now it only noticed changes while a chest was open next to it. Looking for it takes slightly more processing time while you play.
 
 ## 6.8 – January 1, 2027
 

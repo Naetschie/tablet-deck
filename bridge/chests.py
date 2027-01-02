@@ -862,7 +862,7 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
     pages = recognize(cv, pics, ocr, folder)
     lines = [dict(z, x=z["x"] * wide, w=z["w"] * wide, y=y0 + z["y"] * (y1 - y0), h=z["h"] * (y1 - y0)) for z in pages[0] or []]
     panels = headed(grids, lines, 0.7 * high, own, frames, taught)
-    if not panels:
+    if tab := not panels:
         shades = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
         panels = tabbed(grids, [{**z, "glow": glow(np, shades, z)} for z in lines], 0.7 * high, own, *taught)
     if not panels:
@@ -928,6 +928,6 @@ def read(cv, np, img, ocr, folder, own="", frames=None, taught=()):
         n = out[at[0]]["cells"].get(at[1], (None, None))[1]
         if pic is not None and (len(counts) != 1 or n is None or n == counts[0]):        # die Menge im Fenster muss zum Feld passen
             tip = (*at, name)
-    return {"panels": out, "tip": tip, "tipped": pic if tip else None, "slots": slots, "places": places, "over": over,
+    return {"panels": out, "tip": tip, "tipped": pic if tip else None, "slots": slots, "places": places, "over": over, "tab": tab,
             "frames": {**{"own": g["frame"] for _, g, own in panels if own and g and "frame" in g},
                        "box": [g["frame"] for _, g, own in panels if not own and g and "frame" in g]}}

@@ -29,7 +29,8 @@ from .quests import alike as similar, key
 log = logging.getLogger("kisten")
 LOOK_S = 0.5, 0.15              # Abstand der Blicke: nichts offen, Kiste offen
 # So wird im kleinen Bild nach einem Raster gesucht: (Höhe, Ränder). Gemessen am Inventar in Enshrouded ohne Kiste, wo der erste Blick nichts findet:
-# der zweite sieht leere Felder (1 bis 36 Dinge), der dritte einen vollen Rucksack. Für Kisten ist der erste am besten
+# der zweite sieht leere Felder (1 bis 36 Dinge), der dritte einen vollen Rucksack. Für Kisten ist der erste am besten. Der zweite sieht sie auch abgedunkelt
+# hinter dem Fenster zum Umbenennen, halb verdeckt: Was nur er sieht, zählt deshalb nur, wenn es der Rucksack ohne Kiste ist (pale)
 GATES = (360, chests.PLAIN), (360, chests.FAINT), (600, chests.PLAIN)
 SEE_H = 720                     # und das, an dem eine Änderung auffällt
 BACK_S = 1.5                    # so lange bleibt das Bild nach dem Fensterwechsel vielleicht schwarz
@@ -181,7 +182,9 @@ class Storage:
         self.last = self.before = None           # Bild beim letzten Lesen, beim letzten Blick
         self.rects = set()                       # Lage der Raster beim letzten Blick
         self.since, self.missed = 0, 0
-        self.way, self.turns = GATES[0], 0     # so war zuletzt etwas zu sehen; Zahl der Blicke, solange nichts offen ist
+        self.way = GATES[0]                      # so war zuletzt etwas zu sehen
+        self.scene, self.stood, self.turns = None, 0, 0     # solange nichts offen ist: letztes kleines Bild, so viele Blicke steht es schon still, Zahl der Blicke
+        self.pale = set()                        # visits, die nur mit feinen Rändern aufgefallen sind
         self.past, self.done, self.still = [], [], 0      # Bilder der letzten Blicke, zuletzt gelesene, seit wann sich nichts mehr bewegt
         self.sizes = {}                          # (Spiel, Rucksack?, Maße eines Fensters) -> so oft gelesen, siehe whole()
         self.turn = {}                           # Spiel -> so oft geleert: Was vorher aufgenommen wurde, gehört zur vorigen Figur
@@ -642,13 +645,16 @@ class Storage:
         def small(h):
             f = min(1.0, h / high)
             return cv.cvtColor(cv.resize(view, (round(wide * f), round(high * f)), interpolation=cv.INTER_AREA), cv.COLOR_BGRA2GRAY)
-        # Ist etwas offen, zuerst so, wie es zu sehen war. Sonst vom zweiten und dritten immer nur einer: Das läuft beim Spielen ständig mit
-        self.turns += 1
-        for way in (self.way, *(w for w in GATES if w != self.way)) if self.before is not None else (GATES[0], GATES[1 + self.turns % 2]):
-            pic = small(way[0])
-            low = 0.7 * pic.shape[0]             # ganz unten liegt die Schnellleiste, die bleibt immer stehen
-            grids = [g for g in chests.lattices(np, chests.squares(cv, np, pic, way[1])) if g["y"] < low]
-            if sum(len(g["cells"]) for g in grids) >= 2:
+        pics = {GATES[0][0]: small(GATES[0][0])}
+        if self.before is not None:              # zuerst so, wie es zu sehen war
+            ways = [w for w in (self.way, *GATES) if w[1] is chests.PLAIN or self.visit in self.pale]
+        else:
+            ways = GATES[:1] + self.extra(cv, np, pics[GATES[0][0]])
+        for way in ways:
+            if way[0] not in pics:
+                pics[way[0]] = small(way[0])
+            pic = pics[way[0]]
+            if grids := self.fields(cv, np, pic, way[1]):
                 self.way = way
                 break
         else:
@@ -662,6 +668,7 @@ class Storage:
             return
         self.missed = 0
         if self.before is None:                  # eben aufgegangen
+            self.pale = {v for v in self.pale if v > self.visit - 50} | ({self.visit} if way[1] is chests.FAINT else set())
             away, self.away = self.away, None
             self.began = {**{v: t for v, t in self.began.items() if v > self.visit - 50}, self.visit: away[1] if away and away[0] == gid and away[1] else int(time.time() * 1000)}
         now, before, seen = time.monotonic(), self.before, small(SEE_H)
@@ -702,6 +709,31 @@ class Storage:
         if len(self.frames) >= RAW:              # der Spieler zeigt schneller auf die Dinge, als sie zu lesen sind
             img = cv.imencode(".jpg", img, [cv.IMWRITE_JPEG_QUALITY, 97])[1]
         self.push((gid, self.visit, img))
+
+    def extra(self, cv, np, pic):
+        """Nichts offen: Welche Blicke lohnen sich außer dem ersten? Ein Menü steht still, die Spielwelt fast nie. Ohne das liefen sie beim Spielen ständig mit."""
+        was, self.scene = self.scene, pic[::2, ::2]
+        still = was is not None and was.shape == self.scene.shape and np.mean(cv.absdiff(was, self.scene) > 12) < 0.02       # gemessen: Menü 0, Spielwelt meist über 0,05
+        self.stood, self.turns = self.stood + 1 if still else 0, self.turns + 1
+        if self.stood == 1:                      # eben zur Ruhe gekommen
+            return GATES[1:]
+        return () if self.turns % 8 else (GATES[1 + self.turns // 8 % 2],)         # falls sich hinter dem Menü doch etwas bewegt
+
+    def pace(self):
+        """Abstand zum nächsten Blick. Was nur die zusätzlichen sehen und kein Rucksack ist, etwa das Quest-Buch, braucht keinen dichten."""
+        idle = self.before is None or self.way is not GATES[0] and self.blind and self.blind[1] == self.visit
+        return LOOK_S[not idle]
+
+    @staticmethod
+    def fields(cv, np, pic, limits):
+        """Raster im kleinen Bild, [] = da ist nichts offen. Ganz unten liegt die Schnellleiste, die bleibt immer stehen."""
+        grids = [g for g in chests.lattices(np, chests.squares(cv, np, pic, limits)) if g["y"] < 0.7 * pic.shape[0]]
+        return grids if sum(len(g["cells"]) for g in grids) >= 2 else []
+
+    def dimmed(self, cv, np, img):
+        """Fallen die Felder in diesem Bild nur mit feinen Rändern auf?"""
+        gray = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+        return not any(self.fields(cv, np, cv.resize(gray, None, fx=(f := min(1.0, h / gray.shape[0])), fy=f, interpolation=cv.INTER_AREA), limits) for h, limits in GATES if limits is chests.PLAIN)
 
     def push(self, frame):
         with self.gate:
@@ -875,6 +907,11 @@ class Storage:
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
             if got := self.whole(cv, np, gid, img, folder, turn):
                 break
+        if got and visit in self.pale and not got["tab"]:
+            if self.dimmed(cv, np, img):
+                self.hints += [(gid, *f) for f in found + tail]
+                return gid if changed else None
+            self.pale = self.pale - {visit}      # jetzt richtig zu sehen: eine gewöhnliche Kiste
         if got:
             self.slots = gid, visit, img.shape[0], got["slots"], got["places"]
             if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal
@@ -1016,4 +1053,4 @@ class Storage:
                     log.error("Kisten: %s: %s", e.__class__.__name__, e)
                 self.last = None
                 await asyncio.sleep(min(60, 2 * bad))
-            await asyncio.sleep(LOOK_S[self.before is not None] if gid else 2)
+            await asyncio.sleep(self.pace() if gid else 2)
