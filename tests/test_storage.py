@@ -760,6 +760,16 @@ class Picture(unittest.TestCase):
                 self.assertIsNone(s.before)                             # zu
                 self.assertEqual(look(menu("BACKPACK", 9), 5), [("BACKPACK", True, 9)])          # unterwegs verbraucht, ohne dass eine Kiste offen war
                 look(np.zeros((1440, 5120, 4), np.uint8), 3)
+                self.assertEqual(look(menu("BACKPACK", 9), 3), [("BACKPACK", True, 9)])
+                s.stood = 3                                             # erst im zweiten Versuch bemerkt
+                with mock.patch.object(storage, "foreground", lambda: None):                # kurz ein anderes Fenster davor
+                    look(menu("BACKPACK", 9), 1)
+                self.assertIsNone(s.before)
+                self.assertEqual(look(menu("CHARACTER", 9), 3), [("BACKPACK", True, 9)])
+                self.assertEqual((s.before is not None, s.pace()), (True, storage.LOOK_S[0]))           # sofort wieder bemerkt, aber kein Rucksack
+                self.assertEqual(look(menu("BACKPACK", 7, free=33), 3), [("BACKPACK", True, 7)])
+                self.assertEqual(s.pace(), storage.LOOK_S[1])
+                look(np.zeros((1440, 5120, 4), np.uint8), 3)
                 # Meldung eines Mitspielers: 3440 x 1440, nur vier Dinge in der obersten Reihe. Deren Ränder fallen auch bei 600 nicht auf, die der leeren Felder schon
                 blind.append(600)
                 self.assertEqual(look(menu("BACKPACK", 4, 3440, 36), 5), [("BACKPACK", True, 4)])
@@ -775,7 +785,7 @@ class Picture(unittest.TestCase):
         self.assertEqual([len(s.extra(cv, np, p)) for p in world], [0, 0, 0, 0, 0, 0, 0, 1] * 2)
         cursor = world[0].copy()
         cursor[100:140, 100:140] = 255
-        self.assertEqual([len(s.extra(cv, np, p)) for p in (world[0], cursor, world[0], world[0])], [0, 2, 0, 0])        # Menü offen, nur die Maus bewegt sich
+        self.assertEqual([len(s.extra(cv, np, p)) for p in (world[0], cursor, world[0], world[0])], [0, 2, 0, 2])        # Menü offen, nur die Maus bewegt sich
         self.assertEqual(s.pace(), storage.LOOK_S[0])
         s.before, s.way = world[0], storage.GATES[2]
         self.assertEqual(s.pace(), storage.LOOK_S[1])

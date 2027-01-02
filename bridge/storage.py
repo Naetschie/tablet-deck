@@ -625,6 +625,7 @@ class Storage:
         """Nichts mehr offen. Was noch zu lesen ist, wird fertig gelesen."""
         if self.before is not None:
             self.visit += 1
+            self.scene = None                    # geht dasselbe Menü gleich wieder auf, ist es für extra() neu
         self.last = self.before = None
         self.past, self.still = [], 0
         if self.held:                            # schnell noch zurückgeräumt und geschlossen: Das ist der letzte Stand
@@ -715,7 +716,7 @@ class Storage:
         was, self.scene = self.scene, pic[::2, ::2]
         still = was is not None and was.shape == self.scene.shape and np.mean(cv.absdiff(was, self.scene) > 12) < 0.02       # gemessen: Menü 0, Spielwelt meist über 0,05
         self.stood, self.turns = self.stood + 1 if still else 0, self.turns + 1
-        if self.stood == 1:                      # eben zur Ruhe gekommen
+        if self.stood in (1, 3):                 # eben zur Ruhe gekommen; der zweite Versuch, falls da noch etwas einblendete
             return GATES[1:]
         return () if self.turns % 8 else (GATES[1 + self.turns // 8 % 2],)         # falls sich hinter dem Menü doch etwas bewegt
 
@@ -907,11 +908,6 @@ class Storage:
         for _, _, img in reversed(todo[-3:]):    # das letzte lesbare
             if got := self.whole(cv, np, gid, img, folder, turn):
                 break
-        if got and visit in self.pale and not got["tab"]:
-            if self.dimmed(cv, np, img):
-                self.hints += [(gid, *f) for f in found + tail]
-                return gid if changed else None
-            self.pale = self.pale - {visit}      # jetzt richtig zu sehen: eine gewöhnliche Kiste
         if got:
             self.slots = gid, visit, img.shape[0], got["slots"], got["places"]
             if got["tip"] and not hit:           # sonst zählte dasselbe Bild zweimal
@@ -927,12 +923,18 @@ class Storage:
             img = self.spare[2]
             got = self.whole(cv, np, gid, img, folder, turn)
         self.spare = None
+        if got and visit in self.pale and not got["tab"]:
+            if self.dimmed(cv, np, img):
+                self.hints += [(gid, *f) for f in found]
+                return gid if changed else None
+            self.pale = self.pale - {visit}      # jetzt richtig zu sehen: eine gewöhnliche Kiste
         if not got:
             if self.blind != (gid, visit):       # sonst ist aus dem Log nicht zu sehen, warum eine Kiste fehlt
                 self.blind = gid, visit
                 log.info("Kisten %s: Fenster mit Feldern offen, aber kein Rucksack erkannt", gid)
             self.hints += [(gid, *f) for f in found]
             return gid if self.missed_bag(cv, np, gid, img, turn) or changed else None
+        self.blind = None                        # erst das Quest-Buch, dann im selben Menü der Rucksack: wieder dicht hinsehen
         self.lessons.drop(gid)
         with self.lock:
             if self.turn.get(gid, 0) != turn:    # „Alle leeren“, während gelesen wurde
